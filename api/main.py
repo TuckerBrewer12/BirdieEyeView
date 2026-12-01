@@ -4,6 +4,7 @@ import os
 import time
 from contextlib import asynccontextmanager, suppress
 
+import sentry_sdk
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
@@ -36,6 +37,7 @@ from api.auth_utils import get_access_token_cookie_name
 from services.auth_tokens import decode_access_token
 from config import env_bool, env_float, env_int
 from api.dependencies import client_ip
+from api.monitoring import init_monitoring
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
 from api.schemas import ErrorResponse
@@ -152,6 +154,7 @@ def _database_error_response(status_code: int, detail: str):
 
 
 def create_app() -> FastAPI:
+    init_monitoring()
     app = FastAPI(
         title="Golf Scorecard API",
         version="1.0.0",
@@ -342,6 +345,7 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
         except Exception:
+            sentry_sdk.capture_exception()
             latency_ms = (time.perf_counter() - t0) * 1000.0
             if is_report:
                 logging.getLogger(__name__).error("Anonymous scan report request failed")
