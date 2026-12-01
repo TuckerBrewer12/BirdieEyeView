@@ -17,6 +17,7 @@ from PIL import Image
 
 import api.main as api_main
 from api import auth_utils
+from services import auth_tokens
 from api import scan_uploads
 from api.routers import auth, scan, scan_reports
 from services import scan_ocr
@@ -964,11 +965,11 @@ def mint_token(user_id: str, *, expires_in: timedelta, secret: str | None = None
         "sub": user_id,
         "iat": now - timedelta(hours=2),
         "exp": now + expires_in,
-        "iss": auth_utils.get_jwt_issuer(),
-        "aud": auth_utils.get_jwt_audience(),
+        "iss": auth_tokens.get_jwt_issuer(),
+        "aud": auth_tokens.get_jwt_audience(),
         "jti": str(uuid.uuid4()),
     }
-    return jwt.encode(claims, secret or auth_utils.get_secret_key(), algorithm=auth_utils.ALGORITHM)
+    return jwt.encode(claims, secret or auth_tokens.get_secret_key(), algorithm=auth_tokens.ALGORITHM)
 
 
 def test_expired_and_forged_tokens_are_rejected(api):

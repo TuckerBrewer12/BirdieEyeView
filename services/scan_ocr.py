@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 from typing import List, Optional
 
+from config import env_bool
 from services.gemini_table_merger import merge_split_tables
 from services.mistral_ocr_service import MistralOCRService
 
@@ -15,14 +16,7 @@ class OcrTextTooLong(ValueError):
     ...
 
 
-def _env_bool(name: str, default: bool = False) -> bool:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    return raw.strip().lower() in {"1", "true", "yes", "on"}
-
-
-LOG_SENSITIVE_OCR_DEBUG = _env_bool("LOG_SENSITIVE_OCR_DEBUG", False)
+LOG_SENSITIVE_OCR_DEBUG = env_bool("LOG_SENSITIVE_OCR_DEBUG", False)
 MISTRAL_OCR_MODEL = os.environ.get("MISTRAL_OCR_MODEL") or "mistral-ocr-latest"
 
 

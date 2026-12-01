@@ -26,12 +26,12 @@ from api.security import (
     SlidingWindowRateLimiter,
     cors_allowed_origins,
     enforce_https_if_needed,
-    env_bool,
-    env_int,
     parse_allowed_hosts,
     validate_deployment_security,
 )
-from api.auth_utils import decode_access_token, get_access_token_cookie_name
+from api.auth_utils import get_access_token_cookie_name
+from services.auth_tokens import decode_access_token
+from config import env_bool, env_float, env_int
 from api.dependencies import client_ip
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
@@ -49,16 +49,6 @@ from database.connection import db
 from database.db_manager import DatabaseManager
 
 User.model_rebuild()
-
-
-def _env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    try:
-        return float(raw)
-    except (TypeError, ValueError):
-        return default
 
 
 class _GZipOutsideAuthMiddleware(GZipMiddleware):
@@ -81,7 +71,7 @@ async def lifespan(app: FastAPI):
     validate_deployment_security()
     dsn = os.environ.get("DATABASE_URL")
 
-    connect_timeout = max(1.0, _env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
+    connect_timeout = max(1.0, env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
     retry_seconds = max(2, env_int("DB_CONNECT_RETRY_SECONDS", 5))
     app.state.db_manager = None
     app.state.db_connect_error = None

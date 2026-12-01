@@ -15,7 +15,7 @@ from api.auth_schemas import (
 )
 from api import auth_http
 from api.routers import auth
-from api.security import env_int
+from config import env_int
 from services import auth_service
 from database.exceptions import DuplicateError
 from models import User
