@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-01",
+  "branch": "agent/api/conventions-adr",
+  "pr": 785,
+  "title": "[api] Draft the API v1 conventions ADR",
+  "summary": "Adds docs/adr/0001-api-v1-conventions.md (proposed): six rules for /api/v1 (/me, naming, summary vs detail, pagination, error envelope, PATCH for edits), each with options and a recommendation, plus the v1 path for every route that takes a user id today. No code changes; the router moves in #777 wait for this to merge.",
+  "reviewFirst": [
+    "docs/adr/0001-api-v1-conventions.md sections 1, 4, 5: /me, the {items, next_cursor} list envelope, RFC 9457 errors that keep detail as a string",
+    "Decision (unattended): every list returns the envelope, over paging only unbounded lists",
+    "Decision (unattended): PATCH bodies stay application/json, over requiring application/merge-patch+json",
+    "Decision (unattended): drafted directly, not through make-code-change, since no backend code changes",
+    "Decision (unattended): status proposed, one file, no CONTEXT.md"
+  ],
+  "stillOpen": [],
+  "next": "Once #785 merges with the ADR accepted: set its status to accepted and take the next box, mounting the API under /api/v1 with X-App-Version and a min-version endpoint.",
+  "session": "https://claude.ai/code/session_01EXYctBcXy534SZKqBNHE1R",
+  "startedAt": "2026-12-01T11:18:29Z",
+  "finishedAt": "2026-12-01T11:33:22Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "No open or merged lane:api PRs yet. Lane skills read from agent-setup/lane-skills (#781\u2013#784), not yet on main."
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "First box of #777 (conventions ADR). Recon of 42 routes: 15 take {user_id} in the path, 3 partial edits use PUT, 422 validation detail is a list, course writes are untyped."
+    },
+    {
+      "id": "build",
+      "label": "Write",
+      "status": "ok",
+      "detail": "One file, docs/adr/0001-api-v1-conventions.md, 89 lines."
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#785 opened as a draft, labelled agent and lane:api, box claimed on #777."
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "ok",
+      "detail": "All checks green on the first push; Code Review Bot found no bugs; the other review bots don't run on docs-only PRs. Marked ready for review."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI (Tests, PR size, Secret Scan)",
+      "status": "ok",
+      "detail": "All passed on 59862994"
+    },
+    {
+      "name": "Code Review Bot",
+      "status": "ok",
+      "detail": "No bugs found"
+    },
+    {
+      "name": "Response bytes / p50",
+      "status": "skip",
+      "detail": "No endpoint changed; no measurements needed for an ADR-only PR"
+    }
+  ],
+  "screenshots": []
+}
