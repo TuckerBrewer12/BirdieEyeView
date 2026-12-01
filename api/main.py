@@ -26,12 +26,12 @@ from api.security import (
     SlidingWindowRateLimiter,
     cors_allowed_origins,
     enforce_https_if_needed,
-    env_bool,
-    env_int,
     parse_allowed_hosts,
     validate_deployment_security,
 )
 from api.auth_utils import get_access_token_cookie_name
+from services.auth_tokens import decode_access_token
+from config import env_bool, env_float, env_int
 from api.dependencies import client_ip
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
@@ -49,16 +49,6 @@ from database.connection import db
 from database.db_manager import DatabaseManager
 
 User.model_rebuild()
-
-
-def _env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    try:
-        return float(raw)
-    except (TypeError, ValueError):
-        return default
 
 
 class _GZipOutsideAuthMiddleware(GZipMiddleware):
@@ -81,7 +71,7 @@ async def lifespan(app: FastAPI):
     validate_deployment_security()
     dsn = os.environ.get("DATABASE_URL")
 
-    connect_timeout = max(1.0, _env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
+    connect_timeout = max(1.0, env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
     retry_seconds = max(2, env_int("DB_CONNECT_RETRY_SECONDS", 5))
     app.state.db_manager = None
     app.state.db_connect_error = None
@@ -123,6 +113,13 @@ async def lifespan(app: FastAPI):
             with suppress(asyncio.CancelledError):
                 await retry_task
         await db.close()
+
+
+def _carries_valid_token(request: Request) -> bool:
+    scheme, _, credentials = request.headers.get("authorization", "").partition(" ")
+    bearer = credentials.strip() if scheme.lower() == "bearer" else ""
+    cookie = request.cookies.get(get_access_token_cookie_name(), "")
+    return any(token and decode_access_token(token) is not None for token in (bearer, cookie))
 
 
 def create_app() -> FastAPI:
@@ -202,8 +199,7 @@ def create_app() -> FastAPI:
             user_agent = "anonymous-report"
 
         if request.method != "OPTIONS" and path.startswith("/api") and path not in api_rate_exempt_paths:
-            cookie_name = get_access_token_cookie_name()
-            has_auth = not is_report and (bool(request.headers.get("authorization")) or bool(request.cookies.get(cookie_name)))
+            has_auth = not is_report and _carries_valid_token(request)
 
             allowed, retry_after = api_rate_limiter.check(
                 f"api:global:{ip}",

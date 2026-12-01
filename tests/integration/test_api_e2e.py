@@ -17,6 +17,7 @@ from PIL import Image
 
 import api.main as api_main
 from api import auth_utils
+from services import auth_tokens
 from api import scan_uploads
 from api.routers import auth, scan, scan_reports
 from services import scan_ocr
@@ -690,6 +691,23 @@ def test_scan_pipeline_turns_an_uploaded_scorecard_into_a_saved_round(api, scan_
     assert second["course"]["id"] == course_id
 
 
+@pytest.mark.parametrize(("caller", "seventh"), [
+    ("anonymous", 429), ("junk token", 429), ("signed in", 200), ("junk token beside a real cookie", 200),
+])
+def test_only_a_real_session_earns_the_signed_in_scan_quota(api, scan_providers, caller, seventh):
+    signed_in = caller in ("signed in", "junk token beside a real cookie")
+    user_headers = api.user("alice@example.com")["headers"] if signed_in else {}
+    if caller == "junk token beside a real cookie":
+        api.client.cookies.set(auth_utils.get_access_token_cookie_name(), user_headers["Authorization"].removeprefix("Bearer "))
+    headers = user_headers if caller == "signed in" else (
+        {"Authorization": "Bearer not-a-real-token"} if "junk" in caller else {}
+    )
+
+    statuses = [api.client.post("/api/scan/ocr", files=upload(), headers=headers).status_code for _ in range(7)]
+
+    assert statuses == [200] * 6 + [seventh]
+
+
 def test_scan_extract_and_save_refuse_another_users_course(api, scan_providers):
     alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
     private = custom_course(api, alice)
@@ -947,11 +965,11 @@ def mint_token(user_id: str, *, expires_in: timedelta, secret: str | None = None
         "sub": user_id,
         "iat": now - timedelta(hours=2),
         "exp": now + expires_in,
-        "iss": auth_utils.get_jwt_issuer(),
-        "aud": auth_utils.get_jwt_audience(),
+        "iss": auth_tokens.get_jwt_issuer(),
+        "aud": auth_tokens.get_jwt_audience(),
         "jti": str(uuid.uuid4()),
     }
-    return jwt.encode(claims, secret or auth_utils.get_secret_key(), algorithm=auth_utils.ALGORITHM)
+    return jwt.encode(claims, secret or auth_tokens.get_secret_key(), algorithm=auth_tokens.ALGORITHM)
 
 
 def test_expired_and_forged_tokens_are_rejected(api):
