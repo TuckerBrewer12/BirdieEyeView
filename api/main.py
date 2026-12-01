@@ -51,9 +51,8 @@ from database.db_manager import DatabaseManager
 User.model_rebuild()
 
 
+# Auth responses skip gzip: login puts the access token in its body (BREACH).
 class _GZipOutsideAuthMiddleware(GZipMiddleware):
-    """Gzip responses, except auth ones: login puts the access token in its body (BREACH)."""
-
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["path"].startswith("/api/auth/"):
             await self.app(scope, receive, send)
@@ -63,11 +62,7 @@ class _GZipOutsideAuthMiddleware(GZipMiddleware):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize DB pool on startup, close on shutdown.
-
-    Startup remains non-blocking for DB network delays so Railway can mark the
-    service healthy, while DB-dependent routes return 503 until the DB connects.
-    """
+    # Stays non-blocking on DB delays so Railway marks the service healthy; DB routes return 503 until connected.
     validate_deployment_security()
     dsn = os.environ.get("DATABASE_URL")
 
@@ -129,8 +124,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Added first so it sits innermost: CORS answers preflights before they reach it and
-    # stamps its headers on the compressed response on the way out.
+    # Added first so it sits innermost: CORS answers preflights before it and stamps headers on the compressed response.
     app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
 
     allowed_hosts = parse_allowed_hosts()

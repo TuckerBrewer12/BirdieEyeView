@@ -221,9 +221,7 @@ def align_rows_to_header(
     *,
     where: str = "table",
 ) -> List[List[str]]:
-    # Mistral often gives a row more or fewer cells than the header: the player's name or a
-    # tee rating in an extra leading cell, a missing leading label cell, a missing INITIALS
-    # separator column, or an INITIALS rowspan one row too long plus that row's own blank.
+    # Mistral rows drift from the header: extra/missing leading cell, missing INITIALS separator, or a long rowspan.
     width = len(header)
     label_count = _leading_label_count(header)
     separator_cols = _separator_columns(header)
@@ -275,8 +273,7 @@ def align_rows_to_header(
                 notes = [f"{missing} cell(s) narrower than the hole header; left unaligned"]
             note = "; ".join(notes)
         elif separator_cols and row and _is_label_like(row[-1]):
-            # Same width, but a hole value sits in the separator column (INITIALS): the row is
-            # missing that blank and carries an extra blank at the end instead.
+            # Same width, but a hole value sits in the INITIALS column and its blank moved to the end.
             shifted = [col for col in separator_cols if not _is_label_like(row[col])]
             if shifted:
                 for col in shifted:

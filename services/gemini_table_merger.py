@@ -1,14 +1,3 @@
-"""Gemini Flash post-processor: detects and merges split scorecard tables.
-
-Mistral OCR sometimes returns the front 9 and back 9 as separate tables
-(caused by the physical fold crease or two-column layout on the card).
-This service sends the raw markdown to Gemini Flash and asks it to merge
-the halves into one clean 18-hole table before the row parser runs.
-
-Falls back to the original markdown if GOOGLE_API_KEY is unset or if the
-Gemini call fails, so the pipeline degrades gracefully.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -105,9 +94,7 @@ def _normalize_and_validate_merge(source: str, merged: str) -> Tuple[Optional[st
         if not any(cells):
             continue
 
-        # Gemini sometimes removes INITIALS from the header but preserves the
-        # corresponding blank cell in every data row. Only repair that exact
-        # shape when the original Mistral header proves the separator existed.
+        # Gemini sometimes drops the INITIALS header but keeps its blank cell; repair only when Mistral's header proves it.
         if (
             source_has_separator
             and len(cells) == len(_CANONICAL_HEADER) + 1
