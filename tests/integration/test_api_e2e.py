@@ -690,6 +690,23 @@ def test_scan_pipeline_turns_an_uploaded_scorecard_into_a_saved_round(api, scan_
     assert second["course"]["id"] == course_id
 
 
+@pytest.mark.parametrize(("caller", "seventh"), [
+    ("anonymous", 429), ("junk token", 429), ("signed in", 200), ("junk token beside a real cookie", 200),
+])
+def test_only_a_real_session_earns_the_signed_in_scan_quota(api, scan_providers, caller, seventh):
+    signed_in = caller in ("signed in", "junk token beside a real cookie")
+    user_headers = api.user("alice@example.com")["headers"] if signed_in else {}
+    if caller == "junk token beside a real cookie":
+        api.client.cookies.set(auth_utils.get_access_token_cookie_name(), user_headers["Authorization"].removeprefix("Bearer "))
+    headers = user_headers if caller == "signed in" else (
+        {"Authorization": "Bearer not-a-real-token"} if "junk" in caller else {}
+    )
+
+    statuses = [api.client.post("/api/scan/ocr", files=upload(), headers=headers).status_code for _ in range(7)]
+
+    assert statuses == [200] * 6 + [seventh]
+
+
 def test_scan_extract_and_save_refuse_another_users_course(api, scan_providers):
     alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
     private = custom_course(api, alice)

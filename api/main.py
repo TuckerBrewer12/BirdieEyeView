@@ -31,7 +31,7 @@ from api.security import (
     parse_allowed_hosts,
     validate_deployment_security,
 )
-from api.auth_utils import get_access_token_cookie_name
+from api.auth_utils import decode_access_token, get_access_token_cookie_name
 from api.dependencies import client_ip
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
@@ -125,6 +125,13 @@ async def lifespan(app: FastAPI):
         await db.close()
 
 
+def _carries_valid_token(request: Request) -> bool:
+    scheme, _, credentials = request.headers.get("authorization", "").partition(" ")
+    bearer = credentials.strip() if scheme.lower() == "bearer" else ""
+    cookie = request.cookies.get(get_access_token_cookie_name(), "")
+    return any(token and decode_access_token(token) is not None for token in (bearer, cookie))
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Golf Scorecard API",
@@ -202,8 +209,7 @@ def create_app() -> FastAPI:
             user_agent = "anonymous-report"
 
         if request.method != "OPTIONS" and path.startswith("/api") and path not in api_rate_exempt_paths:
-            cookie_name = get_access_token_cookie_name()
-            has_auth = not is_report and (bool(request.headers.get("authorization")) or bool(request.cookies.get(cookie_name)))
+            has_auth = not is_report and _carries_valid_token(request)
 
             allowed, retry_after = api_rate_limiter.check(
                 f"api:global:{ip}",
