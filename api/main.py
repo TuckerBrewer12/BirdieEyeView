@@ -6,9 +6,12 @@ from contextlib import asynccontextmanager, suppress
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Receive, Scope, Send
 
 logging.basicConfig(
@@ -18,8 +21,8 @@ logging.basicConfig(
 logging.getLogger("llm").setLevel(logging.DEBUG)
 
 from api.messages import (
-    AUTOMATED_TRAFFIC_LIMIT, ENDPOINT_RATE_EXCEEDED, SCAN_LIMIT_REACHED, TOO_MANY_REPORTS, TOO_MANY_REQUESTS,
-    TOO_MANY_UNAUTHENTICATED_REQUESTS,
+    AUTOMATED_TRAFFIC_LIMIT, CHANGES_INVALID, ENDPOINT_RATE_EXCEEDED, ERROR_CODES, ITEM_CONFLICT, ITEM_NOT_FOUND,
+    SCAN_LIMIT_REACHED, TOO_MANY_REPORTS, TOO_MANY_REQUESTS, TOO_MANY_UNAUTHENTICATED_REQUESTS, VALUES_INVALID,
 )
 from api.security import (
     SecurityTrafficMonitor,
@@ -35,6 +38,7 @@ from config import env_bool, env_float, env_int
 from api.dependencies import client_ip
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
+from api.schemas import ErrorResponse
 from api.scan_report_schemas import REPORT_PATH
 
 APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
@@ -47,6 +51,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from models import Round, User  # noqa: F401 — Round must be imported for User.model_rebuild()
 from database.connection import db
 from database.db_manager import DatabaseManager
+from database.exceptions import DuplicateError, IntegrityError, NotFoundError
 
 User.model_rebuild()
 
@@ -120,6 +125,35 @@ def _carries_valid_token(request: Request) -> bool:
     bearer = credentials.strip() if scheme.lower() == "bearer" else ""
     cookie = request.cookies.get(get_access_token_cookie_name(), "")
     return any(token and decode_access_token(token) is not None for token in (bearer, cookie))
+
+
+def _validation_message(errors) -> str:
+    first = errors[0] if errors else {}
+    if first.get("type") == "value_error":
+        return str(first.get("msg", "")).removeprefix("Value error, ") or VALUES_INVALID
+    return VALUES_INVALID
+
+
+def _document_error_responses(schema: dict) -> dict:
+    schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+    schemas["ErrorResponse"] = ErrorResponse.model_json_schema(ref_template="#/components/schemas/{model}")
+    for operation in (op for path in schema.get("paths", {}).values() for op in path.values()):
+        invalid = operation.get("responses", {}).get("422")
+        if invalid:
+            invalid["content"] = {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+    for unused in ("HTTPValidationError", "ValidationError"):
+        schemas.pop(unused, None)
+    return schema
+
+
+def _database_error_response(status_code: int, detail: str):
+    async def respond(request: Request, exc: Exception):
+        logging.getLogger(__name__).warning(
+            "Unmapped %s answered %s: method=%s path=%s", type(exc).__name__, status_code, request.method,
+            request.url.path,
+        )
+        return JSONResponse(status_code=status_code, content={"detail": detail})
+    return respond
 
 
 def create_app() -> FastAPI:
@@ -346,6 +380,27 @@ def create_app() -> FastAPI:
         if request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower().startswith("https"):
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error_response(request: Request, exc: StarletteHTTPException):
+        code = ERROR_CODES.get(exc.detail) if isinstance(exc.detail, str) else None
+        if code is None:
+            return await http_exception_handler(request, exc)
+        return JSONResponse(
+            status_code=exc.status_code, content={"detail": exc.detail, "code": code}, headers=exc.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_response(_request: Request, exc: RequestValidationError):
+        return JSONResponse(status_code=422, content={"detail": _validation_message(exc.errors())})
+
+    for error, status_code, detail in (
+        (NotFoundError, 404, ITEM_NOT_FOUND), (DuplicateError, 409, ITEM_CONFLICT), (IntegrityError, 422, CHANGES_INVALID),
+    ):
+        app.add_exception_handler(error, _database_error_response(status_code, detail))
+
+    default_openapi = app.openapi
+    app.openapi = lambda: app.openapi_schema or _document_error_responses(default_openapi())
 
     @app.exception_handler(ScanExtractionError)
     async def scan_failure_response(_request: Request, exc: ScanExtractionError):

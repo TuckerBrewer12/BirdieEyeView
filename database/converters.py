@@ -7,7 +7,7 @@ from pydantic import ValidationError
 
 from models import Course, Hole, Tee, TeeRating, HoleScore, Round, User, UserTee
 from models.hole_layout import FRONT_NINE
-from database.exceptions import IntegrityError
+from database.exceptions import DatabaseFaultError, IntegrityError
 
 
 def hole_from_row(row) -> Hole:
@@ -244,7 +244,7 @@ def user_tee_from_row(row, rating_rows=None) -> UserTee:
             created_at=row["created_at"],
         )
     except (ValidationError, ValueError, TypeError) as error:
-        raise IntegrityError("Invalid stored user tee data") from error
+        raise DatabaseFaultError("Invalid stored user tee data") from error
 
 
 def user_tee_to_row(ut: UserTee) -> dict:

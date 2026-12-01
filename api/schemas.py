@@ -3,9 +3,18 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from analytics.verdicts import ChangeVerdict
+from api.messages import ERROR_CODES
 from models import Hole, UserTee
 from models.hole_score import ScoreKind
 from services.scan_assembly import ConfidenceLevel
+
+
+ErrorCode = Literal[tuple(ERROR_CODES.values())]
+
+
+class ErrorResponse(BaseModel):
+    detail: str
+    code: Optional[ErrorCode] = None
 
 
 class ResponseModel(BaseModel):

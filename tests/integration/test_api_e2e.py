@@ -3,6 +3,7 @@ import copy
 import dataclasses
 import io
 import json
+import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -22,12 +23,15 @@ from api import scan_uploads
 from api.routers import auth, scan, scan_reports
 from services import scan_ocr
 from database import DatabaseManager
-from database.exceptions import IntegrityError
+from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityError, NotFoundError
 from database.repositories.round_repo import RoundRepositoryDB
+from database.repositories.user_repo import UserRepositoryDB
 from models import Course, Hole, Tee
 from tests.integration.conftest import SCHEMA_PATH, _get_test_database_url
+from api.error_responses import ROUND_SAVE_FAILED, UNEXPECTED_ERROR
 from api.messages import (
-    CROSS_SITE_REQUEST_REFUSED,
+    CHANGES_INVALID, CROSS_SITE_REQUEST_REFUSED, EMAIL_NOT_VERIFIED, FORBIDDEN, INVALID_OR_EXPIRED_TOKEN,
+    ITEM_CONFLICT, ITEM_NOT_FOUND, NOT_AUTHENTICATED, VALUES_INVALID,
     FRIEND_REQUEST_ALREADY_SENT, FRIEND_REQUEST_AWAITING_YOU, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR,
     FRIEND_UNBLOCK_FIRST, USER_TEE_OUTSIDE_COURSE,
     COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, PLAYER_NAME_NOT_READ, UNCLEAR_PLAYER_NAME,
@@ -156,7 +160,8 @@ def save_round(api: Api, owner: dict, course_id: str, over: int = 10, date: str 
 def test_register_verify_login_me_logout(api):
     api.register("ada@example.com", name="Ada")
 
-    assert api.login("ada@example.com").status_code == 403
+    unverified = api.login("ada@example.com")
+    assert (unverified.status_code, unverified.json()) == (403, {"detail": EMAIL_NOT_VERIFIED, "code": "EMAIL_NOT_VERIFIED"})
     api.verify("ada@example.com")
     login = api.login("ada@example.com")
     assert login.status_code == 200
@@ -972,13 +977,107 @@ def mint_token(user_id: str, *, expires_in: timedelta, secret: str | None = None
     return jwt.encode(claims, secret or auth_tokens.get_secret_key(), algorithm=auth_tokens.ALGORITHM)
 
 
-def test_expired_and_forged_tokens_are_rejected(api):
+def test_validation_errors_arrive_as_one_readable_message(api):
     alice = api.user("alice@example.com")
-    bearer = lambda token: {"Authorization": f"Bearer {token}"}
+    repeated_tees = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_name": "Probe Links", "date": "2026-10-01",
+        "hole_scores": [{"hole_number": 1, "strokes": 4}],
+        "all_tees": [{"color": "Blue"}, {"color": "blue"}],
+    })
+    out_of_range = api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 99})
+    malformed = api.client.patch(
+        f"/api/users/{alice['id']}", headers=alice["headers"] | {"Content-Type": "application/json"}, content="{"
+    )
 
+    assert (repeated_tees.status_code, repeated_tees.json()) == (422, {"detail": "Each tee needs a different name."})
+    assert (out_of_range.status_code, out_of_range.json()) == (422, {"detail": VALUES_INVALID})
+    assert (malformed.status_code, malformed.json()) == (422, {"detail": VALUES_INVALID})
+
+
+@pytest.mark.parametrize(("error", "status", "detail"), [
+    (NotFoundError, 404, ITEM_NOT_FOUND), (DuplicateError, 409, ITEM_CONFLICT), (IntegrityError, 422, CHANGES_INVALID),
+])
+def test_a_database_error_no_route_maps_is_not_a_500(api, monkeypatch, error, status, detail):
+    alice = api.user("alice@example.com")
+
+    async def fails(self, user_id, **fields):
+        raise error("row changed underneath the request")
+
+    monkeypatch.setattr(UserRepositoryDB, "update_user", fails)
+    response = api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"scoring_goal": 80})
+
+    assert (response.status_code, response.json()) == (status, {"detail": detail})
+
+
+def test_a_rejected_scan_save_is_422_like_every_other_route(api, monkeypatch):
+    alice = api.user("alice@example.com")
+
+    async def rejects(self, reviewed):
+        raise IntegrityError("hole data conflicts with the course")
+
+    monkeypatch.setattr(scan.ScanService, "save_reviewed_scan", rejects)
+    response = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_name": "Probe Links", "date": "2026-10-01", "hole_scores": [{"hole_number": 1, "strokes": 4}],
+    })
+
+    assert (response.status_code, response.json()) == (422, {"detail": ROUND_SAVE_FAILED})
+
+
+async def _run_sql(url: str, sql: str) -> None:
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute(sql)
+    finally:
+        await conn.close()
+
+
+def test_a_server_side_database_fault_is_a_logged_500_not_a_client_error(api, monkeypatch, caplog):
+    alice = api.user("alice@example.com")
+    tee = api.client.post(f"/api/users/{alice['id']}/tees", headers=alice["headers"], json={"name": "Gold"})
+    assert tee.status_code == 201, tee.text
+    api.register("bob@example.com")
+    api.verify("bob@example.com")
+    monkeypatch.setattr(UserRepositoryDB, "_generate_friend_code", lambda self: "GCTAKEN234")
+    api.register("carol@example.com")
+
+    with caplog.at_level(logging.ERROR, logger="api.main"):
+        asyncio.run(_run_sql(api.url, """
+            ALTER TABLE users.user_tees DROP CONSTRAINT user_tees_hole_yardages_check;
+            UPDATE users.user_tees SET hole_yardages = '[]';
+        """))
+        corrupt_tee = api.client.put(
+            f"/api/users/{alice['id']}/tees/{tee.json()['id']}", headers=alice["headers"], json={"name": "Old Gold"}
+        )
+        no_friend_code = api.client.post(
+            "/api/auth/register", json={"name": "Dave", "email": "dave@example.com", "password": PASSWORD}
+        )
+        asyncio.run(_run_sql(api.url, "ALTER TABLE users.users DROP COLUMN email_verified"))
+        missing_column = api.login("bob@example.com")
+
+    for response in (corrupt_tee, no_friend_code, missing_column):
+        assert (response.status_code, response.json()) == (500, {"detail": UNEXPECTED_ERROR})
+    logged = [record.exc_info[1] for record in caplog.records if record.getMessage().startswith("Unhandled API")]
+    assert [(type(error), str(error)) for error in logged] == [
+        (DatabaseFaultError, "Invalid stored user tee data"),
+        (DatabaseFaultError, "Could not allocate a unique friend code"),
+        (DatabaseFaultError, "Authentication schema is unavailable; apply required migrations"),
+    ]
+
+
+def test_expired_and_forged_tokens_are_rejected(api):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    bearer = lambda token: {"Authorization": f"Bearer {token}"}
+    refused = lambda response: (response.status_code, response.json())
+
+    assert refused(api.client.get("/api/auth/me")) == (401, {"detail": NOT_AUTHENTICATED, "code": "NOT_AUTHENTICATED"})
     assert api.client.get("/api/auth/me", headers=alice["headers"]).status_code == 200
+    assert refused(api.client.get(f"/api/rounds/user/{alice['id']}", headers=bob["headers"])) == (
+        403, {"detail": FORBIDDEN, "code": "FORBIDDEN"}
+    )
     without_session = mint_token(alice["id"], expires_in=timedelta(hours=1))
-    assert api.client.get("/api/auth/me", headers=bearer(without_session)).status_code == 401
+    assert refused(api.client.get("/api/auth/me", headers=bearer(without_session))) == (
+        401, {"detail": INVALID_OR_EXPIRED_TOKEN, "code": "INVALID_OR_EXPIRED_TOKEN"}
+    )
 
     expired = mint_token(alice["id"], expires_in=timedelta(hours=-1))
     assert api.client.get("/api/auth/me", headers=bearer(expired)).status_code == 401
@@ -1282,7 +1381,7 @@ def test_course_clone_edit_and_create_rules(api):
     provider_taken = edit(other, {"external_course_id": "ext-1"})
     assert (provider_taken.status_code, provider_taken.json()["detail"]) == (409, COURSE_PROVIDER_ID_TAKEN)
     name_taken = edit(other, {"name": "my links"})
-    assert (name_taken.status_code, name_taken.json()["detail"]) == (409, COURSE_NAME_TAKEN)
+    assert (name_taken.status_code, name_taken.json()) == (409, {"detail": COURSE_NAME_TAKEN})
 
     par_from_holes = edit(lookalike, {"par": 70})
     assert (par_from_holes.status_code, par_from_holes.json()["detail"]) == (422, COURSE_PAR_FROM_HOLES)

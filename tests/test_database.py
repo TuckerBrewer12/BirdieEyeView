@@ -13,7 +13,7 @@ from database.converters import (
     user_from_row,
     user_tee_from_row,
 )
-from database.exceptions import IntegrityError
+from database.exceptions import DatabaseFaultError
 from database.repositories.course_repo import CourseRepositoryDB
 from database.repositories.round_repo import RoundRepositoryDB
 from database.repositories.user_repo import UserRepositoryDB
@@ -203,5 +203,5 @@ def test_user_tee_converter_rejects_invalid_stored_yardages(yardages):
         'id': uuid4(), 'user_id': uuid4(), 'course_id': None, 'name': 'Blue',
         'slope_rating': None, 'course_rating': None, 'hole_yardages': yardages, 'created_at': None,
     }
-    with pytest.raises(IntegrityError, match='Invalid stored user tee data'):
+    with pytest.raises(DatabaseFaultError, match='Invalid stored user tee data'):
         user_tee_from_row(row)
