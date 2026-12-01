@@ -19,6 +19,7 @@ def get_cookie_secure_flag() -> bool:
 
 
 def get_cookie_samesite() -> str:
+    # "none" in production: Lax blocks cross-site fetch and causes "Not authenticated" on mobile Safari after login.
     default = "none" if _is_prod_like_runtime() else "lax"
     raw = os.environ.get("AUTH_COOKIE_SAMESITE", default).strip().lower()
     if raw in {"lax", "strict", "none"}:

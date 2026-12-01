@@ -1,5 +1,6 @@
 name: Screenshots
 
+# NOTE: move `paths:` to tests.yml's `changes`-job pattern before making this required; a paths-filtered workflow never reports.
 on:
   push:
     branches: [main]

@@ -94,6 +94,7 @@ def _normalize_and_validate_merge(source: str, merged: str) -> Tuple[Optional[st
         if not any(cells):
             continue
 
+        # Gemini sometimes drops the INITIALS header but keeps its blank cell; repair only when Mistral's header proves it.
         if (
             source_has_separator
             and len(cells) == len(_CANONICAL_HEADER) + 1
@@ -156,6 +157,7 @@ async def merge_split_tables(markdown: str, diagnostics: Optional[List[str]] = N
             timeout=60,
         )
         merged = (response.text or "").strip()
+        # Strip accidental code fences Gemini sometimes adds
         if merged.startswith("```"):
             lines = merged.splitlines()
             merged = "\n".join(
@@ -180,7 +182,7 @@ async def merge_split_tables(markdown: str, diagnostics: Optional[List[str]] = N
         note("table merge rejected: empty response")
         return markdown
 
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning("Gemini table merge failed; using original markdown. err=%s", exc)
         note(f"table merge failed: {type(exc).__name__}")
         return markdown

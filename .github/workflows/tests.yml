@@ -13,6 +13,7 @@ permissions:
   contents: read
 
 jobs:
+  # Frontend steps are guarded on this job, not `paths:`: a paths-filtered workflow never reports and blocks merges.
   changes:
     name: Detect changed areas
     runs-on: ubuntu-latest
@@ -48,6 +49,7 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+          # bandit[toml] so `-c pyproject.toml` is readable on every version.
           pip install ruff "bandit[toml]"
 
       - name: Unit tests + coverage
@@ -241,6 +243,7 @@ jobs:
         if: needs.changes.outputs.frontend == 'true' && matrix.check == 'espresso'
         run: npm run test:espresso
 
+      # Keeps the `on-first-retry` trace, which otherwise dies with the runner.
       - uses: actions/upload-artifact@v4
         if: failure() && matrix.check == 'espresso'
         with:

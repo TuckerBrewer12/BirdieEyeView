@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Usage: .venv/bin/python scripts/scan_reports.py
 
 import argparse
 import base64
@@ -143,7 +144,7 @@ def main(argv=None) -> int:
         finally:
             store.client.close()
         return 0
-    except Exception:
+    except Exception:  # noqa: BLE001
         print("Report operation failed. Check configuration, key, permissions and output location.", file=sys.stderr)
         return 1
 

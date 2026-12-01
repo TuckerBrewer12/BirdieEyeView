@@ -69,6 +69,7 @@ def _name_matches_tokens(candidate_text: str, preferred_name: str) -> bool:
     if not candidate_tokens or not preferred_tokens:
         return False
 
+    # Single-letter names match an isolated token, or two chars when OCR reads the cell border as a stroke ("lD").
     if len(preferred_tokens) == 1 and len(preferred_tokens[0]) == 1:
         letter = preferred_tokens[0]
         return any(
@@ -644,6 +645,7 @@ def _split_sections(
         front_blocks, back_blocks = [blocks[front_at[0]]], [blocks[back_at[0]]]
         rest = [block for n, block in enumerate(blocks) if n not in (front_at[0], back_at[0])]
         headed = min(front_at[0], back_at[0])
+    # Mistral splits rows into headerless blocks: IN+TOT subtotals vote back nine, OUT front, else the previous block.
     current = "front" if front_at[0] <= back_at[0] else "back"
     for n, block in enumerate(blocks):
         if n < headed or block not in rest:
@@ -943,6 +945,7 @@ def _extract_2d_from_raw_lines(
     anchor_cells: Optional[List[str]] = None
     anchor_raw_line_idx: int = -1
 
+    # OCR multi-line cells and differing row counts between front/back can shift rows by up to ±4.
     if forced_anchor_line_idx is not None and forced_anchor_line_idx >= 0:
         best_cls_i: Optional[int] = None
         best_count: int = 0

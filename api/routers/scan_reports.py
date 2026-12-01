@@ -65,6 +65,7 @@ async def report_failed_scan(
     try:
         values = ScanReportMetadata.model_validate_json(metadata)
     except ValidationError:
+        # Pydantic errors include input values; never echo submitted identity fields.
         raise HTTPException(422, REPORT_METADATA_INVALID) from None
 
     if file.size is not None and file.size > MAX_UPLOAD_BYTES:
@@ -74,6 +75,7 @@ async def report_failed_scan(
     except HTTPException:
         raise HTTPException(400, REPORT_FILE_TYPE_UNSUPPORTED) from None
 
+    # Do not read the image when nothing can store it.
     if store is None:
         return JSONResponse(
             status_code=503,

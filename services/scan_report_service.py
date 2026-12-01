@@ -39,7 +39,7 @@ async def submit_scan_report(report: AnonymousScanReport, store: ScanReportStore
         raise ReportStorageUnavailable
     try:
         saved = await store.save(report)
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise ReportNotSaved from None
     if saved is not True:
         raise ReportNotSaved

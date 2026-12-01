@@ -33,7 +33,7 @@ select = [
     "FAST003",
 ]
 ignore = [
-    "B008",
+    "B008",   # function-call-in-default-argument: this IS the FastAPI Depends() idiom
     "B905",
     "E402",
     "E731",
@@ -53,19 +53,6 @@ ignore = [
 "time.sleep".msg = "Blocks the event loop. Use `await asyncio.sleep(...)`."
 
 [tool.ruff.lint.per-file-ignores]
-"api/main.py" = ["BLE001", "F401"]
-"api/routers/courses.py" = ["BLE001"]
-"api/routers/scan.py" = ["BLE001"]
-"database/connection.py" = ["BLE001"]
-"scripts/quick_scan_eval.py" = ["BLE001"]
-"scripts/scan_reports.py" = ["BLE001"]
-"services/gemini_table_merger.py" = ["BLE001"]
-"services/mistral_ocr_service.py" = ["BLE001"]
-"services/scan_report_crypto.py" = ["BLE001"]
-"services/scan_report_sanitizer.py" = ["BLE001"]
-"services/scan_report_service.py" = ["BLE001"]
-"services/scan_report_storage.py" = ["BLE001"]
-"services/scan_service.py" = ["BLE001"]
 "tests/**" = ["F401", "F811", "ARG", "SLF001", "T20", "TID251"]
 "scripts/**" = ["T20", "TID251"]
 ".github/**" = ["T20", "TID251"]

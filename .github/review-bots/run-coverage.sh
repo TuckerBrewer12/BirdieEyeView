@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
+# Env: BASE_SHA HEAD_SHA PR_NUMBER GH_TOKEN CURSOR_API_KEY
+#      COVERAGE_JSON (optional, default frontend/coverage/coverage-final.json)
+#      ESPRESSO_COVERAGE_JSON (optional, default frontend/coverage/espresso/coverage-final.json)
+#      RUN_URL (optional link to the workflow run that holds the HTML report)
 set -euo pipefail
 
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
+# shellcheck source=cursor-run.sh
 source "$(cd "$(dirname "$0")" && pwd)/cursor-run.sh"
 REPO_ROOT="$(git rev-parse --show-toplevel)"
 COVERAGE_JSON="${COVERAGE_JSON:-$REPO_ROOT/frontend/coverage/coverage-final.json}"

@@ -1,5 +1,8 @@
+-- Migration 014: preserve explicit domain context and approved golf bounds.
+-- Additive metadata remains unknown on legacy rows. No inferred nine-hole backfill.
 BEGIN;
 
+-- Exact model coverage, not an inference from entry counts.
 CREATE OR REPLACE FUNCTION courses.valid_hole_coverage(numbers INTEGER[])
 RETURNS BOOLEAN LANGUAGE sql IMMUTABLE AS $$
     SELECT numbers IS NULL
@@ -114,6 +117,7 @@ ALTER TABLE users.user_tees
     ADD COLUMN rating_holes INTEGER[] CHECK (courses.valid_hole_coverage(rating_holes)),
     ADD COLUMN total_yardage INTEGER CHECK (total_yardage BETWEEN 0 AND 1000 * COALESCE(cardinality(yardage_holes), 18));
 
+-- Published range-specific ratings retain explicit hole identity.
 CREATE TABLE courses.tee_ratings (
     tee_id UUID NOT NULL REFERENCES courses.tees(id) ON DELETE CASCADE,
     hole_numbers INTEGER[] NOT NULL CHECK (courses.valid_hole_coverage(hole_numbers)),

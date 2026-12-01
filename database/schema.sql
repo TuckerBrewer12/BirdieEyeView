@@ -46,6 +46,7 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- user_id FK added via ALTER TABLE at end of schema (circular dependency with users.users)
 CREATE TABLE IF NOT EXISTS courses.courses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(255) NOT NULL,
@@ -308,6 +309,7 @@ CREATE TABLE IF NOT EXISTS users.scorecard_scans (
     created_at TIMESTAMP DEFAULT NOW()
 );
 
+-- courses.user_id FK comes after users.users (circular dependency)
 DO $$
 BEGIN
     IF NOT EXISTS (

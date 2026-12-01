@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Usage: post_review.py <findings.json> <diff.patch> <commit_sha> <out.json> [fixable.json] [previous.json] [replies.json]
 from __future__ import annotations
 
 import json

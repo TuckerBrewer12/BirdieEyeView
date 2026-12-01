@@ -4,6 +4,7 @@ on:
   pull_request_review_comment:
     types: [created]
 
+# This event's workflow file comes from the default branch; the reusable workflow opens the fix PR itself.
 permissions:
   contents: write
   pull-requests: write

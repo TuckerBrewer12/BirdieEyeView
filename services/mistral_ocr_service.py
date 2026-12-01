@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 try:
     from bs4 import BeautifulSoup
-except Exception:
+except Exception:  # noqa: BLE001
     BeautifulSoup = None
 
 logger = logging.getLogger(__name__)
@@ -221,6 +221,7 @@ def align_rows_to_header(
     *,
     where: str = "table",
 ) -> List[List[str]]:
+    # Mistral rows drift from the header: extra/missing leading cell, missing INITIALS separator, or a long rowspan.
     width = len(header)
     label_count = _leading_label_count(header)
     separator_cols = _separator_columns(header)
@@ -272,6 +273,7 @@ def align_rows_to_header(
                 notes = [f"{missing} cell(s) narrower than the hole header; left unaligned"]
             note = "; ".join(notes)
         elif separator_cols and row and _is_label_like(row[-1]):
+            # Same width, but a hole value sits in the INITIALS column and its blank moved to the end.
             shifted = [col for col in separator_cols if not _is_label_like(row[col])]
             if shifted:
                 for col in shifted:

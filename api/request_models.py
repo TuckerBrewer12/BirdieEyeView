@@ -18,6 +18,7 @@ from services.scan_service import ReviewedScan, ScannedHole, ScannedTee
 
 
 def whole_number_field(value, info):
+    # Lax int parsing would read True as one stroke; reject non-numeric representations first.
     return normalize_whole_number(value, info.field_name)
 
 

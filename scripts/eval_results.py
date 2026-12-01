@@ -289,7 +289,7 @@ def publish(payload, repo_dir, remote, *, environment=None, attempts=3):
 
     def git(*args, ok=(0,)):
         result = subprocess.run(["git", *args], cwd=root, env=environment, capture_output=True, text=True, check=False)
-        require(result.returncode in ok, "git " + args[0])
+        require(result.returncode in ok, "git " + args[0])  # do not echo token-bearing errors
         return result
 
     git("init", "-q")

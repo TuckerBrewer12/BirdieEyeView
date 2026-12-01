@@ -16,6 +16,7 @@ EXEMPT = {
     "CI",
     "GITHUB_ACTIONS",
     "LOAD_DOTENV",
+    # Injected by Railway at runtime.
     "RAILWAY_ENVIRONMENT_ID",
     "golfcourse_api_key",
 }

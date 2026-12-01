@@ -17,6 +17,7 @@ PDF_DPI = 200
 REPORT_LONG_EDGE = 2000
 REPORT_JPEG_QUALITY = 80
 JPEG_HEADER_INFO_KEYS = frozenset({"jfif", "jfif_version", "jfif_unit", "jfif_density"})
+# PDFium is not thread-safe, even when each thread uses a different document.
 PDF_LOCK = threading.Lock()
 IMAGE_FORMATS = {"image/jpeg": {"JPEG"}, "image/png": {"PNG"},
                  "image/webp": {"WEBP"}, "image/heic": {"HEIF", "HEIC"}}
@@ -123,6 +124,6 @@ def sanitize_scorecard(data: bytes, media_type: str) -> tuple[bytes, str]:
         if media_type not in IMAGE_FORMATS:
             raise ReportSanitizationError("Unsupported scorecard media type.")
         return _sanitize_image(data, media_type), "image/jpeg"
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise ReportSanitizationError("Unable to sanitize this scorecard.") from None
 
