@@ -403,7 +403,7 @@ class ScanService:
                 continue
             try:
                 hole_num = int(k)
-            except Exception:  # noqa: BLE001
+            except Exception:
                 continue
             out[hole_num] = int(v)
         return out

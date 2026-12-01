@@ -533,7 +533,6 @@ class CourseRepositoryDB:
                     raise NotFoundError(f"Course {course_id} not found")
                 return await self._assemble(conn, row)
             except asyncpg.UniqueViolationError:
-                # Race condition: another master with this name now exists
                 row = await conn.fetchrow("SELECT * FROM courses.courses WHERE id = $1", cid)
                 return await self._assemble(conn, row)
 
@@ -710,7 +709,6 @@ class CourseRepositoryDB:
                     raise IntegrityError("Hole is outside the declared course layout")
                 if parent["total_holes"] is None and total_holes is not None:
                     await conn.execute("UPDATE courses.courses SET total_holes=$2 WHERE id=$1", cid, total_holes)
-                # Clear handicaps first so reordered stroke indexes don't collide on UNIQUE(course_id, handicap).
                 await conn.execute(
                     "UPDATE courses.holes SET handicap=NULL WHERE course_id=$1 AND hole_number = ANY($2::int[])",
                     cid,

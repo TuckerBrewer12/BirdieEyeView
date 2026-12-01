@@ -6,7 +6,6 @@ from api.scan_report_schemas import REPORT_PATH
 
 class AnonymousReportAccessFilter(logging.Filter):
     def filter(self, record):
-        # Uvicorn access records: client address, method, request target, HTTP version, status.
         if isinstance(record.args, tuple) and len(record.args) == 5:
             path = unquote(urlsplit(str(record.args[2])).path).rstrip("/")
             if path == REPORT_PATH:

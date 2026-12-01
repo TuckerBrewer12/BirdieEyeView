@@ -16,7 +16,6 @@ from services.scan_normalization import normalize_decimal, normalize_whole_numbe
 
 
 def whole_number_field(value, info):
-    # Lax int parsing would read True as one stroke; reject non-numeric representations first.
     return normalize_whole_number(value, info.field_name)
 
 

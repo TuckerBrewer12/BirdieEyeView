@@ -69,9 +69,6 @@ def _name_matches_tokens(candidate_text: str, preferred_name: str) -> bool:
     if not candidate_tokens or not preferred_tokens:
         return False
 
-    # Single-letter names (e.g. "T") must match an isolated token. A cell border is often
-    # read as a leading stroke ("IG", "lD", "1T"), so a two-character token with such a
-    # prefix also counts.
     if len(preferred_tokens) == 1 and len(preferred_tokens[0]) == 1:
         letter = preferred_tokens[0]
         return any(
@@ -647,9 +644,6 @@ def _split_sections(
         front_blocks, back_blocks = [blocks[front_at[0]]], [blocks[back_at[0]]]
         rest = [block for n, block in enumerate(blocks) if n not in (front_at[0], back_at[0])]
         headed = min(front_at[0], back_at[0])
-    # Headerless blocks (Mistral splits tees, par and player rows into their own tables):
-    # a block whose rows end in two subtotals (IN, TOT) belongs to the back nine, one subtotal
-    # (OUT) to the front; with no vote it follows the previous block.
     current = "front" if front_at[0] <= back_at[0] else "back"
     for n, block in enumerate(blocks):
         if n < headed or block not in rest:
@@ -949,7 +943,6 @@ def _extract_2d_from_raw_lines(
     anchor_cells: Optional[List[str]] = None
     anchor_raw_line_idx: int = -1
 
-    # OCR multi-line cells and differing row counts between front/back can shift rows by up to ±4.
     if forced_anchor_line_idx is not None and forced_anchor_line_idx >= 0:
         best_cls_i: Optional[int] = None
         best_count: int = 0
@@ -1255,7 +1248,7 @@ def _apply_field_suppression(parsed: ParsedScorecardRows, row_hints: dict) -> No
 
 
 def _line_ints(line: str, *, max_abs: Optional[int] = None) -> List[int]:
-    replaced = line.replace("−", "-")  # normalize Unicode minus sign
+    replaced = line.replace("−", "-")
     for k, v in _CIRCLED_TO_DIGIT.items():
         replaced = replaced.replace(k, v)
     nums = [int(x) for x in _INT_RE.findall(replaced)]

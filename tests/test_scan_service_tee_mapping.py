@@ -1,10 +1,13 @@
+from typing import cast
+
+from database.db_manager import DatabaseManager
 from api.request_models import TeeInput
 from models import Course, Tee
 from services.scan_service import ScanService
 
 
 def _svc() -> ScanService:
-    return ScanService(db=None)  # type: ignore[arg-type]
+    return ScanService(db=cast(DatabaseManager, None))
 
 
 def test_canonicalize_played_tee_box_prefers_existing_course_tee_label_on_yardage_match() -> None:

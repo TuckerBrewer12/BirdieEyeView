@@ -1,14 +1,3 @@
-"""Gemini Flash post-processor: detects and merges split scorecard tables.
-
-Mistral OCR sometimes returns the front 9 and back 9 as separate tables
-(caused by the physical fold crease or two-column layout on the card).
-This service sends the raw markdown to Gemini Flash and asks it to merge
-the halves into one clean 18-hole table before the row parser runs.
-
-Falls back to the original markdown if GOOGLE_API_KEY is unset or if the
-Gemini call fails, so the pipeline degrades gracefully.
-"""
-
 from __future__ import annotations
 
 import asyncio
@@ -105,9 +94,6 @@ def _normalize_and_validate_merge(source: str, merged: str) -> Tuple[Optional[st
         if not any(cells):
             continue
 
-        # Gemini sometimes removes INITIALS from the header but preserves the
-        # corresponding blank cell in every data row. Only repair that exact
-        # shape when the original Mistral header proves the separator existed.
         if (
             source_has_separator
             and len(cells) == len(_CANONICAL_HEADER) + 1
@@ -170,7 +156,6 @@ async def merge_split_tables(markdown: str, diagnostics: Optional[List[str]] = N
             timeout=60,
         )
         merged = (response.text or "").strip()
-        # Strip accidental code fences Gemini sometimes adds
         if merged.startswith("```"):
             lines = merged.splitlines()
             merged = "\n".join(
@@ -195,7 +180,7 @@ async def merge_split_tables(markdown: str, diagnostics: Optional[List[str]] = N
         note("table merge rejected: empty response")
         return markdown
 
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("Gemini table merge failed; using original markdown. err=%s", exc)
         note(f"table merge failed: {type(exc).__name__}")
         return markdown

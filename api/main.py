@@ -43,7 +43,7 @@ if env_bool("LOAD_DOTENV", not IS_PROD_LIKE):
 
 from fastapi.middleware.cors import CORSMiddleware
 
-from models import Round, User  # noqa: F401 — Round must be imported for User.model_rebuild()
+from models import Round, User
 from database.connection import db
 from database.db_manager import DatabaseManager
 
@@ -61,8 +61,6 @@ def _env_float(name: str, default: float) -> float:
 
 
 class _GZipOutsideAuthMiddleware(GZipMiddleware):
-    """Gzip responses, except auth ones: login puts the access token in its body (BREACH)."""
-
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["path"].startswith("/api/auth/"):
             await self.app(scope, receive, send)
@@ -72,11 +70,6 @@ class _GZipOutsideAuthMiddleware(GZipMiddleware):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize DB pool on startup, close on shutdown.
-
-    Startup remains non-blocking for DB network delays so Railway can mark the
-    service healthy, while DB-dependent routes return 503 until the DB connects.
-    """
     validate_deployment_security()
     dsn = os.environ.get("DATABASE_URL")
 
@@ -91,7 +84,7 @@ async def lifespan(app: FastAPI):
             app.state.db_manager = DatabaseManager(db.pool)
             app.state.db_connect_error = None
             return True
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             app.state.db_manager = None
             app.state.db_connect_error = str(exc)
             logging.getLogger(__name__).log(
@@ -131,14 +124,11 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Added first so it sits innermost: CORS answers preflights before they reach it and
-    # stamps its headers on the compressed response on the way out.
     app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
 
     allowed_hosts = parse_allowed_hosts()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
-    # capacitor://localhost = iOS native; http://localhost = Android native
     cors_origins_raw = os.environ.get(
         "CORS_ALLOW_ORIGINS",
         "http://localhost:5173,capacitor://localhost,http://localhost",

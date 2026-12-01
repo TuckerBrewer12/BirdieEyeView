@@ -12,7 +12,6 @@ __pycache__/
 secrets/
 credentials/
 
-# Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/test-results/
@@ -21,9 +20,7 @@ frontend/coverage/
 frontend/blob-report/
 frontend/playwright/.cache/
 
-# Session notes
 sessions/
 .codex/change-artifacts/
 
-# Claude Code agent worktrees
 .claude/worktrees/

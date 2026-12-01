@@ -44,7 +44,7 @@ def decode_key(value: str) -> bytes:
         if len(key) != 32:
             raise ValueError
         return key
-    except Exception:  # noqa: BLE001
+    except Exception:
         raise ValueError("A base64-encoded 32-byte report key is required.") from None
 
 
@@ -83,5 +83,5 @@ class ReportCipher:
             if len(image) > MAX_SANITIZED_BYTES:
                 raise ValueError
             return StoredScanReport(metadata, image)
-        except Exception:  # noqa: BLE001
+        except Exception:
             raise InvalidReportEnvelope("Invalid encrypted report.") from None

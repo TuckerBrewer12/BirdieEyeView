@@ -243,7 +243,6 @@ async def test_single_slot_pool_loads_and_updates_without_nested_acquisition(pos
     user = await create_user(database, email="pool@example.test")
     course = await make_course(database)
     saved = await database.rounds.create_round(Round(course=course, hole_scores=scores(FULL_ROUND)), user.id)
-    # A separate pool uses the same explicitly test-only DSN; never fall back to DATABASE_URL.
     from tests.integration.conftest import _get_test_database_url
 
     single = await asyncpg.create_pool(dsn=_get_test_database_url(), min_size=1, max_size=1)

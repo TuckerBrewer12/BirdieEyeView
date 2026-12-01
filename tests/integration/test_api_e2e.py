@@ -442,7 +442,6 @@ def test_mistral_captures_extract_the_expected_scores(api, mistral_capture, case
 
 
 def test_missing_name_fallback_flags_the_round_for_review(api, mistral_capture):
-    # Mistral read every digit of D's rows on this card but left the name cell blank.
     _case, extract = extract_case(api, mistral_capture, "rancho_solano_d")
     assert extract.status_code == 200, extract.text
     body = extract.json()

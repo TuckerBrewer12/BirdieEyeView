@@ -407,7 +407,6 @@ class RoundRepositoryDB:
                                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)""",
                             score_tuples,
                         )
-            # Return the stored state; inside a caller's transaction it is only visible on that connection.
             return await self.get_round(str(new_round_id), connection=connection)
         except asyncpg.UniqueViolationError as e:
             raise DuplicateError(str(e)) from e

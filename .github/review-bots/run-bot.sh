@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# Per-bot env: BOT_NAME BOT_PROMPT BOT_PATHSPEC BOT_CLEAN BOT_LEAD
 set -euo pipefail
 
 BOTS="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
-# shellcheck source=cursor-run.sh
 source "$BOTS/cursor-run.sh"
 
 emit_no_fixes() {
@@ -15,7 +13,6 @@ emit_no_fixes() {
 }
 
 BASE="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
-# shellcheck disable=SC2086
 git diff --unified=6 "$BASE" "$HEAD_SHA" -- $BOT_PATHSPEC > "$WORK/diff.patch"
 
 if [[ ! -s "$WORK/diff.patch" ]]; then
@@ -71,8 +68,6 @@ if ! python3 "$BOTS/post_review.py" \
   exit 1
 fi
 
-# GitHub often 422s "Line could not be resolved" if the PR diff is still
-# indexing. Retry here so a later Re-run is only needed when it stays broken.
 MAX_ATTEMPTS="${BOT_POST_ATTEMPTS:-5}"
 delay="${BOT_POST_RETRY_DELAY:-5}"
 attempt=1

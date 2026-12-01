@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-#   cursor_run ask  PROMPT_FILE STDOUT_FILE   # read-only; final text to STDOUT_FILE
-#   cursor_run edit PROMPT_FILE               # may edit the worktree; no shell
-# Sandbox is off: GitHub-hosted Ubuntu cannot start it (AppArmor), and the
-# CLI then refuses to run. The deny list is the allowlist-mode gate instead.
 set -euo pipefail
 
 cursor_run() {

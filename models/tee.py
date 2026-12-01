@@ -19,7 +19,6 @@ class ReadOnlyYardages(dict):
         return self
 
     def __reduce__(self):
-        # copy/pickle would otherwise rebuild through the rejected __setitem__.
         return type(self), (dict(self),)
 
 

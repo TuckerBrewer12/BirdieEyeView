@@ -144,7 +144,7 @@ async def search_courses(
 
     try:
         ext_items = await GolfCourseAPIService().search_external_courses(q, limit=20)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("GolfCourseAPI fallback failed for query='%s': %s", q, exc)
         return out
 

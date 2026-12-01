@@ -1,5 +1,3 @@
--- Migration 015: scoped identities and stable history order.
--- Preflight conflicts; never silently delete or merge existing rows.
 BEGIN;
 DO $$
 DECLARE conflicting_scopes BIGINT;

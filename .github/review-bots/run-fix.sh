@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# Required env: FINDING_JSON PR_NUMBER HEAD_REF GITHUB_REPOSITORY GH_TOKEN
-# Optional: HEAD_SHA BOT_MODEL CURSOR_API_KEY
 set -euo pipefail
 
 BOTS="$(cd "$(dirname "$0")" && pwd)"
 WORK="$(mktemp -d)"; trap 'rm -rf "$WORK"' EXIT
-# shellcheck source=cursor-run.sh
 source "$BOTS/cursor-run.sh"
 
 eval "$(FINDING_JSON="$FINDING_JSON" python3 "$BOTS/findings.py" fields)"

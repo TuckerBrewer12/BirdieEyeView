@@ -1,8 +1,3 @@
-"""Usage:
-    python -m scripts.quick_scan_eval
-    python -m scripts.quick_scan_eval --suite large
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -327,7 +322,7 @@ def prepare_image_for_upload(image_name: str, image_bytes: bytes) -> tuple[str, 
                 exif=b"",
                 icc_profile=None,
             )
-    except Exception:  # noqa: BLE001 - production endpoints report invalid inputs
+    except Exception:
         return image_name, image_bytes
 
     return f"{Path(image_name).stem}.jpg", output.getvalue()
@@ -436,7 +431,7 @@ async def _run_grouped(
             ocr_text = response.get("ocr_text")
             if not isinstance(ocr_text, str) or not ocr_text.strip():
                 raise RuntimeError("OCR prefetch returned empty text")
-        except Exception as exc:  # noqa: BLE001 - provider failures belong in the report
+        except Exception as exc:
             ocr_seconds_by_image[image_name] = clock() - ocr_start
             ocr_diagnostics_by_image[image_name] = capture.take()
             error = _error_text(exc)
@@ -482,7 +477,7 @@ async def _run_grouped(
                 )
                 graded.diagnostics = capture.take()
                 results.append(graded)
-            except Exception as exc:  # noqa: BLE001 - keep evaluating other cases
+            except Exception as exc:
                 extraction_seconds = clock() - extract_start
                 results.append(
                     CaseResult(

@@ -95,7 +95,7 @@ def configured_scan_report_store():
         return None
     try:
         return ScanReportStorageConfig.from_environment().create_store()
-    except Exception:  # noqa: BLE001
+    except Exception:
         logging.getLogger(__name__).warning("Anonymous report storage is unavailable; check configuration.")
         return None
 

@@ -6,7 +6,6 @@ CREATE SCHEMA IF NOT EXISTS users;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
--- Exact model coverage, not an inference from entry counts.
 CREATE OR REPLACE FUNCTION courses.valid_hole_coverage(numbers INTEGER[])
 RETURNS BOOLEAN LANGUAGE sql IMMUTABLE AS $$
     SELECT numbers IS NULL
@@ -39,9 +38,6 @@ BEGIN
 END;
 $$;
 
--- =============
--- Auto-update updated_at on row modification
--- =============
 CREATE OR REPLACE FUNCTION update_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -50,7 +46,6 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
--- user_id FK added via ALTER TABLE at end of schema (circular dependency with users.users)
 CREATE TABLE IF NOT EXISTS courses.courses (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     name VARCHAR(255) NOT NULL,
@@ -270,7 +265,6 @@ ALTER TABLE users.rounds
     ADD COLUMN IF NOT EXISTS user_tee_id UUID REFERENCES users.user_tees(id);
 CREATE INDEX IF NOT EXISTS idx_rounds_user_tee_id ON users.rounds (user_tee_id);
 
--- Published range-specific ratings retain explicit hole identity.
 CREATE TABLE IF NOT EXISTS courses.tee_ratings (
     tee_id UUID NOT NULL REFERENCES courses.tees(id) ON DELETE CASCADE,
     hole_numbers INTEGER[] NOT NULL CHECK (courses.valid_hole_coverage(hole_numbers)),
@@ -296,9 +290,6 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_normalized ON users.users (LOW
 CREATE INDEX IF NOT EXISTS idx_rounds_stable_history
     ON users.rounds (user_id, round_date DESC NULLS LAST, created_at DESC NULLS LAST, id DESC);
 
--- =============
--- users.scorecard_scans (raw LLM output)
--- =============
 CREATE TABLE IF NOT EXISTS users.scorecard_scans (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     round_id UUID REFERENCES users.rounds(id) ON DELETE SET NULL,
@@ -308,9 +299,6 @@ CREATE TABLE IF NOT EXISTS users.scorecard_scans (
     created_at TIMESTAMP DEFAULT NOW()
 );
 
--- Add user_id FK to courses.courses
--- (Must come after users.users is defined to avoid circular dependency)
--- =============
 DO $$
 BEGIN
     IF NOT EXISTS (

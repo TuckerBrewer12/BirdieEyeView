@@ -68,7 +68,6 @@ jobs:
               capture_output=True, text=True, errors='replace', check=False,
           )
           stdout, stderr = result.stdout, result.stderr
-          # Artifact contents are not covered by GitHub's log masking.
           for name in ('MISTRAL_API_KEY', 'GOOGLE_API_KEY'):
               if secret := os.environ.get(name):
                   stdout = stdout.replace(secret, '[REDACTED]')

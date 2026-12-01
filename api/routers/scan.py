@@ -56,7 +56,7 @@ def _initialize_heic_decoder() -> bool:
         from pillow_heif import register_heif_opener
 
         register_heif_opener()
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:
         logger.warning("HEIC/HEIF decoder initialization failed: %s", exc)
         return False
 
@@ -81,7 +81,7 @@ if HEIC_DECODE_AVAILABLE:
         {
             "image/heic",
             "image/heif",
-            "application/octet-stream",  # some mobile clients use this for HEIC
+            "application/octet-stream",
         }
     )
 
@@ -345,9 +345,7 @@ def _build_round_from_parsed_rows(
             and 0 <= sign_putts <= 6
             and hole_par_lookup.get(i) is not None
         ):
-            # OCR can miss the minus sign and read "-1" as "1".
-            # Use shots+putts vs par to disambiguate when possible.
-            est = (sign_shots + sign_putts) - hole_par_lookup[i]  # type: ignore[index]
+            est = (sign_shots + sign_putts) - hole_par_lookup[i]
             if est in (-1, 1):
                 if est != raw_score:
                     fields_needing_review.append(
@@ -608,8 +606,6 @@ def _normalize_upload_for_ocr(path: Path, upload_digest: str) -> tuple[Path, boo
                 img = img.resize(new_size, Image.Resampling.LANCZOS)
             t_resize = time.perf_counter()
 
-            # Explicitly strip metadata by creating a fresh pixel-only image.
-            # This prevents EXIF/ICC/comment payloads from carrying into OCR input.
             stripped = Image.new("RGB", img.size)
             stripped.paste(img)
 

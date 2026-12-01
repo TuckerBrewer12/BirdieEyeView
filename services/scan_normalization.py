@@ -54,7 +54,6 @@ def normalize_decimal(value: Any, field: str) -> Optional[float]:
         else:
             raise ScanValueError(f"{field} must be a number")
     except OverflowError as error:
-        # float() of a huge int raises OverflowError, which validation would not catch.
         raise ScanValueError(f"{field} is out of range") from error
     if not math.isfinite(number):
         raise ScanValueError(f"{field} must be a finite number")
