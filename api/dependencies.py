@@ -41,7 +41,7 @@ def _peer_is_trusted_proxy(peer_host: str) -> bool:
 
 def _client_from_forwarded_chain(forwarded_for: str, peer_host: str) -> str:
     hops = [hop.strip() for hop in forwarded_for.split(",") if hop.strip()]
-    for hop in reversed(hops):
+    for hop in hops[::-1]:
         try:
             address = ipaddress.ip_address(hop)
         except ValueError:
