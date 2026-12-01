@@ -12,24 +12,9 @@ from urllib.parse import parse_qs, urlparse
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 
+from config import env_bool
+
 logger = logging.getLogger(__name__)
-
-
-def env_bool(name: str, default: bool) -> bool:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    return raw.strip().lower() in {"1", "true", "yes", "on"}
-
-
-def env_int(name: str, default: int) -> int:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    try:
-        return int(raw)
-    except (TypeError, ValueError):
-        return default
 
 
 def _is_local_host(host: str) -> bool:
@@ -53,6 +38,22 @@ def _is_non_public_db_host(host: str) -> bool:
     allowlist_raw = os.environ.get("DB_HOST_ALLOWLIST", "")
     allowlist = {h.strip().lower() for h in allowlist_raw.split(",") if h.strip()}
     return host.strip().lower() in allowlist
+
+
+DEFAULT_CORS_ALLOW_ORIGINS = "http://localhost:5173,capacitor://localhost,http://localhost"
+
+
+def cors_allowed_origins() -> list[str]:
+    raw = os.environ.get("CORS_ALLOW_ORIGINS", DEFAULT_CORS_ALLOW_ORIGINS)
+    return [origin.strip() for origin in raw.split(",") if origin.strip()]
+
+
+def request_origin(request: Request) -> Optional[str]:
+    origin = request.headers.get("origin")
+    if origin:
+        return origin
+    referer = urlparse(request.headers.get("referer") or "")
+    return f"{referer.scheme}://{referer.netloc}" if referer.scheme and referer.netloc else None
 
 
 def validate_deployment_security() -> None:

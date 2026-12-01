@@ -4,23 +4,6 @@
  */
 
 export interface paths {
-    "/api/ai-insights/{user_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Ai Suggestions */
-        get: operations["get_ai_suggestions_api_ai_insights__user_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/auth/forgot-password": {
         parameters: {
             query?: never;
@@ -417,23 +400,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/stats/milestones/{user_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get Milestones */
-        get: operations["get_milestones_api_stats_milestones__user_id__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/stats/{user_id}/benchmark": {
         parameters: {
             query?: never;
@@ -485,23 +451,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/users/by-email/{email}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get User By Email */
-        get: operations["get_user_by_email_api_users_by_email__email__get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/users/me/friends": {
         parameters: {
             query?: never;
@@ -530,7 +479,8 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete?: never;
+        /** Remove Friendship */
+        delete: operations["remove_friendship_api_users_me_friends__friendship_id__delete"];
         options?: never;
         head?: never;
         /** Update Friendship Status */
@@ -553,23 +503,6 @@ export interface paths {
         head?: never;
         /** Update User */
         patch: operations["update_user_api_users__user_id__patch"];
-        trace?: never;
-    };
-    "/api/users/{user_id}/handicap": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Get User Handicap */
-        get: operations["get_user_handicap_api_users__user_id__handicap_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
         trace?: never;
     };
     "/api/users/{user_id}/tees": {
@@ -612,82 +545,6 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
-        /** AIComparisonItem */
-        AIComparisonItem: {
-            /** Benchmark Value */
-            benchmark_value: number;
-            /** Category */
-            category: string;
-            /** Has Data */
-            has_data: boolean;
-            /** Lower Is Better */
-            lower_is_better: boolean;
-            /** Metric */
-            metric: string;
-            /** Player Value */
-            player_value: number | null;
-            /** Unit */
-            unit: string;
-        };
-        /** AIInsightItem */
-        AIInsightItem: {
-            /** Benchmark */
-            benchmark: number | null;
-            /** Category */
-            category: string;
-            /** Category Group */
-            category_group: string;
-            /** Description */
-            description: string;
-            /** Drill Tips */
-            drill_tips: string[];
-            /** Key Metric */
-            key_metric: number | null;
-            /** Metric Label */
-            metric_label: string;
-            /** Priority Score */
-            priority_score: number;
-            /** Title */
-            title: string;
-            /** Trend Direction */
-            trend_direction: string;
-            /** What If */
-            what_if: string | null;
-        };
-        /** AIStrengthItem */
-        AIStrengthItem: {
-            /** Benchmark Value */
-            benchmark_value: number;
-            /** Category */
-            category: string;
-            /** Margin Description */
-            margin_description: string;
-            /** Metric Label */
-            metric_label: string;
-            /** Player Value */
-            player_value: number;
-            /** Title */
-            title: string;
-        };
-        /** AISuggestionsResponse */
-        AISuggestionsResponse: {
-            /** Comparisons */
-            comparisons: components["schemas"]["AIComparisonItem"][];
-            /** Generated At */
-            generated_at: string;
-            /** Handicap Index */
-            handicap_index: number | null;
-            /** Handicap Range Label */
-            handicap_range_label: string;
-            /** Insights */
-            insights: components["schemas"]["AIInsightItem"][];
-            /** Rounds Analyzed */
-            rounds_analyzed: number;
-            /** Strengths */
-            strengths: components["schemas"]["AIStrengthItem"][];
-            /** User Id */
-            user_id: string;
-        };
         /** AnalyticsKpis */
         AnalyticsKpis: {
             /** Average Putts */
@@ -2112,6 +1969,7 @@ export interface components {
             } | null;
             /**
              * User Id
+             * @deprecated
              * @default
              */
             user_id: string;
@@ -2383,9 +2241,7 @@ export interface components {
         /** SendFriendRequest */
         SendFriendRequest: {
             /** Addressee Friend Code */
-            addressee_friend_code?: string | null;
-            /** Addressee User Id */
-            addressee_user_id?: string | null;
+            addressee_friend_code: string;
         };
         /** TeeInput */
         TeeInput: {
@@ -2736,40 +2592,6 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    get_ai_suggestions_api_ai_insights__user_id__get: {
-        parameters: {
-            query?: {
-                limit?: number;
-                target_handicap?: number | null;
-            };
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AISuggestionsResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     forgot_password_api_auth_forgot_password_post: {
         parameters: {
             query?: never;
@@ -3586,8 +3408,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                user_id: string;
                 round_id: string;
+                user_id: string;
             };
             cookie?: never;
         };
@@ -3618,8 +3440,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                user_id: string;
                 course_id: string;
+                user_id: string;
             };
             cookie?: never;
         };
@@ -3663,39 +3485,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    get_milestones_api_stats_milestones__user_id__get: {
-        parameters: {
-            query?: {
-                limit?: number;
-            };
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -3809,37 +3598,6 @@ export interface operations {
             };
         };
     };
-    get_user_by_email_api_users_by_email__email__get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                email: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["UserResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     list_friendships_api_users_me_friends_get: {
         parameters: {
             query?: {
@@ -3892,6 +3650,35 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FriendshipResponse"];
                 };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_friendship_api_users_me_friends__friendship_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                friendship_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             /** @description Validation Error */
             422: {
@@ -4005,37 +3792,6 @@ export interface operations {
             };
         };
     };
-    get_user_handicap_api_users__user_id__handicap_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                user_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
     get_user_tees_api_users__user_id__tees_get: {
         parameters: {
             query?: {
@@ -4109,8 +3865,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                user_id: string;
                 tee_id: string;
+                user_id: string;
             };
             cookie?: never;
         };
@@ -4145,8 +3901,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                user_id: string;
                 tee_id: string;
+                user_id: string;
             };
             cookie?: never;
         };

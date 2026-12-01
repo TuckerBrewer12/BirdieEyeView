@@ -8,6 +8,7 @@ import pytest
 from database import DatabaseManager
 from database.exceptions import ConflictError, DuplicateError, IntegrityError
 from models import BACK_NINE, FRONT_NINE, FULL_ROUND, Course, Hole, HoleScore, Round, Tee, TeeRating, User, UserTee
+from services.round_service import link_course
 from tests.integration.helpers import create_course, create_user
 
 pytestmark = [pytest.mark.integration, pytest.mark.asyncio]
@@ -40,10 +41,8 @@ async def test_explicit_format_survives_single_bulk_and_edit(database_manager, c
     assert saved.is_complete()
     bulk = (await database_manager.rounds.get_rounds_for_user(user.id))[0]
     assert bulk.intended_holes == coverage and bulk.is_complete()
-    edited = await database_manager.rounds.update_hole_scores(
-        saved.id,
-        [HoleScore(hole_number=coverage[0], strokes=5)],
-        user_id=user.id,
+    edited = await database_manager.rounds.edit_round(
+        saved.id, user_id=user.id, hole_changes={coverage[0]: {"strokes": 5}}, fields={}
     )
     assert edited.is_complete()
     async with database_manager._pool.acquire() as conn:
@@ -101,13 +100,15 @@ async def test_supplied_totals_invalidate_without_resurrecting_after_reload(data
         user.id,
     )
     assert (saved.get_total_putts(), saved.get_total_gir()) == (30, 4)
-    notes = await database_manager.rounds.update_round(saved.id, user_id=user.id, notes="unchanged observations")
+    notes = await database_manager.rounds.edit_round(
+        saved.id, user_id=user.id, hole_changes={}, fields={"notes": "unchanged observations"}
+    )
     assert notes.get_total_putts() == 30
-    await database_manager.rounds.upsert_hole_score(saved.id, HoleScore(hole_number=1, strokes=4, putts=2))
+    await database_manager.rounds.edit_round(saved.id, hole_changes={1: {"strokes": 4, "putts": 2}}, fields={})
     partial = await database_manager.rounds.get_round(saved.id)
     assert partial.get_total_putts() is None
     assert partial.get_total_gir() == 4
-    await database_manager.rounds.upsert_hole_score(saved.id, HoleScore(hole_number=1, strokes=4))
+    await database_manager.rounds.edit_round(saved.id, hole_changes={1: {"strokes": 4, "putts": None}}, fields={})
     cleared = await database_manager.rounds.get_round(saved.id)
     assert cleared.get_total_putts() is None
     assert cleared.get_total_gir() == 4
@@ -252,7 +253,9 @@ async def test_single_slot_pool_loads_and_updates_without_nested_acquisition(pos
             asyncio.gather(*[one_slot.rounds.get_round(saved.id) for _ in range(5)]), timeout=5
         )
         assert all(round_.is_complete() for round_ in results)
-        edited = await asyncio.wait_for(one_slot.rounds.update_round(saved.id, notes="one slot"), timeout=5)
+        edited = await asyncio.wait_for(
+            one_slot.rounds.edit_round(saved.id, hole_changes={}, fields={"notes": "one slot"}), timeout=5
+        )
         assert edited.notes == "one slot"
     finally:
         await single.close()
@@ -367,7 +370,7 @@ async def test_round_fallback_uses_persisted_course_but_preserves_accepted_par(d
     user = await create_user(database_manager, email="snapshot@example.test")
     course = await make_course(database_manager)
     stale_course = course.model_copy(deep=True)
-    await database_manager.courses.upsert_hole(course.id, Hole(number=1, par=5, handicap=1))
+    await database_manager.courses.apply_verified_scan(course.id, [Hole(number=1, par=5, handicap=1)], [])
     saved = await database_manager.rounds.create_round(
         Round(
             course=stale_course,
@@ -378,7 +381,7 @@ async def test_round_fallback_uses_persisted_course_but_preserves_accepted_par(d
     )
     assert saved.get_hole_par(1) == 5
     assert saved.get_hole_par(2) == 3
-    await database_manager.courses.upsert_hole(course.id, Hole(number=1, par=3, handicap=1))
+    await database_manager.courses.apply_verified_scan(course.id, [Hole(number=1, par=3, handicap=1)], [])
     loaded = await database_manager.rounds.get_round(saved.id)
     summary = (await database_manager.rounds.get_round_summaries_for_user(user.id))[0]
     assert loaded.get_hole_par(1) == 5
@@ -414,11 +417,11 @@ async def test_ambiguous_course_tees_and_outside_layout_holes_are_not_persisted(
         )
     course = await make_course(database_manager, count=9)
     with pytest.raises(IntegrityError, match="layout"):
-        await database_manager.courses.upsert_hole(course.id, Hole(number=12, par=4))
+        await database_manager.courses.apply_verified_scan(course.id, [Hole(number=12, par=4)], [])
     with pytest.raises(IntegrityError, match="layout"):
         await database_manager.courses.fill_course_gaps(course.id, [Hole(number=12, par=4)])
     await database_manager.courses.update_course(course.id, total_holes=18, par=None)
-    await database_manager.courses.upsert_hole(course.id, Hole(number=12, par=4))
+    await database_manager.courses.apply_verified_scan(course.id, [Hole(number=12, par=4)], [])
     with pytest.raises(IntegrityError, match="layout"):
         await database_manager.courses.update_course(course.id, total_holes=9)
     assert (await database_manager.courses.get_course(course.id)).total_holes == 18
@@ -445,12 +448,8 @@ async def test_sql_and_model_summaries_ignore_unscored_stats_and_keep_unknowns(d
     assert summary.get_total_gir() == saved.get_total_gir() is None
     assert summary.total_to_par() == saved.total_to_par() == 1
     with pytest.raises(IntegrityError):
-        await database_manager.rounds.update_hole_scores(
-            saved.id,
-            [
-                HoleScore(hole_number=1, strokes=6),
-                HoleScore(hole_number=10, strokes=3),
-            ],
+        await database_manager.rounds.edit_round(
+            saved.id, hole_changes={1: {"strokes": 6}, 10: {"strokes": 3}}, fields={}
         )
     assert (await database_manager.rounds.get_round(saved.id)).get_hole_score(1).strokes == 4
 
@@ -474,7 +473,7 @@ async def test_relink_preserves_par_and_clears_obsolete_hole_and_custom_tee_refe
     async with database_manager._pool.acquire() as conn:
         assert await conn.fetchval("SELECT hole_id FROM users.hole_scores WHERE round_id=$1", UUID(saved.id)) is None
     outsider = await create_user(database_manager, email="relink-other@example.test")
-    assert await database_manager.rounds.update_round(saved.id, user_id=outsider.id) is None
+    assert await database_manager.rounds.edit_round(saved.id, user_id=outsider.id, hole_changes={}, fields={}) is None
     assert await database_manager.courses.update_course(original.id, user_id=outsider.id) is None
 
 
@@ -482,14 +481,15 @@ async def test_concurrent_tee_replacements_keep_one_complete_configuration(datab
     course = await make_course(database_manager)
     await asyncio.gather(
         *[
-            database_manager.courses.upsert_tee(
+            database_manager.courses.apply_verified_scan(
                 course.id,
-                Tee(
+                [],
+                [Tee(
                     color=color,
                     hole_yardages={1: yardage},
                     rating_holes=FRONT_NINE,
                     course_rating=rating,
-                ),
+                )],
             )
             for color, yardage, rating in [("Blue", 300, 30.0), ("blue", 400, 31.0)]
         ]
@@ -503,11 +503,11 @@ async def test_concurrent_tee_replacements_keep_one_complete_configuration(datab
 async def test_course_par_does_not_resurrect_after_clearing_observations(database_manager):
     course = await make_course(database_manager, count=9)
     for number in FRONT_NINE:
-        await database_manager.courses.upsert_hole(course.id, Hole(number=number, par=None, handicap=number))
+        await database_manager.courses.apply_verified_scan(course.id, [Hole(number=number, par=None, handicap=number)], [])
     assert (await database_manager.courses.get_course(course.id)).get_par() is None
     supplied = await database_manager.courses.create_course(Course(name="Supplied par", total_holes=9, par=36))
     await database_manager.courses.fill_course_gaps(supplied.id, [Hole(number=1, par=4)])
-    await database_manager.courses.upsert_hole(supplied.id, Hole(number=1, par=None))
+    await database_manager.courses.apply_verified_scan(supplied.id, [Hole(number=1, par=None)], [])
     assert (await database_manager.courses.get_course(supplied.id)).get_par() is None
 
 
@@ -554,3 +554,29 @@ async def test_token_expiry_and_recent_issuance_use_utc_even_in_non_utc_session(
         assert await repository.consume_auth_token("password_reset", "e" * 64) is None
     finally:
         await local.close()
+
+
+async def test_linking_a_round_keeps_its_tee_ratings_coverage(database_manager):
+    user = await create_user(database_manager, email="link-coverage@example.com")
+    front = await database_manager.courses.create_course(Course(
+        name="Front Only", total_holes=9,
+        holes=[Hole(number=n, par=4, handicap=n) for n in FRONT_NINE],
+        tees=[Tee(color="Blue", course_rating=35.2, slope_rating=118, rating_holes=FRONT_NINE,
+                  hole_yardages={n: 400 for n in FRONT_NINE})],
+    ), user_id=user.id)
+    full = await database_manager.courses.create_course(Course(
+        name="Full Links", total_holes=18,
+        holes=[Hole(number=n, par=4, handicap=n) for n in FULL_ROUND],
+        tees=[Tee(color="Blue", hole_yardages={n: 400 for n in FULL_ROUND})],
+    ), user_id=user.id)
+    played = await database_manager.rounds.create_round(
+        Round(course=front, tee_box="Blue", date=datetime(2026, 9, 7, tzinfo=timezone.utc),
+              hole_scores=[HoleScore(hole_number=n, strokes=5, par_played=4) for n in FRONT_NINE]),
+        user.id, course_id=front.id,
+    )
+
+    await link_course(database_manager, str(played.id), full, str(user.id))
+
+    blue = (await database_manager.courses.get_course(full.id)).get_tee("Blue")
+    assert (blue.course_rating, blue.slope_rating) == (None, None)
+    assert [(r.hole_numbers, r.course_rating, r.slope_rating) for r in blue.ratings] == [(FRONT_NINE, 35.2, 118.0)]

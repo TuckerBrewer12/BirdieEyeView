@@ -1,12 +1,3 @@
-from unittest.mock import AsyncMock
-"""End-to-end API tests: the real FastAPI app (middleware, auth, routing, serialization) on a real
-PostgreSQL database. Only outgoing email and the paid OCR/LLM providers are replaced, so tests can
-read the emailed tokens and scan a committed scorecard without network calls.
-
-These replace the handler-level route tests that called endpoint functions with mocked
-repositories: they prove auth and ownership through the same HTTP path the app uses.
-"""
-
 import asyncio
 import copy
 import dataclasses
@@ -15,6 +6,7 @@ import json
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlparse
 
 import asyncpg
@@ -25,17 +17,30 @@ from PIL import Image
 
 import api.main as api_main
 from api import auth_utils
+from services import auth_tokens
+from api import scan_uploads
 from api.routers import auth, scan, scan_reports
+from services import scan_ocr
 from database import DatabaseManager
+from database.exceptions import IntegrityError
+from database.repositories.round_repo import RoundRepositoryDB
 from models import Course, Hole, Tee
 from tests.integration.conftest import SCHEMA_PATH, _get_test_database_url
-from api.messages import PLAYER_NAME_NOT_READ, UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS
+from api.messages import (
+    CROSS_SITE_REQUEST_REFUSED,
+    FRIEND_REQUEST_ALREADY_SENT, FRIEND_REQUEST_AWAITING_YOU, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR,
+    FRIEND_UNBLOCK_FIRST, USER_TEE_OUTSIDE_COURSE,
+    COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, PLAYER_NAME_NOT_READ, UNCLEAR_PLAYER_NAME,
+    UNREADABLE_SCORE_ROWS,
+)
 from scripts.quick_scan_eval import SUITE_MANIFEST_PATHS, grade_case, load_cases
+from tests.scan_report_fixtures import pdf_card
 from tests.test_mistral_scorecard_parser import EAGLE_VINES_WITH_INITIALS, INCOMPLETE_FULL_ROW
 
 pytestmark = pytest.mark.integration
 
 PASSWORD = "correct horse battery"
+APP_ORIGIN = {"Origin": "http://localhost:5173"}
 PARS = {n: 4 for n in range(1, 19)} | {3: 3, 7: 3, 12: 3, 16: 3, 5: 5, 9: 5, 13: 5, 18: 5}
 
 
@@ -58,6 +63,16 @@ async def _create_master_course(url: str) -> str:
             tees=[Tee(color="Blue", hole_yardages={n: 400 for n in PARS})],
         )
         return str((await DatabaseManager(pool).courses.create_course(course, user_id=None)).id)
+    finally:
+        await pool.close()
+
+
+
+async def _create_master_courses(url: str, courses: list[Course]) -> list[str]:
+    pool = await asyncpg.create_pool(url, min_size=1, max_size=1)
+    try:
+        db = DatabaseManager(pool)
+        return [str((await db.courses.create_course(course, user_id=None)).id) for course in courses]
     finally:
         await pool.close()
 
@@ -151,8 +166,78 @@ def test_register_verify_login_me_logout(api):
     me = api.client.get("/api/auth/me")
     assert (me.status_code, me.json()["email"], me.json()["name"]) == (200, "ada@example.com", "Ada")
 
-    assert api.client.post("/api/auth/logout").status_code == 200
+    assert api.client.post("/api/auth/logout", headers=APP_ORIGIN).status_code == 200
     assert api.client.get("/api/auth/me").status_code == 401
+
+
+
+def test_long_passwords_are_refused_clearly(api):
+    register = lambda email, password: api.client.post(
+        "/api/auth/register", json={"name": "Golfer", "email": email, "password": password})
+
+    assert register("ascii@example.com", "a" * 73).status_code == 422
+    assert register("accents@example.com", "é" * 40).status_code == 422
+    assert register("exact@example.com", "a" * 72).status_code == 201
+
+    api.user("dee@example.com")
+    api.client.post("/api/auth/forgot-password", json={"email": "dee@example.com"})
+    token = api.token_from("reset", "dee@example.com")
+    reset = lambda password: api.client.post(
+        "/api/auth/reset-password", json={"token": token, "new_password": password})
+    assert reset("a" * 73).status_code == 422
+    assert reset("a brand new password").status_code == 200
+
+
+def test_logout_and_reset_end_sessions(api):
+    api.user("dee@example.com")
+    me = lambda headers: api.client.get("/api/auth/me", headers=headers).status_code
+    device = lambda: {"Authorization": f"Bearer {api.login('dee@example.com').json()['access_token']}"}
+    phone, laptop = device(), device()
+    api.client.cookies.clear()
+
+    assert api.client.post("/api/auth/logout", headers=phone).status_code == 200
+    assert (me(phone), me(laptop)) == (401, 200)
+
+    api.login("dee@example.com")
+    assert api.client.get("/api/auth/me").status_code == 200
+    assert api.client.post("/api/auth/logout", headers=APP_ORIGIN).status_code == 200
+    assert api.client.get("/api/auth/me").status_code == 401
+
+    api.login("dee@example.com")
+    cookie_session = api.client.cookies.get("golf_access_token")
+    assert api.client.post("/api/auth/logout", headers=laptop).status_code == 200
+    assert me({"Authorization": f"Bearer {cookie_session}"}) == 401
+    laptop = device()
+    api.client.cookies.clear()
+
+    api.client.post("/api/auth/forgot-password", json={"email": "dee@example.com"})
+    token = api.token_from("reset", "dee@example.com")
+    assert api.client.post("/api/auth/reset-password",
+                           json={"token": token, "new_password": "a brand new password"}).status_code == 200
+    assert me(laptop) == 401
+    assert api.login("dee@example.com").status_code == 401
+    assert api.login("dee@example.com", "a brand new password").status_code == 200
+
+
+def test_cookie_requests_from_other_sites_are_refused(api, scan_providers):
+    alice = api.user("alice@example.com")
+    course = custom_course(api, alice)
+    api.login("alice@example.com")
+    evil = {"Origin": "https://evil.example"}
+    clone = lambda headers: api.client.post(f"/api/courses/{course}/clone", headers=headers)
+
+    refused = clone(evil)
+    assert (refused.status_code, refused.json()["detail"]) == (403, CROSS_SITE_REQUEST_REFUSED)
+    assert clone({}).status_code == 403
+    assert clone({"Referer": "https://evil.example/page"}).status_code == 403
+    assert clone({"Referer": "http://localhost:5173/courses"}).status_code == 201
+    assert clone(APP_ORIGIN).status_code == 201
+    assert clone({**evil, **alice["headers"]}).status_code == 201
+    assert api.client.get("/api/auth/me", headers=evil).status_code == 200
+
+    scan = api.client.post("/api/scan/extract", headers=evil, files=upload())
+    assert scan.status_code == 403
+    assert scan_providers["ocr"] == []
 
 
 def test_bad_credentials_and_tokens_are_rejected(api):
@@ -230,8 +315,7 @@ def test_profiles_tees_and_stats_belong_to_their_owner(api):
     assert api.client.get(f"/api/users/{alice['id']}/tees", headers=bob["headers"]).status_code == 403
     assert api.client.delete(f"/api/users/{alice['id']}/tees/{tee['id']}", headers=bob["headers"]).status_code == 403
     assert api.client.delete(f"/api/users/{bob['id']}/tees/{tee['id']}", headers=bob["headers"]).status_code == 404
-    for path in (f"/api/stats/dashboard/{alice['id']}", f"/api/stats/milestones/{alice['id']}",
-                 f"/api/users/{alice['id']}/handicap", f"/api/stats/analytics/{alice['id']}"):
+    for path in (f"/api/stats/dashboard/{alice['id']}", f"/api/stats/analytics/{alice['id']}"):
         assert api.client.get(path, headers=bob["headers"]).status_code == 403, path
 
 
@@ -258,6 +342,83 @@ def test_friends_can_view_analytics_only_after_accepting(api):
     assert api.client.get(unaccepted, headers=bob["headers"]).status_code == 403
 
 
+def test_self_only_stats_refuse_everyone_else_even_an_accepted_friend(api):
+    alice, bob, carol = api.user("alice@example.com"), api.user("bob@example.com"), api.user("carol@example.com")
+    course = custom_course(api, alice)
+    round_id = save_round(api, alice, course)
+    assert api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"],
+                            json={"scoring_goal": 80}).status_code == 200
+    code = api.client.get(f"/api/users/{bob['id']}", headers=bob["headers"]).json()["friend_code"]
+    friendship = api.client.post("/api/users/me/friends", headers=alice["headers"],
+                                 json={"addressee_friend_code": code}).json()["id"]
+    assert api.client.patch(f"/api/users/me/friends/{friendship}", headers=bob["headers"],
+                            json={"status": "accepted"}).status_code == 200
+
+    self_only = [
+        f"/api/stats/dashboard/{alice['id']}",
+        f"/api/stats/{alice['id']}/played-courses",
+        f"/api/stats/{alice['id']}/goal-report",
+        f"/api/stats/{alice['id']}/benchmark?against=handicap&handicap=15",
+        f"/api/stats/compare/{alice['id']}/{round_id}",
+        f"/api/stats/course-analytics/{alice['id']}/{course}",
+    ]
+    for path in self_only:
+        assert api.client.get(path, headers=alice["headers"]).status_code == 200, path
+        for viewer in (bob, carol):
+            assert api.client.get(path, headers=viewer["headers"]).status_code == 403, path
+        assert api.client.get(path).status_code == 401, path
+    assert api.client.get(f"/api/stats/analytics/{alice['id']}", headers=bob["headers"]).status_code == 200
+    assert api.client.get(f"/api/stats/analytics/{alice['id']}", headers=carol["headers"]).status_code == 403
+    assert api.client.get(f"/api/stats/milestones/{alice['id']}", headers=alice["headers"]).status_code == 404
+    assert api.client.get(f"/api/ai-insights/{alice['id']}", headers=alice["headers"]).status_code == 404
+
+
+def test_a_gap_filled_nine_hole_rating_covers_only_its_holes(api):
+    alice = api.user("alice@example.com")
+    assert api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"],
+                            json={"handicap": 10.0}).status_code == 200
+    course = api.client.post("/api/courses", headers=alice["headers"], json={
+        "name": "Unrated Links",
+        "holes": [{"number": n, "par": p, "handicap": n} for n, p in PARS.items()],
+        "tees": [{"color": "Blue", "hole_yardages": {str(n): 400 for n in PARS}}],
+    }).json()["id"]
+    front = {n: p for n, p in PARS.items() if n <= 9}
+
+    def save(scores, **extra):
+        response = api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": course, "tee_box": "Blue", "date": "2026-10-01", "hole_scores": scores, **extra,
+        })
+        assert response.status_code == 200, response.text
+        return api.client.get(f"/api/rounds/{response.json()['id']}", headers=alice["headers"]).json()
+
+    save([{"hole_number": n, "strokes": p + 1} for n, p in front.items()],
+         course_holes=[{"hole_number": n, "par": p} for n, p in front.items()],
+         all_tees=[{"color": "Blue", "course_rating": 35.2, "slope_rating": 118,
+                    "hole_yardages": {str(n): 400 for n in front}}])
+
+    tees = api.client.get(f"/api/courses/{course}", headers=alice["headers"]).json()["tees"]
+    blue = next(t for t in tees if t["color"] == "Blue")
+    assert (blue["course_rating"], blue["slope_rating"], blue["course_handicap"]) == (None, None, None)
+    assert blue["ratings"] == [{"hole_numbers": list(front), "course_rating": 35.2, "slope_rating": 118.0}]
+    eighteen = save([{"hole_number": n, "strokes": p + 1} for n, p in PARS.items()])
+    assert (eighteen["course_handicap"], eighteen["net_score"]) == (None, None)
+
+
+def test_putts_split_counts_only_scored_holes(api):
+    alice = api.user("alice@example.com")
+    course = custom_course(api, alice)
+    scores = [{"hole_number": n, "strokes": p, "putts": 2} for n, p in PARS.items() if n != 2]
+    unread_strokes = {"hole_number": 2, "putts": 3}
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course, "tee_box": "Blue", "date": "2026-10-01", "hole_scores": [unread_strokes, *scores],
+    })
+    assert saved.status_code == 200, saved.text
+
+    analytics = api.client.get(f"/api/stats/analytics/{alice['id']}", headers=alice["headers"]).json()
+
+    assert analytics["putts_per_hole"] == {"holes": 17, "one_or_fewer": 0.0, "two": 100.0, "three_or_more": 0.0}
+
+
 def test_saved_round_is_listed_edited_and_deleted(api):
     alice = api.user("alice@example.com")
     round_id = save_round(api, alice, custom_course(api, alice), over=10)
@@ -278,6 +439,178 @@ def test_saved_round_is_listed_edited_and_deleted(api):
     assert api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json() == []
 
 
+def _round_with_breakdown(api, owner, course):
+    scores = [{"hole_number": n, "strokes": p + 1, "putts": 2, "shots_to_green": p - 1} for n, p in PARS.items()]
+    response = api.client.post("/api/scan/save", headers=owner["headers"], json={
+        "course_id": course, "tee_box": "Blue", "date": "2026-10-01", "hole_scores": scores,
+    })
+    assert response.status_code == 200, response.text
+    return response.json()["id"]
+
+
+async def _mark_unplayed(url, round_id, hole_number):
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute(
+            """UPDATE users.hole_scores SET played=false, strokes=NULL, putts=NULL, shots_to_green=NULL
+               WHERE round_id=$1 AND hole_number=$2""",
+            uuid.UUID(round_id), hole_number,
+        )
+    finally:
+        await conn.close()
+
+
+def editor_payload(detail, changes=None):
+    holes = []
+    for hole in detail["hole_scores"]:
+        edited = (changes or {}).get(hole["hole_number"], {})
+        holes.append({
+            "hole_number": hole["hole_number"],
+            "strokes": edited.get("strokes", hole["strokes"]),
+            "putts": edited.get("putts", hole["putts"]),
+            "fairway_hit": hole["fairway_hit"],
+            "green_in_regulation": hole["green_in_regulation"],
+        })
+    return {"hole_scores": holes, "tee_box": detail["tee_box"]}
+
+
+def test_saving_from_the_round_editor_keeps_what_it_does_not_send(api):
+    alice = api.user("alice@example.com")
+    round_id = _round_with_breakdown(api, alice, custom_course(api, alice))
+    asyncio.run(_mark_unplayed(api.url, round_id, 18))
+    assert api.client.put(f"/api/rounds/{round_id}", headers=alice["headers"],
+                          json={"notes": "windy"}).status_code == 200
+    get = lambda: api.client.get(f"/api/rounds/{round_id}", headers=alice["headers"]).json()
+    before = get()
+
+    saved = api.client.put(f"/api/rounds/{round_id}", headers=alice["headers"],
+                           json=editor_payload(before, {1: {"strokes": 4}}))
+    assert saved.status_code == 200, saved.text
+    after = get()
+
+    holes = {h["hole_number"]: h for h in after["hole_scores"]}
+    assert holes[1]["strokes"] == 4
+    assert [holes[n]["shots_to_green"] for n in range(1, 18)] == [PARS[n] - 1 for n in range(1, 18)]
+    assert (holes[18]["played"], holes[18]["strokes"]) == (False, None)
+    assert [(h["par"], h["handicap"]) for h in after["hole_scores"]] == [(h["par"], h["handicap"]) for h in before["hole_scores"]]
+    assert (after["notes"], after["tee_box"]) == ("windy", "Blue")
+
+    completed = api.client.put(f"/api/rounds/{round_id}", headers=alice["headers"],
+                              json=editor_payload(after, {18: {"strokes": 5, "putts": 2}}))
+    assert completed.status_code == 200, completed.text
+    persisted = get()
+    last_hole = next(h for h in persisted["hole_scores"] if h["hole_number"] == 18)
+    assert (last_hole["played"], last_hole["strokes"], last_hole["putts"]) == (True, 5, 2)
+    assert persisted["holes_played"] == 18
+
+
+def test_round_editor_can_correct_strokes_below_the_stored_shots_to_green(api):
+    alice = api.user("alice@example.com")
+    round_id = _round_with_breakdown(api, alice, custom_course(api, alice))
+    get = lambda: api.client.get(f"/api/rounds/{round_id}", headers=alice["headers"]).json()
+    before = get()
+
+    corrected = api.client.put(f"/api/rounds/{round_id}", headers=alice["headers"],
+                              json=editor_payload(before, {1: {"strokes": 2, "putts": 1}}))
+    assert corrected.status_code == 200, corrected.text
+    holes = {h["hole_number"]: h for h in get()["hole_scores"]}
+    assert (holes[1]["strokes"], holes[1]["putts"], holes[1]["shots_to_green"]) == (2, 1, None)
+    assert holes[2]["shots_to_green"] == 3
+    assert (holes[1]["par"], holes[1]["handicap"]) == (before["hole_scores"][0]["par"], before["hole_scores"][0]["handicap"])
+
+    replacement = api.client.put(f"/api/rounds/{round_id}", headers=alice["headers"], json={
+        "hole_scores": [{"hole_number": 2, "strokes": 2, "putts": 1, "shots_to_green": 1}],
+    })
+    assert replacement.status_code == 200, replacement.text
+    second = next(h for h in get()["hole_scores"] if h["hole_number"] == 2)
+    assert (second["strokes"], second["shots_to_green"]) == (2, 1)
+
+    rejected = api.client.put(f"/api/rounds/{round_id}", headers=alice["headers"], json={
+        "hole_scores": [{"hole_number": 2, "shots_to_green": 3}, {"hole_number": 3, "strokes": 7}],
+    })
+    assert rejected.status_code == 422, rejected.text
+    unchanged = {h["hole_number"]: h for h in get()["hole_scores"]}
+    assert unchanged[2]["shots_to_green"] == 1
+    assert unchanged[3]["strokes"] == 4
+
+
+def test_a_hole_edit_changes_only_the_fields_it_sends(api):
+    alice = api.user("alice@example.com")
+    round_id = _round_with_breakdown(api, alice, custom_course(api, alice))
+    edit = lambda body: api.client.put(f"/api/rounds/{round_id}", headers=alice["headers"], json=body)
+    hole = lambda body: {h["hole_number"]: h for h in body["hole_scores"]}[1]
+
+    putts_only = edit({"hole_scores": [{"hole_number": 1, "putts": 1}]})
+    assert putts_only.status_code == 200, putts_only.text
+    assert (hole(putts_only.json())["strokes"], hole(putts_only.json())["putts"]) == (5, 1)
+    assert hole(putts_only.json())["shots_to_green"] == 3
+
+    cleared = edit({"hole_scores": [{"hole_number": 1, "strokes": None}]})
+    assert cleared.status_code == 200, cleared.text
+    assert (hole(cleared.json())["strokes"], hole(cleared.json())["putts"]) == (None, 1)
+    assert hole(cleared.json())["shots_to_green"] == 3
+
+    too_many = edit({"hole_scores": [{"hole_number": 2, "putts": 9}, {"hole_number": 3, "strokes": 7}]})
+    assert too_many.status_code == 422
+    unchanged = api.client.get(f"/api/rounds/{round_id}", headers=alice["headers"]).json()
+    assert [(h["strokes"], h["putts"]) for h in unchanged["hole_scores"][1:3]] == [(5, 2), (4, 2)]
+
+
+def test_null_clears_round_fields_and_omitting_them_keeps_them(api):
+    alice = api.user("alice@example.com")
+    course = custom_course(api, alice)
+    round_id = _round_with_breakdown(api, alice, course)
+    edit = lambda body: api.client.put(f"/api/rounds/{round_id}", headers=alice["headers"], json=body).json()
+
+    named = edit({"notes": "windy", "course_name_played": "Typed Links"})
+    assert (named["notes"], named["tee_box"], named["course_name_played"]) == ("windy", "Blue", "Typed Links")
+    kept = edit({"weather_conditions": "rain"})
+    assert (kept["notes"], kept["tee_box"], kept["course_name_played"]) == ("windy", "Blue", "Typed Links")
+
+    cleared = edit({"notes": None, "tee_box": None, "course_name_played": None})
+    assert (cleared["notes"], cleared["tee_box"], cleared["course_name_played"]) == (None, None, None)
+    assert cleared["course"]["name"] == "Home Links"
+
+
+@pytest.mark.parametrize("failure", ["invalid_link", "deleted_round"])
+def test_a_failed_course_link_leaves_the_course_unfilled(api, monkeypatch, failure):
+    alice = api.user("alice@example.com")
+    round_id = _round_with_breakdown(api, alice, custom_course(api, alice))
+    bare = api.client.post("/api/courses", headers=alice["headers"], json={
+        "name": "Bare Links", "holes": [{"number": n, "par": p} for n, p in PARS.items()],
+        "tees": [{"color": "Blue"}],
+    })
+    assert bare.status_code == 201, bare.text
+    bare_id = bare.json()["id"]
+
+    original_link = RoundRepositoryDB.link_course_to_round
+
+    async def link_fails(self, *args, **kwargs):
+        if failure == "invalid_link":
+            raise IntegrityError("link rejected after the gap fill")
+        conn = await asyncpg.connect(api.url)
+        try:
+            await conn.execute("DELETE FROM users.rounds WHERE id=$1", uuid.UUID(round_id))
+        finally:
+            await conn.close()
+        return await original_link(self, *args, **kwargs)
+
+    monkeypatch.setattr(RoundRepositoryDB, "link_course_to_round", link_fails)
+    linked = api.client.post(f"/api/rounds/{round_id}/link-course", headers=alice["headers"],
+                             json={"course_id": bare_id})
+    assert linked.status_code == (422 if failure == "invalid_link" else 404), linked.text
+
+    course = api.client.get(f"/api/courses/{bare_id}", headers=alice["headers"]).json()
+    blue = next(t for t in course["tees"] if t["color"] == "Blue")
+    assert (blue["course_rating"], blue["slope_rating"], blue["hole_yardages"]) == (None, None, {})
+    assert [h["handicap"] for h in course["holes"]] == [None] * 18
+    remaining = api.client.get(f"/api/rounds/{round_id}", headers=alice["headers"])
+    if failure == "invalid_link":
+        assert remaining.json()["course"]["name"] == "Home Links"
+    else:
+        assert remaining.status_code == 404
+
+
 SCORECARD_DIR = Path(__file__).resolve().parents[1] / "test_scorecards"
 EAGLE_VINES = next(
     case for case in json.loads((SCORECARD_DIR / "quick_eval_cases.json").read_text())["cases"]
@@ -288,19 +621,24 @@ EAGLE_VINES_STROKES = {int(hole): strokes for hole, strokes in EAGLE_VINES["expe
 
 @pytest.fixture
 def scan_providers(monkeypatch):
-    calls = {"ocr": [], "merge": []}
+    calls = {"ocr": [], "merge": [], "ocr_bytes": []}
 
     async def fake_ocr(self, file_path, **kwargs):
-        with Image.open(file_path) as image:
-            calls["ocr"].append(image.format)
+        data = await asyncio.to_thread(Path(file_path).read_bytes)
+        calls["ocr_bytes"].append(data)
+        if data.startswith(b"%PDF-"):
+            calls["ocr"].append("PDF")
+        else:
+            with Image.open(file_path) as image:
+                calls["ocr"].append(image.format)
         return {"pages": [{"markdown": EAGLE_VINES_WITH_INITIALS}]}
 
     async def fake_merge(markdown, diagnostics=None):
         calls["merge"].append(markdown)
         return markdown
 
-    monkeypatch.setattr(scan.MistralOCRService, "ocr_file", fake_ocr)
-    monkeypatch.setattr(scan, "merge_split_tables", fake_merge)
+    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
+    monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
     return calls
 
 
@@ -353,6 +691,23 @@ def test_scan_pipeline_turns_an_uploaded_scorecard_into_a_saved_round(api, scan_
     assert second["course"]["id"] == course_id
 
 
+@pytest.mark.parametrize(("caller", "seventh"), [
+    ("anonymous", 429), ("junk token", 429), ("signed in", 200), ("junk token beside a real cookie", 200),
+])
+def test_only_a_real_session_earns_the_signed_in_scan_quota(api, scan_providers, caller, seventh):
+    signed_in = caller in ("signed in", "junk token beside a real cookie")
+    user_headers = api.user("alice@example.com")["headers"] if signed_in else {}
+    if caller == "junk token beside a real cookie":
+        api.client.cookies.set(auth_utils.get_access_token_cookie_name(), user_headers["Authorization"].removeprefix("Bearer "))
+    headers = user_headers if caller == "signed in" else (
+        {"Authorization": "Bearer not-a-real-token"} if "junk" in caller else {}
+    )
+
+    statuses = [api.client.post("/api/scan/ocr", files=upload(), headers=headers).status_code for _ in range(7)]
+
+    assert statuses == [200] * 6 + [seventh]
+
+
 def test_scan_extract_and_save_refuse_another_users_course(api, scan_providers):
     alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
     private = custom_course(api, alice)
@@ -367,10 +722,17 @@ def test_scan_extract_and_save_refuse_another_users_course(api, scan_providers):
     scores = [{"hole_number": n, "strokes": p} for n, p in PARS.items()]
     save = api.client.post("/api/scan/save", headers=bob["headers"],
                            json={"course_id": private, "tee_box": "Blue", "hole_scores": scores})
-    assert save.status_code == 400, save.text
+    assert save.status_code == 403, save.text
+    missing_id = str(uuid.uuid4())
+    missing = api.client.post("/api/scan/save", headers=bob["headers"],
+                              json={"course_id": missing_id, "tee_box": "Blue", "hole_scores": scores})
+    assert (missing.status_code, missing.json()["detail"]) == (404, f"Course {missing_id} not found")
     assert api.client.get(f"/api/rounds/user/{bob['id']}", headers=bob["headers"]).json() == []
-    assert api.client.post("/api/scan/save", headers=alice["headers"],
-                           json={"course_id": private, "tee_box": "Blue", "hole_scores": scores}).status_code == 200
+
+    as_bob = {"user_id": bob["id"], "course_id": private, "tee_box": "Blue", "hole_scores": scores}
+    assert api.client.post("/api/scan/save", headers=alice["headers"], json=as_bob).status_code == 200
+    assert len(api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()) == 1
+    assert api.client.get(f"/api/rounds/user/{bob['id']}", headers=bob["headers"]).json() == []
     assert scan_providers["ocr"] == []
 
 
@@ -409,8 +771,8 @@ def mistral_capture(monkeypatch):
             state["merge_diagnostics"].append(diagnostics)
         return markdown
 
-    monkeypatch.setattr(scan.MistralOCRService, "ocr_file", fake_ocr)
-    monkeypatch.setattr(scan, "merge_split_tables", fake_merge)
+    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
+    monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
     return state
 
 
@@ -471,25 +833,151 @@ def test_scan_error_message_matches_what_was_detected(api, scan_providers):
     }
 
 
+@pytest.fixture
+def scan_markdown(scan_providers, monkeypatch):
+    state = {"text": EAGLE_VINES_WITH_INITIALS, "merge_result": None}
+
+    async def fake_ocr(self, file_path, **kwargs):
+        return {"pages": [{"markdown": state["text"]}]}
+
+    async def fake_merge(markdown, diagnostics=None):
+        scan_providers["merge"].append(markdown)
+        return state["merge_result"] if state["merge_result"] is not None else markdown
+
+    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
+    monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
+    return state, scan_providers
+
+
+def scan_table(scores, pars):
+    def row(label, values):
+        return "| " + " | ".join([label, *[str(v) if v is not None else "" for v in values]]) + " |"
+
+    return "\n".join([row("HOLE", range(1, 19)), row("Golfer", scores), row("PAR", pars)])
+
+
+def test_scan_keeps_hole_identity_and_only_reports_complete_par(api, scan_markdown):
+    state, _ = scan_markdown
+    alice = api.user("scan-layout@example.com")
+    course_id = custom_course(api, alice)
+
+    async def remove_hole_rows():
+        conn = await asyncpg.connect(api.url)
+        try:
+            await conn.execute("DELETE FROM courses.holes WHERE course_id=$1 AND hole_number < 10", uuid.UUID(course_id))
+        finally:
+            await conn.close()
+
+    asyncio.run(remove_hole_rows())
+    state["text"] = scan_table([4] * 18, [4] * 18)
+    context = "my name is Golfer. scores written as raw strokes. no putts recorded."
+    response = api.client.post("/api/scan/extract", headers=alice["headers"], files=upload(),
+                               data={"course_id": course_id, "user_context": context})
+    assert response.status_code == 200, response.text
+    round_data = response.json()["round"]
+    assert [(h["hole_number"], h["strokes"]) for h in round_data["hole_scores"]] == [(n, 4) for n in range(1, 19)]
+    assert [h["number"] for h in round_data["course"]["holes"]] == list(range(1, 19))
+    assert round_data["course"]["holes"][9]["handicap"] == 10
+    assert round_data["course"]["holes"][0]["par"] == 4
+
+    state["text"] = scan_table([4] * 18, [4] * 9 + [None] * 9)
+    response = api.client.post("/api/scan/extract", headers=alice["headers"], files=upload(), data={"user_context": context})
+    assert response.status_code == 200, response.text
+    assert response.json()["round"]["course"]["par"] is None
+    assert len(response.json()["round"]["hole_scores"]) == 18
+
+
+def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_markdown):
+    state, _ = scan_markdown
+    state["text"] = scan_table([-4] + [1] * 17, [4] * 18)
+    response = api.client.post("/api/scan/extract", files=upload(),
+                               data={"user_context": "my name is Golfer. scores written to par. no putts recorded."})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["round"]["hole_scores"][0]["strokes"] is None
+    assert "Hole 1 score couldn't be read; check it" in body["fields_needing_review"]
+    assert body["confidence"]["hole_scores"][0]["fields"]["strokes"]["level"] == "very_low"
+
+    state["text"] = "\n".join([
+        "| HOLE | " + " | ".join(map(str, range(1, 10))) + " |",
+        "| G | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |",
+        "| | 1 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |",
+        "| | 2 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |",
+        "| Par | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 |",
+    ])
+    response = api.client.post("/api/scan/extract", files=upload(), data={"user_context": (
+        "my name is G. scores written to par. name on score row. row order: score, putts, shots to green"
+    )})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["round"]["hole_scores"][0]["strokes"] == 3
+    assert "Hole 1 score sign corrected (birdie vs bogey disambiguated)" in body["fields_needing_review"]
+    assert body["confidence"]["hole_scores"][0]["fields"]["strokes"]["level"] == "high"
+    assert body["confidence"]["hole_scores"][1]["fields"]["strokes"]["level"] == "high"
+
+    state["text"] = state["text"].replace("| G | 1 |", "| G | 2 |", 1)
+    response = api.client.post("/api/scan/extract", files=upload(), data={"user_context": (
+        "my name is G. scores written to par. name on score row. row order: score, putts, shots to green"
+    )})
+    assert response.status_code == 200, response.text
+    body = response.json()
+    assert body["round"]["hole_scores"][0]["strokes"] == 6
+    assert "Hole 1 score breakdown conflicts with total strokes" in body["fields_needing_review"]
+    assert body["confidence"]["hole_scores"][0]["fields"]["strokes"]["level"] == "medium"
+
+
+@pytest.mark.parametrize("route", ["ocr", "extract"])
+@pytest.mark.parametrize("source", ["provider", "merge"])
+def test_scan_rejects_oversized_ocr_at_both_boundaries(api, scan_markdown, route, source):
+    state, calls = scan_markdown
+    limit = scan.MAX_OCR_TEXT_CHARS
+    if source == "provider":
+        state["text"] = "x" * (limit + 1)
+    else:
+        state["merge_result"] = "x" * (limit + 1)
+    response = api.client.post(f"/api/scan/{route}", files=upload())
+    assert response.status_code == 422, response.text[:300]
+    expected = {"detail": "This file has more text than a scorecard. Try a photo of just the card."}
+    if route == "extract":
+        expected["failure"] = {"category": "unreadable_scores", "stage": "ocr"}
+    assert response.json() == expected
+    assert len(calls["merge"]) == (0 if source == "provider" else 1)
+
+
+@pytest.mark.parametrize("route", ["ocr", "extract"])
+def test_scan_accepts_ocr_exactly_at_the_limit(api, scan_markdown, route):
+    state, calls = scan_markdown
+    markdown = EAGLE_VINES_WITH_INITIALS + "\n"
+    state["text"] = markdown + "x" * (scan.MAX_OCR_TEXT_CHARS - len(markdown))
+    response = api.client.post(f"/api/scan/{route}", files=upload(), data={"user_context": EAGLE_VINES["user_context"]})
+    assert response.status_code == 200, response.text[:300]
+    assert len(calls["merge"][0]) == scan.MAX_OCR_TEXT_CHARS
+    if route == "ocr":
+        assert len(response.json()["ocr_text"]) == scan.MAX_OCR_TEXT_CHARS
+    else:
+        assert {h["hole_number"]: h["strokes"] for h in response.json()["round"]["hole_scores"]} == EAGLE_VINES_STROKES
+
+
 def mint_token(user_id: str, *, expires_in: timedelta, secret: str | None = None) -> str:
     now = datetime.now(timezone.utc)
     claims = {
         "sub": user_id,
         "iat": now - timedelta(hours=2),
         "exp": now + expires_in,
-        "iss": auth_utils.get_jwt_issuer(),
-        "aud": auth_utils.get_jwt_audience(),
+        "iss": auth_tokens.get_jwt_issuer(),
+        "aud": auth_tokens.get_jwt_audience(),
         "jti": str(uuid.uuid4()),
     }
-    return jwt.encode(claims, secret or auth_utils.get_secret_key(), algorithm=auth_utils.ALGORITHM)
+    return jwt.encode(claims, secret or auth_tokens.get_secret_key(), algorithm=auth_tokens.ALGORITHM)
 
 
 def test_expired_and_forged_tokens_are_rejected(api):
     alice = api.user("alice@example.com")
     bearer = lambda token: {"Authorization": f"Bearer {token}"}
 
-    valid = mint_token(alice["id"], expires_in=timedelta(hours=1))
-    assert api.client.get("/api/auth/me", headers=bearer(valid)).status_code == 200
+    assert api.client.get("/api/auth/me", headers=alice["headers"]).status_code == 200
+    without_session = mint_token(alice["id"], expires_in=timedelta(hours=1))
+    assert api.client.get("/api/auth/me", headers=bearer(without_session)).status_code == 401
 
     expired = mint_token(alice["id"], expires_in=timedelta(hours=-1))
     assert api.client.get("/api/auth/me", headers=bearer(expired)).status_code == 401
@@ -585,6 +1073,82 @@ def test_user_tee_update_and_delete(api):
     assert api.client.delete(tee, headers=alice["headers"]).status_code == 404
 
 
+def test_user_tee_updates_clear_rate_and_respect_the_course_layout(api):
+    alice = api.user("alice@example.com")
+    headers = alice["headers"]
+    tees = f"/api/users/{alice['id']}/tees"
+    course = custom_course(api, alice)
+    nine = api.client.post("/api/courses", headers=headers, json={
+        "name": "Nine Links", "holes": [{"number": n, "par": 4} for n in range(1, 10)]}).json()["id"]
+    edit = lambda tee, body: api.client.put(f"{tees}/{tee}", headers=headers, json=body)
+
+    rated = api.client.post(tees, headers=headers, json={
+        "name": "Gold", "course_id": course, "slope_rating": 120, "course_rating": 70.0,
+        "hole_yardages": {str(n): 300 for n in range(1, 19)}}).json()
+    cleared = edit(rated["id"], {"slope_rating": None, "course_rating": None, "hole_yardages": None})
+    assert cleared.status_code == 200, cleared.text
+    assert (cleared.json()["slope_rating"], cleared.json()["course_rating"], cleared.json()["hole_yardages"]) == (
+        None, None, {})
+    assert edit(rated["id"], {"name": None}).status_code == 422
+    assert edit(rated["id"], {}).json()["name"] == "Gold"
+
+    later = api.client.post(tees, headers=headers, json={"name": "Silver", "course_id": course}).json()
+    rated_later = edit(later["id"], {"slope_rating": 125, "course_rating": 71.0}).json()
+    assert rated_later["rating_holes"] == rated["rating_holes"] == list(range(1, 19))
+
+    outside = {"name": "Short", "course_id": nine, "hole_yardages": {"9": 300, "15": 300}}
+    refused = api.client.post(tees, headers=headers, json=outside)
+    assert (refused.status_code, refused.json()["detail"]) == (422, USER_TEE_OUTSIDE_COURSE)
+    short = api.client.post(tees, headers=headers, json={**outside, "hole_yardages": {"9": 300}}).json()
+    assert edit(short["id"], {"hole_yardages": {"15": 300}}).status_code == 422
+    assert edit(short["id"], {"hole_yardages": {"8": 290}}).json()["hole_yardages"] == {"8": 290}
+
+
+def test_friendship_lifecycle_is_private_and_reversible(api):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    code = lambda user: api.client.get(f"/api/users/{user['id']}", headers=user["headers"]).json()["friend_code"]
+    send = lambda sender, to: api.client.post(
+        "/api/users/me/friends", headers=sender["headers"], json={"addressee_friend_code": code(to)})
+    answer = lambda user, friendship, status: api.client.patch(
+        f"/api/users/me/friends/{friendship}", headers=user["headers"], json={"status": status})
+    remove = lambda user, friendship: api.client.delete(f"/api/users/me/friends/{friendship}", headers=user["headers"])
+    listed = lambda user: api.client.get("/api/users/me/friends", headers=user["headers"]).json()
+    conflict = lambda response: (response.status_code, response.json()["detail"])
+
+    sent = send(alice, bob)
+    assert sent.status_code == 201, sent.text
+    friendship = sent.json()["id"]
+    rows = [sent.json(), *listed(alice), *listed(bob)]
+    assert all(row["requester_email"] is None and row["addressee_email"] is None for row in rows)
+    assert conflict(send(alice, bob)) == (409, FRIEND_REQUEST_ALREADY_SENT)
+    assert conflict(send(bob, alice)) == (409, FRIEND_REQUEST_AWAITING_YOU)
+
+    assert answer(bob, friendship, "declined").status_code == 200
+    assert conflict(send(alice, bob)) == (409, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR)
+    assert remove(alice, friendship).status_code == 404
+    assert answer(alice, friendship, "blocked").status_code == 404
+    assert remove(alice, friendship).status_code == 404
+    assert conflict(send(alice, bob)) == (409, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR)
+    from_bob = send(bob, alice)
+    assert (from_bob.status_code, from_bob.json()["status"], from_bob.json()["requester_id"]) == (
+        201, "pending", bob["id"])
+    assert answer(alice, friendship, "accepted").status_code == 200
+
+    assert remove(alice, friendship).status_code == 204
+    assert listed(alice) == listed(bob) == []
+    friendship = send(bob, alice).json()["id"]
+    assert answer(alice, friendship, "accepted").status_code == 200
+
+    assert answer(bob, friendship, "blocked").json()["requester_id"] == bob["id"]
+    assert listed(alice) == []
+    assert conflict(send(alice, bob)) == (409, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR)
+    assert remove(alice, friendship).status_code == 404
+    assert answer(alice, friendship, "blocked").status_code == 404
+    assert conflict(send(bob, alice)) == (409, FRIEND_UNBLOCK_FIRST)
+    assert remove(bob, friendship).status_code == 204
+    assert send(alice, bob).status_code == 201
+
+
 def test_stats_endpoints_answer_from_seeded_rounds(api):
     alice = api.user("alice@example.com")
     course = custom_course(api, alice)
@@ -597,11 +1161,9 @@ def test_stats_endpoints_answer_from_seeded_rounds(api):
         "dashboard": f"/api/stats/dashboard/{alice['id']}",
         "analytics": f"/api/stats/analytics/{alice['id']}",
         "played": f"/api/stats/{alice['id']}/played-courses",
-        "milestones": f"/api/stats/milestones/{alice['id']}",
         "goal": f"/api/stats/{alice['id']}/goal-report",
         "compare": f"/api/stats/compare/{alice['id']}/{rounds[1]}",
         "course": f"/api/stats/course-analytics/{alice['id']}/{course}",
-        "handicap": f"/api/users/{alice['id']}/handicap",
     }
     responses = {name: get(path) for name, path in paths.items()}
     assert {name: r.status_code for name, r in responses.items()} == {name: 200 for name in paths}
@@ -616,7 +1178,6 @@ def test_stats_endpoints_answer_from_seeded_rounds(api):
     selected = next(row for row in window["metrics"] if row["metric"] == "score")
     assert (selected["value"], selected["average"], window["rounds"]) == (78, 82, 1)
     assert body["course"]["rounds_played"] == 3
-    assert isinstance(body["milestones"]["milestones"], list)
 
     benchmark_path = f"/api/stats/{alice['id']}/benchmark?against=handicap&handicap=15"
     benchmark = get(benchmark_path)
@@ -676,19 +1237,6 @@ def test_stats_endpoints_answer_from_seeded_rounds(api):
     assert (saver["headline"], saver["detail"], saver["strokes_saved"]) == ("Cut out 3-putts", "0.3 a round", 0.33)
 
 
-def test_user_lookup_by_email_reveals_only_your_own_account(api):
-    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
-    lookup = lambda email: api.client.get(f"/api/users/by-email/{email}", headers=bob["headers"])
-
-    own = lookup("bob@example.com")
-    assert (own.status_code, own.json()["id"]) == (200, bob["id"])
-    assert lookup("BOB@Example.COM").status_code == 200
-    assert lookup("alice@example.com").status_code == 403
-    assert lookup("ghost@example.com").status_code == 403
-    assert lookup("not-an-email").status_code == 422
-    assert alice["id"] not in lookup("alice@example.com").text
-
-
 def test_course_list_and_search_show_masters_and_only_your_own_courses(api):
     alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
     asyncio.run(_create_master_course(api.url))
@@ -706,6 +1254,85 @@ def test_course_list_and_search_show_masters_and_only_your_own_courses(api):
     assert names(get("/api/courses/search?q=links")) == ["Master Links"]
     assert get(f"/api/courses/search?q=links&user_id={alice['id']}", bob).status_code == 403
     assert get("/api/courses/search?q=nowhere&include_external=true").status_code == 401
+
+    custom_course(api, bob, name="Bob_s Links")
+    assert names(get("/api/courses/search?q=_", bob)) == ["Bob_s Links"]
+    assert names(get("/api/courses/search?q=%25", bob)) == []
+
+
+def test_course_clone_edit_and_create_rules(api):
+    alice = api.user("alice@example.com")
+    headers = alice["headers"]
+    course = lambda course_id: api.client.get(f"/api/courses/{course_id}", headers=headers).json()
+    edit = lambda course_id, body: api.client.put(f"/api/courses/{course_id}", headers=headers, json=body)
+    (master,) = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Provider Links", external_course_id="ext-1", total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", hole_yardages={n: 400 for n in PARS})],
+    )]))
+    lookalike = custom_course(api, alice, name="Provider Links North")
+
+    clone = api.client.post(f"/api/courses/{master}/clone", headers=headers).json()["id"]
+    assert edit(clone, {"name": "My Links"}).status_code == 200
+    again = api.client.post(f"/api/courses/{master}/clone", headers=headers)
+    assert (again.status_code, again.json()["id"]) == (201, clone)
+
+    other = custom_course(api, alice, name="Other Links")
+    provider_taken = edit(other, {"external_course_id": "ext-1"})
+    assert (provider_taken.status_code, provider_taken.json()["detail"]) == (409, COURSE_PROVIDER_ID_TAKEN)
+    name_taken = edit(other, {"name": "my links"})
+    assert (name_taken.status_code, name_taken.json()["detail"]) == (409, COURSE_NAME_TAKEN)
+
+    par_from_holes = edit(lookalike, {"par": 70})
+    assert (par_from_holes.status_code, par_from_holes.json()["detail"]) == (422, COURSE_PAR_FROM_HOLES)
+    assert course(lookalike)["par"] == 72
+    bare = api.client.post("/api/courses", headers=headers, json={"name": "Bare Links"}).json()["id"]
+    assert edit(bare, {"par": 70}).status_code == 200
+    assert course(bare)["par"] == 70
+
+    nine = lambda yardages: api.client.post("/api/courses", headers=headers, json={
+        "name": "Nine Links", "holes": [{"number": n, "par": 4} for n in range(1, 10)],
+        "tees": [{"color": "White", "hole_yardages": yardages}],
+    })
+    assert nine({"9": 380, "15": 400}).status_code == 422
+    created = nine({"9": 380})
+    assert created.status_code == 201, created.text
+    assert course(created.json()["id"])["tees"][0]["hole_yardages"] == {"9": 380}
+
+
+def test_courses_page_lists_your_played_courses_first_and_pages_stably(api):
+    alice = api.user("alice@example.com")
+    headers = alice["headers"]
+    full = lambda name: Course(
+        name=name, total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", hole_yardages={n: 400 for n in PARS})],
+    )
+    ids = asyncio.run(_create_master_courses(
+        api.url,
+        [Course(name=f"Course {i:02d}", location="CA") for i in range(55)]
+        + [Course(name="Twin Oaks", location=f"City {i}") for i in range(4)]
+        + [full("Zinfandel Links"), full("Yarrow Links")],
+    ))
+    zinfandel, yarrow = ids[-2], ids[-1]
+    save_round(api, alice, yarrow, date="2026-09-01")
+    save_round(api, alice, zinfandel, date="2026-10-01")
+    own = custom_course(api, alice, name="Alice Links")
+    listed = lambda **params: api.client.get(
+        "/api/courses", headers=headers, params={"user_id": alice["id"], **params}).json()
+
+    first_page = [c["id"] for c in listed()]
+    assert len(first_page) == 50
+    assert first_page[:2] == [zinfandel, yarrow]
+    assert first_page[2] == own
+    assert first_page[3] == ids[0]
+
+    every = [c["id"] for c in listed(limit=100)]
+    assert len(set(every)) == len(every) == 62
+    twin_oaks = every[56:62]
+    assert {c["name"] for c in listed(limit=4, offset=58)} == {"Twin Oaks"}
+    walked = [c["id"] for offset in range(56, 62, 2) for c in listed(limit=2, offset=offset)]
+    assert walked == twin_oaks
 
 
 def test_friends_list_shows_only_your_own_friendships(api):
@@ -832,7 +1459,7 @@ def test_scan_uploads_are_rejected_before_ocr(api, scan_providers):
     assert extract("card.jpg", card, content_type="text/html").status_code == 400
     fake = extract("card.jpg", b"<html>not a scorecard</html>")
     assert (fake.status_code, fake.json()["failure"]) == (400, {"category": "invalid_upload", "stage": "upload"})
-    too_big = extract("card.jpg", b"\0" * (scan.MAX_UPLOAD_BYTES + 1))
+    too_big = extract("card.jpg", b"\0" * (scan_uploads.MAX_UPLOAD_BYTES + 1))
     assert (too_big.status_code, too_big.json()["failure"]["category"]) == (413, "invalid_upload")
     ocr = api.client.post("/api/scan/ocr", headers=alice["headers"],
                           files={"file": ("card.jpg", b"<html>not a scorecard</html>", "image/jpeg")})
@@ -906,3 +1533,46 @@ def test_api_schema_has_unique_operation_ids_and_status_routes_still_answer(api)
         assert api.client.get(path).status_code == 200, path
         head = api.client.head(path)
         assert (head.status_code, head.content) == (200, b""), path
+
+
+def test_scan_rejects_a_fake_pdf_and_sends_a_real_one_to_ocr_unchanged(api, scan_providers):
+    alice = api.user("alice@example.com")
+    fake = api.client.post("/api/scan/extract", headers=alice["headers"],
+                           files={"file": ("card.pdf", b"%PDF-but the rest is not a PDF", "application/pdf")})
+    assert (fake.status_code, fake.json()["failure"]) == (400, {"category": "invalid_upload", "stage": "upload"})
+    assert scan_providers["ocr"] == []
+
+    real = pdf_card(pages=1)
+    ocr = api.client.post("/api/scan/ocr", headers=alice["headers"], files={"file": ("card.pdf", real, "application/pdf")})
+    assert ocr.status_code == 200, ocr.text
+    assert scan_providers["ocr_bytes"] == [real]
+
+
+def test_anonymous_ocr_works_without_a_database(api, scan_providers):
+    alice = api.user("alice@example.com")
+    database = api.client.app.state.db_manager
+    api.client.app.state.db_manager = None
+    try:
+        ocr = api.client.post("/api/scan/ocr", files=upload())
+        assert ocr.status_code == 200, ocr.text
+        assert scan_providers["ocr"] == ["JPEG"]
+        assert api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).status_code == 503
+    finally:
+        api.client.app.state.db_manager = database
+
+
+def test_scans_leave_no_temporary_files_behind(api, scan_providers, monkeypatch, tmp_path):
+    alice = api.user("alice@example.com")
+    monkeypatch.setattr("tempfile.tempdir", str(tmp_path))
+    raw_photo = io.BytesIO()
+    Image.new("RGB", (2400, 1800), "white").save(raw_photo, "PNG")
+    post = lambda path, files, **data: api.client.post(
+        path, headers=alice["headers"], files={"file": files}, data=data or None)
+
+    assert post("/api/scan/ocr", ("card.png", raw_photo.getvalue(), "image/png")).status_code == 200
+    assert post("/api/scan/extract", ("card.png", raw_photo.getvalue(), "image/png"),
+                user_context=EAGLE_VINES["user_context"]).status_code == 200
+    assert post("/api/scan/extract", ("card.jpg", b"not an image", "image/jpeg")).status_code == 400
+    assert post("/api/scan/extract", ("card.jpg", b"\0" * (scan_uploads.MAX_UPLOAD_BYTES + 1), "image/jpeg")).status_code == 413
+    assert scan_providers["ocr"] == ["JPEG", "JPEG"]
+    assert list(tmp_path.iterdir()) == []

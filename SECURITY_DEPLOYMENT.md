@@ -57,9 +57,13 @@ Recommended:
 Rate limiting is enforced in three places:
 - Login attempts (`/api/auth/login`) with lockout behavior.
 - Account creation (`/api/auth/register`) with IP + email-fingerprint limits.
-- Global API middleware limits (including stricter unauthenticated and scrape-heavy GET limits).
+- Global API middleware limits (including stricter unauthenticated and scrape-heavy GET limits), and the scan quota on `POST /api/scan/ocr` and `/api/scan/extract` (`API_SCAN_LIMIT_*`: signed in, or the stricter anonymous quota the landing page's try-it uses).
 
-Optional AI throttles are also enforced on `GET /api/ai-insights/{user_id}`.
+The middleware treats a request as signed in only when its bearer token or session cookie is a token this API signed (valid signature, expiry, issuer and audience). A junk `Authorization` header on its own gets the anonymous limits.
+
+The per-IP limits are keyed by the client IP (`client_ip` in `api/dependencies.py`); the per-email signup and auth limits use an email fingerprint instead. Behind a proxy, set `TRUST_PROXY_HEADERS=true` and `TRUSTED_PROXY_CIDRS` to the address range the proxy connects from; the IP is then read from `X-Forwarded-For` right to left, skipping trusted proxies, so a client can't choose its own. On Railway, check both settings: if trust is off and the app sees Railway's proxy as every request's peer, all visitors share one set of limits.
+
+The limiters keep their counts in memory, per process. That's correct for the single uvicorn process the app runs as; running more processes or replicas would give each its own counts.
 
 Key environment controls:
 - `API_RATE_LIMIT_*`
@@ -68,7 +72,7 @@ Key environment controls:
 - `LOGIN_RATE_LIMIT_*`
 - `REGISTER_RATE_LIMIT_*`
 - `FORGOT_PASSWORD_RATE_LIMIT_*`
-- `AI_RATE_LIMIT_*`
+- `API_SCAN_LIMIT_*`, `TRUST_PROXY_HEADERS`, `TRUSTED_PROXY_CIDRS`
 
 ## 6) Baseline Production Environment
 

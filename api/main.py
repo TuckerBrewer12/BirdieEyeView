@@ -24,13 +24,14 @@ from api.messages import (
 from api.security import (
     SecurityTrafficMonitor,
     SlidingWindowRateLimiter,
+    cors_allowed_origins,
     enforce_https_if_needed,
-    env_bool,
-    env_int,
     parse_allowed_hosts,
     validate_deployment_security,
 )
 from api.auth_utils import get_access_token_cookie_name
+from services.auth_tokens import decode_access_token
+from config import env_bool, env_float, env_int
 from api.dependencies import client_ip
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
@@ -43,23 +44,14 @@ if env_bool("LOAD_DOTENV", not IS_PROD_LIKE):
 
 from fastapi.middleware.cors import CORSMiddleware
 
-from models import Round, User
+from models import Round, User  # noqa: F401 — Round must be imported for User.model_rebuild()
 from database.connection import db
 from database.db_manager import DatabaseManager
 
 User.model_rebuild()
 
 
-def _env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    try:
-        return float(raw)
-    except (TypeError, ValueError):
-        return default
-
-
+# Auth responses skip gzip: login puts the access token in its body (BREACH).
 class _GZipOutsideAuthMiddleware(GZipMiddleware):
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["path"].startswith("/api/auth/"):
@@ -70,10 +62,11 @@ class _GZipOutsideAuthMiddleware(GZipMiddleware):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # Stays non-blocking on DB delays so Railway marks the service healthy; DB routes return 503 until connected.
     validate_deployment_security()
     dsn = os.environ.get("DATABASE_URL")
 
-    connect_timeout = max(1.0, _env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
+    connect_timeout = max(1.0, env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
     retry_seconds = max(2, env_int("DB_CONNECT_RETRY_SECONDS", 5))
     app.state.db_manager = None
     app.state.db_connect_error = None
@@ -84,7 +77,7 @@ async def lifespan(app: FastAPI):
             app.state.db_manager = DatabaseManager(db.pool)
             app.state.db_connect_error = None
             return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             app.state.db_manager = None
             app.state.db_connect_error = str(exc)
             logging.getLogger(__name__).log(
@@ -117,6 +110,13 @@ async def lifespan(app: FastAPI):
         await db.close()
 
 
+def _carries_valid_token(request: Request) -> bool:
+    scheme, _, credentials = request.headers.get("authorization", "").partition(" ")
+    bearer = credentials.strip() if scheme.lower() == "bearer" else ""
+    cookie = request.cookies.get(get_access_token_cookie_name(), "")
+    return any(token and decode_access_token(token) is not None for token in (bearer, cookie))
+
+
 def create_app() -> FastAPI:
     app = FastAPI(
         title="Golf Scorecard API",
@@ -124,19 +124,16 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    # Added first so it sits innermost: CORS answers preflights before it and stamps headers on the compressed response.
     app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
 
     allowed_hosts = parse_allowed_hosts()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
 
-    cors_origins_raw = os.environ.get(
-        "CORS_ALLOW_ORIGINS",
-        "http://localhost:5173,capacitor://localhost,http://localhost",
-    )
-    cors_origins = [o.strip() for o in cors_origins_raw.split(",") if o.strip()]
+    # capacitor://localhost = iOS native; http://localhost = Android native
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=cors_origins,
+        allow_origins=cors_allowed_origins(),
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
@@ -196,8 +193,7 @@ def create_app() -> FastAPI:
             user_agent = "anonymous-report"
 
         if request.method != "OPTIONS" and path.startswith("/api") and path not in api_rate_exempt_paths:
-            cookie_name = get_access_token_cookie_name()
-            has_auth = not is_report and (bool(request.headers.get("authorization")) or bool(request.cookies.get(cookie_name)))
+            has_auth = not is_report and _carries_valid_token(request)
 
             allowed, retry_after = api_rate_limiter.check(
                 f"api:global:{ip}",
@@ -349,7 +345,7 @@ def create_app() -> FastAPI:
     async def scan_failure_response(_request: Request, exc: ScanExtractionError):
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "failure": exc.failure})
 
-    from api.routers import auth, courses, users, rounds, stats, scan, scan_reports, ai_insights
+    from api.routers import auth, courses, users, rounds, stats, scan, scan_reports
     from api.scan_report_logging import protect_report_access_logs
     from services.scan_report_storage import configured_scan_report_store
 
@@ -364,7 +360,6 @@ def create_app() -> FastAPI:
     app.include_router(stats.router, prefix="/api/stats", tags=["stats"])
     app.include_router(scan.router, prefix="/api/scan", tags=["scan"])
     app.include_router(scan_reports.router, prefix="/api/scan", tags=["scan"])
-    app.include_router(ai_insights.router, prefix="/api/ai-insights", tags=["ai-insights"])
 
     @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     async def root_status(request: Request):

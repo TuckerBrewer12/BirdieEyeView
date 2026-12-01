@@ -7,12 +7,17 @@ import pytest
 from fastapi.encoders import jsonable_encoder
 
 from analytics.verdicts import change_verdict
+from analytics import greens
 from analytics import handicap as hcap
-from analytics import stats as analytics
+from analytics import putting
+from analytics import scoring
+from analytics import achievements
+from analytics import windows
 from api.analytics_responses import _handicap_trend, analytics_response
 from api.routers import stats
 from api.schemas import AnalyticsResponse, DashboardResponse, GoalReportResponse, ScoreMix
 from models import Course, Hole, HoleScore, Round
+from tests.analytics_builders import history_of
 
 _SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "sample_golfer.py"
 _spec = importlib.util.spec_from_file_location("sample_golfer", _SCRIPT)
@@ -37,16 +42,21 @@ def _two_rounds():
     return [first, second]
 
 
+def _whole_history_response(rounds, today):
+    history = history_of(rounds)
+    return analytics_response(history, history.window(), today=today)
+
+
 def test_each_handicap_trend_row_says_whether_its_round_falls_in_the_last_year():
     rounds = _two_rounds()
-    response = analytics_response(rounds, rounds, today=date(2027, 2, 2))
+    response = _whole_history_response(rounds, today=date(2027, 2, 2))
     assert [row.in_window for row in response.handicap_trend] == [False, True]
     assert response.notable_achievements.career_totals.one_year.rounds_played == 1
 
 
 def test_the_trend_is_marked_against_the_window_length_it_is_given():
     rounds = _two_rounds()
-    marks = lambda days: [row["in_window"] for row in _handicap_trend(None, rounds, rounds, date(2026, 2, 15), days)]
+    marks = lambda days: [row["in_window"] for row in _handicap_trend(history_of(rounds), rounds, date(2026, 2, 15), days)]
     assert marks(14) == [True, True]
     assert marks(13) == [False, True]
     assert marks(10) == [False, False]
@@ -54,7 +64,7 @@ def test_the_trend_is_marked_against_the_window_length_it_is_given():
 
 def test_analytics_response_works_out_the_figures_the_page_shows():
     rounds = _two_rounds()
-    response = analytics_response(rounds, rounds, today=date(2026, 2, 15))
+    response = _whole_history_response(rounds, today=date(2026, 2, 15))
 
     assert response.kpis.average_putts == 31.5
     assert [row.rolling_average for row in response.score_trend] == [72.0, 76.5]
@@ -79,11 +89,11 @@ def test_analytics_response_marks_milestones_against_the_last_year_ending_today(
     rounds = _two_rounds()
     breaks = lambda response: response.notable_achievements.round_milestones
 
-    now = breaks(analytics_response(rounds, rounds, today=date(2026, 2, 15)))
+    now = breaks(_whole_history_response(rounds, today=date(2026, 2, 15)))
     assert now.one_year.new_personal_records_achieved_count == 8
     assert all(row.achievement.in_window for row in now.lifetime.score_breaks if row.achievement)
 
-    later = breaks(analytics_response(rounds, rounds, today=date(2027, 3, 1)))
+    later = breaks(_whole_history_response(rounds, today=date(2027, 3, 1)))
     assert later.one_year.new_personal_records_achieved_count == 0
     assert not any(row.achievement.in_window for row in later.lifetime.score_breaks if row.achievement)
 
@@ -115,22 +125,22 @@ async def test_analytics_response_validates_for_a_season(season):
 async def test_analytics_sections_drop_nothing_the_stats_functions_return(season):
     rounds, _, user = season
     sent = (await _analytics(season)).model_dump()
-    assert sent["score_trend"] == analytics.score_trend_with_rolling_average(rounds)
-    assert sent["net_score_trend"] == analytics.with_rolling_average(
-        analytics.net_score_trend(rounds, sent["kpis"]["handicap_index"]), "net_score"
+    assert sent["score_trend"] == scoring.score_trend_with_rolling_average(rounds)
+    assert sent["net_score_trend"] == windows.with_rolling_average(
+        scoring.net_score_trend(rounds, sent["kpis"]["handicap_index"]), "net_score"
     )
-    assert sent["gir_trend"] == analytics.with_rolling_average(analytics.gir_per_round(rounds), "gir_percentage")
-    assert sent["putts_trend"] == analytics.with_rolling_average(analytics.putts_per_round(rounds), "total_putts")
-    assert sent["three_putts_trend"] == analytics.three_putts_per_round(rounds)
-    assert sent["scoring_by_par"] == analytics.scoring_by_par(rounds)
-    assert sent["scoring_by_yardage"] == analytics.scoring_by_yardage_buckets(rounds)
-    assert sent["scoring_by_handicap"] == analytics.scoring_vs_hole_handicap(rounds)
-    assert sent["gir_vs_non_gir"] == analytics.gir_vs_non_gir_score_distribution(rounds)
+    assert sent["gir_trend"] == windows.with_rolling_average(greens.gir_per_round(rounds), "gir_percentage")
+    assert sent["putts_trend"] == windows.with_rolling_average(putting.putts_per_round(rounds), "total_putts")
+    assert sent["three_putts_trend"] == putting.three_putts_per_round(rounds)
+    assert sent["scoring_by_par"] == scoring.scoring_by_par(rounds)
+    assert sent["scoring_by_yardage"] == scoring.scoring_by_yardage_buckets(rounds)
+    assert sent["scoring_by_handicap"] == scoring.scoring_vs_hole_handicap(rounds)
+    assert sent["gir_vs_non_gir"] == greens.gir_vs_non_gir_score_distribution(rounds)
     assert [{k: v for k, v in row.items() if k != "in_window"} for row in sent["handicap_trend"]] == (
         hcap.player_handicap_trend(user, rounds)
     )
-    assert [row["in_window"] for row in sent["handicap_trend"]] == [analytics.in_window(r) for r in rounds]
-    assert sent["notable_achievements"] == analytics.notable_achievements(
+    assert [row["in_window"] for row in sent["handicap_trend"]] == [windows.in_window(r) for r in rounds]
+    assert sent["notable_achievements"] == achievements.notable_achievements(
         rounds, home_course_id=user.home_course_id
     )
 
@@ -147,7 +157,7 @@ async def test_records_and_streaks_name_the_round_they_were_set_in(season):
 @pytest.mark.asyncio
 async def test_dashboard_carries_the_trends_analytics_draws_for_the_last_20(season):
     _, db, user = season
-    dashboard = await stats.get_dashboard(UUID(user.id), db, user)
+    dashboard = await stats.get_dashboard(user=user, db=db)
     trends = await _analytics(season, limit=20)
 
     assert isinstance(dashboard, DashboardResponse)
@@ -163,7 +173,7 @@ async def test_dashboard_carries_the_trends_analytics_draws_for_the_last_20(seas
 @pytest.mark.asyncio
 async def test_goal_report_is_typed(season):
     _, db, user = season
-    report = await stats.get_goal_report(UUID(user.id), 20, db, user)
+    report = await stats.get_goal_report(limit=20, user=user, db=db)
     assert isinstance(report, GoalReportResponse)
     assert report.scoring_goal == 79
     assert report.savers

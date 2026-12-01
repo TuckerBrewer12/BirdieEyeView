@@ -2,12 +2,13 @@ from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from analytics import eligibility as el
-from analytics import stats as analytics
+from analytics import handicap
+from analytics import scoring
+from analytics.score_types import SCORE_KINDS
 from analytics.verdicts import change_verdict
 from models import Round
 
 RECENT_ROUNDS = 5
-SCORE_KINDS = analytics.SCORE_KINDS
 
 
 def scoring_average(rounds: List[Round], window: Optional[int] = None) -> Optional[float]:
@@ -22,7 +23,7 @@ def scoring_average_change(rounds: List[Round], window: int = RECENT_ROUNDS) -> 
     recent = scoring_average(rounds, window)
     if overall is None or recent is None:
         return None
-    return analytics.round_half_up(recent - overall, 1)
+    return handicap.round_half_up(recent - overall, 1)
 
 
 def score_mix(rounds: List[Round]) -> Dict[str, Any]:
@@ -76,7 +77,7 @@ def whs_breakdown(
     index_window: Dict[str, Any],
 ) -> Dict[str, Any]:
     by_index = {d["round_index"]: d for d in differentials}
-    score_rows = analytics.score_trend(rounds)
+    score_rows = scoring.score_trend(rounds)
     rows = []
     for i, score_row in enumerate(score_rows):
         trend = handicap_trend[i] if i < len(handicap_trend) else {}
@@ -99,4 +100,22 @@ def whs_breakdown(
         "adjustment": index_window["adjustment"],
         "diff_avg": sum(used) / len(used) if used else None,
         "has_rated_rounds": any(d.get("course_rating") is not None for d in differentials),
+    }
+
+
+def format_totals(summaries: List[Round], holes: int) -> Dict[str, Any]:
+    rows = [r for r in summaries if r.is_complete() and len(r.get_intended_holes()) == holes]
+
+    def average(getter):
+        values = [v for r in rows if (v := getter(r)) is not None]
+        return round(sum(values) / len(values), 1) if values else None
+
+    best = min(rows, key=lambda r: r.calculate_total_score()) if rows else None
+    return {
+        "average": average(lambda r: r.calculate_total_score()),
+        "best": best.calculate_total_score() if best else None,
+        "best_id": str(best.id) if best else None,
+        "best_course": (best.course_name_played or (best.course.name if best.course else None)) if best else None,
+        "average_putts": average(lambda r: r.get_total_putts()),
+        "average_gir": average(lambda r: r.get_total_gir()),
     }
