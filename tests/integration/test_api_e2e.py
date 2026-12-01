@@ -17,6 +17,9 @@ from jose import jwt
 from PIL import Image
 
 import api.main as api_main
+import sentry_sdk
+from api import monitoring
+from sentry_sdk.transport import Transport
 from api import auth_utils
 from services import auth_tokens
 from api import scan_uploads
@@ -975,6 +978,80 @@ def mint_token(user_id: str, *, expires_in: timedelta, secret: str | None = None
         "jti": str(uuid.uuid4()),
     }
     return jwt.encode(claims, secret or auth_tokens.get_secret_key(), algorithm=auth_tokens.ALGORITHM)
+
+
+class _CapturedEvents(Transport):
+    def __init__(self):
+        super().__init__()
+        self.events = []
+        self.sent = []
+
+    def capture_envelope(self, envelope):
+        self.sent += [item.payload.get_bytes() for item in envelope.items]
+        self.events += [item.get_event() for item in envelope.items if item.headers.get("type") == "event"]
+
+
+@pytest.fixture
+def sentry_events(monkeypatch):
+    transport = _CapturedEvents()
+    monkeypatch.setenv("SENTRY_DSN", "https://public@o0.ingest.sentry.io/0")
+    monkeypatch.setattr(api_main, "init_monitoring", lambda: monitoring.init_monitoring(transport=transport))
+    yield transport
+    sentry_sdk.get_client().close()
+    sentry_sdk.get_global_scope().set_client(None)
+
+
+@pytest.mark.parametrize("error", [RuntimeError, DatabaseFaultError])
+def test_an_unhandled_error_reaches_sentry_without_personal_data(sentry_events, api, monkeypatch, error):
+    alice = api.user("alice@example.com")
+    token = alice["headers"]["Authorization"].removeprefix("Bearer ")
+    api.client.cookies.set(auth_utils.get_access_token_cookie_name(), token)
+
+    async def fails(self, user_id, **fields):
+        raise error("probe failure 4711")
+
+    monkeypatch.setattr(UserRepositoryDB, "update_user", fails)
+    response = api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"scoring_goal": 87})
+    not_found = api.client.get(f"/api/rounds/{uuid.uuid4()}", headers=alice["headers"])
+    sentry_events = sentry_events.events
+
+    assert (response.status_code, response.json()) == (500, {"detail": UNEXPECTED_ERROR})
+    assert not_found.status_code == 404
+    assert len(sentry_events) == 1
+    event = sentry_events[0]
+    raised = event["exception"]["values"][-1]
+    assert (raised["type"], raised["value"]) == (error.__name__, "probe failure 4711")
+    assert event["request"]["url"].endswith(f"/api/users/{alice['id']}")
+    frames = [frame for value in event["exception"]["values"] for frame in value["stacktrace"]["frames"]]
+    source_lines = {"pre_context", "context_line", "post_context"}
+    sent = json.dumps([event | {"exception": None}, [{k: v for k, v in f.items() if k not in source_lines} for f in frames]], default=str)
+    assert token not in sent and "alice@example.com" not in sent and "87" not in event["request"].get("data", "")
+    assert event["request"]["headers"]["authorization"] == event["request"]["headers"]["cookie"] == "[Filtered]"
+    breadcrumbs = event.get("breadcrumbs", {}).get("values", [])
+    assert not event.get("user") and all(b["category"] == "query" and not b.get("data") for b in breadcrumbs)
+    assert not any("vars" in frame for frame in frames)
+
+
+def test_tokens_in_urls_never_reach_sentry(sentry_events, api, monkeypatch):
+    alice = api.user("alice@example.com")
+    link_token = "probe-link-token-" + uuid.uuid4().hex
+    referer = {"Referer": f"http://localhost:5173/verify-email?token={link_token}"}
+
+    async def fails(self, user_id, **fields):
+        raise RuntimeError("probe failure 4711")
+
+    monkeypatch.setattr(UserRepositoryDB, "update_user", fails)
+    by_query = api.client.get(f"/api/auth/verify-email?token={link_token}", headers=referer)
+    by_body = api.client.post("/api/auth/verify-email", headers=referer, json={"token": link_token})
+    crashed = api.client.patch(
+        f"/api/users/{alice['id']}?token={link_token}", headers=alice["headers"] | referer, json={"scoring_goal": 87}
+    )
+    sentry_sdk.flush()
+
+    assert by_query.status_code == by_body.status_code == 400 and crashed.status_code == 500
+    assert len(sentry_events.events) == 1
+    assert sentry_events.sent, "the requests sent nothing to Sentry, so the test proves nothing"
+    assert not any(link_token.encode() in payload for payload in sentry_events.sent)
 
 
 def test_validation_errors_arrive_as_one_readable_message(api):

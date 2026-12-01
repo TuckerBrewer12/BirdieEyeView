@@ -18,6 +18,8 @@ EXEMPT = {
     "LOAD_DOTENV",
     # Injected by Railway at runtime.
     "RAILWAY_ENVIRONMENT_ID",
+    "RAILWAY_ENVIRONMENT_NAME",
+    "RAILWAY_GIT_COMMIT_SHA",
     "golfcourse_api_key",
 }
 
