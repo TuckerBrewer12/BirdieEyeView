@@ -9,6 +9,18 @@ INVALID_RESET_TOKEN = "Invalid or expired reset token"
 EMAIL_ALREADY_REGISTERED = "An account with this email already exists"
 EXTERNAL_LOOKUP_REQUIRES_AUTH = "Authentication required for external course lookup"
 
+VALUES_INVALID = "Some of the values sent aren't valid. Check them and try again."
+ITEM_NOT_FOUND = "That item no longer exists."
+ITEM_CONFLICT = "That conflicts with something already saved."
+CHANGES_INVALID = "Those changes aren't valid."
+
+ERROR_CODES = {
+    EMAIL_NOT_VERIFIED: "EMAIL_NOT_VERIFIED",
+    NOT_AUTHENTICATED: "NOT_AUTHENTICATED",
+    INVALID_OR_EXPIRED_TOKEN: "INVALID_OR_EXPIRED_TOKEN",
+    FORBIDDEN: "FORBIDDEN",
+}
+
 ACCOUNT_CREATED = "Account created. Check your email to verify your account before signing in."
 EMAIL_VERIFIED = "Email verified. You can now sign in."
 VERIFICATION_SENT_IF_ACCOUNT_EXISTS = "If this account exists, a verification email has been sent."

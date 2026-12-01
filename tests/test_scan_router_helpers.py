@@ -43,7 +43,6 @@ def make_save_round_request():
             400,
             "We couldn't save this round. Please try again.",
         ),
-        (RuntimeError("duplicate key violates users.rounds_pkey"), 500, "Save failed. Please try again."),
     ],
 )
 async def test_save_round_hides_internal_error(monkeypatch, error, status_code, detail):

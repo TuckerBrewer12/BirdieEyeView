@@ -15,7 +15,7 @@ from api.messages import (
 )
 from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_optional_current_user, get_db
-from api.error_responses import EXTRACTION_FAILED, OCR_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED, SCAN_SAVE_FAILED
+from api.error_responses import EXTRACTION_FAILED, OCR_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
 from api.request_models import SaveRoundRequest
 from analytics.player_history import PlayerHistory
@@ -271,9 +271,9 @@ async def save_round(
         return {"id": saved.id, "total_score": saved.calculate_total_score()}
     except ScanSaveRejected as exc:
         raise HTTPException(422, " ".join(exc.reasons)) from None
-    except (ValueError, IntegrityError):
+    except ValueError:
         logger.exception("Save round validation failed")
         raise HTTPException(400, ROUND_SAVE_FAILED) from None
-    except Exception:
-        logger.exception("Save round error")
-        raise HTTPException(500, SCAN_SAVE_FAILED) from None
+    except IntegrityError:
+        logger.warning("Save round rejected", exc_info=True)
+        raise HTTPException(422, ROUND_SAVE_FAILED) from None
