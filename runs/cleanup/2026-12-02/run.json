@@ -5,7 +5,7 @@
   "branch": "agent/cleanup/player-row-detection",
   "pr": 789,
   "title": "[cleanup] Split player-row detection out of the scorecard parser",
-  "summary": "The scorecard parser drops from 1,481 to 1,248 lines. Finding the player's row (name match, candidate rows, the missing-name fallback, back-nine pairing) is its own 172-line module, and the per-row cell readers it shares with the parser are another (104 lines). Scans read exactly as before: parser output is byte-identical to main on 554 inputs.",
+  "summary": "The scorecard parser drops from 1,481 to 1,248 lines. Finding the player's row (name match, candidate rows, the missing-name fallback, back-nine pairing) is its own 170-line module, and the per-row cell readers it shares with the parser are another (104 lines). Scans read exactly as before: parser output is byte-identical to main on 554 inputs.",
   "reviewFirst": [
     "#788 services/scorecard_table.py: only per-row readers moved; section parsing and _parse_to_par_cell stay for the next box",
     "#789 services/scorecard_player_rows.py:_matches_initial: the one reshape beyond the move, replacing the comment the No Comments Bot removed; agrees with main on 170 name/token pairs",
