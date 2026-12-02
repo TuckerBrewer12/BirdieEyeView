@@ -49,7 +49,7 @@ export function HandicapBreakdownSheet({
   const { rows, windowSize, countUsed, adjustment, diffAvg, hasRatedRounds } = whs;
   const adjustmentText = adjustmentLabel(adjustment);
   const stats = [
-    { key: "rounds", value: String(windowSize), label: "Rounds recorded" },
+    { key: "rounds", value: String(windowSize), label: "Of last 20" },
     { key: "used", value: String(countUsed), label: "Best used" },
     {
       key: "differential",
