@@ -169,10 +169,12 @@ def test_list_row_without_a_course_or_holes():
     assert round_.calculate_total_score() is None
 
 
-def test_a_round_with_no_putts_anywhere_reads_its_total_without_fingerprinting_the_holes(monkeypatch):
-    round_ = Round(hole_scores=[HoleScore(hole_number=n, strokes=4) for n in range(1, 19)])
+def test_a_round_without_stored_totals_never_fingerprints_its_holes(monkeypatch):
     monkeypatch.setattr(Round, "_stat_fingerprint", lambda self, field: pytest.fail("fingerprint built"))
+    round_ = Round(hole_scores=[HoleScore(hole_number=n, strokes=4) for n in range(1, 19)])
 
+    assert round_.update_field("notes", "Windy") is None
+    assert round_.update_hole_score(3, strokes=5) is None
     assert round_.get_total_putts() is None
     assert round_.get_total_gir() is None
 

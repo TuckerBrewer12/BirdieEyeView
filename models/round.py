@@ -68,8 +68,9 @@ class Round(BaseGolfModel):
         )
 
     def model_post_init(self, _context: Any) -> None:
-        for field in ('putts', 'green_in_regulation'):
-            self._summary_sources[field] = self._stat_fingerprint(field)
+        for field, supplied in (('putts', self.total_putts), ('green_in_regulation', self.total_gir)):
+            if supplied is not None:
+                self._summary_sources[field] = self._stat_fingerprint(field)
 
     @model_serializer(mode='wrap')
     def serialize_current_totals(self, handler):
@@ -83,7 +84,7 @@ class Round(BaseGolfModel):
         for summary, field in (('total_putts', 'putts'), ('total_gir', 'green_in_regulation')):
             if summary in fields:
                 self._summary_sources[field] = self._stat_fingerprint(field)
-            elif self._summary_sources.get(field) != self._stat_fingerprint(field):
+            elif (source := self._summary_sources.get(field)) is not None and source != self._stat_fingerprint(field):
                 self._summary_sources[field] = None
 
     def scored_holes(self, numbers=None) -> Optional[list[HoleScore]]:
