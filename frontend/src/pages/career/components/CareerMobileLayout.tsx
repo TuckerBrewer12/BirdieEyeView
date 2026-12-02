@@ -3,7 +3,6 @@ import { MILESTONE_GROUPS } from "../model";
 import {
   MILESTONE_GROUP_LABEL,
   NO_NEW_RECORDS,
-  PAGE_SUBTITLE,
   newRecordsNote,
   noRoundsInWindow,
   totalsTitle,
@@ -24,10 +23,7 @@ export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerL
   return (
     <div className="flex flex-col gap-4 pt-2 pb-6">
       <div className="flex flex-col gap-3">
-        <div>
-          <PageTitle>Career</PageTitle>
-          <p className="mt-1 text-sm text-muted-foreground">{PAGE_SUBTITLE}</p>
-        </div>
+        <PageTitle>Career</PageTitle>
         <CareerWindowPicker value={vm.timeWindow} onChange={vm.setTimeWindow} windowDays={career.windowDays} />
       </div>
 
