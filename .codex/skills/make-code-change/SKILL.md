@@ -1,6 +1,6 @@
 ---
 name: make-code-change
-description: "Project-specific backend orchestration workflow for the Golf ScoreCard app. Use when the user asks Codex to implement a complete backend feature, bug fix, refactor, or test change in this repository through a structured flow: codebase recon, written implementation plan, mandatory user confirmation, implementation loop, E2E-first test validation, and docs update."
+description: "Project-specific backend orchestration workflow for the Golf ScoreCard app. Use when the user asks Codex to implement a complete backend feature, bug fix, refactor, or test change in this repository through a structured flow: codebase recon, written implementation plan, mandatory user confirmation, implementation loop, E2E-first test validation, and docs update. A small, clear bug goes through bug-fix instead."
 ---
 
 # Make Code Change
@@ -13,6 +13,8 @@ Use this parent skill to run a full, confirmation-gated backend code change in t
 - `.codex/skills/implementation-plan/SKILL.md`
 - `.codex/skills/implementation-loop/SKILL.md`
 - `.codex/skills/update-docs/SKILL.md`
+
+Supporting skills, read when a phase needs them: `$trace-impact` (who uses code before it changes or is called dead), `$api-contract-change` (a request or response model change), `$schema-migration` (a schema change) and `$parser-eval` (a change that can affect scan output).
 
 Skills do not execute each other automatically. As the agent, explicitly read the sibling skill file before starting each phase and follow its instructions.
 
@@ -52,6 +54,8 @@ Whenever recon or planning creates or updates an artifact, present the actual Ma
 
 ## Workflow
 
+For one clear bug whose fix needs no contract, schema or product decision, use `$bug-fix` (`.codex/skills/bug-fix/SKILL.md`) instead. When `bug-fix` escalates here, its reproduction test and output are recon's first `### Reproduced` entry.
+
 1. Clarify only if the requested change cannot be understood well enough to begin recon. Otherwise proceed.
 2. Confirm the working branch before anything is named after it (see Working Branch).
 3. Read and run `$codebase-recon`.
@@ -61,7 +65,7 @@ Whenever recon or planning creates or updates an artifact, present the actual Ma
 7. Stop and ask the user to confirm the completed plan. Do not edit application or test code before explicit approval.
 8. After approval, read and run `$implementation-loop`. If it stops for a plan amendment, get the user's approval before it continues.
 9. When the change altered behavior, responsibilities, contracts, or source file locations described in `docs/`, `CLAUDE.md` or `AGENTS.md`, read and run `$update-docs` for the guides the plan and implementation named.
-10. End with a concise summary of changed files, tests run, docs updated, residual risks, and both artifact paths. Offer to draft the pull request description (see Pull Request Text). Do not commit.
+10. End with a concise summary of changed files, tests run, docs updated, residual risks, and both artifact paths. Offer to write the pull request description (see Pull Request Text). Do not commit unless the user asks.
 
 Do not silently turn an unresolved recon or planning question into a decision. A recommended option may accompany the question, but the user's answer must be recorded before advancing to the next phase.
 
@@ -85,7 +89,7 @@ When a review (the user's, another agent's, or a pull request's) finds gaps afte
 
 ## Pull Request Text
 
-When the user asks for it, write the description to a file outside the repository (the session's scratch directory) and present the path. Cover what changed and why, any contract or behavior change for API clients, what changes for the frontend owner (regenerated types, new error cases, nothing), the checks run, and follow-ups left out of scope. Do not open the pull request unless asked.
+When the user asks for it, write it with `$ship-pr` (its PR Text section): the text goes in the reply for the user to paste. Do not open the pull request.
 
 ## Confirmation Gate
 
@@ -106,9 +110,10 @@ Respect this repository's backend architecture, described in `docs/architecture.
 
 - Backend: FastAPI, asyncpg, PostgreSQL schemas `courses` and `users`, Pydantic v2 models.
 - Scan extraction: `services/mistral_ocr_service.py`, `services/gemini_table_merger.py`, and `services/mistral_scorecard_parser.py`, orchestrated by `services/scan_ocr.py` and assembled in `services/scan_assembly.py`; `api/routers/scan.py` owns the HTTP side. The old `llm/` package is gone; do not follow references to it.
+- Scan accuracy: a change in `$parser-eval`'s scope takes its baseline before the first edit and passes its comparison before it is done.
 - Business logic: `services/scan_service.py` and the other `services/` workflows.
 - API request models: `api/request_models.py` and `api/schemas.py`.
-- Frontend contract: `frontend/openapi.json` and `frontend/src/types/api.gen.ts` are generated from the backend's response models, and CI fails when either is stale. The frontend owner maintains everything else under `frontend/`.
+- Frontend contract: `frontend/openapi.json` and `frontend/src/types/api.gen.ts` are generated from the backend's response models, and CI fails when either is stale. The frontend owner maintains everything else under `frontend/`. `$api-contract-change` carries a model change through to them; contract-keeping frontend edits (types, mapping, fakes, fixtures) are part of the change, and using a new field in a page is the frontend owner's unless the user asks.
 - Tests: Python pytest under `tests/`, including marked PostgreSQL integration tests under `tests/integration/`. Commands live in `docs/practices/testing.md`.
 
 ## Testing Priority
@@ -129,7 +134,7 @@ New coverage for a change is end-to-end first:
 
 Coverage gates: CI's total and changed-line coverage gates (`.github/workflows/tests.yml`) currently measure the unit suite only. If a change proven by E2E fails the changed-line gate, report it to the user and propose revising the gate. Never add filler unit tests to pass it.
 
-Do not make commits. Leave final review and commit decisions to the user.
+Do not make commits unless the user asks; then run `$ship-pr`.
 
 ## Continuous Skill Improvement
 
@@ -141,11 +146,11 @@ At the end of every invocation, check whether this run exposed a reusable gap in
 - The artifact naming or reuse rule produced a duplicate or the wrong file.
 - A confirmation gate was skipped, asked twice, or asked in the wrong place.
 
-Gaps inside a single phase belong to that phase's skill. When the evidence is concrete:
+Gaps inside a single phase belong to that phase's skill. Misses outside any single phase (PR text, commits, tool behavior), fixes that belong in `AGENTS.md`, a check or memory, and the deliberate pass at the end of a pull request or after a user correction go through `$skill-retro`. When the evidence is concrete:
 
 - Make the smallest correction to the responsible `SKILL.md` that would have prevented the problem. Fix a stale file path or landmark as soon as you confirm it.
 - Keep the skill change separate from the user's task: make it as its own edit and list it under a separate "Skill changes" heading in the final response, with the evidence, so the user can review and commit it apart from the feature work.
-- Do not add rules for application bugs, one-off tool or environment failures, speculative edge cases, or preferences that apply only to the current task.
+- Do not add rules for application bugs, one-off tool or environment failures (a tool behavior that will recur, such as BSD `grep` lacking `\b`, is a fact for `AGENTS.md`), speculative edge cases, or preferences that apply only to the current task.
 - Do not weaken confirmation gates, expand mutation authority, or materially change workflow scope without explicit user approval. Propose those changes instead.
 - Preserve user-authored guidance and avoid duplicating rules already enforced elsewhere.
 - Validate the modified skill with the skill-creator `quick_validate.py` script when available.
