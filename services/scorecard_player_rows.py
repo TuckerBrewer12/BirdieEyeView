@@ -23,9 +23,6 @@ def name_matches_tokens(candidate_text: str, preferred_name: str) -> bool:
     if not candidate_tokens or not preferred_tokens:
         return False
 
-    # Single-letter names (e.g. "T") must match an isolated token. A cell border is often
-    # read as a leading stroke ("IG", "lD", "1T"), so a two-character token with such a
-    # prefix also counts.
     if len(preferred_tokens) == 1 and len(preferred_tokens[0]) == 1:
         letter = preferred_tokens[0]
         return any(
