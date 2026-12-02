@@ -1,0 +1,128 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-02",
+  "branch": "agent/design/landing-full-screen",
+  "pr": 791,
+  "title": "[design] Landing page fills a full-screen window instead of a band at the top",
+  "summary": "On a full-screen desktop window the landing hero now fills the space under the nav and sits centred, instead of a 500px band at the top with half the screen empty. From 1536px wide the landing band widens from 1104px to 1280px, so the scorecard photo grows from 500px to 588px. Phones are unchanged.",
+  "reviewFirst": [
+    "HeroSection.tsx: vertical centring moves the hero about 20px lower at 1280×720; three desktop landing baselines changed.",
+    "Decision (unattended): the issue's screenshots couldn't be fetched (image host blocked in this run), so 'better on full screen' was read from the text as the hero not using a large screen.",
+    "Decision (unattended): widen to 1280px at 2xl (1536px) rather than a wider band or a bigger headline at every desktop size; no new token needed.",
+    "Decision (unattended): centre the hero from lg only; below that it stacks and is taller than the screen.",
+    "The update-screenshots run re-rendered all 38 baselines; 35 below-threshold re-renders were put back to main's versions (14c01e9b)."
+  ],
+  "stillOpen": "Frontend (build) fails the All JS bundle budget (352 kB of 340 kB); main measures the same, so it is inherited and left for a separate PR.",
+  "next": "Next design box on #780: '\"Try it with a photo\" can be improved more. Need to get the scorecard saved when you sign up right after as a new user'.",
+  "session": "https://claude.ai/code/session_01EXYct9i9FhQ2htduhi6nnB",
+  "startedAt": "2026-12-02T10:48:15Z",
+  "finishedAt": "2026-12-02T11:22:00Z",
+  "notes": "The agent-pr and design lane skills aren't on main yet; this run read them from agent-setup/lane-skills (PRs #781–#784).",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "No open or merged lane:design PRs to follow up."
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Picked the first open box on #780 (landing page on full screen); captured the landing at 1280, 1440, 1920, 2560 and 390 wide."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "4 class-name changes across LandingPage, PublicNav, HeroSection and ScannedSection; lint, typecheck and 11 landing UI tests pass locally."
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "Opened #791 with 8 before/after pairs; claimed the box on #780."
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "done",
+      "detail": "Regenerated the 3 landing desktop baselines; screenshots pass; MVVM, Brand Kit, UI Test and Code Review bots found nothing. Frontend (build) budget failure is inherited from main."
+    }
+  ],
+  "checks": [
+    {
+      "name": "Screenshots",
+      "status": "pass",
+      "detail": "3 baselines regenerated on purpose (landing desktop light/dark, chosen card desktop)"
+    },
+    {
+      "name": "Frontend (build)",
+      "status": "fail",
+      "detail": "All JS 352 kB gzipped vs 340 kB limit; same on main (inherited)"
+    },
+    {
+      "name": "Frontend lint/types/test/ui",
+      "status": "pass",
+      "detail": ""
+    },
+    {
+      "name": "Review bots",
+      "status": "pass",
+      "detail": "MVVM, Brand Kit, UI Test Checker, Code Review, No Comments: nothing flagged"
+    },
+    {
+      "name": "Mobile render diff",
+      "status": "pass",
+      "detail": "0 changed pixels at 390×844, light and dark"
+    },
+    {
+      "name": "Empty space below hero at 1920×1080",
+      "status": "pass",
+      "detail": "440px before, about 215px after (hero centred)"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Landing, 1920×1080, light",
+      "before": "shots/landing-fullscreen-light-before.png",
+      "after": "shots/landing-fullscreen-light-after.png"
+    },
+    {
+      "name": "Landing, 1920×1080, dark",
+      "before": "shots/landing-fullscreen-dark-before.png",
+      "after": "shots/landing-fullscreen-dark-after.png"
+    },
+    {
+      "name": "Landing, 2560×1440, dark",
+      "before": "shots/landing-widescreen-dark-before.png",
+      "after": "shots/landing-widescreen-dark-after.png"
+    },
+    {
+      "name": "Landing, desktop 1280×800, light",
+      "before": "shots/landing-desktop-light-before.png",
+      "after": "shots/landing-desktop-light-after.png"
+    },
+    {
+      "name": "Landing, desktop 1280×800, dark",
+      "before": "shots/landing-desktop-dark-before.png",
+      "after": "shots/landing-desktop-dark-after.png"
+    },
+    {
+      "name": "Landing, mobile 390×844, light (unchanged)",
+      "before": "shots/landing-mobile-light-before.png",
+      "after": "shots/landing-mobile-light-after.png"
+    },
+    {
+      "name": "Landing, mobile 390×844, dark (unchanged)",
+      "before": "shots/landing-mobile-dark-before.png",
+      "after": "shots/landing-mobile-dark-after.png"
+    },
+    {
+      "name": "Scanned card, 1920×1080, light",
+      "before": "shots/landing-scanned-fullscreen-light-before.png",
+      "after": "shots/landing-scanned-fullscreen-light-after.png"
+    }
+  ]
+}
