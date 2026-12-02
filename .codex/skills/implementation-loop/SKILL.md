@@ -18,7 +18,7 @@ Read both branch-named artifacts:
 .codex/change-artifacts/implementation/<branch-slug>.md
 ```
 
-Confirm the recon artifact contains `## Recon` and the implementation artifact contains `## Implementation Plan`. If approval is ambiguous or missing from the conversation, stop and ask for confirmation.
+Confirm the recon artifact contains `## Recon` and the implementation artifact contains `## Implementation Plan`. If approval is ambiguous or missing from the conversation, stop and ask for confirmation. In an unattended run, the plan stands without approval and amendments are recorded as `Decision (unattended)` entries; see Unattended Runs in `.codex/skills/make-code-change/SKILL.md`.
 
 Treat the recon artifact as read-only. Treat the implementation artifact as read-only except for appending approved entries to its `### Plan Amendments` section (see below).
 

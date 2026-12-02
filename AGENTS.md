@@ -110,6 +110,10 @@ Everything else goes, including `/** */` doc comments: nothing here is a public 
 
 Edit this file when a rule, command or responsibility changes, and the `docs/` guide for the area alongside it. Keep it to rules and pointers: what a module does belongs in `docs/`, and the code is the source of truth for details.
 
+## Agent lanes
+
+Scheduled agents work the checkboxes of the `epic` issues, one box per run, following `.claude/skills/agent-pr/` and their lane's skill in `.claude/skills/<lane>/`. Their PRs carry the labels `agent` and `lane:<lane>`. They are the one exception to the two-section description: after **Why?** they add **Review first**, **Evidence** and, when stacked, **Stack**. Each lane's skill fixes what its evidence is: timings before and after for speed, lines deleted against added for cleanup, screenshots for design. Review them like any PR; the lane's next run answers the comments. The open-source skills they build on are vendored in `.claude/vendor/`.
+
 ## Agent skills
 
 ### Issue tracker
