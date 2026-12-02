@@ -13,8 +13,19 @@ from services.scorecard_table import (
 )
 
 
+_CELL_BORDER_MISREADS = "il1"
+
+
 def _tokenize_nameish(value: str) -> List[str]:
     return re.findall(r"[a-z0-9]+", (value or "").lower())
+
+
+def _is_letter_behind_cell_border(token: str, letter: str) -> bool:
+    return len(token) == 2 and token[0] in _CELL_BORDER_MISREADS and token[1] == letter
+
+
+def _matches_initial(tokens: List[str], letter: str) -> bool:
+    return any(token == letter or _is_letter_behind_cell_border(token, letter) for token in tokens)
 
 
 def name_matches_tokens(candidate_text: str, preferred_name: str) -> bool:
@@ -24,11 +35,7 @@ def name_matches_tokens(candidate_text: str, preferred_name: str) -> bool:
         return False
 
     if len(preferred_tokens) == 1 and len(preferred_tokens[0]) == 1:
-        letter = preferred_tokens[0]
-        return any(
-            token == letter or (len(token) == 2 and token[0] in "il1" and token[1] == letter)
-            for token in candidate_tokens
-        )
+        return _matches_initial(candidate_tokens, preferred_tokens[0])
 
     width = len(preferred_tokens)
     return any(
