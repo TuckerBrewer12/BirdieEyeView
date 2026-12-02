@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-02",
+  "branch": "agent/speed/round-build-fingerprint",
+  "pr": 786,
+  "title": "[speed] Build a round without fingerprinting its holes when no total was stored",
+  "summary": "The dashboard's data comes back about 70 ms sooner (190 → 118 ms with a local database), and a round's or course's detail about 13 ms sooner (54 → 40 ms). Rounds without a stored putt or GIR total no longer fingerprint their holes when they're built; responses are byte-identical.",
+  "reviewFirst": [
+    "models/round.py:_fields_updated: compares only when a fingerprint was stored; a missing entry already read as None",
+    "Decision (unattended): skip fingerprints for unstored totals over a cheaper or lazy fingerprint; a Round.model_copy(update={'total_putts': n}) would no longer keep n, and nothing in the repo does that",
+    "Decision (unattended): #778's boxes are cleanup refactors, so this run added a speed box and worked it, plus two more speed boxes for later runs"
+  ],
+  "stillOpen": [
+    "CI and review bots have not finished yet"
+  ],
+  "next": "#778 box: replace the `r not in complete` scan in analytics/stats.py:_scoring_records (about 25,000 pydantic __eq__ calls per analytics request)",
+  "session": "https://claude.ai/code/session_01EXYctAybUJ7rqoDnKFgeBP",
+  "startedAt": "2026-12-02T09:05:00Z",
+  "finishedAt": "2026-12-02T09:33:28Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "No open lane:speed PRs; the 11-24 stack (#746–#752) is merged"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "Timed every GET endpoint on 224 seeded rounds; profiled round detail: half of building each Round was the putt/GIR fingerprint. Skills read from agent-setup/lane-skills (not on main yet)"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "models/round.py (2 lines) and one unit test; 1163 unit and 185 integration tests pass, ruff clean"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "Draft #786, labelled agent and lane:speed; box claimed on #778"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "running",
+      "detail": "CI running on 9aef29fa; review bots run once the PR leaves draft"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Dashboard response, local DB (median of 31, two passes)",
+      "status": "pass",
+      "detail": "197/182 ms → 121/115 ms"
+    },
+    {
+      "name": "Round detail response, local DB",
+      "status": "pass",
+      "detail": "54/54 ms → 41/39 ms"
+    },
+    {
+      "name": "Course detail response, local DB",
+      "status": "pass",
+      "detail": "51/69 ms → 39/44 ms"
+    },
+    {
+      "name": "Dashboard response, 10.5 ms DB round trip",
+      "status": "pass",
+      "detail": "295 ms → 239 ms"
+    },
+    {
+      "name": "Analytics response, local DB",
+      "status": "pass",
+      "detail": "173/178 ms → 168/172 ms (within noise)"
+    },
+    {
+      "name": "Responses byte-identical (56 endpoints/rounds)",
+      "status": "pass",
+      "detail": "0 differ"
+    },
+    {
+      "name": "Unit tests",
+      "status": "pass",
+      "detail": "1163 passed, 1 skipped"
+    },
+    {
+      "name": "Integration tests (Postgres 16)",
+      "status": "pass",
+      "detail": "185 passed"
+    }
+  ],
+  "screenshots": []
+}
