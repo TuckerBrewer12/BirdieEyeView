@@ -23,7 +23,8 @@ from sentry_sdk.transport import Transport
 from api import auth_utils
 from services import auth_tokens
 from api import scan_uploads
-from api.routers import auth, scan, scan_reports
+from api.routers import auth, courses, scan, scan_reports
+from services.golfcourse_api_service import CourseProviderUnavailable
 from services import scan_ocr
 from database import DatabaseManager
 from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityError, NotFoundError
@@ -31,8 +32,12 @@ from database.repositories.round_repo import RoundRepositoryDB
 from database.repositories.user_repo import UserRepositoryDB
 from models import Course, Hole, Tee
 from tests.integration.conftest import SCHEMA_PATH, _get_test_database_url
-from api.error_responses import ROUND_SAVE_FAILED, UNEXPECTED_ERROR
+from api.error_responses import ROUND_SAVE_FAILED, SCAN_FAILED, UNEXPECTED_ERROR
+from database.repositories.course_repo import CourseRepositoryDB
 from api.messages import (
+    ACCOUNT_CREATED, COURSE_DATA_INVALID, FRIEND_CODE_NOT_FOUND, HOME_COURSE_NOT_FOUND,
+    Q_MUST_BE_PLAIN_TEXT_OF_AT_MOST_120_CHARACTERS, VERIFICATION_SENT_IF_ACCOUNT_EXISTS, INVALID_CREDENTIALS, RESET_LINK_SENT_IF_ACCOUNT_EXISTS,
+    SOURCE_COURSE_NOT_FOUND, USER_TEE_EXISTS,
     CHANGES_INVALID, CROSS_SITE_REQUEST_REFUSED, EMAIL_NOT_VERIFIED, FORBIDDEN, INVALID_OR_EXPIRED_TOKEN,
     ITEM_CONFLICT, ITEM_NOT_FOUND, NOT_AUTHENTICATED, VALUES_INVALID,
     FRIEND_REQUEST_ALREADY_SENT, FRIEND_REQUEST_AWAITING_YOU, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR,
@@ -673,7 +678,7 @@ def test_scan_pipeline_turns_an_uploaded_scorecard_into_a_saved_round(api, scan_
 
     unreviewed = {"tee_box": "White", "date": "2026-10-02", "hole_scores": extracted["hole_scores"]}
     no_course = api.client.post("/api/scan/save", headers=alice["headers"], json=unreviewed)
-    assert no_course.status_code == 422, no_course.text
+    assert (no_course.status_code, no_course.json()) == (422, {"detail": "Select or enter the course for this round."})
     assert api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json() == []
 
     reviewed = unreviewed | {
@@ -1054,6 +1059,188 @@ def test_tokens_in_urls_never_reach_sentry(sentry_events, api, monkeypatch):
     assert not any(link_token.encode() in payload for payload in sentry_events.sent)
 
 
+class _Provider:
+    def __init__(self, found=(), down=False):
+        self.found, self.down, self.queries = list(found), down, []
+
+    async def search_external_courses(self, query, *, limit=10):
+        self.queries.append(query)
+        if self.down:
+            raise CourseProviderUnavailable("GolfCourseAPI timed out")
+        return self.found
+
+
+def test_course_search_asks_golfcourseapi_only_when_nothing_local_matches(api, monkeypatch):
+    bob = api.user("bob@example.com")
+    custom_course(api, bob, name="Pebble Local")
+    provider = _Provider(found=[
+        {"external_course_id": "ext-1", "name": "Pebble Beach", "city": "Monterey", "state": "CA"},
+        {"name": "No provider id"},
+        {"external_course_id": "ext-2", "name": "Spyglass Hill", "city": "Pebble Beach"},
+    ])
+    monkeypatch.setattr(courses, "GolfCourseAPIService", lambda: provider)
+    search = lambda q: api.client.get(f"/api/courses/search?q={q}&include_external=true", headers=bob["headers"])
+
+    local = search("pebble local")
+    external = search("pebble beach")
+    monkeypatch.setattr(courses, "GolfCourseAPIService", lambda: _Provider(down=True))
+    provider_down = search("pebble beach")
+
+    assert [c["name"] for c in local.json()] == ["Pebble Local"]
+    assert [(c["id"], c["external_course_id"], c["name"], c["source"], c["location"]) for c in external.json()] == [
+        ("external:ext-1", "ext-1", "Pebble Beach", "external", "Monterey, CA"),
+        ("external:ext-2", "ext-2", "Spyglass Hill", "external", "Pebble Beach"),
+    ]
+    assert provider.queries == ["pebble beach"]
+    assert (provider_down.status_code, provider_down.json()) == (200, [])
+
+
+def test_cloning_a_course_that_does_not_exist_is_not_found(api):
+    alice = api.user("alice@example.com")
+
+    response = api.client.post(f"/api/courses/{uuid.uuid4()}/clone", headers=alice["headers"])
+
+    assert (response.status_code, response.json()) == (404, {"detail": SOURCE_COURSE_NOT_FOUND})
+
+
+def test_creating_a_tee_with_a_taken_name_is_a_conflict(api):
+    alice = api.user("alice@example.com")
+    tees = f"/api/users/{alice['id']}/tees"
+
+    first = api.client.post(tees, headers=alice["headers"], json={"name": "Gold"})
+    again = api.client.post(tees, headers=alice["headers"], json={"name": "Gold"})
+
+    assert first.status_code == 201, first.text
+    assert (again.status_code, again.json()) == (409, {"detail": USER_TEE_EXISTS.format(name="Gold")})
+    assert [t["name"] for t in api.client.get(tees, headers=alice["headers"]).json()] == ["Gold"]
+
+
+def test_a_failed_email_send_still_answers_normally_and_keeps_the_account(api, monkeypatch):
+    api.user("alice@example.com")
+    smtp_down = AsyncMock(side_effect=RuntimeError("email provider down"))
+    monkeypatch.setattr(auth, "send_verification_email", smtp_down)
+    monkeypatch.setattr(auth, "send_password_reset_email", smtp_down)
+
+    registered = api.client.post("/api/auth/register", json={"name": "Ada", "email": "ada@example.com", "password": PASSWORD})
+    reset = api.client.post("/api/auth/forgot-password", json={"email": "alice@example.com"})
+
+    assert (registered.status_code, registered.json()["message"]) == (201, ACCOUNT_CREATED)
+    assert (reset.status_code, reset.json()) == (200, {"message": RESET_LINK_SENT_IF_ACCOUNT_EXISTS})
+    assert [call.args[0] for call in smtp_down.await_args_list] == ["ada@example.com", "alice@example.com"]
+    assert api.login("ada@example.com").json()["code"] == "EMAIL_NOT_VERIFIED"
+    assert api.login("alice@example.com").status_code == 200
+
+
+def test_signing_up_with_another_golfers_private_home_course_is_refused(api):
+    alice = api.user("alice@example.com")
+    private = custom_course(api, alice)
+    signup = lambda home: api.client.post("/api/auth/register", json={
+        "name": "Bob", "email": "bob@example.com", "password": PASSWORD, "home_course_id": home,
+    })
+
+    refused = signup(private)
+    unknown = signup(str(uuid.uuid4()))
+
+    assert (refused.status_code, refused.json()) == (403, {"detail": FORBIDDEN, "code": "FORBIDDEN"})
+    assert (unknown.status_code, unknown.json()) == (400, {"detail": HOME_COURSE_NOT_FOUND})
+    assert (api.login("bob@example.com").status_code, api.login("bob@example.com").json()) == (
+        401, {"detail": INVALID_CREDENTIALS}
+    )
+
+
+def test_a_course_the_database_refuses_answers_without_sql_detail(api, monkeypatch):
+    alice = api.user("alice@example.com")
+    sql_error = "insert on courses.tees violates constraint courses_tees_course_id_fkey"
+
+    async def refuses(self, course, user_id=None, **kwargs):
+        raise IntegrityError(sql_error)
+
+    monkeypatch.setattr(CourseRepositoryDB, "create_course", refuses)
+    response = api.client.post("/api/courses", headers=alice["headers"], json={"name": "Refused Links"})
+
+    assert (response.status_code, response.json()) == (422, {"detail": COURSE_DATA_INVALID})
+
+
+def test_a_new_nine_hole_course_rating_covers_its_nine_holes(api):
+    alice = api.user("alice@example.com")
+    created = api.client.post("/api/courses", headers=alice["headers"], json={
+        "name": "Nine Links", "holes": [{"number": n, "par": 4} for n in range(1, 10)],
+        "tees": [{"color": "Blue", "course_rating": 35.2, "slope_rating": 120}],
+    })
+
+    course = api.client.get(f"/api/courses/{created.json()['id']}", headers=alice["headers"]).json()
+
+    assert created.status_code == 201, created.text
+    assert course["tees"][0]["rating_holes"] == list(range(1, 10))
+
+
+def test_linking_a_round_to_your_course_fills_its_missing_pars(api):
+    alice = api.user("alice@example.com")
+    round_id = save_round(api, alice, custom_course(api, alice, name="Scanned Links"))
+    bare = api.client.post("/api/courses", headers=alice["headers"], json={
+        "name": "Bare Links", "holes": [{"number": n} for n in PARS],
+    })
+
+    linked = api.client.post(f"/api/rounds/{round_id}/link-course", headers=alice["headers"], json={"course_id": bare.json()["id"]})
+    holes = api.client.get(f"/api/courses/{bare.json()['id']}", headers=alice["headers"]).json()["holes"]
+
+    assert bare.status_code == 201 and linked.status_code == 200, (bare.text, linked.text)
+    assert {h["number"]: h["par"] for h in holes} == PARS
+
+
+def test_a_profile_handicap_update_is_saved(api):
+    alice = api.user("alice@example.com")
+    url = f"/api/users/{alice['id']}"
+
+    updated = api.client.patch(url, headers=alice["headers"], json={"handicap": 12.4})
+
+    assert (updated.status_code, updated.json()["handicap"]) == (200, 12.4)
+    assert api.client.get(url, headers=alice["headers"]).json()["handicap"] == 12.4
+
+
+def test_a_profile_home_course_update_is_saved(api):
+    alice = api.user("alice@example.com")
+    home = custom_course(api, alice)
+    url = f"/api/users/{alice['id']}"
+
+    updated = api.client.patch(url, headers=alice["headers"], json={"home_course_id": home})
+
+    assert (updated.status_code, updated.json()["home_course_id"]) == (200, home)
+    assert api.client.get(url, headers=alice["headers"]).json()["home_course_id"] == home
+
+
+def test_a_tees_ratings_are_saved_and_read_back(api):
+    alice = api.user("alice@example.com")
+    tees = f"/api/users/{alice['id']}/tees"
+
+    created = api.client.post(tees, headers=alice["headers"], json={"name": "Gold", "slope_rating": 131, "course_rating": 72.4})
+    [listed] = api.client.get(tees, headers=alice["headers"]).json()
+
+    assert created.status_code == 201, created.text
+    assert (listed["slope_rating"], listed["course_rating"]) == (131.0, 72.4)
+
+
+def test_a_friend_request_to_an_unknown_code_is_not_found(api):
+    alice = api.user("alice@example.com")
+
+    response = api.client.post("/api/users/me/friends", headers=alice["headers"], json={"addressee_friend_code": "ZZZZZZ"})
+
+    assert (response.status_code, response.json()) == (404, {"detail": FRIEND_CODE_NOT_FOUND})
+
+
+def test_a_missing_ocr_key_answers_a_generic_scan_failure(api, scan_providers, monkeypatch):
+    alice = api.user("alice@example.com")
+
+    async def no_key(self, file_path, **kwargs):
+        raise EnvironmentError("MISTRAL_API_KEY is not set")
+
+    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", no_key)
+    response = api.client.post("/api/scan/extract", headers=alice["headers"], files=upload())
+
+    assert (response.status_code, response.json()["detail"]) == (500, SCAN_FAILED)
+    assert "MISTRAL_API_KEY" not in response.text
+
+
 def test_validation_errors_arrive_as_one_readable_message(api):
     alice = api.user("alice@example.com")
     repeated_tees = api.client.post("/api/scan/save", headers=alice["headers"], json={
@@ -1431,6 +1618,8 @@ def test_course_list_and_search_show_masters_and_only_your_own_courses(api):
     assert names(get("/api/courses/search?q=links")) == ["Master Links"]
     assert get(f"/api/courses/search?q=links&user_id={alice['id']}", bob).status_code == 403
     assert get("/api/courses/search?q=nowhere&include_external=true").status_code == 401
+    unsafe = get("/api/courses/search?q=x%20--", bob)
+    assert (unsafe.status_code, unsafe.json()) == (422, {"detail": Q_MUST_BE_PLAIN_TEXT_OF_AT_MOST_120_CHARACTERS})
 
     custom_course(api, bob, name="Bob_s Links")
     assert names(get("/api/courses/search?q=_", bob)) == ["Bob_s Links"]
@@ -1553,6 +1742,8 @@ def test_resend_verification_and_the_emailed_link(api):
     first = api.token_from("verify", "cy@example.com")
 
     assert (resend("cy@example.com").status_code, sent()) == (200, 1)
+    neutral = {"message": VERIFICATION_SENT_IF_ACCOUNT_EXISTS}
+    assert (resend("nobody@example.com").json(), sent()) == (neutral, 1)
     backdate_tokens(api, "cy@example.com", "created_at")
     assert (resend("cy@example.com").status_code, sent()) == (200, 2)
     second = api.token_from("verify", "cy@example.com")
@@ -1657,10 +1848,12 @@ def test_login_locks_after_five_failed_attempts(api):
 def test_signup_is_rate_limited_per_email(api, monkeypatch):
     monkeypatch.setenv("REGISTER_RATE_LIMIT_PER_EMAIL_ATTEMPTS", "2")
     attempt = lambda email: api.client.post(
-        "/api/auth/register", json={"name": "Eve", "email": email, "password": PASSWORD}).status_code
+        "/api/auth/register", json={"name": "Eve", "email": email, "password": PASSWORD})
 
-    assert [attempt("eve@example.com") for _ in range(3)] == [201, 409, 429]
-    assert attempt("other@example.com") == 201
+    attempts = [attempt("eve@example.com") for _ in range(3)]
+    assert [a.status_code for a in attempts] == [201, 409, 429]
+    assert attempts[2].headers["Retry-After"].isdigit()
+    assert attempt("other@example.com").status_code == 201
 
 
 def test_anonymous_scans_and_reports_are_rate_limited(api, scan_providers):
