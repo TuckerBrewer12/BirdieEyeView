@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -83,11 +84,13 @@ async def get_course(
     db: DatabaseManager = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    course = await load_linkable_course(
-        db, course_id, str(current_user.id) if current_user else None,
-        missing_detail=COURSE_NOT_FOUND, missing_status=404,
+    course, golfer = await asyncio.gather(
+        load_linkable_course(
+            db, course_id, str(current_user.id) if current_user else None,
+            missing_detail=COURSE_NOT_FOUND, missing_status=404,
+        ),
+        golfer_handicap(db, current_user),
     )
-    golfer = await golfer_handicap(db, current_user)
     return course_detail(course, golfer.index, golfer.score_to_lower_index)
 
 
