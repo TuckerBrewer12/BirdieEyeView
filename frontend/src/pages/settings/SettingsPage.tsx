@@ -8,8 +8,6 @@ import {
   LoadingState,
   PageHeader,
   PageTitle,
-  SettingsGroup,
-  SettingsRow,
 } from "@/brand";
 import { useSignOut } from "@/app/useSignOut";
 import { useAuth } from "@/context/auth";
@@ -74,15 +72,9 @@ export function SettingsPage({ userId }: { userId: string }) {
               getUpdates={viewModel.getUpdates}
               onGetUpdatesChange={viewModel.setGetUpdates}
             />
-            <SettingsGroup>
-              <SettingsRow
-                type="action"
-                label={signingOut ? "Signing out…" : "Sign out"}
-                tone="danger"
-                disabled={signingOut}
-                onClick={signOut}
-              />
-            </SettingsGroup>
+            <Button variant="ghostDestructive" className="self-start" disabled={signingOut} onClick={signOut}>
+              {signingOut ? "Signing out…" : "Sign out"}
+            </Button>
           </>
         )}
       </div>
