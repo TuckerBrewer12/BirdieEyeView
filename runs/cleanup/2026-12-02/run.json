@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-02",
+  "branch": "agent/cleanup/player-row-detection",
+  "pr": 789,
+  "title": "[cleanup] Split player-row detection out of the scorecard parser",
+  "summary": "The scorecard parser drops from 1,481 to 1,248 lines. Finding the player's row (name match, candidate rows, the missing-name fallback, back-nine pairing) is its own 172-line module, and the per-row cell readers it shares with the parser are another (104 lines). Scans read exactly as before: parser output is byte-identical to main on 554 inputs.",
+  "reviewFirst": [
+    "#788 services/scorecard_table.py: only per-row readers moved; section parsing and _parse_to_par_cell stay for the next box",
+    "#789 services/scorecard_player_rows.py:_matches_initial: the one reshape beyond the move, replacing the comment the No Comments Bot removed; agrees with main on 170 name/token pairs",
+    "Decision (unattended): a separate scorecard_table.py for the shared cell readers over putting them in the player-row module, because par, handicap and tee extraction use them too (avoids an import cycle)",
+    "Decision (unattended): names imported across modules lose their underscore; _first_data_col becomes first_data_column because first_data_col is already a local name",
+    "Decision (unattended): two-PR stack (#788 then #789) over one 625-line PR marked over 500 on purpose",
+    "Decision (unattended): name_matches_tokens is public because the parser's positional fallback matches names on whole text lines"
+  ],
+  "stillOpen": [],
+  "next": "#778 box: split the pipe-table and section parsing (_split_sections, _half_vote, _find_col_map_in_lines) out of the parser, on top of services/scorecard_table.py once #788/#789 merge",
+  "session": "https://claude.ai/code/session_01EXYctD1wuqfMJEGoP91cJt",
+  "startedAt": "2026-12-02T09:46:00Z",
+  "finishedAt": "2026-12-02T10:25:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "No open lane:cleanup PRs; no merged lane PRs with unticked boxes"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "First open box on #778; no open PR touches the parser. Player-row code needs six cell readers the rest of the parser also uses. Lane skills and line_delta.py read from agent-setup/lane-skills (not on main yet)"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "Functions moved by AST script into services/scorecard_table.py and services/scorecard_player_rows.py; 2 backend guides updated; no test edited"
+    },
+    {
+      "id": "pr",
+      "label": "Open PRs",
+      "status": "ok",
+      "detail": "#788 (base main) and #789 (stacked) ready for review, labelled agent and lane:cleanup; box claimed on #778 with #789"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "ok",
+      "detail": "All checks pass on both. No Comments Bot removed one moved comment on #789; replaced by named helpers in e995cad and answered. Code Review and Backend Rules bots found nothing"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Net code lines (stack vs main)",
+      "status": "pass",
+      "detail": "+337 / -296 = +41 (imports and module headers; a split, nothing deleted)"
+    },
+    {
+      "name": "Net code lines #788",
+      "status": "pass",
+      "detail": "+164 / -146 = +18"
+    },
+    {
+      "name": "Net code lines #789 (vs #788)",
+      "status": "pass",
+      "detail": "+184 / -161 = +23"
+    },
+    {
+      "name": "mistral_scorecard_parser.py length",
+      "status": "pass",
+      "detail": "1481 → 1248 lines"
+    },
+    {
+      "name": "Parser output byte-identical to main",
+      "status": "pass",
+      "detail": "554 of 554 inputs (26 eval cases from 17 Mistral captures × 9 contexts, 10 test samples × 8 contexts × 4 names)"
+    },
+    {
+      "name": "Unit tests",
+      "status": "pass",
+      "detail": "1163 passed, 1 skipped (same as main)"
+    },
+    {
+      "name": "Integration tests (Postgres 16)",
+      "status": "pass",
+      "detail": "185 passed (same as main)"
+    },
+    {
+      "name": "Ruff and scripts/ci checks",
+      "status": "pass"
+    }
+  ],
+  "screenshots": []
+}
