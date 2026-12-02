@@ -11,13 +11,11 @@
     "Decision (unattended): skip fingerprints for unstored totals over a cheaper or lazy fingerprint; a Round.model_copy(update={'total_putts': n}) would no longer keep n, and nothing in the repo does that",
     "Decision (unattended): #778's boxes are cleanup refactors, so this run added a speed box and worked it, plus two more speed boxes for later runs"
   ],
-  "stillOpen": [
-    "CI and review bots have not finished yet"
-  ],
+  "stillOpen": [],
   "next": "#778 box: replace the `r not in complete` scan in analytics/stats.py:_scoring_records (about 25,000 pydantic __eq__ calls per analytics request)",
   "session": "https://claude.ai/code/session_01EXYctAybUJ7rqoDnKFgeBP",
   "startedAt": "2026-12-02T09:05:00Z",
-  "finishedAt": "2026-12-02T09:33:28Z",
+  "finishedAt": "2026-12-02T09:59:43Z",
   "stages": [
     {
       "id": "followup",
@@ -41,13 +39,13 @@
       "id": "pr",
       "label": "Open PR",
       "status": "ok",
-      "detail": "Draft #786, labelled agent and lane:speed; box claimed on #778"
+      "detail": "#786 ready for review, labelled agent and lane:speed; box claimed on #778"
     },
     {
       "id": "fix",
       "label": "CI and bots",
-      "status": "running",
-      "detail": "CI running on 9aef29fa; review bots run once the PR leaves draft"
+      "status": "ok",
+      "detail": "All CI checks pass; Backend Rules, Code Review and No Comments bots have nothing to fix; no review comments"
     }
   ],
   "checks": [
