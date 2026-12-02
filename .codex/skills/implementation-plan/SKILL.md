@@ -114,7 +114,7 @@ Then return a concise user-facing summary and ask exactly:
 Do you want me to implement this plan?
 ```
 
-Stop after asking. Wait for explicit approval before implementation.
+Stop after asking. Wait for explicit approval before implementation. In an unattended run, follow Unattended Runs in `.codex/skills/make-code-change/SKILL.md` instead of asking and stopping. The draft PR takes the place of this question.
 
 ## Continuous Skill Improvement
 

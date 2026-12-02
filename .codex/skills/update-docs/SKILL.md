@@ -15,7 +15,7 @@ Keep the `docs/` guides and the agent guide (`AGENTS.md`; `CLAUDE.md` is a symli
 2. Read `docs/README.md` for the guide index.
 3. Find the changed source:
    - Within `$make-code-change`: use the implementation artifact's `### Docs To Update`, its plan amendments, and the implementation's changed files.
-   - Standalone: diff against the branch this work will merge into, not `main` by default (`git diff --name-only $(git merge-base HEAD origin/<base>)` plus `git status --short`). Ask the user for the base when the branch's upstream or pull request does not show it, and confirm the scope if it is unclear.
+   - Standalone: diff against the branch this work will merge into, not `main` by default (`git diff --name-only $(git merge-base HEAD origin/<base>)` plus `git status --short`). Ask the user for the base when the branch's upstream or pull request does not show it, and confirm the scope if it is unclear. In an unattended run, the base is the one the run branched from.
 
 ## Steps
 

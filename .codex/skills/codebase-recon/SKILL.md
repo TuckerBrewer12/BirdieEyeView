@@ -41,7 +41,7 @@ Do not create or modify the implementation artifact.
 11. If user direction is needed, finish the recon artifact, ask the clarification question immediately, and stop. Do not run `$implementation-plan` yet.
 12. After the user answers, update the recon artifact so the resolution is explicit, then allow the parent workflow to proceed to planning.
 
-Do not convert an unresolved question into a decision merely because one option seems preferable. Include a concise recommendation when useful, but wait for the user's answer. Do not ask about choices that are already answered by the request or dictated by the repository.
+Do not convert an unresolved question into a decision merely because one option seems preferable. Include a concise recommendation when useful, but wait for the user's answer. Do not ask about choices that are already answered by the request or dictated by the repository. In an unattended run, follow Unattended Runs in `.codex/skills/make-code-change/SKILL.md` instead of asking and stopping.
 
 ## Reproducing Behavior
 

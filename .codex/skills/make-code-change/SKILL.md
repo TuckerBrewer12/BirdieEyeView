@@ -1,6 +1,6 @@
 ---
 name: make-code-change
-description: "Project-specific backend orchestration workflow for the Golf ScoreCard app. Use when the user asks Codex to implement a complete backend feature, bug fix, refactor, or test change in this repository through a structured flow: codebase recon, written implementation plan, mandatory user confirmation, implementation loop, E2E-first test validation, and docs update."
+description: "Project-specific backend orchestration workflow for the Golf ScoreCard app. Use when the user asks Codex to implement a complete backend feature, bug fix, refactor, or test change in this repository through a structured flow: codebase recon, written implementation plan, mandatory user confirmation (or, in an unattended agent run, decisions recorded for PR review), implementation loop, E2E-first test validation, and docs update."
 ---
 
 # Make Code Change
@@ -63,7 +63,20 @@ Whenever recon or planning creates or updates an artifact, present the actual Ma
 9. When the change altered behavior, responsibilities, contracts, or source file locations described in `docs/` or `AGENTS.md`, read and run `$update-docs` for the guides the plan and implementation named.
 10. End with a concise summary of changed files, tests run, docs updated, residual risks, and both artifact paths. Offer to draft the pull request description (see Pull Request Text). Do not commit.
 
-Do not silently turn an unresolved recon or planning question into a decision. A recommended option may accompany the question, but the user's answer must be recorded before advancing to the next phase.
+Do not silently turn an unresolved recon or planning question into a decision. A recommended option may accompany the question, but the user's answer must be recorded before advancing to the next phase. Unattended runs replace the answer with a recorded decision; see Unattended Runs.
+
+## Unattended Runs
+
+A scheduled task or agent lane has no one to answer a question, so the gates above work differently. A run is unattended only when its prompt or lane skill says so. A user who is slow to reply is not an unattended run.
+
+- **Branch.** Create `agent/<lane>/<slug>` from a freshly fetched `origin/main`, or from the branch of the PR below it when stacking, without asking.
+- **Clarification checkpoints** (recon, planning, plan amendments). Choose the option the repository's conventions favour; with no such option, choose the smallest behaviour-preserving one. Record it in the artifact as `Decision (unattended)`, with the alternatives and the reason, and copy every such decision into the PR's **Review first** section. A decision a reviewer cannot see is still a silent decision.
+- **Stop instead of deciding** when the choice cannot be undone by reverting the PR: a destructive migration or data deletion, removing or renaming a field outside the versioned API path, auth or security behaviour, secrets or deploy config, or spending paid provider credits (live scan evals). Leave the code untouched, comment the question on the epic issue beside its box, and move to another box.
+- **Plan approval.** The draft PR takes the place of the confirmation gate. Put the recon and plan summaries in the PR body inside a collapsed `<details>` block, because `.codex/change-artifacts/` is gitignored. Human review of the PR is the approval.
+- **Commits.** Commit and push to the run's own `agent/` branch only, with the repository's commit attribution. Open the PR as the lane's `agent-pr` skill describes. Never commit to `main` or a branch a person owns, and force-push only the run's own branch.
+- **Skill changes** found during the run go in a separate PR, not in the run's PR.
+
+Everything else, including the Testing Priority and the Completion Review Loop, applies unchanged. Interactive use keeps every gate above.
 
 ## Working Branch
 
@@ -90,7 +103,7 @@ When the user asks for it, write the description to a file outside the repositor
 
 Clarification checkpoints during recon or planning are separate from the final confirmation gate. Ask them as soon as they are discovered instead of bundling them into final plan approval.
 
-The final confirmation step is mandatory for every use of this skill. The response after planning must include:
+The final confirmation step is mandatory for every interactive use of this skill; unattended runs follow Unattended Runs instead. The response after planning must include:
 
 - Both artifact paths.
 - A short summary of the intended changes.
@@ -128,7 +141,7 @@ New coverage for a change is end-to-end first:
 
 Coverage gates: CI's total and changed-line coverage gates (`.github/workflows/tests.yml`) currently measure the unit suite only. If a change proven by E2E fails the changed-line gate, report it to the user and propose revising the gate. Never add filler unit tests to pass it.
 
-Do not make commits. Leave final review and commit decisions to the user.
+Do not make commits. Leave final review and commit decisions to the user. Unattended runs commit to their own branch as Unattended Runs describes.
 
 ## Continuous Skill Improvement
 
