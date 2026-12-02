@@ -24,3 +24,11 @@ sessions/
 .codex/change-artifacts/
 
 .claude/worktrees/
+
+# Local working notes
+/handoff.md
+/1. Fix backend consistency issues*.md
+/outputs/
+
+# macOS
+.DS_Store
