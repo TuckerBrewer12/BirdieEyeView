@@ -24,7 +24,7 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
   const previewUrl = useFilePreview(viewModel.photo);
 
   return (
-    <section className="mx-auto grid max-w-276 items-center gap-10 px-5 pt-6 pb-16 md:px-6 md:pt-14 md:pb-18 lg:grid-cols-2 lg:gap-14">
+    <section className="mx-auto grid w-full max-w-276 items-center gap-10 px-5 pt-6 pb-16 md:px-6 md:pt-14 md:pb-18 lg:flex-1 lg:grid-cols-2 lg:content-center lg:gap-14 2xl:max-w-320">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
