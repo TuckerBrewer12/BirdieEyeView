@@ -128,7 +128,7 @@ export class DashboardRobot {
 
   async seesHandicapSheet(): Promise<this> {
     await expect(this.page.getByRole("heading", { name: "Handicap index" })).toBeVisible();
-    await expect(this.page.getByText("Rounds so far")).toBeVisible();
+    await expect(this.page.getByText("Rounds recorded")).toBeVisible();
     await expect(this.page.locator("[data-slot=sheet-overlay]")).toBeVisible();
     return this;
   }
