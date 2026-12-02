@@ -33,7 +33,7 @@ Before anything new, go through the lane's own open PRs (label `lane:<lane>`):
 - Answer every review comment from a person or a bot. Fix what is right and reply with what changed; otherwise reply with why not. Resolve threads you've handled.
 - Comments from the nightly factory dashboard are ordinary PR comments from TuckerBrewer12 or GuoAnWang25. A comment containing `<!-- factory:verdict=changes -->` is a change request: do it first. A closed PR labelled `factory:rejected` has its reason in the last factory comment: don't propose that idea again. Never add or remove `factory:*` labels.
 - Bot fix PRs (`bot-fix/…`) follow the Pull requests rules in `AGENTS.md`.
-- For each of the lane's run issues closed since the last run (their PR merged), tick its box in the epic (`- [x]`). Re-read the epic body right before the edit, since another lane may have changed it.
+- For each of the lane's run issues closed since the last run (their PR merged), tick its box in the epic (`- [x]`). Also tick a box when the PR in its claim suffix has merged, so `- [ ] … — #<pr>` does not stay open and get skipped by every later run. Re-read the epic body right before the edit, since another lane may have changed it.
 
 ## 2. Pick one box
 
