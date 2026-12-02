@@ -133,7 +133,7 @@ export function HoleGreensPuttsChart({ holes }: HoleGreensPuttsChartProps) {
                   <span className="text-muted-foreground">Par {tip.par}</span>
                 </div>
                 <div className="text-card-foreground">
-                  Greens <span className="font-semibold">{formatPercent(tip.greens)}</span>
+                  GIR <span className="font-semibold">{formatPercent(tip.greens)}</span>
                 </div>
                 <div className="text-card-foreground">
                   Putts <span className="font-semibold">{formatOneDecimal(tip.putts)}</span>
