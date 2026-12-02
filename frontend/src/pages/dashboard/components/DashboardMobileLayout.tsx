@@ -45,7 +45,7 @@ export function DashboardMobileLayout({ vm }: { vm: DashboardPageViewModel }) {
         />
         <BestRoundCard compact best={vm.best} />
         <ScoreMixCard compact mix={vm.recentMix} className="col-span-2" />
-        <GoalCard compact goal={vm.goal} seasonRounds={vm.roundsThisYear} className="col-span-2" />
+        <GoalCard compact goal={vm.goal} className="col-span-2" />
       </div>
 
       <RecentRounds compact rounds={vm.recentRounds} />

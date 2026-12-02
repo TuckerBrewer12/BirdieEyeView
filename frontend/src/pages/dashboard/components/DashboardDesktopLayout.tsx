@@ -43,7 +43,7 @@ export function DashboardDesktopLayout({ vm }: { vm: DashboardPageViewModel }) {
         />
         <ScoreMixCard mix={vm.recentMix} />
         <BestRoundCard best={vm.best} />
-        <GoalCard goal={vm.goal} seasonRounds={vm.roundsThisYear} />
+        <GoalCard goal={vm.goal} />
       </div>
 
       <RecentRounds rounds={vm.recentRounds} />
