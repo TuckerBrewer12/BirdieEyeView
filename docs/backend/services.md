@@ -14,7 +14,7 @@
 | [auth_service.py](../../services/auth_service.py) | Sessions (start on sign-in, end on logout, end all on reset), one-time email links, and email verification and password reset, each in one transaction. |
 | [user_tee_service.py](../../services/user_tee_service.py) | User-tee create and update: the linked course's layout check and the rating coverage, recomputed when a rating changes. |
 | [golfcourse_api_service.py](../../services/golfcourse_api_service.py) | External course search and per-tee course details used only for verification. Every provider failure, including a missing API key, raises `CourseProviderUnavailable`. |
-| `mistral_ocr_service.py`, `mistral_scorecard_parser.py`, `gemini_table_merger.py` | OCR, parsed observations, and optional table merging; see [extraction](extraction.md). |
+| `mistral_ocr_service.py`, `mistral_scorecard_parser.py`, `scorecard_table.py`, `gemini_table_merger.py` | OCR, parsed observations, reading one table row's cells and label, and optional table merging; see [extraction](extraction.md). |
 | [ai_service.py](../../services/ai_service.py) | Rule-based recommendations, strengths, and peer comparisons from Analytics. No LLM call. |
 | `scan_report_service.py`, `scan_report_sanitizer.py`, `scan_report_crypto.py`, `scan_report_storage.py` | Anonymous report validation, metadata removal, authenticated encryption, and private S3-compatible persistence. |
 
