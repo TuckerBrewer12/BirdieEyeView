@@ -1,0 +1,171 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-02",
+  "branch": "agent/api/payload-budgets",
+  "pr": 792,
+  "title": "[api] Fail CI when a GET response outgrows its byte budget",
+  "summary": "CI now fails when a GET response's JSON body goes over its byte budget for a golfer with 224 rounds, or when a GET route has no budget. The largest responses are analytics at 371 kB (41 kB gzip) and the rounds list at 155 kB for 100 rounds (9.5 kB gzip). No endpoint changes.",
+  "reviewFirst": [
+    "tests/integration/test_payload_budgets.py BUDGETS_KB: the query parameters each route is measured with copy the screen calls in frontend/src/lib/api.ts (analytics uses Career's limit=500)",
+    "Decision (unattended): an integration test in the existing PostgreSQL integration job, over a new scripts/ci script plus a workflow step",
+    "Decision (unattended): budget raw JSON bytes, over gzip bytes",
+    "Decision (unattended): measured size + 10%, rounded up to the next kB, over exact sizes or one global cap",
+    "Decision (unattended): round dates anchored to the server's today(), over the fixed 2025 dates, so date windows don't drift",
+    "Decision (unattended): register and verify through the real auth routes, over inserting a verified user, so verify-email is measured too",
+    "Decision (unattended): budgets for /users/{id}/tees and /ai-insights/{id} although no screen calls them, because the guard covers every GET route",
+    "Decision (unattended): took the payload-check box over the /api/v1 mount, which waits for ADR #785 like the router moves"
+  ],
+  "stillOpen": [
+    "Code Review Bot timed out at its 5-minute limit on all 3 attempts; PR #792 kept as a draft with a Still open note"
+  ],
+  "next": "Re-run the Code Review Bot on #792. After #785 merges, take the /api/v1 mount box. The measure box can start from this table: compare the rounds list (155 kB for 100) and analytics (371 kB) with what their screens draw.",
+  "session": "https://claude.ai/code/session_01EXYctAKpNMHNtrrs5rMeHa",
+  "startedAt": "2026-12-02T11:15:00Z",
+  "finishedAt": "2026-12-02T11:50:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#785 (ADR) green, ready for review, no comments; nothing merged since the last run. Lane skills read from agent-setup/lane-skills (#781–#784), not yet on main."
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "Skipped the /api/v1 mount box (waits for ADR #785); took 'Payload-size CI check against the Scheffler fixture'. Measured all 19 GET routes on 224 rounds."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "ok",
+      "detail": "tests/integration/test_payload_budgets.py (148 lines) plus a paragraph in docs/backend/api.md and a row in docs/backend/tests.md."
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#792 opened as a draft, labelled agent and lane:api, box claimed on #777."
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "warn",
+      "detail": "All CI green. Code Review Bot timed out 3 times without a review; PR returned to draft with Still open."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI (Tests, PR size, Secret Scan)",
+      "status": "ok",
+      "detail": "All passed on b0fa3e6c, including PostgreSQL integration, which runs the new test"
+    },
+    {
+      "name": "Code Review Bot",
+      "status": "failed",
+      "detail": "Timed out at its 5-minute review limit on 3 of 3 attempts; nothing checked"
+    },
+    {
+      "name": "No Comments Bot",
+      "status": "ok",
+      "detail": "Passed"
+    },
+    {
+      "name": "Local: pytest integration / unit / ruff / scripts/ci",
+      "status": "ok",
+      "detail": "187 passed / 1163 passed, 1 skipped / clean / clean"
+    },
+    {
+      "name": "GET /api/auth/me",
+      "status": "ok",
+      "detail": "151 B before, 151 B after (151 B gzip); p50 2.0 ms before, 2.0 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/health",
+      "status": "ok",
+      "detail": "31 B before, 31 B after (31 B gzip); p50 0.7 ms before, 0.8 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/courses",
+      "status": "ok",
+      "detail": "4036 B before, 4036 B after (1041 B gzip); p50 72.9 ms before, 86.4 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/courses/search",
+      "status": "ok",
+      "detail": "2429 B before, 2429 B after (689 B gzip); p50 50.2 ms before, 56.7 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/courses/{course_id}",
+      "status": "ok",
+      "detail": "1252 B before, 1252 B after (477 B gzip); p50 49.5 ms before, 43.7 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/users/{user_id}",
+      "status": "ok",
+      "detail": "353 B before, 353 B after (353 B gzip); p50 3.7 ms before, 2.6 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/users/{user_id}/tees",
+      "status": "ok",
+      "detail": "2 B before, 2 B after (2 B gzip); p50 3.7 ms before, 3.1 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/users/me/friends",
+      "status": "ok",
+      "detail": "2 B before, 2 B after (2 B gzip); p50 3.4 ms before, 2.8 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/rounds/user/{user_id}",
+      "status": "ok",
+      "detail": "154991 B before, 154991 B after (9544 B gzip); p50 57.3 ms before, 58.8 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/rounds/{round_id}",
+      "status": "ok",
+      "detail": "6957 B before, 6957 B after (1108 B gzip); p50 53.3 ms before, 52.9 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/stats/dashboard/{user_id}",
+      "status": "ok",
+      "detail": "19259 B before, 19259 B after (2416 B gzip); p50 199.0 ms before, 189.1 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/stats/analytics/{user_id}",
+      "status": "ok",
+      "detail": "371303 B before, 371303 B after (40955 B gzip); p50 359.5 ms before, 384.4 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/stats/{user_id}/played-courses",
+      "status": "ok",
+      "detail": "1586 B before, 1586 B after (798 B gzip); p50 4.4 ms before, 3.7 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/stats/{user_id}/goal-report",
+      "status": "ok",
+      "detail": "2017 B before, 2017 B after (844 B gzip); p50 15.6 ms before, 12.1 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/stats/{user_id}/benchmark",
+      "status": "ok",
+      "detail": "651 B before, 651 B after (651 B gzip); p50 9.4 ms before, 8.5 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/stats/compare/{user_id}/{round_id}",
+      "status": "ok",
+      "detail": "1645 B before, 1645 B after (248 B gzip); p50 137.9 ms before, 130.0 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/stats/course-analytics/{user_id}/{course_id}",
+      "status": "ok",
+      "detail": "35422 B before, 35422 B after (1900 B gzip); p50 21.9 ms before, 20.1 ms after (7 runs, 224 rounds)"
+    },
+    {
+      "name": "GET /api/ai-insights/{user_id}",
+      "status": "ok",
+      "detail": "2136 B before, 2136 B after (570 B gzip); p50 73.7 ms before, 74.1 ms after (7 runs, 224 rounds)"
+    }
+  ],
+  "screenshots": []
+}
