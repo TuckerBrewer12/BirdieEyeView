@@ -19,6 +19,11 @@
 | [verdicts.py](../../analytics/verdicts.py) | The one good/bad/neutral call, and a hole's putts against two. |
 | [handicap.py](../../analytics/handicap.py) | WHS-based index estimate: differentials, rating coverage, course handicap, trend and used rounds. |
 | [goals.py](../../analytics/goals.py) | Gap to the 18- and nine-hole scoring goals and ranked improvement estimates (one function per saver). |
+| [dashboard.py](../../analytics/dashboard.py) | The dashboard's figures: the last five rounds' scoring average and its change against the last 20, their score mix, the handicap's move this month and its verdict, rounds this calendar year, the WHS breakdown, and the averages and best round by format (complete 18-hole rounds, nine-hole alongside). |
+| [headline.py](../../analytics/headline.py) | The analytics page's five headline figures (scoring average, greens, putts a round, scrambling, three-putt rate). Each uses only the rounds where that figure was recorded: its move is the average of the last five recorded values less the average of all of them (null with fewer than five, so seven rounds with four putt counts have no putts move), with the move's verdict and a five-value rolling line over the recorded values. |
+| [peak.py](../../analytics/peak.py) | Profile's peak game: the best three complete 18-hole rounds (two at least), their average, and birdies, bogeys and doubles a round against every round with the strokes each difference is worth; the goal report's peak gap. |
+| [benchmarks.py](../../analytics/benchmarks.py) | Amateur shapes by goal (and the handicap each stands for) in golf units, the next level up from an index, the tour's short game, a friend's shape from their rounds, and each par type's gap and ahead/even/behind verdict. |
+| [round_comparison.py](../../analytics/round_comparison.py) | Round detail's "vs your average": a round against the earlier complete rounds of the same format (the last 5, the last 20, all), per figure (score, putts, greens, three-putts, putts per GIR, scrambling) its value, the average, the difference and a verdict. |
 
 ## How results reach the app
 
