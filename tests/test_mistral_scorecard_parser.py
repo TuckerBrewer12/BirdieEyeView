@@ -1,3 +1,5 @@
+import pytest
+
 from services.mistral_scorecard_parser import (
     ParsedScorecardRows,
     _merge_parsed_halves,
@@ -311,3 +313,84 @@ def test_single_letter_name_matches_a_border_stroke_misread() -> None:
 
     assert parsed.player_row_found is True
     assert parsed.score_row[:9] == [0, 1, 0, 1, 0, 1, 0, 1, 0]
+
+
+HEADERLESS_HOLES = "Hole " + " ".join(str(n) for n in range(1, 19))
+HEADERLESS_PAR = "Par 4 4 3 5 4 4 3 5 4 4 4 3 5 4 4 3 5 4"
+SHOTS = [2, 2, 1, 3, 2, 2, 1, 3, 2, 2, 2, 1, 3, 2, 2, 1, 3, 2]
+PUTTS = [2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2]
+TO_PAR = [0, -1, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0, 0, -1, 0, 0, 0, 0]
+STROKES = [4, 3, 3, 5, 4, 4, 3, 4, 4, 4, 4, 3, 5, 3, 4, 3, 5, 4]
+
+
+def _row(values, label=""):
+    return " ".join([label, *map(str, values)]).strip()
+
+
+def _headerless(*rows):
+    return "\n".join([HEADERLESS_HOLES, HEADERLESS_PAR, *rows]) + "\n"
+
+
+def test_a_card_without_table_structure_maps_rows_by_the_named_row_and_row_order():
+    parsed = parse_mistral_scorecard_rows(
+        _headerless(_row(SHOTS, "G"), _row(PUTTS), _row(TO_PAR)),
+        user_context="my name is G. scores written to par. name on shots to green row. "
+        "row order: shots to green, putts, score.",
+    )
+
+    assert (parsed.shots_to_green_row, parsed.putts_row, parsed.score_row) == (SHOTS, PUTTS, TO_PAR)
+    assert parsed.score_to_par_hint is True and parsed.player_row_found is True
+
+
+def test_the_named_row_can_sit_above_or_below_the_other_rows():
+    parsed = parse_mistral_scorecard_rows(
+        _headerless(_row(STROKES, "T"), _row(SHOTS), _row(PUTTS)),
+        user_context="my name is T. name on score row. row order: score, shots to green, putts.",
+    )
+
+    assert (parsed.score_row, parsed.shots_to_green_row, parsed.putts_row) == (STROKES, SHOTS, PUTTS)
+
+
+def test_a_named_row_missing_from_the_row_order_is_reported_not_guessed():
+    parsed = parse_mistral_scorecard_rows(
+        _headerless(_row(SHOTS, "G"), _row(STROKES)),
+        user_context="my name is G. name on putts row. row order: shots to green, score.",
+    )
+
+    assert parsed.score_row == parsed.putts_row == []
+    assert any("missing from row order" in warning for warning in parsed.warnings)
+
+
+def test_first_second_third_row_wording_reads_shots_putts_then_score():
+    parsed = parse_mistral_scorecard_rows(
+        _headerless(_row(SHOTS, "G"), _row(PUTTS), _row(TO_PAR)),
+        user_context="my name is G. scores written to par. the first row is shots to green, "
+        "the second row is putts, the third row is the final score.",
+    )
+
+    assert (parsed.shots_to_green_row, parsed.putts_row, parsed.score_row) == (SHOTS, PUTTS, TO_PAR)
+
+
+def test_a_single_row_card_reads_only_the_score():
+    parsed = parse_mistral_scorecard_rows(
+        _headerless(_row(STROKES, "G"), _row(PUTTS)),
+        user_context="my name is G. single row.",
+    )
+
+    assert parsed.score_row == STROKES
+    assert parsed.putts_row == parsed.shots_to_green_row == []
+
+
+@pytest.mark.xfail(
+    strict=True,
+    reason="Known parser bug: the GIR detector counts the 1 in -1, so a to-par row of 0/1/-1 reads as GIR marks "
+    "and the remap is skipped; the shots row comes back as the score. Fix through parser-eval.",
+)
+def test_without_hints_a_shots_row_followed_by_a_to_par_row_is_remapped():
+    parsed = parse_mistral_scorecard_rows(
+        _headerless(_row(SHOTS, "G"), _row(PUTTS), _row(TO_PAR)), user_context="my name is G."
+    )
+
+    assert (parsed.shots_to_green_row, parsed.putts_row, parsed.score_row) == (SHOTS, PUTTS, TO_PAR)
+    assert parsed.score_to_par_hint is True
+    assert any("Row remap applied" in warning for warning in parsed.warnings)

@@ -2,40 +2,37 @@ from datetime import date, datetime, timezone
 
 import pytest
 
-from analytics.stats import (
-    average_score_relative_to_par_by_hole,
-    average_score_when_gir_vs_missed,
-    average_putts_by_hole,
-    course_difficulty_profile_by_hole,
-    gir_comparison,
+from analytics.handicap import round_half_up
+from analytics.greens import (
     gir_per_round,
-    gir_percentage_by_hole,
     gir_vs_non_gir_score_distribution,
     overall_gir_percentage,
-    overall_putts_per_gir,
-    notable_achievements,
-    putts_comparison,
-    putts_per_gir,
-    putts_per_gir_comparison,
-    putts_per_round,
-    rolling_average,
-    round_half_up,
-    round_summary,
-    score_mix_from_to_par,
-    scrambling_comparison,
-    score_comparison,
-    score_variance_by_hole,
-    score_trend_on_this_course,
     scrambling_per_round,
+)
+from analytics.putting import (
+    overall_putts_per_gir,
+    putts_per_gir,
+    putts_per_round,
+    three_putts_per_round,
+)
+from analytics.scoring import (
+    score_mix_from_to_par,
     score_trend,
-    score_type_distribution_by_hole,
     score_type_distribution_per_round,
     scoring_by_par,
     scoring_by_yardage_buckets,
     scoring_vs_hole_handicap,
-    three_putts_comparison,
-    three_putts_per_round,
 )
+from analytics.holes import (
+    average_putts_by_hole,
+    average_score_relative_to_par_by_hole,
+    course_difficulty_profile_by_hole,
+    gir_percentage_by_hole,
+    score_type_distribution_by_hole,
+    score_variance_by_hole,
+)
+from analytics.achievements import notable_achievements
+from analytics.windows import rolling_average
 from models.course import Course
 from models.hole import Hole
 from models.hole_score import HoleScore
@@ -98,17 +95,6 @@ def _build_course_with_yardages() -> Course:
     return course
 
 
-def test_round_summary():
-    rounds = _build_rounds()
-    summary = round_summary(rounds[0])
-
-    assert summary["holes_played"] == 18
-    assert summary["total_putts"] == 36
-    assert summary["total_gir"] == 10
-    assert summary["gir_percentage"] == pytest.approx(55.5555, rel=1e-3)
-    assert summary["putts_per_hole"] == 2
-
-
 def test_putts_and_gir_per_round():
     rounds = _build_rounds()
 
@@ -149,41 +135,6 @@ def test_overall_putts_per_gir_and_gir_percentage():
     assert overall_gir["gir_percentage"] == pytest.approx((19 / 36) * 100)
 
 
-def test_recent_comparison_snapshots():
-    rounds = _build_rounds()
-
-    putts_rows = putts_comparison(rounds)
-    assert putts_rows[0]["label"] == "Selected Round"
-    assert putts_rows[0]["primary_value"] == 27
-    assert putts_rows[1]["label"] == "Last 5 Avg"
-    assert putts_rows[1]["primary_value"] == pytest.approx((36 + 27) / 2)
-    assert putts_rows[3]["label"] == "Last 20 Avg"
-    assert putts_rows[3]["sample_size"] == 2
-
-    gir_rows = gir_comparison(rounds)
-    assert gir_rows[0]["primary_value"] == 9
-    assert gir_rows[0]["secondary_value"] == 50.0
-    assert gir_rows[1]["primary_value"] == pytest.approx((10 + 9) / 2)
-
-    score_rows = score_comparison(rounds)
-    assert score_rows[0]["primary_value"] == 81
-    assert score_rows[0]["secondary_value"] == 9
-    assert score_rows[1]["primary_value"] == pytest.approx((72 + 81) / 2)
-    assert score_rows[1]["secondary_value"] == pytest.approx((0 + 9) / 2)
-
-    three_putt_rows = three_putts_comparison(rounds)
-    assert three_putt_rows[0]["primary_value"] == 0
-    assert three_putt_rows[0]["secondary_value"] == 0.0
-
-    scrambling_rows = scrambling_comparison(rounds)
-    assert scrambling_rows[0]["primary_value"] == 2
-    assert scrambling_rows[0]["secondary_value"] == pytest.approx((2 / 9) * 100)
-
-    ppg_rows = putts_per_gir_comparison(rounds)
-    assert ppg_rows[0]["primary_value"] == pytest.approx(1.0)
-    assert ppg_rows[0]["secondary_value"] == 9
-
-
 def test_gir_vs_non_gir_score_distribution():
     rounds = _build_rounds()
     rows = gir_vs_non_gir_score_distribution(rounds)
@@ -212,20 +163,6 @@ def test_gir_vs_non_gir_score_distribution():
             "quad_bogey",
         ))
         assert total_pct == pytest.approx(100.0)
-
-
-def test_average_score_when_gir_vs_missed():
-    rounds = _build_rounds()
-    rows = average_score_when_gir_vs_missed(rounds)
-    by_bucket = {row["bucket"]: row for row in rows}
-
-    assert by_bucket["GIR"]["holes_counted"] == 19
-    assert by_bucket["No GIR"]["holes_counted"] == 17
-
-    assert by_bucket["GIR"]["average_score"] == pytest.approx(4.0)
-    assert by_bucket["No GIR"]["average_score"] == pytest.approx(4.529411764705882)
-    assert by_bucket["GIR"]["average_to_par"] == pytest.approx(0.21052631578947367)
-    assert by_bucket["No GIR"]["average_to_par"] == pytest.approx(0.29411764705882354)
 
 
 def test_score_variance_by_hole():
@@ -276,15 +213,6 @@ def test_score_trend():
     assert [row["total_score"] for row in rows] == [72, 81]
     assert [row["to_par"] for row in rows] == [0, 9]
     assert [row["par"] for row in rows] == [72, 72]
-
-
-def test_score_trend_on_this_course_orders_by_date():
-    rounds = _build_rounds()
-    rows = score_trend_on_this_course([rounds[1], rounds[0]])
-
-    assert [row["total_score"] for row in rows] == [72, 81]
-    assert [row["to_par"] for row in rows] == [0, 9]
-    assert [row["round_index"] for row in rows] == [1, 2]
 
 
 def test_scoring_by_par():

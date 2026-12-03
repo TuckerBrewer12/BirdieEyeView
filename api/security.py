@@ -2,7 +2,6 @@ from __future__ import annotations
 
 import ipaddress
 import logging
-import os
 import time
 from collections import defaultdict, deque
 from dataclasses import dataclass, field
@@ -12,24 +11,9 @@ from urllib.parse import parse_qs, urlparse
 from fastapi import Request
 from fastapi.responses import RedirectResponse
 
+from config import env_bool, env_str
+
 logger = logging.getLogger(__name__)
-
-
-def env_bool(name: str, default: bool) -> bool:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    return raw.strip().lower() in {"1", "true", "yes", "on"}
-
-
-def env_int(name: str, default: int) -> int:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    try:
-        return int(raw)
-    except (TypeError, ValueError):
-        return default
 
 
 def _is_local_host(host: str) -> bool:
@@ -50,7 +34,7 @@ def _is_non_public_db_host(host: str) -> bool:
         return True
     if _is_private_or_local_ip(host):
         return True
-    allowlist_raw = os.environ.get("DB_HOST_ALLOWLIST", "")
+    allowlist_raw = env_str("DB_HOST_ALLOWLIST")
     allowlist = {h.strip().lower() for h in allowlist_raw.split(",") if h.strip()}
     return host.strip().lower() in allowlist
 
@@ -59,7 +43,7 @@ DEFAULT_CORS_ALLOW_ORIGINS = "http://localhost:5173,capacitor://localhost,http:/
 
 
 def cors_allowed_origins() -> list[str]:
-    raw = os.environ.get("CORS_ALLOW_ORIGINS", DEFAULT_CORS_ALLOW_ORIGINS)
+    raw = env_str("CORS_ALLOW_ORIGINS", DEFAULT_CORS_ALLOW_ORIGINS)
     return [origin.strip() for origin in raw.split(",") if origin.strip()]
 
 
@@ -72,10 +56,10 @@ def request_origin(request: Request) -> Optional[str]:
 
 
 def validate_deployment_security() -> None:
-    app_env = os.environ.get("APP_ENV", "development").strip().lower()
+    app_env = env_str("APP_ENV", "development").strip().lower()
     is_prod_like = app_env in {"production", "prod", "staging"}
 
-    secret_key = os.environ.get("SECRET_KEY", "")
+    secret_key = env_str("SECRET_KEY")
     if len(secret_key) < 32:
         raise EnvironmentError("SECRET_KEY must be at least 32 characters.")
 
@@ -89,7 +73,7 @@ def validate_deployment_security() -> None:
     if secret_key.strip().lower() in weak_values:
         raise EnvironmentError("SECRET_KEY is using a known weak value.")
 
-    dsn = os.environ.get("DATABASE_URL")
+    dsn = env_str("DATABASE_URL")
     if not dsn:
         raise EnvironmentError("DATABASE_URL environment variable is required.")
     parsed = urlparse(dsn)
@@ -130,7 +114,7 @@ def should_allow_insecure_local_request(request: Request) -> bool:
 
 
 def enforce_https_if_needed(request: Request) -> Optional[RedirectResponse]:
-    enforce_https = env_bool("ENFORCE_HTTPS", os.environ.get("APP_ENV", "").lower() in {"production", "prod", "staging"})
+    enforce_https = env_bool("ENFORCE_HTTPS", env_str("APP_ENV").lower() in {"production", "prod", "staging"})
     if not enforce_https:
         return None
     if request.url.path == "/api/health":
@@ -157,20 +141,23 @@ def parse_allowed_hosts() -> list[str]:
             value = value.split(":", 1)[0]
         return value.strip()
 
-    raw = os.environ.get("ALLOWED_HOSTS", "").strip()
+    raw = env_str("ALLOWED_HOSTS").strip()
     hosts = [h.strip() for h in raw.split(",") if h.strip()]
 
     hosts.extend(["localhost", "127.0.0.1", "::1"])
 
-    for env_name in ("RAILWAY_PUBLIC_DOMAIN", "RAILWAY_PRIVATE_DOMAIN", "RAILWAY_STATIC_URL", "FRONTEND_URL"):
-        host = _normalize_host(os.environ.get(env_name, ""))
+    configured_hosts = (
+        env_str("RAILWAY_PUBLIC_DOMAIN"),
+        env_str("RAILWAY_PRIVATE_DOMAIN"),
+        env_str("RAILWAY_STATIC_URL"),
+        env_str("FRONTEND_URL"),
+    )
+    for configured in configured_hosts:
+        host = _normalize_host(configured)
         if host:
             hosts.append(host)
 
-    on_railway = any(
-        os.environ.get(name)
-        for name in ("RAILWAY_PROJECT_ID", "RAILWAY_SERVICE_ID", "RAILWAY_ENVIRONMENT_ID")
-    )
+    on_railway = any((env_str("RAILWAY_PROJECT_ID"), env_str("RAILWAY_SERVICE_ID"), env_str("RAILWAY_ENVIRONMENT_ID")))
     if on_railway:
         # Railway verification/health probes may use this host.
         hosts.append("healthcheck.railway.app")

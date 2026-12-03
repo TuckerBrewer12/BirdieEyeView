@@ -14,6 +14,7 @@ from models import Course, Hole, Tee
 from models.hole_layout import FRONT_NINE, FULL_ROUND, rated_coverage
 from models.hole import HOLES_PER_ROUND
 from services.scan_normalization import normalize_decimal, normalize_whole_number
+from services.scan_service import ReviewedScan, ScannedHole, ScannedTee
 
 
 def whole_number_field(value, info):
@@ -86,7 +87,7 @@ def reject_duplicate_course_entries(
         raise ValueError("Each tee needs a different name.")
 
 
-class HoleScoreInput(BaseModel):
+class HoleScoreUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     hole_number: int = Field(..., ge=1, le=18)
@@ -95,12 +96,9 @@ class HoleScoreInput(BaseModel):
     shots_to_green: Optional[int] = Field(default=None, ge=1, le=10)
     fairway_hit: Optional[bool] = None
     green_in_regulation: Optional[bool] = None
-    par_played: Optional[int] = Field(default=None, ge=3, le=6)
-    handicap_played: Optional[int] = Field(default=None, ge=1, le=18)
 
     _normalize_numbers = field_validator(
-        "hole_number", "strokes", "putts", "shots_to_green", "par_played", "handicap_played",
-        mode="before",
+        "hole_number", "strokes", "putts", "shots_to_green", mode="before",
     )(whole_number_field)
 
     @model_validator(mode="after")
@@ -113,7 +111,11 @@ class HoleScoreInput(BaseModel):
         return self
 
 
-HoleScoreUpdate = HoleScoreInput
+class HoleScoreInput(HoleScoreUpdate):
+    par_played: Optional[int] = Field(default=None, ge=3, le=6)
+    handicap_played: Optional[int] = Field(default=None, ge=1, le=18)
+
+    _normalize_course_facts = field_validator("par_played", "handicap_played", mode="before")(whole_number_field)
 
 
 class TeeInput(BaseModel):
@@ -141,7 +143,7 @@ class CourseHoleInput(BaseModel):
 class SaveRoundRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    user_id: str = ""
+    user_id: str = Field(default="", deprecated="Ignored: rounds are saved to the signed-in golfer.")
     course_id: Optional[str] = None
     external_course_id: Optional[ExternalCourseId] = Field(default=None, max_length=100)
     course_name: Optional[
@@ -191,6 +193,39 @@ class SaveRoundRequest(BaseModel):
             (h.hole_number for h in holes), (h.handicap for h in holes), (t.color for t in self.all_tees or [])
         )
         return self
+
+    def to_reviewed_scan(self, user_id: str, course: Optional[Course]) -> ReviewedScan:
+        return ReviewedScan(
+            user_id=user_id,
+            hole_scores=[score.model_dump() for score in self.hole_scores],
+            course=course,
+            external_course_id=self.external_course_id,
+            course_name=self.course_name,
+            tee_box=self.tee_box,
+            tees=self._scanned_tees(),
+            course_holes=[
+                ScannedHole(number=h.hole_number, par=h.par, handicap=h.handicap) for h in self.course_holes or []
+            ],
+            played_on=datetime.fromisoformat(self.date) if self.date else None,
+            notes=self.notes,
+        )
+
+    def _scanned_tees(self) -> List[ScannedTee]:
+        if self.all_tees:
+            tees = [(t.color, t.slope_rating, t.course_rating, t.hole_yardages) for t in self.all_tees if t.color]
+        elif self.tee_box:
+            tees = [(self.tee_box, self.tee_slope_rating, self.tee_course_rating, self.tee_yardages or {})]
+        else:
+            tees = []
+        return [
+            ScannedTee(
+                color=color,
+                slope_rating=slope,
+                course_rating=rating,
+                hole_yardages={int(hole): int(yards) for hole, yards in yardages.items() if yards is not None},
+            )
+            for color, slope, rating, yardages in tees
+        ]
 
 
 class HoleInput(BaseModel):
@@ -266,7 +301,6 @@ class UpdateRoundRequest(BaseModel):
 
     hole_scores: Optional[List[HoleScoreUpdate]] = Field(default=None, max_length=18)
     notes: Optional[Notes] = None
-    weather_conditions: Optional[Annotated[str, sanitized_text("weather_conditions", 200)]] = None
     tee_box: Optional[TeeBox] = None
     course_name_played: Optional[Annotated[str, sanitized_text("course_name_played", 255)]] = None
 

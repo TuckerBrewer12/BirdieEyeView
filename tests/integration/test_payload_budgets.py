@@ -43,7 +43,6 @@ BUDGETS_KB = {
     "/api/stats/{user_id}/benchmark?against=handicap&handicap=10&limit=20": 1,
     "/api/stats/compare/{user_id}/{round_id}": 2,
     "/api/stats/course-analytics/{user_id}/{course_id}": 39,
-    "/api/ai-insights/{user_id}": 3,
 }
 
 
