@@ -1,5 +1,3 @@
-# Usage: python -m scripts.quick_scan_eval [--suite large]
-
 from __future__ import annotations
 
 import argparse

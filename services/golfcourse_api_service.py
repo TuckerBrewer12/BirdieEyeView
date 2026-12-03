@@ -26,7 +26,6 @@ class CourseProviderNotFound(LookupError):
 
 @dataclass(frozen=True)
 class ProviderTee:
-    # Provider data must never be stored.
     group: str
     name: Optional[str]
     pars: Dict[int, int]
