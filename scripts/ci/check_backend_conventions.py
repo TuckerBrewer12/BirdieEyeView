@@ -8,7 +8,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCAN_DIRS = ["api", "services", "database", "analytics", "models"]
-SKIP_GLOBS = ["analytics/demo.py", "analytics/visualize*.py"]
 
 HOLE_COUNTS = {9, 18}
 CONSTANT_HINT = (
@@ -25,6 +24,11 @@ HISTORY_OWNER = "analytics/player_history.py"
 HANDICAP_HOME = "analytics/handicap.py"
 PLAYER_HANDICAP_ENTRY_POINTS = {"player_index_window", "player_handicap_trend", "player_handicap_index"}
 ROUND_ORDERING = {"reversed", "chronological"}
+
+ENV_HELPERS = {"env_str", "env_bool", "env_int", "env_float"}
+ROUTE_METHODS = {"get", "post", "put", "patch", "delete", "api_route"}
+SCHEMA_MODULES = {"api/request_models.py", "api/schemas.py", "api/auth_schemas.py", "api/scan_report_schemas.py"}
+FIGURE_DIRS = ("analytics/", "models/")
 
 Finding = tuple[int, str]
 
@@ -174,12 +178,139 @@ def _player_history_findings(tree: ast.AST, filename: str) -> Iterator[Finding]:
             )
 
 
+def _docstring_findings(tree: ast.Module) -> Iterator[Finding]:
+    holders = [tree, *(n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)))]
+    for node in holders:
+        if ast.get_docstring(node, clean=False) is not None:
+            yield node.body[0].lineno, "no docstrings in production code (#773): name things so they explain themselves."
+
+
+def _status_code(call: ast.Call) -> ast.expr | None:
+    for kw in call.keywords:
+        if kw.arg == "status_code":
+            return kw.value
+    return call.args[0] if call.args else None
+
+
+def _is_status(expr: ast.expr | None, code: int) -> bool:
+    if isinstance(expr, ast.Constant):
+        return expr.value == code
+    name = expr.attr if isinstance(expr, ast.Attribute) else expr.id if isinstance(expr, ast.Name) else ""
+    return f"_{code}_" in name
+
+
+def _router_500_findings(tree: ast.AST, filename: str) -> Iterator[Finding]:
+    if not filename.startswith("api/routers/"):
+        return
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and _is_http_exception(node) and _is_status(_status_code(node), 500):
+            yield node.lineno, (
+                "a router doesn't raise a 500: let the error reach the app-wide handler, "
+                "which logs it, reports it to Sentry and answers with a generic message."
+            )
+
+
+def _env_read_findings(tree: ast.AST) -> Iterator[Finding]:
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr in {"environ", "getenv"}
+            and isinstance(node.value, ast.Name)
+            and node.value.id == "os"
+        ) or (
+            isinstance(node, ast.ImportFrom)
+            and node.module == "os"
+            and any(alias.name in {"environ", "getenv"} for alias in node.names)
+        ):
+            yield node.lineno, "read settings through config.py (env_str, env_bool, env_int, env_float)."
+        elif (
+            isinstance(node, ast.Call)
+            and _called_name(node) in ENV_HELPERS
+            and not (node.args and isinstance(node.args[0], ast.Constant))
+        ):
+            yield node.lineno, (
+                "name the setting in the call (env_str(\"NAME\")) so check_env_example.py "
+                "sees it in .env.example."
+            )
+
+
+def _keyword(call: ast.Call, name: str) -> ast.expr | None:
+    return next((kw.value for kw in call.keywords if kw.arg == name), None)
+
+
+def _constant(expr: ast.expr | None, value: object) -> bool:
+    return isinstance(expr, ast.Constant) and expr.value == value
+
+
+def _route_model_findings(tree: ast.AST) -> Iterator[Finding]:
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        for decorator in node.decorator_list:
+            if not (
+                isinstance(decorator, ast.Call)
+                and isinstance(decorator.func, ast.Attribute)
+                and decorator.func.attr in ROUTE_METHODS
+                and isinstance(decorator.func.value, ast.Name)
+                and decorator.func.value.id in {"router", "app"}
+            ):
+                continue
+            model = _keyword(decorator, "response_model")
+            if (
+                (model is None or _constant(model, None))
+                and not _is_status(_keyword(decorator, "status_code"), 204)
+                and not _constant(_keyword(decorator, "include_in_schema"), False)
+            ):
+                yield decorator.lineno, (
+                    f"route {node.name} declares no response_model: give it its response class "
+                    "so the OpenAPI schema and the frontend's generated types describe the reply."
+                )
+
+
+def _schema_class_findings(tree: ast.AST, filename: str) -> Iterator[Finding]:
+    if filename in SCHEMA_MODULES:
+        return
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.ClassDef):
+            continue
+        is_model = any(ast.unparse(base) in {"BaseModel", "pydantic.BaseModel"} for base in node.bases)
+        if node.name.endswith(("Request", "Response")) or (is_model and filename.startswith("api/")):
+            yield node.lineno, (
+                f"{node.name} belongs in a schema module ({', '.join(sorted(SCHEMA_MODULES))})."
+            )
+
+
+def _or_zero_findings(tree: ast.AST, filename: str) -> Iterator[Finding]:
+    if not filename.startswith(FIGURE_DIRS):
+        return
+    for node in ast.walk(tree):
+        if (
+            isinstance(node, ast.BoolOp)
+            and isinstance(node.op, ast.Or)
+            and isinstance(node.values[-1], ast.Constant)
+            and type(node.values[-1].value) in (int, float)
+            and node.values[-1].value == 0
+        ):
+            yield node.lineno, (
+                "`or 0` turns an unknown figure into a real zero; test `is not None` and decide "
+                "what an unknown value means."
+            )
+
+
 def check_source(source: str, filename: str = "<string>") -> list[Finding]:
     tree = ast.parse(source, filename=filename)
     leaks = _LeakVisitor()
     leaks.visit(tree)
     return sorted(
-        leaks.findings + list(_hole_count_findings(tree)) + list(_player_history_findings(tree, filename))
+        leaks.findings
+        + list(_hole_count_findings(tree))
+        + list(_player_history_findings(tree, filename))
+        + list(_docstring_findings(tree))
+        + list(_router_500_findings(tree, filename))
+        + list(_env_read_findings(tree))
+        + list(_route_model_findings(tree))
+        + list(_schema_class_findings(tree, filename))
+        + list(_or_zero_findings(tree, filename))
     )
 
 
@@ -188,8 +319,6 @@ def main() -> int:
     for directory in SCAN_DIRS:
         for path in sorted((ROOT / directory).rglob("*.py")):
             rel = path.relative_to(ROOT)
-            if any(rel.match(glob) for glob in SKIP_GLOBS):
-                continue
             try:
                 findings = check_source(path.read_text(), filename=str(rel))
             except SyntaxError:
@@ -202,7 +331,7 @@ def main() -> int:
         print(f"\n{total} backend convention violation(s).", file=sys.stderr)
         return 1
 
-    print("OK: no leaked exception text, hard-coded hole counts or rounds read around PlayerHistory.")
+    print("OK: backend conventions hold.")
     return 0
 
 

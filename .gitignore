@@ -32,3 +32,7 @@ sessions/
 
 # macOS
 .DS_Store
+
+# Generated coverage data
+.coverage
+.coverage.*

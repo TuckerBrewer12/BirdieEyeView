@@ -1,5 +1,4 @@
 import asyncio
-import os
 import secrets
 import uuid
 from dataclasses import dataclass
@@ -10,24 +9,24 @@ from typing import Optional
 import bcrypt
 from jose import JWTError, jwt
 
-from config import env_int
+from config import env_int, env_str
 
 ALGORITHM = "HS256"
 
 
 def get_secret_key() -> str:
-    key = os.environ.get("SECRET_KEY")
+    key = env_str("SECRET_KEY")
     if not key:
         raise EnvironmentError("SECRET_KEY environment variable is not set")
     return key
 
 
 def get_jwt_issuer() -> str:
-    return os.environ.get("JWT_ISSUER", "scanscorecards-api")
+    return env_str("JWT_ISSUER", "scanscorecards-api")
 
 
 def get_jwt_audience() -> str:
-    return os.environ.get("JWT_AUDIENCE", "scanscorecards-users")
+    return env_str("JWT_AUDIENCE", "scanscorecards-users")
 
 
 def get_access_token_expiry_seconds() -> int:

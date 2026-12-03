@@ -91,7 +91,7 @@ async def get_course(
     return course_detail(course, index)
 
 
-@router.post("", status_code=201)
+@router.post("", response_model=CourseSummaryResponse, status_code=201)
 async def create_course(
     req: CreateCourseRequest,
     user_id: Optional[UUID] = Query(None, description="Owner user ID for the custom course"),
@@ -115,7 +115,7 @@ async def create_course(
     return course_summary(created)
 
 
-@router.put("/{course_id}")
+@router.put("/{course_id}", response_model=CourseSummaryResponse)
 async def update_course(
     course_id: UUID,
     req: UpdateCourseRequest,
@@ -144,7 +144,7 @@ async def update_course(
     return course_summary(updated)
 
 
-@router.post("/{course_id}/clone", status_code=201)
+@router.post("/{course_id}/clone", response_model=CourseSummaryResponse, status_code=201)
 async def clone_course(
     course_id: UUID,
     db: DatabaseManager = Depends(get_db),

@@ -93,24 +93,6 @@ def net_score_trend(
     return results
 
 
-def score_trend_on_this_course(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
-    ordered_rounds = list(enumerate(el.chronological(rounds)))
-
-    results: List[Dict[str, Any]] = []
-    for index, (_, round_obj) in enumerate(ordered_rounds, start=1):
-        results.append(
-            {
-                "round_index": index,
-                "round_id": round_obj.id,
-                "date": round_obj.date,
-                "total_score": round_obj.calculate_total_score() if round_obj.is_complete() else None,
-                "to_par": round_obj.total_to_par() if round_obj.is_complete() else None,
-                "holes": el.round_format(round_obj),
-            }
-        )
-    return results
-
-
 def scoring_vs_hole_handicap(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
     by_handicap: Dict[int, List[int]] = {}
 

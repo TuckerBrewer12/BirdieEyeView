@@ -2,9 +2,10 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import re
 from typing import List, Optional, Tuple
+
+from config import env_str
 
 logger = logging.getLogger(__name__)
 
@@ -131,7 +132,7 @@ async def merge_split_tables(markdown: str, diagnostics: Optional[List[str]] = N
         if diagnostics is not None:
             diagnostics.append(message)
 
-    api_key = os.environ.get("GOOGLE_API_KEY")
+    api_key = env_str("GOOGLE_API_KEY")
     if not api_key:
         logger.debug("GOOGLE_API_KEY not set; skipping Gemini merge step")
         note("table merge skipped: GOOGLE_API_KEY not set")

@@ -237,19 +237,13 @@ class Round(BaseGolfModel):
     def running_to_par(self) -> Dict[int, int]:
         running: Dict[int, int] = {}
         total = 0
-        for s in sorted(self.hole_scores, key=lambda s: s.hole_number or 0):
-            to_par = self.score_to_par(s.hole_number) if s.hole_number is not None else None
+        for number in sorted(s.hole_number for s in self.hole_scores if s.hole_number is not None):
+            to_par = self.score_to_par(number)
             if to_par is None:
                 continue
             total += to_par
-            running[s.hole_number] = total
+            running[number] = total
         return running
-
-    def scored_par(self) -> Optional[int]:
-        par = self.played_par()
-        if par is None and self.holes_played() >= HOLES_PER_ROUND:
-            par = self.get_par()
-        return par
 
     def played_par(self) -> Optional[int]:
         pars = [self.get_hole_par(s.hole_number) for s in self.hole_scores
@@ -320,9 +314,6 @@ class Round(BaseGolfModel):
     def nine_par(self, first: int, last: int) -> Optional[int]:
         pars = [self.get_hole_par(n) for n in range(first, last + 1)]
         return None if any(p is None for p in pars) else sum(cast(List[int], pars))
-
-    def _scores_on(self, first: int, last: int) -> List[HoleScore]:
-        return [s for s in self.hole_scores if s.hole_number is not None and first <= s.hole_number <= last]
 
     def _nine_total(self, first: int, last: int) -> Optional[int]:
         numbers = tuple(range(first, last + 1))

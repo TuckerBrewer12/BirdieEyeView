@@ -15,7 +15,7 @@ from api.messages import (
 )
 from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_optional_current_user, get_db
-from api.error_responses import EXTRACTION_FAILED, OCR_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
+from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
 from api.request_models import SaveRoundRequest
 from analytics.player_history import PlayerHistory
@@ -65,11 +65,6 @@ async def prefetch_ocr(file: UploadFile = File(...)):
             _log_diagnostics("ocr", diagnostics)
     except OcrTextTooLong:
         raise HTTPException(422, OCR_TEXT_TOO_LONG) from None
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception("Prefetch OCR failed")
-        raise HTTPException(500, OCR_FAILED) from None
     logger.info("Prefetch OCR complete: chars=%d", len(markdown_text))
     return OcrTextResponse(ocr_text=markdown_text)
 

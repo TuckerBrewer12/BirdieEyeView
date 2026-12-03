@@ -4,13 +4,14 @@ import asyncio
 import base64
 import logging
 import mimetypes
-import os
 import re
 from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import httpx
+
+from config import env_str
 try:
     from bs4 import BeautifulSoup
 except Exception:  # noqa: BLE001
@@ -29,10 +30,10 @@ class MistralOCRService:
         model: Optional[str] = None,
         timeout_seconds: float = 30.0,
     ) -> None:
-        self._api_key = api_key or os.environ.get("MISTRAL_API_KEY")
-        self._base_url = (base_url or os.environ.get("MISTRAL_BASE_URL") or "https://api.mistral.ai").rstrip("/")
-        self._ocr_path = ocr_path or os.environ.get("MISTRAL_OCR_PATH") or "/v1/ocr"
-        self._model = model or os.environ.get("MISTRAL_OCR_MODEL") or "mistral-ocr-latest"
+        self._api_key = api_key or env_str("MISTRAL_API_KEY")
+        self._base_url = (base_url or env_str("MISTRAL_BASE_URL") or "https://api.mistral.ai").rstrip("/")
+        self._ocr_path = ocr_path or env_str("MISTRAL_OCR_PATH") or "/v1/ocr"
+        self._model = model or env_str("MISTRAL_OCR_MODEL") or "mistral-ocr-latest"
         self._timeout = timeout_seconds
 
     async def ocr_file(

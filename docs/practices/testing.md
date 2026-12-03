@@ -12,6 +12,7 @@ From the repository root, with the existing environment/dependencies available:
 .venv/bin/ruff check .
 .venv/bin/python scripts/dump_openapi.py --check
 for c in scripts/ci/check_*.py; do .venv/bin/python "$c"; done
+.venv/bin/python scripts/ci/dead_code.py   # needs vulture==2.16, which CI's lint job installs
 ```
 
 Use the relevant test file instead of `test_models.py` for another domain. Broaden testing when cross-domain behavior changes or failures leave uncertainty. Check real model inputs for numerical behavior; mocking the entire aggregator only proves response construction.

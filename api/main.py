@@ -19,7 +19,6 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(levelname)s [%(name)s] %(message)s",
 )
-logging.getLogger("llm").setLevel(logging.DEBUG)
 
 from api.messages import (
     AUTOMATED_TRAFFIC_LIMIT, CHANGES_INVALID, ENDPOINT_RATE_EXCEEDED, ERROR_CODES, ITEM_CONFLICT, ITEM_NOT_FOUND,
@@ -35,7 +34,7 @@ from api.security import (
 )
 from api.auth_utils import get_access_token_cookie_name
 from services.auth_tokens import decode_access_token
-from config import env_bool, env_float, env_int
+from config import env_bool, env_float, env_int, env_str
 from api.dependencies import client_ip
 from api.monitoring import init_monitoring
 from api.error_responses import UNEXPECTED_ERROR
@@ -43,7 +42,7 @@ from api.scan_errors import ScanExtractionError
 from api.schemas import ErrorResponse
 from api.scan_report_schemas import REPORT_PATH
 
-APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
+APP_ENV = env_str("APP_ENV", "development").strip().lower()
 IS_PROD_LIKE = APP_ENV in {"production", "prod", "staging"}
 if env_bool("LOAD_DOTENV", not IS_PROD_LIKE):
     load_dotenv(dotenv_path=os.path.join(os.path.dirname(__file__), "..", ".env"))
@@ -71,7 +70,7 @@ class _GZipOutsideAuthMiddleware(GZipMiddleware):
 async def lifespan(app: FastAPI):
     # Stays non-blocking on DB delays so Railway marks the service healthy; DB routes return 503 until connected.
     validate_deployment_security()
-    dsn = os.environ.get("DATABASE_URL")
+    dsn = env_str("DATABASE_URL")
 
     connect_timeout = max(1.0, env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
     retry_seconds = max(2, env_int("DB_CONNECT_RETRY_SECONDS", 5))

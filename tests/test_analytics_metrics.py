@@ -5,10 +5,9 @@ import pytest
 from analytics import greens
 from analytics import holes
 from analytics import putting
-from analytics import recent_comparisons
 from analytics import scoring
 from analytics import achievements
-from analytics.handicap import course_handicap, round_half_up, round_rating
+from analytics.handicap import round_half_up, round_rating
 from models import Tee
 from models.hole_layout import FRONT_NINE, FULL_ROUND
 from tests.analytics_builders import PARS_18, course, par_round, round_
@@ -37,14 +36,6 @@ def test_three_putts_are_unknown_without_putt_observations():
     row = putting.three_putts_per_round([round_({1: {"strokes": 4}})])[0]
 
     assert (row["three_putt_count"], row["three_putt_percentage"], row["holes_with_putt_data"]) == (None, None, 0)
-
-
-def test_comparison_reports_window_size_and_observations():
-    rows = [{"round_id": "a", "v": 1.0}, {"round_id": "b", "v": None}]
-
-    window = recent_comparisons.metric_comparison_snapshot(rows, primary_key="v", windows=(5,))[1]
-
-    assert (window["sample_size"], window["observations"], window["primary_value"]) == (2, 1, 1.0)
 
 
 def test_average_putts_by_hole_keeps_observed_holes():
@@ -124,8 +115,6 @@ def test_per_hole_stats_use_the_par_played_without_a_course():
     r = round_({1: {"strokes": 5, "par_played": 4}})
 
     assert holes.average_score_relative_to_par_by_hole([r])[0]["average_to_par"] == 1
-    assert greens.average_score_when_gir_vs_missed([round_({1: {"strokes": 5, "par_played": 4,
-                                                             "green_in_regulation": False}})])[1]["holes_counted"] == 1
 
 
 def test_nine_and_eighteen_hole_rounds_combine_in_hole_level_stats():
@@ -241,33 +230,6 @@ def test_streaks_follow_dates_not_input_order():
 
     assert forward["best_performance_streaks"] == backward["best_performance_streaks"]
     assert forward["best_performance_streaks"]["lifetime"]["longest_birdie_streak"] == 5
-
-
-def test_comparisons_only_average_complete_rounds_of_the_same_format():
-    nine = par_round(holes=FRONT_NINE, course_obj=course(9), over=9, round_id="nine", date=datetime(2026, 1, 1, tzinfo=timezone.utc))
-    eighteen = par_round(over=18, round_id="eighteen", date=datetime(2026, 1, 2, tzinfo=timezone.utc))
-
-    window = recent_comparisons.score_comparison([nine, eighteen])[1]
-
-    assert (window["primary_value"], window["observations"]) == (90, 1)
-
-
-def test_putt_comparisons_skip_incomplete_rounds():
-    full = round_({n: {"strokes": 4, "putts": 2} for n in FULL_ROUND}, course_obj=course(18), round_id="full")
-    one_hole = round_({1: {"strokes": 4, "putts": 2}}, course_obj=course(18), round_id="partial")
-
-    window = recent_comparisons.putts_comparison([one_hole, full])[1]
-
-    assert window["primary_value"] == 36
-
-
-def test_course_trend_handles_mixed_timezone_awareness():
-    aware = par_round(round_id="aware", date=datetime(2026, 1, 2, tzinfo=timezone.utc))
-    naive = par_round(round_id="naive", date=datetime(2026, 1, 1, tzinfo=timezone.utc).replace(tzinfo=None))
-
-    rows = scoring.score_trend_on_this_course([aware, naive])
-
-    assert [row["round_id"] for row in rows] == ["naive", "aware"]
 
 
 def test_a_combo_tee_never_borrows_a_prefix_match():

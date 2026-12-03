@@ -1,5 +1,4 @@
 import ipaddress
-import os
 from uuid import UUID
 
 from fastapi import Depends, HTTPException, Request
@@ -11,11 +10,11 @@ from api.messages import (
     CROSS_SITE_REQUEST_REFUSED, FORBIDDEN, INVALID_OR_EXPIRED_TOKEN, NOT_AUTHENTICATED, USER_NOT_FOUND,
 )
 from api.error_responses import SERVICE_UNAVAILABLE
-from config import env_bool
+from config import env_bool, env_str
 
 
 def _trusted_proxy_networks() -> list[ipaddress.IPv4Network | ipaddress.IPv6Network]:
-    raw = os.environ.get("TRUSTED_PROXY_CIDRS", "127.0.0.1/32,::1/128")
+    raw = env_str("TRUSTED_PROXY_CIDRS", "127.0.0.1/32,::1/128")
     out: list = []
     for part in raw.split(","):
         cidr = part.strip()

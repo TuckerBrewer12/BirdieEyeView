@@ -154,3 +154,110 @@ def test_api_code_leaves_round_order_to_player_history(call):
     """
     assert history_lines(source, "api/analytics_responses.py") == [3]
     assert history_lines(source, "analytics/scoring.py") == []
+
+
+def findings(source: str, filename: str, words: str) -> list[int]:
+    return [lineno for lineno, message in check_source(textwrap.dedent(source), filename) if words in message]
+
+
+def test_production_code_has_no_docstrings():
+    source = '''
+    """Module text."""
+    class Course:
+        """Class text."""
+        def par(self):
+            """Method text."""
+            return 72
+    '''
+    assert findings(source, "models/course.py", "docstrings") == [2, 4, 6]
+    assert findings("def par():\n    text = 'not a docstring'\n    return text\n", "models/course.py", "docstrings") == []
+
+
+@pytest.mark.parametrize(
+    "raise_line",
+    [
+        "raise HTTPException(500, OCR_FAILED)",
+        "raise HTTPException(status_code=500, detail=GENERIC)",
+        "raise HTTPException(status.HTTP_500_INTERNAL_SERVER_ERROR, GENERIC)",
+    ],
+)
+def test_routers_leave_500s_to_the_app_wide_handler(raise_line):
+    source = f"""
+    async def read():
+        {raise_line}
+    """
+    assert findings(source, "api/routers/scan.py", "doesn't raise a 500") == [3]
+    assert findings(source, "api/main.py", "doesn't raise a 500") == []
+    assert findings("raise HTTPException(422, OCR_TEXT_TOO_LONG)\n", "api/routers/scan.py", "500") == []
+
+
+@pytest.mark.parametrize(
+    "read",
+    ['os.environ.get("SECRET_KEY")', 'os.getenv("SECRET_KEY", "")', 'os.environ["SECRET_KEY"]', "env_str(name)"],
+)
+def test_settings_are_read_through_config_by_name(read):
+    assert findings(f"key = {read}\n", "api/security.py", "env_str") == [1]
+    assert findings("from os import environ\n", "api/security.py", "env_str") == [1]
+    assert findings('key = env_str("SECRET_KEY", "")\nport = env_int("PORT", 8000)\n', "api/security.py", "env_str") == []
+
+
+@pytest.mark.parametrize(
+    "decorator",
+    [
+        '@router.post("", status_code=201)',
+        '@router.put("/{course_id}")',
+        '@app.get("/version")',
+        '@router.get("/raw", response_model=None)',
+    ],
+)
+def test_every_documented_route_declares_its_response_model(decorator):
+    source = f"""
+    {decorator}
+    async def handler():
+        return reply()
+    """
+    assert findings(source, "api/routers/courses.py", "response_model") == [2]
+
+
+@pytest.mark.parametrize(
+    "decorator",
+    [
+        '@router.post("", response_model=CourseSummaryResponse, status_code=201)',
+        '@router.delete("/{round_id}", status_code=204)',
+        '@router.delete("/{tee_id}", status_code=status.HTTP_204_NO_CONTENT)',
+        '@app.api_route("/health", methods=["GET", "HEAD"], include_in_schema=False)',
+    ],
+)
+def test_routes_with_a_model_no_body_or_no_schema_entry_pass(decorator):
+    source = f"""
+    {decorator}
+    async def handler():
+        return reply()
+    """
+    assert findings(source, "api/routers/courses.py", "response_model") == []
+
+
+def test_request_and_response_classes_live_in_schema_modules():
+    source = """
+    class LinkCourseRequest(BaseModel):
+        course_id: str
+    class CourseReply(BaseModel):
+        id: str
+    class RoundResponse:
+        pass
+    """
+    assert findings(source, "api/routers/rounds.py", "schema module") == [2, 4, 6]
+    assert findings(source, "services/round_service.py", "schema module") == [2, 6]
+    assert findings(source, "api/schemas.py", "schema module") == []
+
+
+@pytest.mark.parametrize(
+    "expression",
+    ["(r.get_total_gir() or 0) >= t", "sorted(scores, key=lambda s: s.hole_number or 0)", "putts or 0.0"],
+)
+def test_figures_never_treat_unknown_as_zero(expression):
+    source = f"value = {expression}\n"
+    assert findings(source, "analytics/achievements.py", "or 0") == [1]
+    assert findings(source, "models/round.py", "or 0") == [1]
+    assert findings(source, "api/auth_http.py", "or 0") == []
+    assert findings('label = color or ""\nflag = done or False\n', "models/tee.py", "or 0") == []

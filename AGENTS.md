@@ -4,9 +4,9 @@ This file provides guidance to Codex when working with code in this repository. 
 
 ## Project Overview
 
-Full-stack golf scorecard app. Scans physical scorecards via LLM and tracks rounds, courses, and player statistics.
+Full-stack golf scorecard app. Scans physical scorecards (Mistral OCR, an optional Gemini table merge, then plain-code parsing) and tracks rounds, courses, and player statistics.
 
-- **Backend**: FastAPI + asyncpg + Google Gemini (Python)
+- **Backend**: FastAPI + asyncpg (Python), Mistral OCR and Google Gemini for scanning
 - **Frontend**: React + TypeScript + Vite + Tailwind CSS
 - **DB**: PostgreSQL with schemas `courses` and `users`
 
@@ -14,14 +14,15 @@ Full-stack golf scorecard app. Scans physical scorecards via LLM and tracks roun
 
 ```bash
 # Backend
-pip install -r requirements.txt   # pydantic, google-genai, python-dotenv, asyncpg, fastapi, uvicorn
-pip freeze > requirements.txt     # run before pushing new dependencies
+pip install -r requirements-dev.txt   # the app and its test tools; production installs requirements.txt only
 
 # Frontend
 cd frontend && npm install
 ```
 
-Requires a `.env` file with `GOOGLE_API_KEY` for LLM extraction.
+A new dependency is pinned with `==`, with every package it pulls in (`pip freeze` lists them): runtime packages in `requirements.txt`, test tools in `requirements-dev.txt`. `scripts/ci/check_requirements_pinned.py` checks both.
+
+Copy `.env.example` to `.env`. Scanning needs `MISTRAL_API_KEY` (OCR); `GOOGLE_API_KEY` enables the optional Gemini table merge.
 
 ## Running
 
@@ -38,10 +39,11 @@ DB default: `host=localhost port=5432 database=golf_scorecard` (no DATABASE_URL 
 ## Running Tests
 
 ```bash
-python -m unittest tests.test_llm.TestScorecardExtraction.test_example_scorecard      # full extraction
-python -m unittest tests.test_llm.TestScorecardExtraction.test_scores_only_extraction  # scores-only
-python -m unittest tests.test_llm.TestScorecardExtraction.test_smart_with_null_repo    # SMART strategy
+.venv/bin/python -m pytest -q --ignore=tests/integration                                   # unit suite
+TEST_DATABASE_URL=postgresql://localhost:5432/golf_scorecard_test .venv/bin/python -m pytest -q tests/integration  # PostgreSQL suite (disposable database)
 ```
+
+The full list of checks is in `docs/practices/testing.md`.
 
 ## Searching & Checks
 
@@ -94,19 +96,6 @@ All models inherit from `BaseGolfModel` (in `base.py`), which provides `validate
 - `par_played` / `handicap_played` stored directly on each `hole_score` (self-contained round)
 - `course_name_played` stored on `rounds` for display when `course_id IS NULL`
 
-### `llm/` — Scorecard extraction via Google Gemini
-
-Three extraction strategies (`llm/strategies.py`):
-- **FULL** (default) — extracts everything from a scorecard image (course, tees, holes, scores)
-- **SCORES_ONLY** — extracts only player scores when course is already known
-- **SMART** — identifies course name first (using fast Flash model), looks up in DB, then uses SCORES_ONLY if found, else falls back to FULL
-
-Key files:
-- `scorecard_extractor.py` — `extract_scorecard()` public API, Gemini calls, model building
-- `prompts.py` — prompt templates + Pydantic models for raw LLM JSON responses
-- `strategies.py` — `ExtractionStrategy` enum, `CourseRepository` protocol
-- `confidence.py` — per-field confidence scoring from LLM extraction
-
 ### `services/` — Business logic layer
 
 - `scan_service.py` — reviewed-save orchestration: validates the selected course and round, verifies provider-picked course data, and saves course and round in one transaction; rejected saves write nothing.
@@ -118,11 +107,11 @@ Key files:
 - `routers/scan.py` — `POST /api/scan/ocr`, `POST /api/scan/extract` (typed `ScanResponse`) and `POST /api/scan/save`. Owns request checks, course access, HTTP errors, course handicaps and review-note wording from `api/messages.py`; delegates OCR and assembly to `services/scan_ocr.py` and `scan_assembly.py`, and reviewed saving to `ScanService`, which takes a `ReviewedScan` from `SaveRoundRequest.to_reviewed_scan()` after the router checks the course's access (unknown 404, another golfer's 403); the request's `user_id` is deprecated and ignored. Oversized provider or merged text gets 422 on both OCR routes. The frontend rings non-high strokes amber but does not display `fields_needing_review` text.
 - `routers/courses.py` — GET/POST/PUT + clone endpoint. `user_id IS NULL` = master/global course; `user_id IS NOT NULL` = user-owned custom course. Checks access and maps errors only: `course_responses.py` builds the replies and `CreateCourseRequest.to_course()` the new course. A `par` edit is 422 when the holes have pars (`Course.par_from_holes`); a provider-ID conflict is its own 409; clone returns your existing exact copy, never a similar course. The list puts the courses you've played first.
 - `routers/rounds.py` — GET/PUT/DELETE for rounds and hole scores. An edit merges sent fields with stored values through `HoleScore.with_edits` and is atomic (`round_repo.edit_round`); linking a course runs in `services/round_service.py` in one transaction, rolling back gap fills if the round disappears
-- `routers/auth.py` — register, verify, login, logout, reset; workflows in `services/auth_service.py`, with access tokens, password hashing and one-time link tokens in `services/auth_tokens.py` and session cookie settings in `api/auth_utils.py`. Environment settings are parsed with `config.py` (`env_bool`, `env_int`, `env_float`; call them by bare name so `scripts/ci/check_env_example.py` sees each setting). The rate-limit middleware counts a request as signed in only for a valid token, and `client_ip` reads `X-Forwarded-For` right to left behind a trusted proxy. A token counts only while its `users.sessions` row exists: logout ends that session, a password reset ends all of them. Cookie-only POST/PUT/PATCH/DELETE must come from an origin in `CORS_ALLOW_ORIGINS` (403 otherwise); bearer requests are unaffected. Passwords are at most 72 UTF-8 bytes (bcrypt), hashed off the event loop.
+- `routers/auth.py` — register, verify, login, logout, reset; workflows in `services/auth_service.py`, with access tokens, password hashing and one-time link tokens in `services/auth_tokens.py` and session cookie settings in `api/auth_utils.py`. Production code reads the environment only through `config.py` (`env_str`, `env_bool`, `env_int`, `env_float`), called by bare name with the setting's name written in the call, so `scripts/ci/check_env_example.py` sees each setting. The rate-limit middleware counts a request as signed in only for a valid token, and `client_ip` reads `X-Forwarded-For` right to left behind a trusted proxy. A token counts only while its `users.sessions` row exists: logout ends that session, a password reset ends all of them. Cookie-only POST/PUT/PATCH/DELETE must come from an origin in `CORS_ALLOW_ORIGINS` (403 otherwise); bearer requests are unaffected. Passwords are at most 72 UTF-8 bytes (bcrypt), hashed off the event loop.
 - `routers/users.py` — user management + user tee CRUD (`/api/users/{id}/tees`, through `services/user_tee_service.py`) and friendships; `UpdateUserRequest` accepts `scoring_goal`; a user is sent as `UserResponse` (the profile, no rounds). Self-only routes use `get_self`. A tee `PUT` keeps omitted fields and clears `null` ones; linked tees can't have yardages outside the course's holes. Friendship replies never carry emails (`api/friendship_responses.py`); requests take a friend code; a block is invisible to the blocked person; `DELETE /me/friends/{id}` unfriends, cancels, clears a decline (the decliner) or unblocks (the blocker); the declined person can't block or remove a decline, so only the decliner can reopen it.
 - `routers/stats.py` — player analytics endpoints; includes `GET /{user_id}/goal-report` and `GET /{user_id}/benchmark`. Each route checks access, loads the golfer's `PlayerHistory` once and hands it, or a window of it, to a builder (`api/dashboard_responses.py`, `analytics_responses.py`, `goal_responses.py`, `course_analytics_responses.py`); it does no golf math and never orders rounds itself. Self-only routes take the signed-in golfer through `get_self` (`api/dependencies.py`, 403 for anyone else, friends included); analytics also lets accepted friends in.
 - `api/request_models.py` — shared Pydantic request/response models
-- `api/round_responses.py` — `round_summary()` / `round_list()` / `round_detail()`: the one place a round's response is built. Every round endpoint (list, detail, update, link-course, dashboard) returns the figures the `Round` model works out (score, par, to-par against the holes played, nine totals plus each nine's par/to-par/putts/GIR/yards, putts, GIR, yards, `holes_played`, per-hole par/handicap/yardage/to-par/`kind`/`three_putt`/`running_to_par` (a list's holes carry `kind` and `running_to_par`), `score_counts`); the frontend displays them and does not recompute them. The list carries each round's `best_rank` and `worst_rank` (complete 18-hole rounds by gross score, best or worst first; nine-hole and incomplete rounds have no rank; `analytics.best_rounds.best_round_ranks` / `worst_round_ranks`), and the detail the signed-in golfer's `course_handicap` and `net_score`.
+- `api/round_responses.py` — `round_summary()` / `round_list()` / `round_detail()`: the one place a round's response is built. Every round endpoint (list, detail, update, link-course, dashboard) returns the figures the `Round` model works out (score, par, to-par against the holes played, nine totals plus each nine's par/to-par/putts/GIR/yards, putts, GIR, yards, per-hole par/handicap/yardage/to-par/`kind`/`three_putt`/`running_to_par` (a list's holes carry `kind` and `running_to_par`), `score_counts`); the frontend displays them and does not recompute them. The list carries each round's `best_rank` and `worst_rank` (complete 18-hole rounds by gross score, best or worst first; nine-hole and incomplete rounds have no rank; `analytics.best_rounds.best_round_ranks` / `worst_round_ranks`), and the detail `holes_played` and the signed-in golfer's `course_handicap` and `net_score`.
 - `api/course_responses.py` — `course_detail()`: the one place a full course's response is built (`GET /courses/{id}` and a round's `course`). Its tees come longest first, ties by colour (`Course.tees_by_length()`, which the course list's tee colours follow too); the frontend keeps that order. It carries the figures the `Course`/`Tee` models work out: par, front/back nine par, and per tee its total and nine yardages (null until every hole in the nine has a value) and the signed-in golfer's `course_handicap` off it.
 - `analytics/player_history.py` — `PlayerHistory`: a golfer's rounds, loaded once from the round repository (`PlayerHistory.load(db.rounds, user)`), and the one place their order is decided: by date, same-day rounds in the order they were saved, undated last. `window(limit=, course_id=, since=)` gives the newest rounds a filter allows (`course_id="home"` is the home course, empty without one; `timeframe_start` turns `ytd`/`1y` into `since`) as a `RoundWindow` with the rounds oldest first and newest first. It owns `handicap_index`: the golfer's own index from their full history and seed/reset (the best of the latest 20 eligible differentials; `analytics.handicap.player_index_window`); `handicap_rows(rounds)` gives each round its row of the trend over the whole history, and `index_rounds` the rounds the index can count. It is the one index every screen shows: the dashboard's and analytics' `handicap_index` (analytics keeps it whatever the course or timeframe filter), and the last point of the handicap trend (`player_handicap_trend`: the index after each round). Every course handicap and net score starts from it — round detail, course tees, scanned tees (`POST /scan/extract`) and the analytics net-score trend — through `analytics/handicap.py` (`course_handicap`, `round_course_handicap`, `round_net_score`), so one round shows one net score everywhere. Each differential uses a complete 18-hole round and a tee rating covering the holes played, falls back to score minus par when there is no rating, and is rounded to a tenth with .5 up. Nine-hole rounds do not count towards the index until WHS expected score is implemented. A complete nine gets a course handicap and net score from half the index and a rating explicitly covering those nine holes.
 - One best round: `analytics.best_rounds.best_round` (the round list's `best_rank` 1: the lowest gross score among complete 18-hole rounds, `None` without one) is the dashboard's `best_round`, analytics' `kpis.best_round`, the course page's and course list's best and Profile's peak game; `best_rounds.worst_round` is the course page's worst. Records set by a round's total (lowest/highest round, fewest putts, most greens, score/putt/GIR breaks, first round under par, the goal report's `lowest_score`) count full rounds only (`best_rounds.full_rounds`).
@@ -130,7 +119,7 @@ Key files:
 - `api/analytics_responses.py` — `analytics_response()`: `GET /stats/analytics/{user}` as a typed `AnalyticsResponse`, one model per section (KPIs, the headline, per-round trends with five-round averages, scoring breakdowns, handicap trend with `differential_status`, notable achievements). The page's marks come from the server: each par type against the next level's benchmark (`next_level_handicap`, `par_types`), the three hardest hole handicaps (`hardest`), a round's three or more three-putts (`costly`), each par's worst yardage band (`worst`), the putts a hole (`putts_per_hole`) and the tour's short game (`tour_short_game`). The goal report, round comparison and played courses are typed too (`GoalReportResponse`, `RoundComparisonResponse`, `PlayedCourseResponse`).
 
 **API endpoints:**
-- `POST /api/scan/extract` — run LLM extraction on uploaded image
+- `POST /api/scan/extract` — read an uploaded scorecard (OCR, table merge, parsing) into a round to review
 - `POST /api/scan/save` — save extracted round (accepts `course_holes: [{hole_number, par}]`)
 - `GET/POST /api/courses` — list/create courses (`?user_id=` for custom)
 - `PUT /api/courses/{id}` — update course (403 on master courses; 422 for `par` when the holes have pars)
@@ -149,7 +138,6 @@ Two DB schemas: `courses` (courses, holes, tees, tee_yardages) and `users` (user
 - `connection.py` — `DatabasePool` singleton for pool lifecycle
 - `converters.py` — all row↔model conversion between DB rows and Pydantic objects
 - `db_manager.py` — `DatabaseManager` facade composing repositories
-- `sync_adapter.py` — `SyncCourseRepositoryAdapter` wraps async repo for sync `CourseRepository` protocol (uses `run_coroutine_threadsafe`; `loop` must be obtained BEFORE constructing the adapter)
 - `repositories/course_repo.py` — course reads, creation and edits, `clone_course`, scan gap fill (`fill_course_gaps`, which keeps each rating's hole coverage) and verified updates, and the course list/search summaries; the fuzzy `find_course_by_name` (pg_trgm) is kept only for the `data/load_player_data.py` seeding script
 - `repositories/user_repo.py` — CRUD for users
 - `repositories/round_repo.py` — rounds and hole scores: create, full reads and the light summaries lists use, partial edits (`edit_round`), course linking and delete; nothing writes `users.scorecard_scans` any more (the table goes in step 10)
@@ -228,7 +216,7 @@ Golf-native visualizations over generic chart types where possible. Every chart 
 - **Where each goes.** SVG paint takes `tokens.color.*` (`stroke={tokens.color.border}`, `<Cell fill={toParFill(toPar)} />`). HTML elements use Tailwind classes (`bg-card`, `text-score-birdie`), with a lookup of full class strings when the colour is picked at runtime (`scoreFillClass()`, `toParTextClass()`), never a class built from a template. A `var()` string isn't a colour to canvas; resolve it with `getComputedStyle` there.
 - **Type roles.** `tokens.type` names each text style and bundles its size with the weight, tracking and line height that go with it: `text-caption`, `text-meta`, `text-label`, `text-body-sm`, `text-body`, `text-title`, `text-hero`, `text-eyebrow`. A class beside a role (`font-semibold`) still wins; uppercase stays a class.
 - `tokens.test.ts` fails on a raw colour anywhere outside `palette` (the token files aside), on a semantic colour that doesn't map onto the palette, on a px/rem/em literal in `src/brand`, and if `capacitor.config.ts` drifts from `primary` / `background`.
-- `frontend/eslint/` holds the repo's own lint rules (`golf/*`, `kit/*`, `specs/*`), on for the kit (`src/brand`, apart from `brand/theme`), the app shell and every page. Each rule's message names the kit piece, token or `domain/` helper to use instead, and each plugin's `*.test.js` shows what it flags. Their homes are `brand/theme/` for words, paint, measures and motion, and `domain/` or the server for rules and figures. `eslint.config.js` also bans API types in components, view-model work in JSX (sorting, chained array steps, `!`, number formatting, reading the clock), raw `<button>`/`<input>`/`<select>` outside the kit, `vi.fn`/`vi.mock` in Vitest tests, and look checks in espresso specs. A rule lands with the fixes for what it finds: no `eslint-disable` without a reason, no exemption lists. `scripts/ci/check_frontend_conventions.py` checks that every kit component has a preview and screenshot spec, every page has a robot plus screenshot and espresso specs, every view model has a test, and every kit component is used by something other than its own preview and tests. On the backend, `scripts/ci/check_backend_conventions.py` flags exception text sent to clients, hard-coded hole counts, and rounds read around `PlayerHistory` (`get_rounds_for_user` or the player handicap entry points called anywhere else, rounds reversed or re-sorted in `api/`), and `tests/test_package_exports.py` fails on a name `analytics`, `api` or `services` re-exports that nothing imports.
+- `frontend/eslint/` holds the repo's own lint rules (`golf/*`, `kit/*`, `specs/*`), on for the kit (`src/brand`, apart from `brand/theme`), the app shell and every page. Each rule's message names the kit piece, token or `domain/` helper to use instead, and each plugin's `*.test.js` shows what it flags. Their homes are `brand/theme/` for words, paint, measures and motion, and `domain/` or the server for rules and figures. `eslint.config.js` also bans API types in components, view-model work in JSX (sorting, chained array steps, `!`, number formatting, reading the clock), raw `<button>`/`<input>`/`<select>` outside the kit, `vi.fn`/`vi.mock` in Vitest tests, and look checks in espresso specs. A rule lands with the fixes for what it finds: no `eslint-disable` without a reason, no exemption lists. `scripts/ci/check_frontend_conventions.py` checks that every kit component has a preview and screenshot spec, every page has a robot plus screenshot and espresso specs, every view model has a test, and every kit component is used by something other than its own preview and tests. On the backend, `scripts/ci/check_backend_conventions.py` flags exception text sent to clients, hard-coded hole counts, rounds read around `PlayerHistory` (`get_rounds_for_user` or the player handicap entry points called anywhere else, rounds reversed or re-sorted in `api/`), docstrings, a router raising a 500 (the app-wide handler owns 500s), the environment read outside `config.py` or with a setting name that isn't written in the call, a route in the OpenAPI schema with no `response_model` (204 replies and the hidden status probes aside), request and response classes outside the schema modules (`api/request_models.py`, `schemas.py`, `auth_schemas.py`, `scan_report_schemas.py`), and `or 0` in `analytics/` and `models/` (an unknown figure is not zero); `scripts/ci/dead_code.py` (vulture) fails on unused production functions, methods and classes; ruff's `S110` bans a silent `except: pass`; and `tests/test_package_exports.py` fails on a name `analytics`, `api` or `services` re-exports that nothing imports.
 
 ### Dark Mode
 
@@ -259,7 +247,7 @@ Key files:
 - The frontend caches one goal report per goal (`queryKeys.goalReport(user, goal)`), so a newly picked goal shows no figures until its own report loads rather than the last goal's
 - Each saver has: `type`, `strokes_saved`, `percentage_of_gap`, `headline` (a short title: "Cut out 3-putts"), `detail` (the golfer's figure as it stands: "2.5 a round"), `data`
 
-### `analytics/` — Player stats and visualizations
+### `analytics/` — Player stats
 
 Implemented. Exposes per-player analytics via `api/routers/stats.py`.
 
@@ -268,7 +256,6 @@ Implemented. Exposes per-player analytics via `api/routers/stats.py`.
 - `analytics/scoring.py` — score and net-score trends, scoring by par, yardage buckets and hole handicap, score type distribution
 - `analytics/putting.py` — putts per round, three-putts, putts a hole, putts per GIR
 - `analytics/greens.py` — GIR, scores on and off the green, scrambling and up-and-down
-- `analytics/recent_comparisons.py` — the Matplotlib export's round comparisons (last 5, 10 and 20); the app's "vs your average" is `analytics/round_comparison.py`
 - `analytics/best_rounds.py` — the best and worst round, their ranks, full rounds and a course's record
 - `analytics/score_types.py` — the chart score buckets (`SCORE_TYPE_ORDER`, eagle-or-better to quad-or-worse) and `SCORE_KINDS`
 - `analytics/windows.py` — five-round rolling averages and the one-year records window (`in_window`)
@@ -280,12 +267,3 @@ Implemented. Exposes per-player analytics via `api/routers/stats.py`.
 - `analytics/benchmarks.py` — the benchmarks Profile and Scoring compare with: one table of amateur shapes by goal (and the handicap each stands for) in golf units (GIR%, scrambling%, putts per GIR, par 3/4/5 average to par); the next level up from an index (`next_level_handicap`); the tour's short game; a friend's shape from their rounds; and each par type's gap and ahead/even/behind verdict against a benchmark. `GET /stats/{id}/benchmark` sends it as `BenchmarkComparisonResponse`.
 - `analytics/round_comparison.py` — round detail's "vs your average": a round against its average over the earlier complete rounds of the same format (the last 5, the last 20, all), per figure (score, putts, greens, 3-putts, putts per GIR, scrambling) its value, the average, the difference and a good/bad/neutral verdict. `GET /stats/compare/{user}/{round}` sends it as `RoundComparisonResponse`.
 - The analytics page's Profile reads `AnalyticsResponse` at limit 20 (`kpis.three_putts_per_round`, `three_putt_rate`, `average_putts`, `peak_game`, `next_level_handicap`), the goal report and the benchmark comparison. Only the radar's 0–100 drawing scale stays in `frontend/src/domain/radar.ts`.
-
-## Imports
-
-```python
-from models import Course, Hole, Tee, HoleScore, Round, User, UserTee
-from database import DatabaseManager, DatabasePool, SyncCourseRepositoryAdapter
-from llm import extract_scorecard, ExtractionStrategy, CourseRepository
-from services.scan_service import resolve_course, build_hole_scores
-```
