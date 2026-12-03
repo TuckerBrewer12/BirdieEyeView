@@ -57,7 +57,6 @@ from database.exceptions import DuplicateError, IntegrityError, NotFoundError
 User.model_rebuild()
 
 
-# Auth responses skip gzip: login puts the access token in its body (BREACH).
 class _GZipOutsideAuthMiddleware(GZipMiddleware):
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["path"].startswith("/api/auth/"):
@@ -68,7 +67,6 @@ class _GZipOutsideAuthMiddleware(GZipMiddleware):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Stays non-blocking on DB delays so Railway marks the service healthy; DB routes return 503 until connected.
     validate_deployment_security()
     dsn = env_str("DATABASE_URL")
 
