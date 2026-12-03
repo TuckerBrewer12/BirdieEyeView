@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-03",
+  "branch": "agent/cleanup/scorecard-sections",
+  "pr": 824,
+  "title": "[cleanup] Move the scorecard section splitting out of the parser",
+  "summary": "The scorecard parser drops to 1,085 lines (1,396 on main) once this three-PR stack lands: finding the hole header and splitting the tables into front and back nines is its own 174-line module. Scans read exactly as before: parser output is byte-identical on 476 inputs. Found on the way: a back-nine fallback no test reached, which on a synthetic card reads the par row as the scores; added to #778 as a bug-fix box.",
+  "reviewFirst": [
+    "services/scorecard_sections.py:find_unlabeled_section_col_map: no test reached it before; now pinned directly. Its caller in the parser returns back-nine par values as scores on a synthetic card (new box on #778; no behaviour change here)",
+    "services/scorecard_sections.py:_half_by_subtotal_columns: the one reshape beyond the move, replacing the comment the No Comments Bot removed; output unchanged and the comparison catches a flipped result",
+    "Decision (unattended): stack on #789 rather than wait for #788/#789 to merge, because this box continues the same file split",
+    "Decision (unattended): _parse_to_par_cell and _normalize_lines stay in the parser (score-cell reader; positional fallback)",
+    "Decision (unattended): a Section type alias over a NamedTuple, since the parser unpacks the tuple",
+    "Decision (unattended): pinning tests in the second commit, after the move, because they import the new module",
+    "Epic #778: ticked the analytics/stats.py and services/ai_service.py boxes, which #707 and #714 already did (now on main through #820)"
+  ],
+  "stillOpen": [],
+  "next": "#778 box: break up _extract_2d_from_raw_lines (about 280 lines), stacked on #824 unless #788-#824 have merged",
+  "session": "https://claude.ai/code/session_01EXYctD88ysfEGT9yQq3xHD",
+  "startedAt": "2026-12-03T09:20:00Z",
+  "finishedAt": "2026-12-03T10:30:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "#788 conflicted with main after #820; merged main in (9dfe114) and #788 into #789 (34e0c80). Both green and clean, comments explain the merges. No review comments to answer; nothing merged to tick"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "First unclaimed box on #778 (section parsing). Only #788/#789 touch the parser. Eight functions, all callers in the parser; find_unlabeled_section_col_map at 0% coverage in every suite. Skills read from main"},
+    {"id": "build", "label": "Implement", "status": "ok", "detail": "Functions moved by AST script into services/scorecard_sections.py; 3 pinning tests; 2 backend guides updated; no existing test edited"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#824 stacked on #789, labelled agent and lane:cleanup, ready for review; box claimed on #778; #788/#789 stack tables list #824"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "All checks pass. No Comments Bot removed one moved comment; replaced by named helpers in 204468d and answered. Code Review and Backend Rules bots found nothing in either round"}
+  ],
+  "checks": [
+    {"name": "Net code lines (vs #789)", "status": "pass", "detail": "+184 / -171 = +13 (imports, Section alias, one extracted helper; a move, nothing deleted)"},
+    {"name": "Net test lines", "status": "pass", "detail": "+31 (tests/test_scorecard_sections.py, 3 tests)"},
+    {"name": "Unit tests", "status": "pass", "detail": "1121 passed, 1 skipped, 1 xfailed before; 1124 passed, 1 skipped, 1 xfailed after"},
+    {"name": "Integration tests (Postgres 16)", "status": "pass", "detail": "223 passed before and after, including the 28 Mistral-capture eval cases at FIXTURE_MINIMUMS"},
+    {"name": "Parser output equivalence", "status": "pass", "detail": "476 inputs byte-identical before and after (sha256 91e67dbcf10e8308)"},
+    {"name": "Paid scan eval", "status": "skipped", "detail": "Unattended run: no provider credits spent"},
+    {"name": "CI on #824", "status": "pass", "detail": "All required checks green on 204468d"}
+  ],
+  "screenshots": []
+}
