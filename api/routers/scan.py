@@ -13,11 +13,12 @@ from api.messages import (
     PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES,
     UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
 )
+from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_optional_current_user, get_db
-from api.error_responses import EXTRACTION_FAILED, OCR_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED, SCAN_SAVE_FAILED
+from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
 from api.request_models import SaveRoundRequest
-from api.player_handicap import player_handicap_index
+from analytics.player_history import PlayerHistory
 from analytics.handicap import tee_course_handicap
 from api.scan_errors import ScanExtractionError
 from api.scan_uploads import check_upload_name, prepared_upload
@@ -64,11 +65,6 @@ async def prefetch_ocr(file: UploadFile = File(...)):
             _log_diagnostics("ocr", diagnostics)
     except OcrTextTooLong:
         raise HTTPException(422, OCR_TEXT_TOO_LONG) from None
-    except HTTPException:
-        raise
-    except Exception:
-        logger.exception("Prefetch OCR failed")
-        raise HTTPException(500, OCR_FAILED) from None
     logger.info("Prefetch OCR complete: chars=%d", len(markdown_text))
     return OcrTextResponse(ocr_text=markdown_text)
 
@@ -196,7 +192,7 @@ async def extract_scan(
             _log_diagnostics("extract", diagnostics)
 
             if _rated_tees(round_data):
-                _add_course_handicaps(round_data, await player_handicap_index(db, current_user))
+                _add_course_handicaps(round_data, (await PlayerHistory.load(db.rounds, current_user)).handicap_index)
             confidence_data = scan_confidence(
                 round_data.get("hole_scores", []), assembly.notes, round_notes=assembly.warnings + name_notes
             )
@@ -250,23 +246,29 @@ async def save_round(
     db: DatabaseManager = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    try:
-        req.user_id = str(current_user.id)
-        logger.info(
-            "Scan save request received: user_id=%s course_id=%s external_course_id=%s course_name=%s",
-            req.user_id,
-            req.course_id,
-            req.external_course_id,
-            req.course_name,
+    user_id = str(current_user.id)
+    logger.info(
+        "Scan save request received: user_id=%s course_id=%s external_course_id=%s course_name=%s",
+        user_id,
+        req.course_id,
+        req.external_course_id,
+        req.course_name,
+    )
+    course = None
+    if req.course_id:
+        course = await load_linkable_course(
+            db, req.course_id, user_id,
+            missing_detail=COURSE_ID_NOT_FOUND.format(course_id=req.course_id), missing_status=404,
         )
+    try:
         service = ScanService(db)
-        saved = await service.save_reviewed_scan(req)
+        saved = await service.save_reviewed_scan(req.to_reviewed_scan(user_id, course))
         return {"id": saved.id, "total_score": saved.calculate_total_score()}
     except ScanSaveRejected as exc:
         raise HTTPException(422, " ".join(exc.reasons)) from None
-    except (ValueError, IntegrityError):
+    except ValueError:
         logger.exception("Save round validation failed")
         raise HTTPException(400, ROUND_SAVE_FAILED) from None
-    except Exception:
-        logger.exception("Save round error")
-        raise HTTPException(500, SCAN_SAVE_FAILED) from None
+    except IntegrityError:
+        logger.warning("Save round rejected", exc_info=True)
+        raise HTTPException(422, ROUND_SAVE_FAILED) from None

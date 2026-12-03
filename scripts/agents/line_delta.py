@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-# usage: python scripts/agents/line_delta.py [BASE]   (BASE defaults to origin/main)
 from __future__ import annotations
 
 import subprocess

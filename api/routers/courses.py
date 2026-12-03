@@ -14,7 +14,7 @@ from api.messages import (
 from api.course_access import load_linkable_course, require_own_filter
 from api.course_responses import course_detail, course_summary, external_summaries, summary_list
 from api.dependencies import get_db, get_optional_current_user, get_current_user
-from api.player_handicap import player_handicap_index
+from analytics.player_history import PlayerHistory
 from api.input_validation import sanitize_search_query
 from api.request_models import CreateCourseRequest, UpdateCourseRequest
 from api.schemas import CourseResponse, CourseSummaryResponse
@@ -78,6 +78,10 @@ async def search_courses(
     return external_summaries(items, EXTERNAL_RESULT_LIMIT)
 
 
+async def _handicap_index(db: DatabaseManager, user: Optional[User]) -> Optional[float]:
+    return (await PlayerHistory.load(db.rounds, user)).handicap_index if user else None
+
+
 @router.get("/{course_id}", response_model=CourseResponse)
 async def get_course(
     course_id: UUID,
@@ -89,12 +93,12 @@ async def get_course(
             db, course_id, str(current_user.id) if current_user else None,
             missing_detail=COURSE_NOT_FOUND, missing_status=404,
         ),
-        player_handicap_index(db, current_user),
+        _handicap_index(db, current_user),
     )
     return course_detail(course, index)
 
 
-@router.post("", status_code=201)
+@router.post("", response_model=CourseSummaryResponse, status_code=201)
 async def create_course(
     req: CreateCourseRequest,
     user_id: Optional[UUID] = Query(None, description="Owner user ID for the custom course"),
@@ -118,7 +122,7 @@ async def create_course(
     return course_summary(created)
 
 
-@router.put("/{course_id}")
+@router.put("/{course_id}", response_model=CourseSummaryResponse)
 async def update_course(
     course_id: UUID,
     req: UpdateCourseRequest,
@@ -147,7 +151,7 @@ async def update_course(
     return course_summary(updated)
 
 
-@router.post("/{course_id}/clone", status_code=201)
+@router.post("/{course_id}/clone", response_model=CourseSummaryResponse, status_code=201)
 async def clone_course(
     course_id: UUID,
     db: DatabaseManager = Depends(get_db),
