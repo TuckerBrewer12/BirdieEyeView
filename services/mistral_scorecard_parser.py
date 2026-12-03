@@ -483,9 +483,7 @@ def _split_sections(
         front_blocks, back_blocks = [blocks[front_at[0]]], [blocks[back_at[0]]]
         rest = [block for n, block in enumerate(blocks) if n not in (front_at[0], back_at[0])]
         headed = min(front_at[0], back_at[0])
-    # Headerless blocks (Mistral splits tees, par and player rows into their own tables):
-    # a block whose rows end in two subtotals (IN, TOT) belongs to the back nine, one subtotal
-    # (OUT) to the front; with no vote it follows the previous block.
+    # Mistral splits rows into headerless blocks: IN+TOT subtotals vote back nine, OUT front, else the previous block.
     current = "front" if front_at[0] <= back_at[0] else "back"
     for n, block in enumerate(blocks):
         if n < headed or block not in rest:
@@ -1022,7 +1020,7 @@ def _apply_field_suppression(parsed: ParsedScorecardRows, row_hints: dict) -> No
 
 
 def _line_ints(line: str, *, max_abs: Optional[int] = None) -> List[int]:
-    replaced = line.replace("−", "-")  # normalize Unicode minus sign
+    replaced = line.replace("−", "-")
     for k, v in CIRCLED_TO_DIGIT.items():
         replaced = replaced.replace(k, v)
     nums = [int(x) for x in INT_RE.findall(replaced)]

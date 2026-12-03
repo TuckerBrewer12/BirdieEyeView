@@ -1,6 +1,6 @@
 # Extraction: image to reviewable scorecard
 
-The active scanner is implemented across Services and the scan router. The legacy `llm/` directory contains no Python source in this checkout, so older FULL/SCORES_ONLY/SMART documentation should not guide new edits.
+The scanner is implemented across Services and the scan router.
 
 ## Current flow
 

@@ -1,245 +1,6 @@
 {
   "components": {
     "schemas": {
-      "AIComparisonItem": {
-        "properties": {
-          "benchmark_value": {
-            "title": "Benchmark Value",
-            "type": "number"
-          },
-          "category": {
-            "title": "Category",
-            "type": "string"
-          },
-          "has_data": {
-            "title": "Has Data",
-            "type": "boolean"
-          },
-          "lower_is_better": {
-            "title": "Lower Is Better",
-            "type": "boolean"
-          },
-          "metric": {
-            "title": "Metric",
-            "type": "string"
-          },
-          "player_value": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Player Value"
-          },
-          "unit": {
-            "title": "Unit",
-            "type": "string"
-          }
-        },
-        "required": [
-          "metric",
-          "category",
-          "player_value",
-          "benchmark_value",
-          "unit",
-          "lower_is_better",
-          "has_data"
-        ],
-        "title": "AIComparisonItem",
-        "type": "object"
-      },
-      "AIInsightItem": {
-        "properties": {
-          "benchmark": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Benchmark"
-          },
-          "category": {
-            "title": "Category",
-            "type": "string"
-          },
-          "category_group": {
-            "title": "Category Group",
-            "type": "string"
-          },
-          "description": {
-            "title": "Description",
-            "type": "string"
-          },
-          "drill_tips": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Drill Tips",
-            "type": "array"
-          },
-          "key_metric": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Key Metric"
-          },
-          "metric_label": {
-            "title": "Metric Label",
-            "type": "string"
-          },
-          "priority_score": {
-            "title": "Priority Score",
-            "type": "number"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "trend_direction": {
-            "title": "Trend Direction",
-            "type": "string"
-          },
-          "what_if": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "What If"
-          }
-        },
-        "required": [
-          "category",
-          "category_group",
-          "title",
-          "description",
-          "priority_score",
-          "key_metric",
-          "metric_label",
-          "benchmark",
-          "trend_direction",
-          "drill_tips",
-          "what_if"
-        ],
-        "title": "AIInsightItem",
-        "type": "object"
-      },
-      "AIStrengthItem": {
-        "properties": {
-          "benchmark_value": {
-            "title": "Benchmark Value",
-            "type": "number"
-          },
-          "category": {
-            "title": "Category",
-            "type": "string"
-          },
-          "margin_description": {
-            "title": "Margin Description",
-            "type": "string"
-          },
-          "metric_label": {
-            "title": "Metric Label",
-            "type": "string"
-          },
-          "player_value": {
-            "title": "Player Value",
-            "type": "number"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          }
-        },
-        "required": [
-          "category",
-          "title",
-          "metric_label",
-          "player_value",
-          "benchmark_value",
-          "margin_description"
-        ],
-        "title": "AIStrengthItem",
-        "type": "object"
-      },
-      "AISuggestionsResponse": {
-        "properties": {
-          "comparisons": {
-            "items": {
-              "$ref": "#/components/schemas/AIComparisonItem"
-            },
-            "title": "Comparisons",
-            "type": "array"
-          },
-          "generated_at": {
-            "title": "Generated At",
-            "type": "string"
-          },
-          "handicap_index": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Handicap Index"
-          },
-          "handicap_range_label": {
-            "title": "Handicap Range Label",
-            "type": "string"
-          },
-          "insights": {
-            "items": {
-              "$ref": "#/components/schemas/AIInsightItem"
-            },
-            "title": "Insights",
-            "type": "array"
-          },
-          "rounds_analyzed": {
-            "title": "Rounds Analyzed",
-            "type": "integer"
-          },
-          "strengths": {
-            "items": {
-              "$ref": "#/components/schemas/AIStrengthItem"
-            },
-            "title": "Strengths",
-            "type": "array"
-          },
-          "user_id": {
-            "title": "User Id",
-            "type": "string"
-          }
-        },
-        "required": [
-          "user_id",
-          "handicap_index",
-          "handicap_range_label",
-          "insights",
-          "strengths",
-          "comparisons",
-          "rounds_analyzed",
-          "generated_at"
-        ],
-        "title": "AISuggestionsResponse",
-        "type": "object"
-      },
       "AnalyticsKpis": {
         "properties": {
           "average_putts": {
@@ -2033,6 +1794,37 @@
         "title": "DashboardResponse",
         "type": "object"
       },
+      "ErrorResponse": {
+        "properties": {
+          "code": {
+            "anyOf": [
+              {
+                "enum": [
+                  "EMAIL_NOT_VERIFIED",
+                  "NOT_AUTHENTICATED",
+                  "INVALID_OR_EXPIRED_TOKEN",
+                  "FORBIDDEN"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Code"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
       "FieldConfidence": {
         "properties": {
           "final_confidence": {
@@ -2621,19 +2413,6 @@
           "data"
         ],
         "title": "GoalSaver",
-        "type": "object"
-      },
-      "HTTPValidationError": {
-        "properties": {
-          "detail": {
-            "items": {
-              "$ref": "#/components/schemas/ValidationError"
-            },
-            "title": "Detail",
-            "type": "array"
-          }
-        },
-        "title": "HTTPValidationError",
         "type": "object"
       },
       "HandicapChange": {
@@ -3308,6 +3087,83 @@
           "running_to_par"
         ],
         "title": "HoleScoreResponse",
+        "type": "object"
+      },
+      "HoleScoreUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "fairway_hit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fairway Hit"
+          },
+          "green_in_regulation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Green In Regulation"
+          },
+          "hole_number": {
+            "maximum": 18.0,
+            "minimum": 1.0,
+            "title": "Hole Number",
+            "type": "integer"
+          },
+          "putts": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Putts"
+          },
+          "shots_to_green": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shots To Green"
+          },
+          "strokes": {
+            "anyOf": [
+              {
+                "maximum": 15.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strokes"
+          }
+        },
+        "required": [
+          "hole_number"
+        ],
+        "title": "HoleScoreUpdate",
         "type": "object"
       },
       "HoleSummaryResponse": {
@@ -5482,17 +5338,6 @@
               }
             ]
           },
-          "weather_conditions": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weather Conditions"
-          },
           "worst_stretch": {
             "anyOf": [
               {
@@ -5533,7 +5378,6 @@
           "course",
           "tee_box",
           "date",
-          "weather_conditions",
           "notes",
           "course_name_played",
           "user_tee",
@@ -5862,6 +5706,7 @@
           },
           "user_id": {
             "default": "",
+            "deprecated": true,
             "title": "User Id",
             "type": "string"
           }
@@ -7148,7 +6993,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/HoleScoreInput"
+                  "$ref": "#/components/schemas/HoleScoreUpdate"
                 },
                 "maxItems": 18,
                 "type": "array"
@@ -7180,17 +7025,6 @@
               }
             ],
             "title": "Tee Box"
-          },
-          "weather_conditions": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weather Conditions"
           }
         },
         "title": "UpdateRoundRequest",
@@ -7722,46 +7556,6 @@
         "title": "UserTeeResponse",
         "type": "object"
       },
-      "ValidationError": {
-        "properties": {
-          "ctx": {
-            "title": "Context",
-            "type": "object"
-          },
-          "input": {
-            "title": "Input"
-          },
-          "loc": {
-            "items": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "integer"
-                }
-              ]
-            },
-            "title": "Location",
-            "type": "array"
-          },
-          "msg": {
-            "title": "Message",
-            "type": "string"
-          },
-          "type": {
-            "title": "Error Type",
-            "type": "string"
-          }
-        },
-        "required": [
-          "loc",
-          "msg",
-          "type"
-        ],
-        "title": "ValidationError",
-        "type": "object"
-      },
       "VerifyEmailRequest": {
         "additionalProperties": false,
         "properties": {
@@ -7996,84 +7790,6 @@
   },
   "openapi": "3.1.0",
   "paths": {
-    "/api/ai-insights/{user_id}": {
-      "get": {
-        "operationId": "get_ai_suggestions_api_ai_insights__user_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "user_id",
-            "required": true,
-            "schema": {
-              "format": "uuid",
-              "title": "User Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 50,
-              "maximum": 200,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "target_handicap",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "maximum": 54,
-                  "minimum": -10,
-                  "type": "number"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Target Handicap"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AISuggestionsResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Get Ai Suggestions",
-        "tags": [
-          "ai-insights"
-        ]
-      }
-    },
     "/api/auth/forgot-password": {
       "post": {
         "operationId": "forgot_password_api_auth_forgot_password_post",
@@ -8102,7 +7818,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8143,7 +7859,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8236,7 +7952,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8277,7 +7993,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8318,7 +8034,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8362,7 +8078,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8401,7 +8117,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8478,7 +8194,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8532,7 +8248,9 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CourseSummaryResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -8541,7 +8259,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8635,7 +8353,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8683,7 +8401,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8728,7 +8446,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CourseSummaryResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -8737,7 +8457,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8774,7 +8494,9 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CourseSummaryResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -8783,7 +8505,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8858,7 +8580,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8899,7 +8621,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -8945,7 +8667,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9001,7 +8723,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9059,7 +8781,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9105,7 +8827,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9151,7 +8873,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9192,7 +8914,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9243,7 +8965,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9339,7 +9061,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9397,7 +9119,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9455,7 +9177,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9503,7 +9225,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9609,7 +9331,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9669,7 +9391,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9721,7 +9443,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9780,7 +9502,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9824,7 +9546,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9865,7 +9587,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9921,7 +9643,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -9969,7 +9691,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -10025,7 +9747,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -10094,7 +9816,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -10150,7 +9872,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -10201,7 +9923,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
@@ -10267,7 +9989,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             },
