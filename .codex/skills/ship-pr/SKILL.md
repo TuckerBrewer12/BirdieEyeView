@@ -51,7 +51,7 @@ When the plan splits the change into commits (`docs/practices/shared.md` keeps b
 2. `git apply --cached --check <scratch>/commit1.patch`, then `git apply --cached <scratch>/commit1.patch`. This stages commit 1 without touching the working tree. Stage commit 1's new files with `git add -- <path>`.
 3. Check `git diff --cached --stat` and `git diff --cached`, then commit.
 4. Stage the remaining planned paths explicitly for commit 2, check, commit.
-5. Docs and tests go in the commit whose change they describe or prove. `CLAUDE.md` and `AGENTS.md` change together (`tests/test_agent_docs.py`).
+5. Docs and tests go in the commit whose change they describe or prove. `CLAUDE.md` is a symlink to `AGENTS.md`: edit `AGENTS.md` only.
 
 Optionally prove commit 1 stands alone: check it out in a temporary worktree (`git worktree add --detach <scratch>/commit1-check <commit 1 SHA>`), run the unit suite there, then `git worktree remove` it. Do this when the plan says commit 1 must pass on its own or when commit 1 was cut by hand. Remove any temporary worktree before reporting.
 

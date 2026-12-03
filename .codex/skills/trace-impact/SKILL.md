@@ -167,7 +167,7 @@ Label each reference, then the target:
 - **live:** used by app code (step 4) or CI.
 - **script-only:** used only by a manual entry point in `data/` or `scripts/`. Live while that script is still run; say so and leave the call to the user.
 - **test-only:** only tests use it. It is dead for the app; deleting it means deleting or rewriting those tests. Say which.
-- **doc-only:** only docs name it. Not a use, but the docs need updating with the change (`AGENTS.md` and `CLAUDE.md` together).
+- **doc-only:** only docs name it. Not a use, but the docs need updating with the change (`AGENTS.md` when a rule names it, otherwise its `docs/` guide).
 - **dead:** nothing outside its own definition.
 
 Mark each **verified** (you ran the search or probe and read the hit) or **unverified** (say what is missing). State only the reach you traced.

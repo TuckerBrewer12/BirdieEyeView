@@ -1,6 +1,6 @@
 ---
 name: skill-retro
-description: "Project-specific retrospective skill for the Golf ScoreCard app. Use at the end of a piece of work or a pull request, after the user corrects the agent in this repository, or when the user asks for a retro, \"what should we change in the skills\", or to \"update the skill after this\". Turns each correction or miss into the smallest durable fix in the right place (a check, AGENTS.md and CLAUDE.md, a workflow skill, or the agent's memory) and proposes the list for approval before applying anything."
+description: "Project-specific retrospective skill for the Golf ScoreCard app. Use at the end of a piece of work or a pull request, after the user corrects the agent in this repository, or when the user asks for a retro, \"what should we change in the skills\", or to \"update the skill after this\". Turns each correction or miss into the smallest durable fix in the right place (a check, AGENTS.md, a workflow skill, or the agent's memory) and proposes the list for approval before applying anything."
 ---
 
 # Skill Retro (Claude Code wrapper)

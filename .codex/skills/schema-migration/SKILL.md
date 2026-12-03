@@ -156,7 +156,7 @@ Commands come from `docs/practices/testing.md`. With `TEST_DATABASE_URL` set to 
 
 ## 8. Docs
 
-Run `$update-docs` for: the `Migrations:` line, its list and the `database/` tables in `CLAUDE.md`/`AGENTS.md`; the migration list and the paragraph on which migrations are re-runnable in `docs/backend/database.md`; `database/db_diagram.txt` when a table or column it draws changes.
+Run `$update-docs` for: the migration list, the paragraph on which migrations are re-runnable and the tables in `docs/backend/database.md`; the `AGENTS.md` migration rule only when the rule itself changes; `database/db_diagram.txt` when a table or column it draws changes.
 
 ## 9. Report And PR Text
 

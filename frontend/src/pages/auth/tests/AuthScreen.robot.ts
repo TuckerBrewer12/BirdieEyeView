@@ -2,8 +2,8 @@ import { type Page } from "@playwright/test";
 import { expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackend, FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
-import { fontsLoaded } from "../../../testing/fontsLoaded";
-import { captureOptions } from "../../../testing/fullPageCapture";
+import { switchToDark } from "../../../testing/theme";
+import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
 
 export type AuthSeed = Omit<FakeBackendSeed, "signedOut">;
 
@@ -19,6 +19,11 @@ export class AuthScreenRobot {
     await this.page.addInitScript(() => {
       localStorage.setItem("theme", "dark");
     });
+    return this;
+  }
+
+  async switchToDark(): Promise<this> {
+    await switchToDark(this.page);
     return this;
   }
 
@@ -56,6 +61,16 @@ export class AuthScreenRobot {
     await this.page.getByRole("button", { name, exact: true }).click();
   }
 
+  async typeEmail(email: string): Promise<this> {
+    await this.fill("Email", email);
+    return this;
+  }
+
+  async seesEmail(email: string): Promise<this> {
+    await expect(this.page.getByLabel("Email", { exact: true })).toHaveValue(email);
+    return this;
+  }
+
   async seesHeading(heading: string): Promise<this> {
     await expect(this.page.getByRole("heading", { level: 1, name: heading })).toBeVisible();
     return this;
@@ -83,7 +98,7 @@ export class AuthScreenRobot {
 
   async capture(name: string): Promise<this> {
     await this.page.mouse.move(0, 0);
-    await fontsLoaded(this.page);
+    await readyForCapture(this.page);
     await expect(this.page).toHaveScreenshot(name, captureOptions());
     return this;
   }

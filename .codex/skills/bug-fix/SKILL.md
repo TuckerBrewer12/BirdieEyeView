@@ -85,7 +85,7 @@ Make the smallest change that fixes the cause, in the code that owns the rule (`
 ### 6. Finish
 
 1. Run the Final Gates and then the Completion Review Loop in `.codex/skills/implementation-loop/SKILL.md`. Read them there; do not skip or restate them. In the review, the approved diagnosis and fix stand in for the plan.
-2. When the fix changes behavior that `docs/`, `CLAUDE.md` or `AGENTS.md` describes, run `$update-docs`.
+2. When the fix changes behavior that `docs/` or `AGENTS.md` describes, run `$update-docs`.
 3. Do not commit. When the user asks to commit, push or write PR text, run `$ship-pr`; the confirmation message stands in for the implementation plan when it lists what to stage.
 
 ## Final Response

@@ -28,6 +28,7 @@ jobs:
             frontend:
               - 'frontend/**'
               - '.github/workflows/tests.yml'
+              - 'scripts/ci/bundle_budget.py'
 
   python:
     name: Python (${{ matrix.check }})
@@ -201,7 +202,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [test, lint, types, build, espresso]
+        check: [test, lint, types, build, ui]
     steps:
       - uses: actions/checkout@v4
 
@@ -242,21 +243,29 @@ jobs:
 
       - name: Production build
         if: needs.changes.outputs.frontend == 'true' && matrix.check == 'build'
-        run: npm run build
+        run: npm run build -- --sourcemap hidden
+
+      - name: Entry chunk within budget
+        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'build'
+        run: python3 ../scripts/ci/bundle_budget.py
+
+      - name: Bundle size budget
+        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'build'
+        run: npm run size
 
       - name: Install Playwright Chromium
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'espresso'
+        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'ui'
         run: npx playwright install --with-deps chromium
 
-      - name: Espresso tests
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'espresso'
-        run: npm run test:espresso
+      - name: UI tests
+        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'ui'
+        run: npm run test:ui
 
       # Keeps the `on-first-retry` trace, which otherwise dies with the runner.
       - uses: actions/upload-artifact@v4
-        if: failure() && matrix.check == 'espresso'
+        if: failure() && matrix.check == 'ui'
         with:
-          name: espresso-report
+          name: ui-report
           path: |
             frontend/playwright-report
             frontend/test-results

@@ -114,7 +114,7 @@ End with, for the final response and `$ship-pr`'s PR text (its What section):
 - **Contract change:** each endpoint and model, field by field, classified additive, breaking or behavior only; for a breaking change, the migration and what an older native app sees.
 - **Frontend:** files changed, or "no frontend change", and what is left for the frontend owner (a field now available to show, a breaking change to finish).
 - **Generated files** regenerated, and the checks run on both sides with results.
-- **Docs:** the `docs/backend/` guide and the `AGENTS.md`/`CLAUDE.md` bullet describing the builder or endpoint are `$update-docs`' job; name them so it updates them.
+- **Docs:** the `docs/backend/` guide describing the builder or endpoint, and any `AGENTS.md` rule it changes, are `$update-docs`' job; name them so it updates them.
 
 ## Continuous Skill Improvement
 
