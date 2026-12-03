@@ -1,7 +1,4 @@
-"""Usage:
-    python -m scripts.quick_scan_eval
-    python -m scripts.quick_scan_eval --suite large
-"""
+# Usage: python -m scripts.quick_scan_eval [--suite large]
 
 from __future__ import annotations
 

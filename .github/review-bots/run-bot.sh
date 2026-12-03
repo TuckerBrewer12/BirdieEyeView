@@ -71,8 +71,7 @@ if ! python3 "$BOTS/post_review.py" \
   exit 1
 fi
 
-# GitHub often 422s "Line could not be resolved" if the PR diff is still
-# indexing. Retry here so a later Re-run is only needed when it stays broken.
+# GitHub often 422s "Line could not be resolved" while the PR diff is still indexing, so retry.
 MAX_ATTEMPTS="${BOT_POST_ATTEMPTS:-5}"
 delay="${BOT_POST_RETRY_DELAY:-5}"
 attempt=1

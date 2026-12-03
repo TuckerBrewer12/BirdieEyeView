@@ -8,14 +8,13 @@ from database.exceptions import IntegrityError, NotFoundError
 from api.messages import (
     COURSE_NOT_FOUND, FORBIDDEN, ROUND_CHANGES_INVALID, ROUND_HOLES_DONT_MATCH_COURSE, ROUND_NOT_FOUND,
 )
-from api.error_responses import ROUND_LINK_FAILED, ROUND_UPDATE_FAILED
 from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_db, get_self
 from api.request_models import LinkCourseRequest, UpdateRoundRequest
 from api.schemas import RoundResponse, RoundSummaryResponse
 from models import User
 from api.round_responses import round_detail, round_summary, round_list
-from api.player_handicap import player_handicap_index
+from analytics.player_history import PlayerHistory
 from services.round_service import link_course
 
 logger = logging.getLogger(__name__)
@@ -59,7 +58,7 @@ async def get_round(
     round_ = await db.rounds.get_round(str(round_id))
     if not round_:
         raise HTTPException(404, ROUND_NOT_FOUND)
-    return round_detail(round_, await player_handicap_index(db, current_user))
+    return round_detail(round_, (await PlayerHistory.load(db.rounds, current_user)).handicap_index)
 
 
 @router.put("/{round_id}", response_model=RoundResponse)
@@ -80,7 +79,7 @@ async def update_round(
         )
         if not updated:
             raise HTTPException(404, ROUND_NOT_FOUND)
-        return round_detail(updated, await player_handicap_index(db, current_user))
+        return round_detail(updated, (await PlayerHistory.load(db.rounds, current_user)).handicap_index)
     except HTTPException:
         raise
     except NotFoundError:
@@ -88,9 +87,6 @@ async def update_round(
     except IntegrityError:
         logger.warning("Update round rejected", exc_info=True)
         raise HTTPException(422, ROUND_CHANGES_INVALID) from None
-    except Exception:
-        logger.exception("Update round error")
-        raise HTTPException(500, ROUND_UPDATE_FAILED) from None
 
 
 @router.post("/{round_id}/link-course", response_model=RoundSummaryResponse)
@@ -114,9 +110,6 @@ async def link_course_to_round(
     except IntegrityError:
         logger.warning("Link course rejected", exc_info=True)
         raise HTTPException(422, ROUND_HOLES_DONT_MATCH_COURSE) from None
-    except Exception:
-        logger.exception("Link course error")
-        raise HTTPException(500, ROUND_LINK_FAILED) from None
 
 
 @router.delete("/{round_id}", status_code=204)

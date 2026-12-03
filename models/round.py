@@ -1,6 +1,6 @@
 from datetime import datetime
 from pydantic import Field, PrivateAttr, model_serializer, model_validator
-from typing import Annotated, Any, Dict, List, Optional, Union
+from typing import Annotated, Any, Dict, List, Optional, Union, cast
 
 from .base import BaseGolfModel, checked_list
 from .course import Course
@@ -229,7 +229,7 @@ class Round(BaseGolfModel):
             holes = range(first, first + STRETCH_HOLES)
             if any(to_par.get(h) is None for h in holes):
                 continue
-            over = sum(to_par[h] for h in holes)  # type: ignore[misc]
+            over = sum(cast(int, to_par[h]) for h in holes)
             if over >= STRETCH_LEAST and (worst is None or over > worst["to_par"]):
                 worst = {"first_hole": first, "last_hole": first + STRETCH_HOLES - 1, "to_par": over}
         return worst
@@ -256,7 +256,7 @@ class Round(BaseGolfModel):
                 if s.strokes is not None and s.hole_number is not None]
         if not pars or any(p is None for p in pars):
             return None
-        return sum(pars)  # type: ignore[arg-type]
+        return sum(cast(List[int], pars))
 
     def get_score_counts(self) -> Dict[ScoreKind, int]:
         counts: Dict[ScoreKind, int] = {}
@@ -294,7 +294,7 @@ class Round(BaseGolfModel):
 
     def nine_yardage(self, first: int, last: int) -> Optional[int]:
         yards = [self.get_hole_yardage(n) for n in range(first, last + 1)]
-        return None if any(y is None for y in yards) else sum(yards)  # type: ignore[arg-type]
+        return None if any(y is None for y in yards) else sum(cast(List[int], yards))
 
     def nine_gir(self, first: int, last: int) -> Optional[int]:
         numbers = tuple(range(first, last + 1))
@@ -319,7 +319,7 @@ class Round(BaseGolfModel):
 
     def nine_par(self, first: int, last: int) -> Optional[int]:
         pars = [self.get_hole_par(n) for n in range(first, last + 1)]
-        return None if any(p is None for p in pars) else sum(pars)  # type: ignore[arg-type]
+        return None if any(p is None for p in pars) else sum(cast(List[int], pars))
 
     def _scores_on(self, first: int, last: int) -> List[HoleScore]:
         return [s for s in self.hole_scores if s.hole_number is not None and first <= s.hole_number <= last]

@@ -188,3 +188,21 @@ async def test_played_courses_are_distinct_owner_scoped_and_ordered(database_man
     played = await database_manager.rounds.get_played_courses_for_user(str(user.id))
 
     assert [course["id"] for course in played] == [str(alpha.id), *sorted([str(master.id), str(copy.id)])]
+
+
+async def test_a_rounds_played_par_and_stroke_index_survive_the_database(database_manager):
+    user = await create_user(database_manager, email="round-owner@example.com")
+    saved = await database_manager.rounds.create_round(
+        Round(
+            course_name_played="Unlinked Integration",
+            date=datetime(2026, 9, 6, tzinfo=timezone.utc),
+            hole_scores=[
+                HoleScore(hole_number=n, strokes=5, par_played=4, handicap_played=19 - n) for n in range(1, 19)
+            ],
+        ),
+        user.id,
+    )
+
+    stored = await database_manager.rounds.get_round(saved.id, user_id=user.id)
+
+    assert [(hs.par_played, hs.handicap_played) for hs in stored.hole_scores] == [(4, 19 - n) for n in range(1, 19)]

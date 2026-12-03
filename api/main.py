@@ -4,11 +4,15 @@ import os
 import time
 from contextlib import asynccontextmanager, suppress
 
+import sentry_sdk
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import http_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Receive, Scope, Send
 
 logging.basicConfig(
@@ -18,23 +22,25 @@ logging.basicConfig(
 logging.getLogger("llm").setLevel(logging.DEBUG)
 
 from api.messages import (
-    AUTOMATED_TRAFFIC_LIMIT, ENDPOINT_RATE_EXCEEDED, SCAN_LIMIT_REACHED, TOO_MANY_REPORTS, TOO_MANY_REQUESTS,
-    TOO_MANY_UNAUTHENTICATED_REQUESTS,
+    AUTOMATED_TRAFFIC_LIMIT, CHANGES_INVALID, ENDPOINT_RATE_EXCEEDED, ERROR_CODES, ITEM_CONFLICT, ITEM_NOT_FOUND,
+    SCAN_LIMIT_REACHED, TOO_MANY_REPORTS, TOO_MANY_REQUESTS, TOO_MANY_UNAUTHENTICATED_REQUESTS, VALUES_INVALID,
 )
 from api.security import (
     SecurityTrafficMonitor,
     SlidingWindowRateLimiter,
     cors_allowed_origins,
     enforce_https_if_needed,
-    env_bool,
-    env_int,
     parse_allowed_hosts,
     validate_deployment_security,
 )
 from api.auth_utils import get_access_token_cookie_name
+from services.auth_tokens import decode_access_token
+from config import env_bool, env_float, env_int
 from api.dependencies import client_ip
+from api.monitoring import init_monitoring
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
+from api.schemas import ErrorResponse
 from api.scan_report_schemas import REPORT_PATH
 
 APP_ENV = os.environ.get("APP_ENV", "development").strip().lower()
@@ -47,23 +53,13 @@ from fastapi.middleware.cors import CORSMiddleware
 from models import Round, User  # noqa: F401 — Round must be imported for User.model_rebuild()
 from database.connection import db
 from database.db_manager import DatabaseManager
+from database.exceptions import DuplicateError, IntegrityError, NotFoundError
 
 User.model_rebuild()
 
 
-def _env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name)
-    if raw is None:
-        return default
-    try:
-        return float(raw)
-    except (TypeError, ValueError):
-        return default
-
-
+# Auth responses skip gzip: login puts the access token in its body (BREACH).
 class _GZipOutsideAuthMiddleware(GZipMiddleware):
-    """Gzip responses, except auth ones: login puts the access token in its body (BREACH)."""
-
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] == "http" and scope["path"].startswith("/api/auth/"):
             await self.app(scope, receive, send)
@@ -73,15 +69,11 @@ class _GZipOutsideAuthMiddleware(GZipMiddleware):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """Initialize DB pool on startup, close on shutdown.
-
-    Startup remains non-blocking for DB network delays so Railway can mark the
-    service healthy, while DB-dependent routes return 503 until the DB connects.
-    """
+    # Stays non-blocking on DB delays so Railway marks the service healthy; DB routes return 503 until connected.
     validate_deployment_security()
     dsn = os.environ.get("DATABASE_URL")
 
-    connect_timeout = max(1.0, _env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
+    connect_timeout = max(1.0, env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
     retry_seconds = max(2, env_int("DB_CONNECT_RETRY_SECONDS", 5))
     app.state.db_manager = None
     app.state.db_connect_error = None
@@ -125,15 +117,51 @@ async def lifespan(app: FastAPI):
         await db.close()
 
 
+def _carries_valid_token(request: Request) -> bool:
+    scheme, _, credentials = request.headers.get("authorization", "").partition(" ")
+    bearer = credentials.strip() if scheme.lower() == "bearer" else ""
+    cookie = request.cookies.get(get_access_token_cookie_name(), "")
+    return any(token and decode_access_token(token) is not None for token in (bearer, cookie))
+
+
+def _validation_message(errors) -> str:
+    first = errors[0] if errors else {}
+    if first.get("type") == "value_error":
+        return str(first.get("msg", "")).removeprefix("Value error, ") or VALUES_INVALID
+    return VALUES_INVALID
+
+
+def _document_error_responses(schema: dict) -> dict:
+    schemas = schema.setdefault("components", {}).setdefault("schemas", {})
+    schemas["ErrorResponse"] = ErrorResponse.model_json_schema(ref_template="#/components/schemas/{model}")
+    for operation in (op for path in schema.get("paths", {}).values() for op in path.values()):
+        invalid = operation.get("responses", {}).get("422")
+        if invalid:
+            invalid["content"] = {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
+    for unused in ("HTTPValidationError", "ValidationError"):
+        schemas.pop(unused, None)
+    return schema
+
+
+def _database_error_response(status_code: int, detail: str):
+    async def respond(request: Request, exc: Exception):
+        logging.getLogger(__name__).warning(
+            "Unmapped %s answered %s: method=%s path=%s", type(exc).__name__, status_code, request.method,
+            request.url.path,
+        )
+        return JSONResponse(status_code=status_code, content={"detail": detail})
+    return respond
+
+
 def create_app() -> FastAPI:
+    init_monitoring()
     app = FastAPI(
         title="Golf Scorecard API",
         version="1.0.0",
         lifespan=lifespan,
     )
 
-    # Added first so it sits innermost: CORS answers preflights before they reach it and
-    # stamps its headers on the compressed response on the way out.
+    # Added first so it sits innermost: CORS answers preflights before it and stamps headers on the compressed response.
     app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
 
     allowed_hosts = parse_allowed_hosts()
@@ -202,8 +230,7 @@ def create_app() -> FastAPI:
             user_agent = "anonymous-report"
 
         if request.method != "OPTIONS" and path.startswith("/api") and path not in api_rate_exempt_paths:
-            cookie_name = get_access_token_cookie_name()
-            has_auth = not is_report and (bool(request.headers.get("authorization")) or bool(request.cookies.get(cookie_name)))
+            has_auth = not is_report and _carries_valid_token(request)
 
             allowed, retry_after = api_rate_limiter.check(
                 f"api:global:{ip}",
@@ -318,6 +345,7 @@ def create_app() -> FastAPI:
         try:
             response = await call_next(request)
         except Exception:
+            sentry_sdk.capture_exception()
             latency_ms = (time.perf_counter() - t0) * 1000.0
             if is_report:
                 logging.getLogger(__name__).error("Anonymous scan report request failed")
@@ -350,6 +378,27 @@ def create_app() -> FastAPI:
         if request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower().startswith("https"):
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
+
+    @app.exception_handler(StarletteHTTPException)
+    async def http_error_response(request: Request, exc: StarletteHTTPException):
+        code = ERROR_CODES.get(exc.detail) if isinstance(exc.detail, str) else None
+        if code is None:
+            return await http_exception_handler(request, exc)
+        return JSONResponse(
+            status_code=exc.status_code, content={"detail": exc.detail, "code": code}, headers=exc.headers,
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error_response(_request: Request, exc: RequestValidationError):
+        return JSONResponse(status_code=422, content={"detail": _validation_message(exc.errors())})
+
+    for error, status_code, detail in (
+        (NotFoundError, 404, ITEM_NOT_FOUND), (DuplicateError, 409, ITEM_CONFLICT), (IntegrityError, 422, CHANGES_INVALID),
+    ):
+        app.add_exception_handler(error, _database_error_response(status_code, detail))
+
+    default_openapi = app.openapi
+    app.openapi = lambda: app.openapi_schema or _document_error_responses(default_openapi())
 
     @app.exception_handler(ScanExtractionError)
     async def scan_failure_response(_request: Request, exc: ScanExtractionError):

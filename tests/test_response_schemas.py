@@ -97,7 +97,6 @@ def full_user() -> User:
     ids=["course", "round", "user", "user-tee"],
 )
 def test_response_schema_returns_the_domain_json_unchanged(domain, schema, left_out):
-    # FastAPI validates the returned domain object itself into the response model.
     frozen = schema.model_validate(domain).model_dump(mode="json")
     assert not left_out & set(frozen)
 

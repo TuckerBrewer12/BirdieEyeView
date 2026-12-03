@@ -3,7 +3,8 @@ import os
 
 from fastapi import HTTPException, Request, Response
 
-from api.auth_utils import get_access_token_cookie_name, get_access_token_expiry_seconds, get_cookie_samesite, get_cookie_secure_flag
+from api.auth_utils import get_access_token_cookie_name, get_cookie_samesite, get_cookie_secure_flag
+from services.auth_tokens import get_access_token_expiry_seconds
 from api.security import SlidingWindowRateLimiter
 
 
