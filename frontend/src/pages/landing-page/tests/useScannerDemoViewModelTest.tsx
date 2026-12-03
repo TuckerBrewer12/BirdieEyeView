@@ -25,7 +25,7 @@ describe("useScannerDemoViewModel", () => {
   it("walks the scan, tours the app it lands in, and starts over", () => {
     const { result } = renderHook(() => useScannerDemoViewModel());
     const seen = [result.current.phase];
-    for (const hold of [1000, 4000, 1500, 4000, 2500, 1000, 3000, 3000, 3000]) {
+    for (const hold of [2500, 5000, 2500, 4000, 2500, 1000, 3000, 3000, 3000]) {
       advanceSteps(hold);
       seen.push(result.current.phase);
     }
@@ -39,7 +39,7 @@ describe("useScannerDemoViewModel", () => {
   it("shows no app screen until the scan has landed", () => {
     const { result } = renderHook(() => useScannerDemoViewModel());
     expect(result.current.screen).toBeNull();
-    advanceSteps(1000, 4000, 1500);
+    advanceSteps(2500, 5000, 2500);
     expect(result.current.phase).toBe("result");
     expect(result.current.screen).toBeNull();
     advance(4000);
@@ -49,7 +49,7 @@ describe("useScannerDemoViewModel", () => {
 
   it("taps the handicap on the dashboard before opening its breakdown", () => {
     const { result } = renderHook(() => useScannerDemoViewModel());
-    advanceSteps(1000, 4000, 1500, 4000, 2500);
+    advanceSteps(2500, 5000, 2500, 4000, 2500);
     expect(result.current.screen).toBe("dashboard");
     expect(result.current.tapping).toBe(true);
     advance(1000);
@@ -60,18 +60,31 @@ describe("useScannerDemoViewModel", () => {
   it("starts loading the tour once the round is on show, not with the page", () => {
     const { result } = renderHook(() => useScannerDemoViewModel());
     expect(result.current.tourPrimed).toBe(false);
-    advanceSteps(1000, 4000);
+    advanceSteps(2500, 5000);
     expect(result.current.tourPrimed).toBe(false);
-    advance(1500);
+    advance(2500);
     expect(result.current.tourPrimed).toBe(true);
   });
 
   it("holds each step for its own time, not a shared one", () => {
     const { result } = renderHook(() => useScannerDemoViewModel());
 
-    advance(1000);
+    advance(2500);
     expect(result.current.phase).toBe("mapping");
-    advance(1000);
+    advance(2500);
     expect(result.current.phase).toBe("mapping");
+  });
+
+  it("gives the photo, the card setup and the scan time to be read before the round lands", () => {
+    const { result } = renderHook(() => useScannerDemoViewModel());
+
+    advance(2000);
+    expect(result.current.phase).toBe("photo");
+    advanceSteps(500, 4500);
+    expect(result.current.phase).toBe("mapping");
+    advanceSteps(500, 2000);
+    expect(result.current.phase).toBe("scanning");
+    advance(500);
+    expect(result.current.phase).toBe("result");
   });
 });
