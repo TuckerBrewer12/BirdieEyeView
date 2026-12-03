@@ -3,9 +3,18 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from analytics.verdicts import ChangeVerdict
+from api.messages import ERROR_CODES
 from models import Hole, UserTee
 from models.hole_score import ScoreKind
 from services.scan_assembly import ConfidenceLevel
+
+
+ErrorCode = Literal[tuple(ERROR_CODES.values())]
+
+
+class ErrorResponse(BaseModel):
+    detail: str
+    code: Optional[ErrorCode] = None
 
 
 class ResponseModel(BaseModel):
@@ -141,7 +150,6 @@ class RoundResponse(RoundFigures):
     course: Optional[CourseResponse] = None
     tee_box: Optional[str] = None
     date: Optional[datetime] = None
-    weather_conditions: Optional[str] = None
     notes: Optional[str] = None
     course_name_played: Optional[str] = None
     user_tee: Optional[UserTee] = None
@@ -799,50 +807,6 @@ class CourseSummaryResponse(ResponseModel):
     rounds_played: int = 0
     scoring_average: Optional[float] = None
     best_score: Optional[int] = None
-
-
-class AIComparisonItem(ResponseModel):
-    metric: str
-    category: str
-    player_value: Optional[float] = None
-    benchmark_value: float
-    unit: str
-    lower_is_better: bool
-    has_data: bool
-
-
-class AIInsightItem(ResponseModel):
-    category: str
-    category_group: str
-    title: str
-    description: str
-    priority_score: float
-    key_metric: Optional[float] = None
-    metric_label: str
-    benchmark: Optional[float] = None
-    trend_direction: str
-    drill_tips: List[str]
-    what_if: Optional[str] = None
-
-
-class AIStrengthItem(ResponseModel):
-    category: str
-    title: str
-    metric_label: str
-    player_value: float
-    benchmark_value: float
-    margin_description: str
-
-
-class AISuggestionsResponse(ResponseModel):
-    user_id: str
-    handicap_index: Optional[float] = None
-    handicap_range_label: str
-    insights: List[AIInsightItem]
-    strengths: List[AIStrengthItem]
-    comparisons: List[AIComparisonItem]
-    rounds_analyzed: int
-    generated_at: str
 
 
 class UserResponse(ResponseModel):
