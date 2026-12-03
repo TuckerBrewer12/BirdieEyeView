@@ -150,7 +150,6 @@ class RoundResponse(RoundFigures):
     course: Optional[CourseResponse] = None
     tee_box: Optional[str] = None
     date: Optional[datetime] = None
-    weather_conditions: Optional[str] = None
     notes: Optional[str] = None
     course_name_played: Optional[str] = None
     user_tee: Optional[UserTee] = None

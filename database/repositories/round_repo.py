@@ -15,7 +15,6 @@ from database.repositories.course_repo import CourseRepositoryDB
 
 ROUND_FIELD_MAP = {
     "round_date": "date",
-    "weather_conditions": "weather_conditions",
     "notes": "notes",
     "course_name_played": "course_name_played",
     "tee_box_played": "tee_box",
@@ -375,10 +374,10 @@ class RoundRepositoryDB:
                 round_row = await conn.fetchrow(
                     """INSERT INTO users.rounds
                        (user_id, course_id, tee_id, user_tee_id, round_date, total_score,
-                        is_complete, holes_played, weather_conditions, notes,
+                        is_complete, holes_played, notes,
                         course_name_played, tee_box_played, intended_holes,
                         supplied_total_putts, supplied_total_gir)
-                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
                        RETURNING *""",
                     row_data["user_id"],
                     row_data["course_id"],
@@ -388,7 +387,6 @@ class RoundRepositoryDB:
                     row_data["total_score"],
                     row_data["is_complete"],
                     row_data["holes_played"],
-                    row_data["weather_conditions"],
                     row_data["notes"],
                     row_data["course_name_played"],
                     row_data["tee_box_played"],

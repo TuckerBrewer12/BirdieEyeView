@@ -21,7 +21,6 @@ class Round(BaseGolfModel):
     date: Optional[datetime] = None
     hole_scores: Annotated[List[HoleScore], checked_list(HoleScore)] = Field(default_factory=list, validate_default=True)
     intended_holes: Optional[HoleCoverage] = None
-    weather_conditions: Optional[str] = None
     notes: Optional[str] = None
     course_name_played: Optional[str] = None
     user_tee: Optional[UserTee] = None

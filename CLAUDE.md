@@ -133,22 +133,23 @@ All models inherit from `BaseGolfModel` (in `base.py`), which provides `validate
 
 ### `database/` — Async PostgreSQL layer (asyncpg)
 
-Two DB schemas: `courses` (courses, holes, tees, tee_yardages) and `users` (users, rounds, hole_scores, scorecard_scans, user_tees).
+Two DB schemas: `courses` (courses, holes, tees, tee_yardages, tee_ratings) and `users` (users, auth_tokens, sessions, friendships, rounds, hole_scores, user_tees, user_tee_ratings).
 
 - `connection.py` — `DatabasePool` singleton for pool lifecycle
 - `converters.py` — all row↔model conversion between DB rows and Pydantic objects
 - `db_manager.py` — `DatabaseManager` facade composing repositories
 - `repositories/course_repo.py` — course reads, creation and edits, `clone_course`, scan gap fill (`fill_course_gaps`, which keeps each rating's hole coverage) and verified updates, and the course list/search summaries; the fuzzy `find_course_by_name` (pg_trgm) is kept only for the `data/load_player_data.py` seeding script
 - `repositories/user_repo.py` — CRUD for users
-- `repositories/round_repo.py` — rounds and hole scores: create, full reads and the light summaries lists use, partial edits (`edit_round`), course linking and delete; nothing writes `users.scorecard_scans` any more (the table goes in step 10)
+- `repositories/round_repo.py` — rounds and hole scores: create, full reads and the light summaries lists use, partial edits (`edit_round`), course linking and delete
 - `repositories/user_tee_repo.py` — CRUD for `users.user_tees`
 
 **Schema source of truth:** `database/schema.sql`
-**Migrations:** `database/migrations/` (incremental SQL files, 001–016; applied by hand, with no tracking table)
+**Migrations:** `database/migrations/` (incremental SQL files, 001–017; applied by hand, with no tracking table)
 - 013: `main`'s course-name and location trigram indexes (they serve course search's `ILIKE`)
 - 014: explicit domain context, coverage, ratings and golf bounds
 - 015: scoped identities and stable history order
 - 016: `users.sessions` (apply before deploying session checks)
+- 017: drops `users.scorecard_scans` and the unused round columns `weather_conditions`, `adjusted_gross_score` and `score_differential` (apply after the code that stopped using them is deployed, then restart)
 
 **Custom course design:**
 - `user_id IS NULL` = master/global course (read-only for regular users)

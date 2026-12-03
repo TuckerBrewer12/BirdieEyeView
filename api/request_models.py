@@ -87,7 +87,7 @@ def reject_duplicate_course_entries(
         raise ValueError("Each tee needs a different name.")
 
 
-class HoleScoreInput(BaseModel):
+class HoleScoreUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     hole_number: int = Field(..., ge=1, le=18)
@@ -96,12 +96,9 @@ class HoleScoreInput(BaseModel):
     shots_to_green: Optional[int] = Field(default=None, ge=1, le=10)
     fairway_hit: Optional[bool] = None
     green_in_regulation: Optional[bool] = None
-    par_played: Optional[int] = Field(default=None, ge=3, le=6)
-    handicap_played: Optional[int] = Field(default=None, ge=1, le=18)
 
     _normalize_numbers = field_validator(
-        "hole_number", "strokes", "putts", "shots_to_green", "par_played", "handicap_played",
-        mode="before",
+        "hole_number", "strokes", "putts", "shots_to_green", mode="before",
     )(whole_number_field)
 
     @model_validator(mode="after")
@@ -114,7 +111,11 @@ class HoleScoreInput(BaseModel):
         return self
 
 
-HoleScoreUpdate = HoleScoreInput
+class HoleScoreInput(HoleScoreUpdate):
+    par_played: Optional[int] = Field(default=None, ge=3, le=6)
+    handicap_played: Optional[int] = Field(default=None, ge=1, le=18)
+
+    _normalize_course_facts = field_validator("par_played", "handicap_played", mode="before")(whole_number_field)
 
 
 class TeeInput(BaseModel):
@@ -300,7 +301,6 @@ class UpdateRoundRequest(BaseModel):
 
     hole_scores: Optional[List[HoleScoreUpdate]] = Field(default=None, max_length=18)
     notes: Optional[Notes] = None
-    weather_conditions: Optional[Annotated[str, sanitized_text("weather_conditions", 200)]] = None
     tee_box: Optional[TeeBox] = None
     course_name_played: Optional[Annotated[str, sanitized_text("course_name_played", 255)]] = None
 

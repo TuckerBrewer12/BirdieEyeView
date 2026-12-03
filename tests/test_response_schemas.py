@@ -61,7 +61,6 @@ def full_round() -> Round:
             for n in FRONT_NINE
         ],
         intended_holes=FRONT_NINE,
-        weather_conditions="Windy",
         notes="Reviewed",
         course_name_played="Pebble Beach",
         user_tee=full_user_tee(),
