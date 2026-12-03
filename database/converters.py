@@ -140,10 +140,6 @@ def course_to_row(course: Course, user_id: Optional[UUID] = None) -> dict:
     }
 
 
-def hole_to_row(hole: Hole, course_id: UUID) -> tuple:
-    return (course_id, hole.number, hole.par, hole.handicap)
-
-
 def tee_to_row(tee: Tee, course_id: UUID) -> tuple:
     return (
         course_id,

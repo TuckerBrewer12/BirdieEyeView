@@ -19,7 +19,6 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(levelname)s [%(name)s] %(message)s",
 )
-logging.getLogger("llm").setLevel(logging.DEBUG)
 
 from api.messages import (
     AUTOMATED_TRAFFIC_LIMIT, CHANGES_INVALID, ENDPOINT_RATE_EXCEEDED, ERROR_CODES, ITEM_CONFLICT, ITEM_NOT_FOUND,

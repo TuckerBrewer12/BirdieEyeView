@@ -8,7 +8,6 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SCAN_DIRS = ["api", "services", "database", "analytics", "models"]
-SKIP_GLOBS = ["analytics/demo.py", "analytics/visualize*.py"]
 
 HOLE_COUNTS = {9, 18}
 CONSTANT_HINT = (
@@ -188,8 +187,6 @@ def main() -> int:
     for directory in SCAN_DIRS:
         for path in sorted((ROOT / directory).rglob("*.py")):
             rel = path.relative_to(ROOT)
-            if any(rel.match(glob) for glob in SKIP_GLOBS):
-                continue
             try:
                 findings = check_source(path.read_text(), filename=str(rel))
             except SyntaxError:

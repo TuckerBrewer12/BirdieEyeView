@@ -18,7 +18,7 @@ BirdieEyeView turns a physical golf scorecard into an editable round, stores acc
 | `api/` | HTTP contracts, authentication/authorization, request dependencies, and error translation. |
 | `services/` | Scan, course-linking, user-tee and auth workflows, scan assembly, external provider adapters, and report storage. |
 | `models/` | Golf entities, validation, relationships, and domain calculations. |
-| `analytics/` | Statistics, handicap calculations, goal analysis, and Python chart exports. |
+| `analytics/` | Statistics, handicap calculations and goal analysis. |
 | `database/` | PostgreSQL pool, repositories, schema/migrations, and row/model conversion. |
 | `tests/` | Backend behavioral checks and isolated database integration tests. |
 

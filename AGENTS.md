@@ -246,7 +246,7 @@ Key files:
 - The frontend caches one goal report per goal (`queryKeys.goalReport(user, goal)`), so a newly picked goal shows no figures until its own report loads rather than the last goal's
 - Each saver has: `type`, `strokes_saved`, `percentage_of_gap`, `headline` (a short title: "Cut out 3-putts"), `detail` (the golfer's figure as it stands: "2.5 a round"), `data`
 
-### `analytics/` — Player stats and visualizations
+### `analytics/` — Player stats
 
 Implemented. Exposes per-player analytics via `api/routers/stats.py`.
 
@@ -255,7 +255,6 @@ Implemented. Exposes per-player analytics via `api/routers/stats.py`.
 - `analytics/scoring.py` — score and net-score trends, scoring by par, yardage buckets and hole handicap, score type distribution
 - `analytics/putting.py` — putts per round, three-putts, putts a hole, putts per GIR
 - `analytics/greens.py` — GIR, scores on and off the green, scrambling and up-and-down
-- `analytics/recent_comparisons.py` — the Matplotlib export's round comparisons (last 5, 10 and 20); the app's "vs your average" is `analytics/round_comparison.py`
 - `analytics/best_rounds.py` — the best and worst round, their ranks, full rounds and a course's record
 - `analytics/score_types.py` — the chart score buckets (`SCORE_TYPE_ORDER`, eagle-or-better to quad-or-worse) and `SCORE_KINDS`
 - `analytics/windows.py` — five-round rolling averages and the one-year records window (`in_window`)
