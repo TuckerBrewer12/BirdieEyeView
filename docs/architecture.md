@@ -16,13 +16,13 @@ BirdieEyeView turns a physical golf scorecard into an editable round, stores acc
 |---|---|
 | `frontend/src/pages`, `data`, `domain`, `brand` | Page composition, interactive state, query orchestration, and presentation. |
 | `api/` | HTTP contracts, authentication/authorization, request dependencies, and error translation. |
-| `services/` | Scan workflows, external provider adapters, report storage, and rule-based suggestions. |
+| `services/` | Scan, course-linking, user-tee and auth workflows, scan assembly, external provider adapters, and report storage. |
 | `models/` | Golf entities, validation, relationships, and domain calculations. |
 | `analytics/` | Statistics, handicap calculations, goal analysis, and Python chart exports. |
 | `database/` | PostgreSQL pool, repositories, schema/migrations, and row/model conversion. |
 | `tests/` | Backend behavioral checks and isolated database integration tests. |
 
-This is a responsibility map, not a claim of perfectly one-way imports: some services currently import API DTOs, and some routers still contain substantial business logic. See [backend practices](practices/backend.md) for the refactor direction.
+Services import nothing from `api/`; routers check access, parse requests and map errors, and response builders (`api/*_responses.py`) shape replies. See [backend practices](practices/backend.md).
 
 ## Frontend entry points
 
@@ -30,8 +30,4 @@ This is a responsibility map, not a claim of perfectly one-way imports: some ser
 
 ## Extraction entry points
 
-The active source pipeline is Mistral OCR, optional Gemini table merging, `mistral_scorecard_parser.py`, and assembly in the scan router. The old `llm/` directory has no Python source in this checkout. Older descriptions of FULL/SCORES_ONLY/SMART are not a map of the active pipeline. See [extraction](backend/extraction.md).
-
-## Refactor boundary
-
-The local Models changes introduce explicit round/layout coverage, safe updates, historical-par authority, and format-specific goals. API, Services, Analytics, and Database have not all adopted those contracts. Treat end-to-end save/analytics behavior as integration work, not as completed functionality inferred from a model helper. Review guides describe known limitations without duplicating the full issue backlog.
+The pipeline is Mistral OCR, an optional Gemini table merge, `mistral_scorecard_parser.py`, and assembly in `services/scan_assembly.py`; the scan router handles HTTP. See [extraction](backend/extraction.md).

@@ -12,7 +12,7 @@ This is the current refactor direction; the source still contains mixed responsi
 | Analytics | Explicitly defined aggregate measurements and improvement calculations. | HTTP assembly, loading unrelated state, and UI styling. |
 | Database | Parameterized SQL, transactions, row conversion, and persistence constraints. | UI copy and HTTP status policy. |
 
-A dependency map is a target, not a claim that current imports strictly enforce it. In particular, Services currently uses some API DTOs. Decide a useful shared contract before moving types or adding a new layer.
+Services import nothing from `api/`. Decide a useful shared contract before moving types or adding a new layer.
 
 ## Function and module structure
 
