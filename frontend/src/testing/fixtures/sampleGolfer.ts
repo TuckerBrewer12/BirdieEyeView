@@ -2324,7 +2324,6 @@ export const sampleGolfer = {
       "total_putts": 32,
       "total_score": 75,
       "user_tee": null,
-      "weather_conditions": null,
       "worst_stretch": {"first_hole": 1, "last_hole": 4, "to_par": 2},
       "yards": 6686
     }
