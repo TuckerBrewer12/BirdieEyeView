@@ -14,12 +14,13 @@ Full-stack golf scorecard app. Scans physical scorecards (Mistral OCR, an option
 
 ```bash
 # Backend
-pip install -r requirements.txt
-pip freeze > requirements.txt     # run before pushing new dependencies
+pip install -r requirements-dev.txt   # the app and its test tools; production installs requirements.txt only
 
 # Frontend
 cd frontend && npm install
 ```
+
+A new dependency is pinned with `==`, with every package it pulls in (`pip freeze` lists them): runtime packages in `requirements.txt`, test tools in `requirements-dev.txt`. `scripts/ci/check_requirements_pinned.py` checks both.
 
 Copy `.env.example` to `.env`. Scanning needs `MISTRAL_API_KEY` (OCR); `GOOGLE_API_KEY` enables the optional Gemini table merge.
 
