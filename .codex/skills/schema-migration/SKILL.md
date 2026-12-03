@@ -36,7 +36,7 @@ Name each part of the change; one change can have several:
 
 ## 2. Find Every User
 
-Search every tracked file with no path filter (`data/`, `scripts/`, `.github/`, `frontend/`, test fixtures, `database/sample_data.sql` and docs included), work in progress, and the code production runs:
+Search every tracked file with no path filter (`data/`, `scripts/`, `.github/`, `frontend/`, test fixtures and docs included), work in progress, and the code production runs:
 
 ```bash
 git grep -n -I -i -e '<name>' -e '<other spelling>'
@@ -150,7 +150,7 @@ Commands come from `docs/practices/testing.md`. With `TEST_DATABASE_URL` set to 
 
 ## 8. Docs
 
-Run `$update-docs` for: the `Migrations:` line, its list and the `database/` tables in `CLAUDE.md`/`AGENTS.md`; the migration list and the paragraph on which migrations are re-runnable in `docs/backend/database.md`; `database/db_diagram.txt` and `db_layer_diagram.txt` when a table or column they draw changes.
+Run `$update-docs` for: the `Migrations:` line, its list and the `database/` tables in `CLAUDE.md`/`AGENTS.md`; the migration list and the paragraph on which migrations are re-runnable in `docs/backend/database.md`; `database/db_diagram.txt` when a table or column it draws changes.
 
 ## 9. Report And PR Text
 

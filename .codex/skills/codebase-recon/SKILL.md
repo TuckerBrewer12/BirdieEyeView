@@ -30,6 +30,7 @@ Do not create or modify the implementation artifact.
    - API routers, request/response schemas, and dependencies
    - services, including the scan extraction pipeline and provider adapters
    - domain models, analytics, repositories, converters, schema, or migrations; for a schema change, run step 2 of `$schema-migration` (every user, including the branch production deploys)
+   - dependency/deployment configuration; before removing or splitting requirements, check transitive dependencies at the declared versions, not only project imports or an older local virtualenv's package graph
 6. Find who calls the touched endpoints: `frontend/src/lib/api.ts` and its callers under `frontend/src/`, plus scripts and tests. Record which routes the frontend uses and what it sends, whether the change needs a frontend change, and whether it alters the OpenAPI schema (`frontend/openapi.json` and `api.gen.ts` would be regenerated). When the change alters a request or response model, run step 4 of `$api-contract-change` to list the frontend uses.
    For each finding that moves, renames or deletes code, calls something unused, or states who a change affects, run `$trace-impact` and put its Impact table in the artifact under the section it supports.
 7. Reproduce suspected defects instead of inferring them from reading (see Reproducing Behavior).
@@ -60,7 +61,7 @@ Use these landmarks while investigating. The domain guides in `docs/backend/` ar
 
 - `models/`: Pydantic domain models with optional fields for partial scanned data.
 - `services/`: workflows and provider adapters. The active extraction pipeline is `mistral_ocr_service.py` (OCR), `gemini_table_merger.py` (optional table merging), and `mistral_scorecard_parser.py` (rows, players, hole columns), run by `scan_ocr.py` and assembled into round payloads by `scan_assembly.py`; `scan_service.py` handles the reviewed-save workflow.
-- `api/routers/`: FastAPI endpoints for auth, scan, scan reports, courses, rounds, users, stats, and AI insights. Routers check access and map errors; response assembly lives in the `api/*_responses.py` builders.
+- `api/routers/`: FastAPI endpoints for auth, scan, scan reports, courses, rounds, users, and stats. Routers check access and map errors; response assembly lives in the `api/*_responses.py` builders.
 - `database/`: asyncpg repositories, converters, schema, migrations.
 - `analytics/`: stats, handicap, and goal report logic.
 
