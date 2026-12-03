@@ -55,8 +55,6 @@ function applyUpdate(round: StoredRound, body: UpdateRoundBody): StoredRound {
     hole_scores: scores,
     tee_box: body.tee_box !== undefined ? body.tee_box : round.tee_box,
     notes: body.notes !== undefined ? body.notes : round.notes,
-    weather_conditions:
-      body.weather_conditions !== undefined ? body.weather_conditions : round.weather_conditions,
     course_name_played:
       body.course_name_played !== undefined ? body.course_name_played : round.course_name_played,
   };
@@ -175,7 +173,6 @@ export class InMemoryRounds {
         handicap_played: parFor(score.hole_number)?.handicap ?? null,
       })),
       notes: body.notes ?? null,
-      weather_conditions: null,
       course_name_played: linked ? null : (body.course_name ?? null),
       user_tee: null,
     });

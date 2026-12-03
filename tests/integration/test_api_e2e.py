@@ -577,12 +577,36 @@ def test_null_clears_round_fields_and_omitting_them_keeps_them(api):
 
     named = edit({"notes": "windy", "course_name_played": "Typed Links"})
     assert (named["notes"], named["tee_box"], named["course_name_played"]) == ("windy", "Blue", "Typed Links")
-    kept = edit({"weather_conditions": "rain"})
+    kept = edit({"hole_scores": [{"hole_number": 1, "putts": 1}]})
     assert (kept["notes"], kept["tee_box"], kept["course_name_played"]) == ("windy", "Blue", "Typed Links")
 
     cleared = edit({"notes": None, "tee_box": None, "course_name_played": None})
     assert (cleared["notes"], cleared["tee_box"], cleared["course_name_played"]) == (None, None, None)
     assert cleared["course"]["name"] == "Home Links"
+
+
+def test_a_round_edit_cannot_change_par_hole_handicap_or_weather(api):
+    alice = api.user("alice@example.com")
+    course = custom_course(api, alice)
+    scores = [{"hole_number": n, "strokes": p + 1, "par_played": p, "handicap_played": n} for n, p in PARS.items()]
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course, "tee_box": "Blue", "date": "2026-10-01", "hole_scores": scores,
+    })
+    assert saved.status_code == 200, saved.text
+    url = f"/api/rounds/{saved.json()['id']}"
+    stored = lambda: {h["hole_number"]: (h["par_played"], h["handicap_played"]) for h in api.client.get(url, headers=alice["headers"]).json()["hole_scores"]}
+    assert stored() == {n: (p, n) for n, p in PARS.items()}
+
+    for body in (
+        {"hole_scores": [{"hole_number": 1, "par_played": 5}]},
+        {"hole_scores": [{"hole_number": 1, "handicap_played": 18}]},
+        {"weather_conditions": "rain"},
+    ):
+        assert api.client.put(url, headers=alice["headers"], json=body).status_code == 422, body
+
+    after = api.client.get(url, headers=alice["headers"]).json()
+    assert stored() == {n: (p, n) for n, p in PARS.items()}
+    assert after["total_score"] == saved.json()["total_score"] and "weather_conditions" not in after
 
 
 @pytest.mark.parametrize("failure", ["invalid_link", "deleted_round"])

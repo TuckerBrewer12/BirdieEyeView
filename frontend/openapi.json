@@ -3089,6 +3089,83 @@
         "title": "HoleScoreResponse",
         "type": "object"
       },
+      "HoleScoreUpdate": {
+        "additionalProperties": false,
+        "properties": {
+          "fairway_hit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fairway Hit"
+          },
+          "green_in_regulation": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Green In Regulation"
+          },
+          "hole_number": {
+            "maximum": 18.0,
+            "minimum": 1.0,
+            "title": "Hole Number",
+            "type": "integer"
+          },
+          "putts": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Putts"
+          },
+          "shots_to_green": {
+            "anyOf": [
+              {
+                "maximum": 10.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shots To Green"
+          },
+          "strokes": {
+            "anyOf": [
+              {
+                "maximum": 15.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strokes"
+          }
+        },
+        "required": [
+          "hole_number"
+        ],
+        "title": "HoleScoreUpdate",
+        "type": "object"
+      },
       "HoleSummaryResponse": {
         "properties": {
           "hole_number": {
@@ -5261,17 +5338,6 @@
               }
             ]
           },
-          "weather_conditions": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weather Conditions"
-          },
           "worst_stretch": {
             "anyOf": [
               {
@@ -5312,7 +5378,6 @@
           "course",
           "tee_box",
           "date",
-          "weather_conditions",
           "notes",
           "course_name_played",
           "user_tee",
@@ -6928,7 +6993,7 @@
             "anyOf": [
               {
                 "items": {
-                  "$ref": "#/components/schemas/HoleScoreInput"
+                  "$ref": "#/components/schemas/HoleScoreUpdate"
                 },
                 "maxItems": 18,
                 "type": "array"
@@ -6960,17 +7025,6 @@
               }
             ],
             "title": "Tee Box"
-          },
-          "weather_conditions": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Weather Conditions"
           }
         },
         "title": "UpdateRoundRequest",

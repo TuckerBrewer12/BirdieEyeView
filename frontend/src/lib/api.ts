@@ -191,7 +191,6 @@ export const api = {
       hole_scores?: { hole_number: number; strokes?: number | null; putts?: number | null; fairway_hit?: boolean | null; green_in_regulation?: boolean | null }[];
       tee_box?: string | null;
       notes?: string;
-      weather_conditions?: string;
       course_name_played?: string | null;
     }
   ) => putJSON<RoundDto>(`/rounds/${roundId}`, body),

@@ -1276,6 +1276,21 @@ export interface components {
             /** Yardage */
             yardage: number | null;
         };
+        /** HoleScoreUpdate */
+        HoleScoreUpdate: {
+            /** Fairway Hit */
+            fairway_hit?: boolean | null;
+            /** Green In Regulation */
+            green_in_regulation?: boolean | null;
+            /** Hole Number */
+            hole_number: number;
+            /** Putts */
+            putts?: number | null;
+            /** Shots To Green */
+            shots_to_green?: number | null;
+            /** Strokes */
+            strokes?: number | null;
+        };
         /** HoleSummaryResponse */
         HoleSummaryResponse: {
             /** Hole Number */
@@ -1906,8 +1921,6 @@ export interface components {
             /** Total Score */
             total_score: number | null;
             user_tee: components["schemas"]["UserTee"] | null;
-            /** Weather Conditions */
-            weather_conditions: string | null;
             worst_stretch: components["schemas"]["WorstStretch"] | null;
             /** Yards */
             yards: number | null;
@@ -2371,13 +2384,11 @@ export interface components {
             /** Course Name Played */
             course_name_played?: string | null;
             /** Hole Scores */
-            hole_scores?: components["schemas"]["HoleScoreInput"][] | null;
+            hole_scores?: components["schemas"]["HoleScoreUpdate"][] | null;
             /** Notes */
             notes?: string | null;
             /** Tee Box */
             tee_box?: string | null;
-            /** Weather Conditions */
-            weather_conditions?: string | null;
         };
         /** UpdateUserRequest */
         UpdateUserRequest: {

@@ -23,7 +23,6 @@ router = APIRouter()
 
 ROUND_FIELDS = {
     "notes": "notes",
-    "weather_conditions": "weather_conditions",
     "tee_box": "tee_box_played",
     "course_name_played": "course_name_played",
 }
