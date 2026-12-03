@@ -17,6 +17,7 @@ import {
   ToggleGroup,
   ToggleGroupItem,
 } from "@/brand";
+import { scanAtCourse, useScanSession } from "../../scan/scanSession";
 import { CoursePerformance } from "./components/CoursePerformance";
 import { CourseRecordCard } from "./components/CourseRecordCard";
 import { CourseScorecard } from "./components/CourseScorecard";
@@ -26,6 +27,7 @@ export function CourseDetailPage({ userId }: { userId: string }) {
   const { courseId } = useParams<{ courseId: string }>();
   const navigate = useNavigate();
   const viewModel = useCourseDetailPageViewModel(userId, courseId);
+  const { setSession } = useScanSession();
 
   if (viewModel.loading) {
     return <LoadingState>Loading course...</LoadingState>;
@@ -38,6 +40,12 @@ export function CourseDetailPage({ userId }: { userId: string }) {
       </Alert>
     );
   }
+
+  const { id, name } = viewModel.course;
+  const scanHere = () => {
+    if (id) setSession((session) => scanAtCourse(session, { id, name: name ?? id }));
+    void navigate("/scan");
+  };
 
   return (
     <div className="flex flex-col gap-3.5 pb-6 md:gap-4">
@@ -115,7 +123,7 @@ export function CourseDetailPage({ userId }: { userId: string }) {
           ) : (
             <Card data-slot="not-played" className="flex-row items-center justify-between gap-4 px-4 py-4 md:px-5">
               <span className="text-body text-foreground-secondary">You haven’t played here yet.</span>
-              <Button onClick={() => void navigate("/scan", { state: viewModel.scanHere })}>Scan a round</Button>
+              <Button onClick={scanHere}>Scan a round</Button>
             </Card>
           )}
         </>

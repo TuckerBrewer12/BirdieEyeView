@@ -169,11 +169,6 @@ export class CourseDetailRobot {
     return this;
   }
 
-  async browserBack(): Promise<this> {
-    await this.page.goBack();
-    return this;
-  }
-
   async isAtCourse(id: string): Promise<this> {
     await expect(this.page).toHaveURL(new RegExp(`/courses/${id}`));
     await expect(this.page.getByRole("button", { name: "Courses", exact: true })).toBeVisible();

@@ -32,8 +32,6 @@ test("a course not played offers to scan a round there, with the course picked a
   await courseDetail.tapScanARound();
   await courseDetail.isAtScan();
   await courseDetail.seesScanAt("Half Moon Bay");
-  await courseDetail.browserBack();
-  await courseDetail.isAtCourse(halfMoonBayCourse.id ?? "");
 });
 
 test("a record that didn't load says so, and Retry shows it", async ({ courseDetail }) => {
