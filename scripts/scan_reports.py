@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-"""Private developer operations; run with .venv/bin/python scripts/scan_reports.py."""
 
 import argparse
 import base64

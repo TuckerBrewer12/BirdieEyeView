@@ -45,6 +45,14 @@ The app logs:
 - API errors and unhandled exceptions.
 - Unusual traffic spikes and repeated auth failure patterns.
 
+Error monitoring (Sentry, [monitoring.py](api/monitoring.py)) is on when `SENTRY_DSN` is set on the backend service, and off otherwise:
+- Every unhandled exception, including a `DatabaseFaultError`, is reported once from the app-wide catch-all; 4xx answers are not.
+- It sends the exception, stack trace with source lines, route, status, `environment` (`APP_ENV`, else Railway's environment name) and `release` (`RAILWAY_GIT_COMMIT_SHA`).
+- It sends no personal data: no request bodies, cookies or auth headers (filtered), user or IP, local variables, or log lines (the logging integration is off, because log lines carry IP addresses). Database breadcrumbs carry SQL text without parameter values.
+- No URL secrets: `without_url_secrets` drops query strings, trims URLs to their path and drops `Referer` from both error events and traces, and removes query fields from breadcrumbs and spans. Email links carry their token in the query string, and SDK 2.x keeps those even with personal data off.
+- `SENTRY_TRACES_SAMPLE_RATE` sets the share of requests traced: 0.1 in production by default, 1.0 elsewhere.
+- Sentry derives a rough location from the address that sends the event: on Railway that's the server, not the golfer.
+
 Recommended:
 - Ship logs to a central destination (CloudWatch/Datadog/ELK/SIEM).
 - Alert on:
@@ -57,9 +65,13 @@ Recommended:
 Rate limiting is enforced in three places:
 - Login attempts (`/api/auth/login`) with lockout behavior.
 - Account creation (`/api/auth/register`) with IP + email-fingerprint limits.
-- Global API middleware limits (including stricter unauthenticated and scrape-heavy GET limits).
+- Global API middleware limits (including stricter unauthenticated and scrape-heavy GET limits), and the scan quota on `POST /api/scan/ocr` and `/api/scan/extract` (`API_SCAN_LIMIT_*`: signed in, or the stricter anonymous quota the landing page's try-it uses).
 
-Optional AI throttles are also enforced on `GET /api/ai-insights/{user_id}`.
+The middleware treats a request as signed in only when its bearer token or session cookie is a token this API signed (valid signature, expiry, issuer and audience). A junk `Authorization` header on its own gets the anonymous limits.
+
+The per-IP limits are keyed by the client IP (`client_ip` in `api/dependencies.py`); the per-email signup and auth limits use an email fingerprint instead. Behind a proxy, set `TRUST_PROXY_HEADERS=true` and `TRUSTED_PROXY_CIDRS` to the address range the proxy connects from; the IP is then read from `X-Forwarded-For` right to left, skipping trusted proxies, so a client can't choose its own. On Railway, check both settings: if trust is off and the app sees Railway's proxy as every request's peer, all visitors share one set of limits.
+
+The limiters keep their counts in memory, per process. That's correct for the single uvicorn process the app runs as; running more processes or replicas would give each its own counts.
 
 Key environment controls:
 - `API_RATE_LIMIT_*`
@@ -68,7 +80,7 @@ Key environment controls:
 - `LOGIN_RATE_LIMIT_*`
 - `REGISTER_RATE_LIMIT_*`
 - `FORGOT_PASSWORD_RATE_LIMIT_*`
-- `AI_RATE_LIMIT_*`
+- `API_SCAN_LIMIT_*`, `TRUST_PROXY_HEADERS`, `TRUSTED_PROXY_CIDRS`
 
 ## 6) Baseline Production Environment
 

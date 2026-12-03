@@ -28,8 +28,8 @@ from api.auth_schemas import (
     ResetPasswordRequest,
     VerifyEmailRequest,
 )
-from api.auth_utils import (
-    get_access_token_cookie_name,
+from api.auth_utils import get_access_token_cookie_name
+from services.auth_tokens import (
     get_email_verification_ttl_minutes,
     get_password_reset_ttl_minutes,
     hash_password_async,
@@ -37,7 +37,8 @@ from api.auth_utils import (
 )
 from api.dependencies import bearer_scheme, client_ip, get_current_user, get_db, request_token
 from api.login_rate_limiter import InMemoryLoginRateLimiter
-from api.security import SlidingWindowRateLimiter, env_int
+from api.security import SlidingWindowRateLimiter
+from config import env_int
 from database.db_manager import DatabaseManager
 from database.exceptions import DuplicateError
 from models import User
