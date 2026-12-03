@@ -20,6 +20,7 @@ select = [
     "RET",
     "ARG",
     "BLE001",
+    "S110",
     "DTZ",
     "ASYNC",
     "TID251",

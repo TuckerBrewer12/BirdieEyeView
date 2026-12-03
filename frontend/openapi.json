@@ -8194,7 +8194,9 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CourseSummaryResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -8390,7 +8392,9 @@
           "200": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CourseSummaryResponse"
+                }
               }
             },
             "description": "Successful Response"
@@ -8436,7 +8440,9 @@
           "201": {
             "content": {
               "application/json": {
-                "schema": {}
+                "schema": {
+                  "$ref": "#/components/schemas/CourseSummaryResponse"
+                }
               }
             },
             "description": "Successful Response"

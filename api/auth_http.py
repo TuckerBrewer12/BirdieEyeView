@@ -1,8 +1,8 @@
 import hashlib
-import os
 
 from fastapi import HTTPException, Request, Response
 
+from config import env_str
 from api.auth_utils import get_access_token_cookie_name, get_cookie_samesite, get_cookie_secure_flag
 from services.auth_tokens import get_access_token_expiry_seconds
 from api.security import SlidingWindowRateLimiter
@@ -18,22 +18,21 @@ def check_rate_limit(limiter: SlidingWindowRateLimiter, key: str, limit: int, wi
         raise HTTPException(status_code=429, detail=detail, headers={"Retry-After": str(retry_after)})
 
 
-def _link(request: Request, url_env: str, frontend_path: str, fallback_path: str, token: str) -> str:
-    configured = os.environ.get(url_env)
+def _link(request: Request, configured: str, frontend_path: str, fallback_path: str, token: str) -> str:
     if configured:
         return f"{configured.rstrip('/')}?token={token}"
-    frontend_base = os.environ.get("FRONTEND_URL")
+    frontend_base = env_str("FRONTEND_URL")
     if frontend_base:
         return f"{frontend_base.rstrip('/')}/{frontend_path}?token={token}"
     return f"{request.base_url}{fallback_path}?token={token}"
 
 
 def verification_link(request: Request, token: str) -> str:
-    return _link(request, "AUTH_VERIFY_URL_BASE", "verify-email", "api/auth/verify-email", token)
+    return _link(request, env_str("AUTH_VERIFY_URL_BASE"), "verify-email", "api/auth/verify-email", token)
 
 
 def password_reset_link(request: Request, token: str) -> str:
-    return _link(request, "AUTH_PASSWORD_RESET_URL_BASE", "reset-password", "reset-password", token)
+    return _link(request, env_str("AUTH_PASSWORD_RESET_URL_BASE"), "reset-password", "reset-password", token)
 
 
 def _cookie_flags() -> tuple[bool, str]:

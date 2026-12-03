@@ -1,10 +1,11 @@
-import os
 import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 from urllib.parse import quote
 
 import httpx
+
+from config import env_str
 
 _GOLF_STOP_WORDS = re.compile(r"\b(golf|course|club|country|links|gc|cc)\b")
 
@@ -65,14 +66,14 @@ class GolfCourseAPIService:
     ) -> None:
         self._api_key = (
             api_key
-            or os.environ.get("GOLFCOURSE_API_KEY")
-            or os.environ.get("golfcourse_api_key")
+            or env_str("GOLFCOURSE_API_KEY")
+            or env_str("golfcourse_api_key")
         )
         self._base_url = (
-            (base_url or os.environ.get("GOLFCOURSE_API_BASE_URL") or "https://api.golfcourseapi.com")
+            (base_url or env_str("GOLFCOURSE_API_BASE_URL") or "https://api.golfcourseapi.com")
             .rstrip("/")
         )
-        self._search_path = search_path or os.environ.get("GOLFCOURSE_API_SEARCH_PATH") or "/v1/search"
+        self._search_path = search_path or env_str("GOLFCOURSE_API_SEARCH_PATH") or "/v1/search"
         self._timeout = timeout_seconds
 
     async def search_external_courses(self, query: str, *, limit: int = 10) -> List[Dict[str, Any]]:

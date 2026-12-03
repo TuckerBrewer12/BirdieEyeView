@@ -1037,6 +1037,17 @@ def test_an_unhandled_error_reaches_sentry_without_personal_data(sentry_events, 
     assert not any("vars" in frame for frame in frames)
 
 
+def test_a_failed_ocr_read_is_a_generic_500_reported_to_sentry(sentry_events, api, scan_providers, monkeypatch):
+    async def provider_down(self, file_path, **kwargs):
+        raise RuntimeError("Mistral OCR failed: 503")
+
+    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", provider_down)
+    response = api.client.post("/api/scan/ocr", files=upload())
+
+    assert (response.status_code, response.json()) == (500, {"detail": UNEXPECTED_ERROR})
+    assert [event["exception"]["values"][-1]["value"] for event in sentry_events.events] == ["Mistral OCR failed: 503"]
+
+
 def test_tokens_in_urls_never_reach_sentry(sentry_events, api, monkeypatch):
     alice = api.user("alice@example.com")
     link_token = "probe-link-token-" + uuid.uuid4().hex

@@ -327,7 +327,7 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
     )
 
     gir_break_rounds = {
-        threshold: _first_round(life["eighteen"], lambda r, t=threshold: (r.get_total_gir() or 0) >= t)
+        threshold: _first_round(life["eighteen"], lambda r, t=threshold: (gir := r.get_total_gir()) is not None and gir >= t)
         for threshold in GIR_BREAK_THRESHOLDS
     }
     highest_gir_pct, highest_gir_pct_round = _best_round(life["complete"], _round_gir_percentage, lower=False)
@@ -340,7 +340,7 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
         )
         for threshold in SCORE_BREAK_THRESHOLDS
     }
-    under_par_round = _first_round(life["complete"], lambda r: (r.total_to_par() or 0) < 0)
+    under_par_round = _first_round(life["complete"], lambda r: (to_par := r.total_to_par()) is not None and to_par < 0)
     first_under_par = None
     if under_par_round is not None and under_par_round.date is not None:
         first_under_par = {"score": under_par_round.calculate_total_score(), **_milestone_event(under_par_round)}

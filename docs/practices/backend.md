@@ -34,4 +34,6 @@ Await database/network work through its supported async boundary. Check whether 
 
 [pyproject.toml](../../pyproject.toml) configures Ruff with a Python 3.13 target and 120-character line-length setting. The selected lint families focus on correctness/dead code; this is not evidence of an enforced whole-project formatter or a mandate to reformat untouched files. Do not run blanket formatting as part of an unrelated change.
 
+CI also runs `scripts/ci/check_backend_conventions.py` (the backend rules listed in `CLAUDE.md`) and `scripts/ci/dead_code.py`; a rule lands with the fixes for what it finds, with no exemption list.
+
 Run focused pytest checks and `ruff check` over relevant changed Python files; broader checks are described in [testing practices](testing.md). Keep functional changes and migrations separately reviewable from mechanical cleanup.

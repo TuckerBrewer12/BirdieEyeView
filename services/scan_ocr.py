@@ -1,9 +1,8 @@
 import logging
-import os
 from pathlib import Path
 from typing import List, Optional
 
-from config import env_bool
+from config import env_bool, env_str
 from services.gemini_table_merger import merge_split_tables
 from services.mistral_ocr_service import MistralOCRService
 
@@ -17,7 +16,7 @@ class OcrTextTooLong(ValueError):
 
 
 LOG_SENSITIVE_OCR_DEBUG = env_bool("LOG_SENSITIVE_OCR_DEBUG", False)
-MISTRAL_OCR_MODEL = os.environ.get("MISTRAL_OCR_MODEL") or "mistral-ocr-latest"
+MISTRAL_OCR_MODEL = env_str("MISTRAL_OCR_MODEL") or "mistral-ocr-latest"
 
 
 async def read_scorecard(ocr_path: Path, diagnostics: Optional[List[str]] = None) -> str:

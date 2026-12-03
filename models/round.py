@@ -237,12 +237,12 @@ class Round(BaseGolfModel):
     def running_to_par(self) -> Dict[int, int]:
         running: Dict[int, int] = {}
         total = 0
-        for s in sorted(self.hole_scores, key=lambda s: s.hole_number or 0):
-            to_par = self.score_to_par(s.hole_number) if s.hole_number is not None else None
+        for number in sorted(s.hole_number for s in self.hole_scores if s.hole_number is not None):
+            to_par = self.score_to_par(number)
             if to_par is None:
                 continue
             total += to_par
-            running[s.hole_number] = total
+            running[number] = total
         return running
 
     def played_par(self) -> Optional[int]:
