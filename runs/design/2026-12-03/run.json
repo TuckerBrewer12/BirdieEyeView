@@ -1,0 +1,118 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-03",
+  "branch": "agent/design/landing-demo-slower-start",
+  "pr": 825,
+  "title": "[design] Slow the first three steps of the landing demo",
+  "summary": "The landing page demo now holds the scorecard photo for 2.5 s instead of 1 s, the card setup for 5 s instead of 4 s, and the scan for 2.5 s instead of 1.5 s, so a visitor sees the photo before it blurs. The round appears 10 s in instead of 6.5 s; the app tour is unchanged.",
+  "reviewFirst": [
+    "useScannerDemoViewModel.ts STEPS: the three new hold times (2.5 / 5 / 2.5 s) are the whole change.",
+    "Decision (unattended): covered only the 'slower at a minimum' half of the box; replacing the tour pictures is split into a new box on #780.",
+    "Decision (unattended): slowed steps 1-3 only, not the tour steps.",
+    "Decision (unattended): 2.5 / 5 / 2.5 s rather than doubling every early step, which would push the round to 13 s.",
+    "Decision (unattended): skipped the 'Try it with a photo \u2026 save on sign-up' box because it runs through register and email verification (auth); asked on #780 which approach to take."
+  ],
+  "stillOpen": "Frontend (build) fails the All JS size budget (352.47 kB of 340 kB); main fails it at 352.44 kB, so it is inherited.",
+  "next": "Next design box on #780: 'I don't love the BirdieEyeView logo' (the 'Try it with a photo' box waits on the question in issuecomment-7375844949).",
+  "session": "https://claude.ai/code/session_01EXYctBSE7Mm3J7waq9x8vm",
+  "startedAt": "2026-12-03T10:48:27Z",
+  "finishedAt": "2026-12-03T11:14:10Z",
+  "notes": "The agent-pr and design skills were read from main. Local Playwright used the pre-installed Chromium 1243 through a temporary config because the repo pins build 1234; local screenshot specs fail the same way on main for that reason, and CI's screenshot shards passed.",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "7 open design PRs (#791, #795, #796, #797, #812, #813, #814): all comments answered, no open threads or fix PRs, no factory verdicts; the only failing check on each is the inherited Frontend (build) size budget. None merged."
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Skipped the 'Try it with a photo' save-on-sign-up box (auth path) and asked on #780. Took the next box: slow the start of the landing demo."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "3 hold times in useScannerDemoViewModel and the sweep token changed; view-model tests updated plus one new test. Vitest 1,109 tests, lint, typecheck and landing UI specs pass."
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "Opened #825 with 6 before/after pairs and a 15 s side-by-side clip; claimed the box on #780 and added a new box for the tour pictures."
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "done",
+      "detail": "Screenshots pass with no baseline changes. MVVM, Brand Kit, UI Test Checker, Code Review and No Comments found nothing; coverage 3/3 changed lines. Frontend (build) failure is inherited from main."
+    }
+  ],
+  "checks": [
+    {
+      "name": "Screenshots",
+      "status": "pass",
+      "detail": "0 baselines changed (screenshot specs use reduced motion)"
+    },
+    {
+      "name": "Frontend (build)",
+      "status": "fail",
+      "detail": "All JS 352.47 kB gzipped vs 340 kB limit; main 352.44 kB (inherited)"
+    },
+    {
+      "name": "Frontend lint/types/test/ui",
+      "status": "pass",
+      "detail": "Vitest 87 files, 1,109 tests"
+    },
+    {
+      "name": "Review bots",
+      "status": "pass",
+      "detail": "MVVM, Brand Kit, UI Test Checker, Code Review, No Comments: nothing flagged"
+    },
+    {
+      "name": "Time to the scanned round",
+      "status": "pass",
+      "detail": "6.5 s before, 10 s after; photo on screen 1 s before, 2.5 s after; full loop 23 s before, 27.5 s after"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "2 s, desktop, light",
+      "before": "shots/landing-demo-2s-desktop-light-before.png",
+      "after": "shots/landing-demo-2s-desktop-light-after.png"
+    },
+    {
+      "name": "2 s, desktop, dark",
+      "before": "shots/landing-demo-2s-desktop-dark-before.png",
+      "after": "shots/landing-demo-2s-desktop-dark-after.png"
+    },
+    {
+      "name": "2 s, mobile, light",
+      "before": "shots/landing-demo-2s-mobile-light-before.png",
+      "after": "shots/landing-demo-2s-mobile-light-after.png"
+    },
+    {
+      "name": "2 s, mobile, dark",
+      "before": "shots/landing-demo-2s-mobile-dark-before.png",
+      "after": "shots/landing-demo-2s-mobile-dark-after.png"
+    },
+    {
+      "name": "6 s, desktop, light",
+      "before": "shots/landing-demo-6s-desktop-light-before.png",
+      "after": "shots/landing-demo-6s-desktop-light-after.png"
+    },
+    {
+      "name": "9 s, desktop, light",
+      "before": "shots/landing-demo-9s-desktop-light-before.png",
+      "after": "shots/landing-demo-9s-desktop-light-after.png"
+    },
+    {
+      "name": "First 15 s, real time (before left, after right)",
+      "before": "shots/landing-demo-first-15s.gif",
+      "after": "shots/landing-demo-first-15s.mp4"
+    }
+  ]
+}
