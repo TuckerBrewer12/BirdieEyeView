@@ -1,3 +1,4 @@
+import asyncio
 import logging
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -77,17 +78,23 @@ async def search_courses(
     return external_summaries(items, EXTERNAL_RESULT_LIMIT)
 
 
+async def _handicap_index(db: DatabaseManager, user: Optional[User]) -> Optional[float]:
+    return (await PlayerHistory.load(db.rounds, user)).handicap_index if user else None
+
+
 @router.get("/{course_id}", response_model=CourseResponse)
 async def get_course(
     course_id: UUID,
     db: DatabaseManager = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    course = await load_linkable_course(
-        db, course_id, str(current_user.id) if current_user else None,
-        missing_detail=COURSE_NOT_FOUND, missing_status=404,
+    course, index = await asyncio.gather(
+        load_linkable_course(
+            db, course_id, str(current_user.id) if current_user else None,
+            missing_detail=COURSE_NOT_FOUND, missing_status=404,
+        ),
+        _handicap_index(db, current_user),
     )
-    index = (await PlayerHistory.load(db.rounds, current_user)).handicap_index if current_user else None
     return course_detail(course, index)
 
 

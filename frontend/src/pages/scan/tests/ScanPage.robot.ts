@@ -5,8 +5,8 @@ import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackend, FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
 import { scannedCard } from "../../../testing/fixtures/scan";
-import { fontsLoaded } from "../../../testing/fontsLoaded";
-import { captureOptions } from "../../../testing/fullPageCapture";
+import { switchToDark } from "../../../testing/theme";
+import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
 
 const CARD_PHOTO = fileURLToPath(new URL("../../../../public/hero/physical-card.jpg", import.meta.url));
 const CARD_NAME = "physical-card.jpg";
@@ -33,6 +33,11 @@ export class ScanRobot {
     await this.page.addInitScript(() => {
       localStorage.setItem("theme", "dark");
     });
+    return this;
+  }
+
+  async switchToDark(): Promise<this> {
+    await switchToDark(this.page);
     return this;
   }
 
@@ -149,6 +154,31 @@ export class ScanRobot {
     return this;
   }
 
+  async holdsTheClock(): Promise<this> {
+    await this.page.clock.install({ time: new Date("2026-10-15T12:00:00Z") });
+    return this;
+  }
+
+  async waitFor(ms: number): Promise<this> {
+    await this.page.clock.runFor(ms);
+    return this;
+  }
+
+  async seesReadTakingLong(): Promise<this> {
+    await expect(this.page.locator("[data-slot=scan-progress]")).toContainText("Taking longer than usual.");
+    return this;
+  }
+
+  async seesNoSlowNote(): Promise<this> {
+    await expect(this.page.locator("[data-slot=scan-progress]")).not.toContainText("Taking longer than usual.");
+    return this;
+  }
+
+  async tapCancelRead(): Promise<this> {
+    await this.page.getByRole("button", { name: "Cancel", exact: true }).click();
+    return this;
+  }
+
   async finishScan(): Promise<this> {
     this.backend?.finishScan();
     return this;
@@ -200,6 +230,15 @@ export class ScanRobot {
     return this;
   }
 
+  async seesSavedWithoutRound(): Promise<this> {
+    const saved = this.page.locator("[data-slot=scan-saved]");
+    await expect(saved).toContainText("It's in your rounds, but it couldn't be shown here.");
+    await expect(saved.getByRole("button", { name: "Share", exact: true })).toHaveCount(0);
+    await expect(saved.getByRole("button", { name: "View round" })).toBeVisible();
+    await expect(saved.getByRole("button", { name: "Scan another" })).toBeVisible();
+    return this;
+  }
+
   async tapScanAnother(): Promise<this> {
     await this.page.getByRole("button", { name: "Scan another" }).click();
     return this;
@@ -240,7 +279,23 @@ export class ScanRobot {
   async seesScanFailed(): Promise<this> {
     await expect(this.page.getByRole("alert")).toContainText("Couldn't read this card.");
     await expect(this.page.getByText(CARD_NAME)).toBeVisible();
-    await expect(this.page.getByRole("button", { name: "Read card", exact: true })).toBeVisible();
+    await expect(this.page.getByRole("button", { name: "Read card again", exact: true })).toBeVisible();
+    await expect(this.readButton()).toHaveCount(0);
+    return this;
+  }
+
+  scanWorksNextTime(): this {
+    if (this.backend) this.backend.scan = scannedCard;
+    return this;
+  }
+
+  async tapReadAgain(): Promise<this> {
+    await this.page.getByRole("button", { name: "Read card again", exact: true }).click();
+    return this;
+  }
+
+  async tapTypeScoresInstead(): Promise<this> {
+    await this.page.getByRole("alert").getByRole("button", { name: "Type the scores in instead" }).click();
     return this;
   }
 
@@ -498,7 +553,7 @@ export class ScanRobot {
   async capture(name: string, { maskScanAnimation = false } = {}): Promise<this> {
     const animation = this.page.locator("[data-slot=scan-progress] > div").first();
     const mask = maskScanAnimation ? [animation, animation.locator(":scope > div")] : [];
-    await fontsLoaded(this.page);
+    await readyForCapture(this.page);
     await expect(this.page).toHaveScreenshot(name, { ...captureOptions(), mask });
     return this;
   }

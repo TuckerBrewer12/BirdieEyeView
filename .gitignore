@@ -36,3 +36,6 @@ sessions/
 # Generated coverage data
 .coverage
 .coverage.*
+
+# Hypothesis test database
+.hypothesis/

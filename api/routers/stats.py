@@ -1,3 +1,4 @@
+import asyncio
 from typing import List, Literal, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -38,8 +39,10 @@ async def get_dashboard(
     user: User = Depends(get_self),
     db: DatabaseManager = Depends(get_db),
 ):
-    summaries = await db.rounds.get_round_summaries_for_user(str(user.id), limit=None, offset=0)
-    history = await PlayerHistory.load(db.rounds, user)
+    summaries, history = await asyncio.gather(
+        db.rounds.get_round_summaries_for_user(str(user.id), limit=None, offset=0),
+        PlayerHistory.load(db.rounds, user),
+    )
     return dashboard_response(summaries, history, dashboard.today())
 
 
