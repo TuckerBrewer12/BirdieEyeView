@@ -91,7 +91,7 @@ None of these show up as an import. Search for each that fits the target:
 - field-to-column maps: `ROUND_FIELDS` in `api/routers/rounds.py`, `ROUND_FIELD_MAP` in `database/repositories/round_repo.py`
 - SQL in strings: table and column names in repositories, migrations and tests
 - route paths (see Endpoint below)
-- env var names, read as a string through the env helpers (`env_int("NAME", ...)`, `env_bool`; find them with `git grep -n 'def _*env_'`), `os.environ` or `os.getenv`
+- env var names, read as a string through the `config.py` helpers (`env_str("NAME")`, `env_int("NAME", ...)`, `env_bool`, `env_float`), the only way production code reads the environment; scripts and tests may still use `os.environ` or `os.getenv`
 - JSON keys: `data/*.json`, `tests/integration/fixtures/`, `frontend/openapi.json`
 - pytest fixtures, which tests use by parameter name only
 - Pydantic fields, which `model_dump()` and response serialization reach without naming them
@@ -145,7 +145,7 @@ Follow the chain that fits the target. Static hits say where a name appears; thi
 
 **Endpoint.** The full path is the prefix in `api/main.py` (`include_router(rounds.router, prefix="/api/rounds")`) plus the decorator path, so it is never written in one piece. `frontend/src/lib/api.ts` adds `/api` itself and fills parameters with template strings (`` fetchJSON<RoundDto>(`/rounds/${roundId}`) ``): search the path without `/api` and without the `{param}`, then the `api.ts` function's callers under `frontend/src`. Tests call the full path (`tests/integration/test_api_e2e.py`). `api.gen.ts` lists every path; that is not a caller.
 
-**Table or column.** `database/schema.sql`, `database/migrations/*.sql` (checked by `scripts/ci/check_migrations.py`), `database/sample_data.sql`, SQL strings in `database/repositories/`, row keys in `database/converters.py`, the field-to-column maps above, seeding scripts in `data/`, and SQL in tests. A column renamed in the schema needs a migration; a model field renamed needs the converter and the maps.
+**Table or column.** `database/schema.sql`, `database/migrations/*.sql` (checked by `scripts/ci/check_migrations.py`), SQL strings in `database/repositories/`, row keys in `database/converters.py`, the field-to-column maps above, seeding scripts in `data/`, and SQL in tests. A column renamed in the schema needs a migration; a model field renamed needs the converter and the maps.
 
 **Env setting.** The reader (step 3), `.env.example` (checked by `scripts/ci/check_env_example.py`), `.github/workflows/*.yml`, tests that set it, and docs under `docs/`.
 
