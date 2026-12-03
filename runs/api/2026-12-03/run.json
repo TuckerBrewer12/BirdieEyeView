@@ -1,0 +1,111 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-03",
+  "branch": null,
+  "pr": null,
+  "title": "[api] Measure response bytes for every endpoint",
+  "summary": "One endpoint sends more than its screens read: GET /stats/analytics. Career downloads 371 kB and reads 50 kB, Profile downloads 45 kB and reads 1.4 kB, and no screen reads raw_scores (110 kB). Two boxes for it were added to #777; no code changed tonight.",
+  "reviewFirst": [
+    "#826: the per-screen read sets come from analyticsFrom, careerFrom and profileAnalyticsFrom; check none of those screens reads a field elsewhere",
+    "Decision (unattended): the measure box produced an issue (#826) and new epic boxes rather than a PR, because its output is measurements, and the payload budgets in #792 already keep the sizes in the repo",
+    "Decision (unattended): ticked the measure box and closed #826 on completion, because no PR is waiting to merge",
+    "Decision (unattended): the raw_scores removal is a box waiting for /api/v1 or an owner's go-ahead (question posted on #777), not tonight's change, because removing a field from /api is an unattended stop",
+    "Decision (unattended): skipped the /api/v1 mount box again, because ADR #785 sets v1's paths, error body and operation ids",
+    "Decision (unattended): no box for the rounds list (155 kB for 100 rounds), because the Rounds page draws every round's hole_scores; its page size belongs to the rounds move under ADR section 4",
+    "#792: merged main, removed the budget for the deleted /api/ai-insights route (#714)"
+  ],
+  "stillOpen": [
+    "#792: Code Review Bot stopped at its 5-minute limit for the 4th time (on 5972db2, with a 3-file diff); back in draft. Marking it ready runs the bot again",
+    "#785 (ADR) is ready and green but unmerged. Every open box in #777 waits on it or on the raw_scores question"
+  ],
+  "next": "Merge or comment on ADR #785, and answer the raw_scores question on #777. Without one of those, the next api run can only follow up on #785 and #792.",
+  "session": "https://claude.ai/code/session_01EXYctD4tGVRrM5fk7WAmrA",
+  "startedAt": "2026-12-03T11:12:00Z",
+  "finishedAt": "2026-12-03T11:35:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "warn",
+      "detail": "#785 green, ready, no comments, not merged. #792 conflicted with main: merged main (5972db2), dropped the ai-insights budget, all CI green; the Code Review Bot timed out a 4th time, so it is back in draft. Nothing merged since the last run."
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "Skipped the /api/v1 mount box (waits for ADR #785); the payload box is #792; took 'Measure response bytes for every endpoint'. Measured 19 GETs on 224 rounds and traced each screen's reads through its mapper."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "ok",
+      "detail": "No code. Report in #826; two boxes added to #777 (drop raw_scores; split analytics by screen); owner question posted on #777."
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "skipped",
+      "detail": "Box output is measurements and boxes; claimed and ticked on #777 with #826."
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "warn",
+      "detail": "#792 CI all green on 5972db2; Code Review Bot timeout (passes on every other PR today)."
+    }
+  ],
+  "checks": [
+    {
+      "name": "#792 CI on 5972db2",
+      "status": "ok",
+      "detail": "All passed, including PostgreSQL integration"
+    },
+    {
+      "name": "#792 Code Review Bot",
+      "status": "failed",
+      "detail": "Stopped at its 5-minute limit, 4 of 4 attempts; limit not changed"
+    },
+    {
+      "name": "Local: test_payload_budgets.py on merged branch",
+      "status": "ok",
+      "detail": "2 passed on Postgres 16"
+    },
+    {
+      "name": "GET /api/stats/analytics ?limit=500 (Career)",
+      "status": "warn",
+      "detail": "371.3 kB sent, 49.8 kB read, p50 337 ms"
+    },
+    {
+      "name": "GET /api/stats/analytics ?limit=50 (Analytics page)",
+      "status": "warn",
+      "detail": "93.2 kB sent, 34.5 kB read, p50 189 ms"
+    },
+    {
+      "name": "GET /api/stats/analytics ?limit=20 (Profile)",
+      "status": "warn",
+      "detail": "45.2 kB sent, 1.4 kB read, p50 153 ms"
+    },
+    {
+      "name": "scoring_by_yardage[].raw_scores",
+      "status": "warn",
+      "detail": "109.8 kB at limit=500, read by no screen since #662"
+    },
+    {
+      "name": "GET /api/rounds/user/{id} ?limit=100",
+      "status": "ok",
+      "detail": "155.0 kB, all read (hole strips), p50 61 ms"
+    },
+    {
+      "name": "GET /api/stats/course-analytics/{id}/{course_id}",
+      "status": "ok",
+      "detail": "35.4 kB, read, p50 61 ms"
+    },
+    {
+      "name": "GET /api/stats/dashboard/{id}",
+      "status": "ok",
+      "detail": "19.3 kB, read, p50 188 ms"
+    }
+  ],
+  "screenshots": []
+}
