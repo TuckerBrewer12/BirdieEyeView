@@ -52,9 +52,9 @@ def split_sections(raw_lines: List[str]) -> Optional[Tuple[Section, Section]]:
     for n, block in enumerate(blocks):
         if n < headed or block not in rest:
             continue
-        vote = _half_vote(block)
-        if vote:
-            current = vote
+        half = _half_by_subtotal_columns(block)
+        if half:
+            current = half
         (front_blocks if current == "front" else back_blocks).append(block)
     front_header = _header_cells(front_blocks, front_map)
     back_header = _header_cells(back_blocks, back_map)
@@ -133,26 +133,29 @@ def _split_pipe_blocks(raw_lines: List[str]) -> List[List[str]]:
     return blocks
 
 
-def _half_vote(block: List[str]) -> Optional[str]:
-    front = back = 0
+def _half_by_subtotal_columns(block: List[str]) -> Optional[str]:
+    out_rows = in_and_tot_rows = 0
     for line in block:
-        cells = split_pipe_row(line)
-        run = 0
-        trailing = 0
-        for cell in cells:
-            value = parse_int_cell(cell)
-            if run < 9:
-                run = run + 1 if value is not None else 0
-            elif value is not None:
-                trailing += 1
-        if run >= 9:
-            if trailing >= 2:
-                back += 1
-            elif trailing == 1:
-                front += 1
-    if front == back:
+        subtotals = _subtotals_after_nine_holes(split_pipe_row(line))
+        if subtotals is not None and subtotals >= 2:
+            in_and_tot_rows += 1
+        elif subtotals == 1:
+            out_rows += 1
+    if out_rows == in_and_tot_rows:
         return None
-    return "front" if front > back else "back"
+    return "front" if out_rows > in_and_tot_rows else "back"
+
+
+def _subtotals_after_nine_holes(cells: List[str]) -> Optional[int]:
+    run = 0
+    subtotals = 0
+    for cell in cells:
+        value = parse_int_cell(cell)
+        if run < HOLES_PER_NINE:
+            run = run + 1 if value is not None else 0
+        elif value is not None:
+            subtotals += 1
+    return subtotals if run >= HOLES_PER_NINE else None
 
 
 def _header_cells(blocks: List[List[str]], col_map: Dict[int, int]) -> Optional[List[str]]:
