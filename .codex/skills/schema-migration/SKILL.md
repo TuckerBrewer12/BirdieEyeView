@@ -1,6 +1,6 @@
 ---
 name: schema-migration
-description: "Project-specific database schema change workflow for the Golf ScoreCard app. Use when a change adds, alters or drops a table, column, index or constraint in the courses or users schemas, writes a file in database/migrations/ or edits database/schema.sql, backfills or rewrites existing rows, or for the refactor's step 10 dead-schema drop (users.scorecard_scans, users.rounds.adjusted_gross_score and score_differential, idx_rounds_differential, migration 013's trigram indexes). Finds every user of the schema object, gives the user read-only SQL to check production before anything is dropped and waits for the results, writes the numbered migration, the schema.sql change and the reverse SQL, tests them on the disposable test database, and orders the migration against the code that depends on it. Never touches production."
+description: "Project-specific database schema change workflow for the Golf ScoreCard app. Use when a change adds, alters or drops a table, column, index or constraint in the courses or users schemas, writes a file in database/migrations/ or edits database/schema.sql, backfills or rewrites existing rows. Finds every user of the schema object, gives the user read-only SQL to check production before anything is dropped and waits for the results, writes the numbered migration, the schema.sql change and the reverse SQL, tests them on the disposable test database, and orders the migration against the code that depends on it. Never touches production."
 ---
 
 # Schema Migration
@@ -79,21 +79,27 @@ SELECT count(*) FROM <schema>.<table> WHERE NOT (<new check>);
 SELECT conrelid::regclass, conname FROM pg_constraint WHERE confrelid = '<schema>.<table>'::regclass;
 SELECT view_schema, view_name FROM information_schema.view_table_usage
   WHERE table_schema = '<schema>' AND table_name = '<table>';
--- production is at the state the migration assumes (an object the previous migration created)
-SELECT to_regclass('<schema>.<object from the previous migration>');
+-- production is at the state the migration and the code being deployed assume: check each
+-- prerequisite migration's structure (columns, constraints, indexes), not just that its table exists
+SELECT column_name, data_type, is_nullable, column_default FROM information_schema.columns
+  WHERE table_schema = '<schema>' AND table_name = '<table a prerequisite migration created>';
+SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = to_regclass('<schema>.<that table>');
+-- the current definition of what is dropped, so the reverse SQL matches production
+SELECT pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = to_regclass('<schema>.<table>');
+SELECT indexdef FROM pg_indexes WHERE schemaname = '<schema>' AND indexname = '<index>';
 ROLLBACK;
 ```
 
-Keep only the queries that apply. When `pg_stat_statements` is installed (`SELECT extname FROM pg_extension`), add `SELECT calls, left(query, 120) FROM pg_stat_statements WHERE query ILIKE '%<name>%';`.
+Keep only the queries that apply. Wrap each query that reads a table in its own `BEGIN TRANSACTION READ ONLY; … ROLLBACK;`, so a missing object fails only its own section, and use `to_regclass('<name>')` rather than `'<name>'::regclass`, which errors when the object is absent. When `pg_stat_statements` is installed (`SELECT extname FROM pg_extension`), add `SELECT calls, left(query, 120) FROM pg_stat_statements WHERE query ILIKE '%<name>%';`.
 
-Ask the user to rerun the statistics query after at least a day of normal use. Unchanged counters mean nothing touches the object. Then ask them to take a backup of anything being dropped, after the second reading (a dump also scans):
+Activity counters are context, not proof: the check's own `count(*)` adds a sequential scan, and ordinary app traffic moves a table's counters whether or not the dropped column is touched. An index's `idx_scan` is usable evidence (the count queries do not use it). The evidence that nothing uses the object is step 2's trace (no reader or writer on your branch or production's) plus the data queries (row and non-null counts). Rerun the data queries just before the migration is applied. When there is data, ask the user to take a backup of anything being dropped before the migration:
 
 ```bash
 pg_dump "<production url>" --table=<schema>.<table> --no-owner --no-privileges -f <table>-<date>.sql
 psql "<production url>" -c "\copy (SELECT id, <columns> FROM <schema>.<table> WHERE <column> IS NOT NULL) TO '<table>-<columns>-<date>.csv' CSV HEADER"
 ```
 
-An index needs no backup: its `indexdef` is the reverse. `pg_dump` must be at least the server's major version.
+An index needs no backup: its `indexdef` is the reverse. `pg_dump` must be at least the server's major version. A full `--table` dump contains its own `CREATE TABLE`: restore it on its own, never after the reverse SQL recreated the table, or recreate the table and load a `--data-only` dump instead. Test the restore path you choose on the test database.
 
 Proceed only when the user has posted the results and approved the drop: counts are zero or the rows are understood, the counters did not move, nothing depends on the object, and the backup exists or the user waived it. Record the results (date and numbers, no row contents) for the PR text.
 
@@ -118,7 +124,7 @@ Restart the Railway service after a migration that drops or retypes a column of 
 - A backfill follows 006: add the column nullable, `UPDATE`, then `SET NOT NULL`.
 - No `CASCADE`: an unexpected dependency should stop the migration. Remember that `DROP COLUMN` also drops that column's indexes and `CHECK` constraints.
 - `CREATE INDEX CONCURRENTLY` cannot run in a transaction. Tables here are small; use a plain `CREATE INDEX` unless the production row count says otherwise.
-- Write the reverse SQL: what recreates the dropped table, column, index or constraint (take the definition from `schema.sql` or the user's dump), and how to load the backup. It goes in the PR text and the final report, not in a file or a comment.
+- Write the reverse SQL: what recreates the dropped table, column, index or constraint (take the definition from production's output in step 3, or `schema.sql` when they match), and, when there is a backup, how to load it in the order step 3 describes. It goes in the PR text and the final report, not in a file or a comment.
 
 ## 6. Update schema.sql And The Replay Test
 
@@ -166,14 +172,9 @@ The final response and the PR text's `What?` section carry, for a reader applyin
 - the reverse SQL in a fenced `sql` block, and how to restore the backup;
 - tests run, and the frontend impact or "no frontend change".
 
-## Step 10: Dead Schema
+## Course Search Indexes
 
-Known facts for the planned drop; confirm each against the code before relying on it:
-
-- `users.scorecard_scans`: `save_scan` and `get_scans_for_round` were removed on `backend-refactor` (#720); `main` still defines them, with no callers outside a test.
-- `users.rounds.adjusted_gross_score` and `score_differential`: dropping them also drops `idx_rounds_differential` and the `adjusted_gross_score` check. `main`'s `ROUND_FIELDS` still allows both; confirm no request on `main` can write them. `tests/test_database.py` row fixtures carry both keys. `analytics/handicap.py`'s `score_differential` is an unrelated function.
-- `idx_courses_name_trgm` and `idx_courses_location_trgm` (013): they were added for the live course search (`search_course_summaries`, `name ILIKE '%q%' OR location ILIKE '%q%'`, #388), not only the seeding script's fuzzy lookup, and the planner can use them for it. Treat them as live unless production's `idx_scan` is zero and the user accepts sequential-scan search. `pg_trgm` stays either way.
-- Ask whether each group is its own migration, so each can be checked and reversed alone.
+`idx_courses_name_trgm` and `idx_courses_location_trgm` (013) serve the live course search (`search_course_summaries`, `name ILIKE '%q%' OR location ILIKE '%q%'`, #388), not only the seeding script's fuzzy lookup. Treat them as live unless production's `idx_scan` is zero and the user accepts sequential-scan search. `pg_trgm` stays either way.
 
 ## Continuous Skill Improvement
 
