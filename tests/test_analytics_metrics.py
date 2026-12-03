@@ -8,7 +8,7 @@ from analytics import putting
 from analytics import scoring
 from analytics import achievements
 from analytics.handicap import round_half_up, round_rating
-from models import Tee
+from models import Round, Tee
 from models.hole_layout import FRONT_NINE, FULL_ROUND
 from tests.analytics_builders import PARS_18, course, par_round, round_
 
@@ -184,6 +184,21 @@ def test_nine_hole_rounds_have_their_own_lowest_round():
 
     assert records["lifetime"]["lowest_round"] == 82
     assert records["lifetime"]["lowest_round_nine"] == 36
+
+
+def test_lowest_nine_holes_reads_complete_rounds_without_comparing_them(monkeypatch):
+    nine = par_round(holes=FRONT_NINE, over=2, course_obj=course(9), round_id="nine",
+                     date=datetime(2026, 1, 1, tzinfo=timezone.utc))
+    eighteen = par_round(over=-1, round_id="eighteen", date=datetime(2026, 1, 2, tzinfo=timezone.utc))
+
+    def compared(self, other):
+        raise AssertionError("rounds compared with ==")
+
+    monkeypatch.setattr(Round, "__eq__", compared)
+    summary = achievements.notable_achievements([nine, eighteen], reference_date=datetime(2026, 6, 1, tzinfo=timezone.utc))
+
+    assert summary["scoring_records"]["lifetime"]["lowest_9_holes"] == 35
+    assert summary["scoring_records_events"]["lifetime"]["lowest_9_holes"]["round_id"] == "eighteen"
 
 
 def test_an_albatross_is_not_an_eagle():
