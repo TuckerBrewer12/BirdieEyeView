@@ -48,7 +48,6 @@ def split_sections(raw_lines: List[str]) -> Optional[Tuple[Section, Section]]:
         front_blocks, back_blocks = [blocks[front_at[0]]], [blocks[back_at[0]]]
         rest = [block for n, block in enumerate(blocks) if n not in (front_at[0], back_at[0])]
         headed = min(front_at[0], back_at[0])
-    # Mistral splits rows into headerless blocks: IN+TOT subtotals vote back nine, OUT front, else the previous block.
     current = "front" if front_at[0] <= back_at[0] else "back"
     for n, block in enumerate(blocks):
         if n < headed or block not in rest:
