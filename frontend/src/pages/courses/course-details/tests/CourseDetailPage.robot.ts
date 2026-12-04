@@ -75,6 +75,18 @@ export class CourseDetailRobot {
     return this;
   }
 
+  async hoverGreensAndPuttsHole(hole: number): Promise<this> {
+    const chart = this.page.getByRole("img", { name: "Greens hit and average putts on each hole" });
+    await chart.getByText(String(hole), { exact: true }).last().hover();
+    return this;
+  }
+
+  async seesGreensAndPuttsHoverCard(lines: readonly string[]): Promise<this> {
+    const card = this.page.locator("[data-slot=hole-greens-putts-chart] [data-slot=chart-tooltip]");
+    for (const line of lines) await expect(card.getByText(line, { exact: true })).toBeVisible();
+    return this;
+  }
+
   async tapHoleOrder(name: "By hole" | "Hardest first"): Promise<this> {
     await this.page.getByRole("group", { name: "Order holes" }).getByRole("button", { name }).click();
     return this;
