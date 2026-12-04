@@ -14,7 +14,7 @@ The public page: the hero with its scan demo and app tour, and trying a scan wit
 
 ## How it works
 
-A picked photo brings `CardFactsForm` and then the scan's progress into the photo's place; the scanned card becomes "Here's your round" with a sign-up strip. Nothing is saved. The demo's tour shows captures in `public/demo-tour/`, made by the `demo-tour` Playwright project. A failed scan can be reported, anonymously, as on the scan page.
+A picked photo brings `CardFactsForm` and then the scan's progress into the photo's place; the scanned card becomes "Here's your round" with a sign-up strip. Nothing is saved. The demo's tour shows captures in `public/demo-tour/`, made by the `demo-tour` Playwright project in light and dark; the demo shows the set matching the page's theme. A failed scan can be reported, anonymously, as on the scan page.
 
 ## Boundaries and checks when changing it
 

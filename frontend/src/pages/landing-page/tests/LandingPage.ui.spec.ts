@@ -64,6 +64,14 @@ test("the theme toggle switches the page, and the choice survives a reload", asy
   await landing.seesTheme("light");
 });
 
+test("the demo's tour shows the app in the page's theme", async ({ landing }) => {
+  await landing.open({ demoRunning: true });
+  await landing.watchesDemoReach("5. Your dashboard");
+  await landing.seesTourPicture("dashboard", "light");
+  await landing.tapThemeToggle();
+  await landing.seesTourPicture("dashboard", "dark");
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
