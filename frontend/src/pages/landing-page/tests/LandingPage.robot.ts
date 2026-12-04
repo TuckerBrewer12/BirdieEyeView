@@ -6,10 +6,15 @@ import type { FakeBackend } from "../../../testing/fakes/FakeBackend";
 import { SCANNED_COURSE_NAME, scannedCard } from "../../../testing/fixtures/scan";
 import { expectTheme, switchToDark } from "../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
+import type { ResolvedTheme } from "../../../domain/theme";
+import { tourImage, type TourScreen } from "../components/demoTour";
 
 const CARD_PHOTO = fileURLToPath(new URL("../../../../public/hero/physical-card.jpg", import.meta.url));
 const CARD_NAME = "physical-card.jpg";
 const HERO_ALT = "A paper scorecard held over a golf cart";
+const DEMO_START = new Date("2026-06-02T18:00:00.000Z");
+const DEMO_STEP_MS = 250;
+const DEMO_LOOP_MS = 30_000;
 
 export class LandingRobot {
   private readonly page: Page;
@@ -31,8 +36,16 @@ export class LandingRobot {
     return this;
   }
 
-  async open({ scanFails = false, reportStorage = false }: { scanFails?: boolean; reportStorage?: boolean } = {}): Promise<this> {
-    await this.page.emulateMedia({ reducedMotion: "reduce" });
+  async open({
+    scanFails = false,
+    reportStorage = false,
+    demoRunning = false,
+  }: { scanFails?: boolean; reportStorage?: boolean; demoRunning?: boolean } = {}): Promise<this> {
+    if (demoRunning) {
+      await this.page.clock.install({ time: DEMO_START });
+      await this.page.clock.pauseAt(DEMO_START);
+    }
+    else await this.page.emulateMedia({ reducedMotion: "reduce" });
     this.backend = await FakeSession.install(this.page, {
       signedOut: true,
       scan: scanFails ? undefined : scannedCard,
@@ -73,6 +86,24 @@ export class LandingRobot {
   async seesHeroPhoto(shown = true): Promise<this> {
     await expect(this.page.getByRole("img", { name: HERO_ALT })).toHaveCount(shown ? 1 : 0);
     if (shown) await expect(this.page.locator("[data-slot=scanner-demo]")).toContainText("1. Snap a photo");
+    return this;
+  }
+
+  async watchesDemoReach(label: string): Promise<this> {
+    const demo = this.page.locator("[data-slot=scanner-demo]");
+    for (let elapsed = 0; elapsed < DEMO_LOOP_MS; elapsed += DEMO_STEP_MS) {
+      if ((await demo.textContent())?.includes(label)) return this;
+      await this.page.clock.runFor(DEMO_STEP_MS);
+    }
+    await expect(demo).toContainText(label);
+    return this;
+  }
+
+  async seesTourPicture(screen: TourScreen, theme: ResolvedTheme): Promise<this> {
+    const shown = this.page.locator("[data-slot=scanner-demo] img[src^='/demo-tour/']").locator("visible=true");
+    await expect(shown).toHaveCount(1);
+    await expect(shown).toHaveAttribute("src", tourImage(screen, "narrow", theme));
+    await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     return this;
   }
 

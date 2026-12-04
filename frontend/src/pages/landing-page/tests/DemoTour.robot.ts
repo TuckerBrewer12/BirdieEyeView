@@ -4,6 +4,8 @@ import { FakeSession } from "../../../testing/fakes/FakeSession";
 import { sampleGolfer } from "../../../testing/fixtures/sampleGolfer";
 import { HANDICAP_TAP, TOUR_LAYOUTS, type TourLayout } from "../components/demoTour";
 import { fontsLoaded } from "../../../testing/fontsLoaded";
+import { expectTheme } from "../../../testing/theme";
+import type { ResolvedTheme } from "../../../domain/theme";
 
 const FROZEN_NOW = "2026-06-02T18:00:00.000Z";
 
@@ -30,6 +32,11 @@ export class DemoTourRobot {
   async openDashboard(): Promise<this> {
     await this.page.goto("/");
     await expect(this.handicap()).toBeVisible();
+    return this;
+  }
+
+  async seesTheme(theme: ResolvedTheme): Promise<this> {
+    await expectTheme(this.page, theme);
     return this;
   }
 

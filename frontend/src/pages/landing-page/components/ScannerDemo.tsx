@@ -4,8 +4,9 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardFactsForm, RoundPreview } from "@/brand";
 import { tokens } from "@/brand/theme";
 import type { CardFacts } from "@/domain/scan";
+import type { ResolvedTheme } from "@/domain/theme";
 import { SAMPLE_ROUND } from "../sampleRound";
-import { HANDICAP_TAP, TOUR_SCREENS, WIDE_FRAME_MEDIA, tourImage, type TourScreen } from "./demoTour";
+import { HANDICAP_TAP, TOUR_SCREENS, TOUR_THEMES, WIDE_FRAME_MEDIA, tourImage, type TourScreen } from "./demoTour";
 import { useScannerDemoViewModel } from "./useScannerDemoViewModel";
 
 const DEMO_MOTION = tokens.motion.demo;
@@ -57,13 +58,18 @@ function ReadRound() {
   );
 }
 
+const THEME_SHOWN: Record<ResolvedTheme, string> = {
+  light: "block dark:hidden",
+  dark: "hidden dark:block",
+};
+
 function TourPicture({ screen }: { screen: TourScreen }) {
-  return (
-    <picture>
-      <source media={WIDE_FRAME_MEDIA} srcSet={tourImage(screen, "wide")} />
-      <img src={tourImage(screen, "narrow")} alt="" className="block w-full" />
+  return TOUR_THEMES.map((theme) => (
+    <picture key={theme} className={THEME_SHOWN[theme]}>
+      <source media={WIDE_FRAME_MEDIA} srcSet={tourImage(screen, "wide", theme)} />
+      <img src={tourImage(screen, "narrow", theme)} alt="" loading="lazy" className="block w-full" />
     </picture>
-  );
+  ));
 }
 
 const percent = (share: number) => `${share * 100}%`;
@@ -155,7 +161,7 @@ export function ScannerDemo() {
       </AnimatePresence>
 
       {tourPrimed && (
-        <div hidden>
+        <div aria-hidden className="invisible absolute inset-0">
           {TOUR_SCREENS.map((tourScreen) => (
             <TourPicture key={tourScreen} screen={tourScreen} />
           ))}
