@@ -1,7 +1,7 @@
 from typing import Dict, List, Optional
 
 from analytics.handicap import round_course_handicap, round_net_score
-from analytics.stats import best_round_ranks, worst_round_ranks
+from analytics.best_rounds import best_round_ranks, worst_round_ranks
 from api.course_responses import course_detail
 from api.schemas import (
     HoleScoreResponse,
@@ -106,7 +106,6 @@ def round_detail(round_: Round, handicap_index: Optional[float] = None) -> Round
         course=course_detail(round_.course, handicap_index) if round_.course else None,
         tee_box=round_.tee_box,
         date=round_.date,
-        weather_conditions=round_.weather_conditions,
         notes=round_.notes,
         course_name_played=round_.course_name_played,
         user_tee=round_.user_tee,

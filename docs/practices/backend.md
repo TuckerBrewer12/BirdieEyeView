@@ -12,7 +12,7 @@ This is the current refactor direction; the source still contains mixed responsi
 | Analytics | Explicitly defined aggregate measurements and improvement calculations. | HTTP assembly, loading unrelated state, and UI styling. |
 | Database | Parameterized SQL, transactions, row conversion, and persistence constraints. | UI copy and HTTP status policy. |
 
-A dependency map is a target, not a claim that current imports strictly enforce it. In particular, Services currently uses some API DTOs. Decide a useful shared contract before moving types or adding a new layer.
+Services import nothing from `api/`. Decide a useful shared contract before moving types or adding a new layer.
 
 ## Function and module structure
 
@@ -32,6 +32,8 @@ Await database/network work through its supported async boundary. Check whether 
 
 ## Python tooling: existing configuration
 
-[pyproject.toml](../../pyproject.toml) configures Ruff with a Python 3.13 target and 120-character line-length setting. The selected lint families focus on correctness/dead code; this is not evidence of an enforced whole-project formatter or a mandate to reformat untouched files. Do not run blanket formatting as part of an unrelated change.
+[pyproject.toml](../../pyproject.toml) configures Ruff with a Python 3.13 target and 120-character line-length setting. The selected lint families focus on correctness/dead code; this is not evidence of an enforced whole-project formatter or a mandate to reformat untouched files. Do not run blanket formatting as part of an unrelated change. `scripts/ci/dead_code.py` runs vulture in CI's lint job and fails on any function, method or class in `api/`, `services/`, `database/`, `analytics/` or `models/` that nothing calls; tests, scripts and `data/` count as callers. When a change replaces a helper, delete the old one in the same PR.
+
+CI also runs `scripts/ci/check_backend_conventions.py` (the backend rules listed in `AGENTS.md`) and `scripts/ci/dead_code.py`; a rule lands with the fixes for what it finds, with no exemption list.
 
 Run focused pytest checks and `ruff check` over relevant changed Python files; broader checks are described in [testing practices](testing.md). Keep functional changes and migrations separately reviewable from mechanical cleanup.

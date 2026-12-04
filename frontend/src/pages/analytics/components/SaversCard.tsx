@@ -14,12 +14,12 @@ const SAVER_ICON: Record<Saver["kind"], ComponentType<{ className?: string }>> =
   par5_opportunity: CircleDot,
 };
 
-export function SaversCard({ goal, id }: { goal: GoalStanding; id: string }) {
+export function SaversCard({ goal }: { goal: GoalStanding }) {
   const heading = saversHeading(goal);
   const savers = goal.savers;
   if (!heading || savers.length === 0) return null;
   return (
-    <section id={id} data-slot="savers" className="flex scroll-mt-6 flex-col gap-3">
+    <section data-slot="savers" className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3 px-1">
         <CardTitle level={2} className="text-subhead font-bold">
           {heading}

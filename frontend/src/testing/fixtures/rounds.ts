@@ -15,7 +15,7 @@ interface Totals {
 }
 
 function played(
-  round: Omit<StoredRound, "hole_scores" | "weather_conditions" | "user_tee" | "course_name_played"> & {
+  round: Omit<StoredRound, "hole_scores" | "user_tee" | "course_name_played"> & {
     course_name_played?: string | null;
   },
   strokes: number[],
@@ -25,7 +25,6 @@ function played(
   return {
     ...round,
     course_name_played: round.course_name_played ?? null,
-    weather_conditions: null,
     user_tee: null,
     hole_scores: strokes.map((s, i) => ({
       hole_number: i + 1,

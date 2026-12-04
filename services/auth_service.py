@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Callable, Optional
 
-from api.auth_utils import (
+from services.auth_tokens import (
     create_access_token,
     decode_access_token,
     generate_one_time_token,

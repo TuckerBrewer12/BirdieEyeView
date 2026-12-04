@@ -4,6 +4,8 @@
 
 [brand/index.ts](../../frontend/src/brand/index.ts) exports the kit: surfaces (`Card`, `Sheet`, `ActionBar`, `Alert`), figures (`Stat`, `StatTile`, `ToParFigure`, `ToParPill`), controls (`Button`, `ToggleGroup`, `PickerMenu`, `TabBar`, `SearchField`, `Input`), golf pieces (`RoundPreview`, `CoursePreview`, `ScorecardCard`, `ScorecardGrid`, `RoundShareCard`, `ScanReport`) and the charts in `brand/charts/`. A generic piece another page will want belongs in the kit.
 
+Buttons say what they do by colour. An action that keeps or moves forward (Save, Add, Confirm) is solid green, `Button`'s `default` variant. One that throws something away (Discard, Delete, Remove) is solid red, `destructive`. A way out that changes nothing (Cancel, Keep editing) is neutral, `outline` or `ghost`. `ConfirmDialog` follows this: its confirm button is `destructive` or, with `tone="default"`, green, and its `alternative` is always red.
+
 Every kit component has a preview, shown by [BrandHarness](../../frontend/src/brand/BrandHarness.tsx) at `/__brand__/:story` in development, and a screenshot spec under `brand/tests/screenshots/`.
 
 ## Tokens and themes
