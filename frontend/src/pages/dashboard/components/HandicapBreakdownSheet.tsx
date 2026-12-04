@@ -35,7 +35,6 @@ interface HandicapBreakdownSheetProps {
   handicapChange: number | null;
   handicapVerdict: ChangeVerdict | null;
   whs: WhsBreakdown;
-  roundsRecorded: number;
 }
 
 export function HandicapBreakdownSheet({
@@ -45,13 +44,12 @@ export function HandicapBreakdownSheet({
   handicapChange,
   handicapVerdict,
   whs,
-  roundsRecorded,
 }: HandicapBreakdownSheetProps) {
   const wide = useFromBreakpoint("md");
   const { rows, windowSize, countUsed, adjustment, diffAvg, hasRatedRounds } = whs;
   const adjustmentText = adjustmentLabel(adjustment);
   const stats = [
-    { key: "rounds", value: String(roundsRecorded), label: "Rounds recorded" },
+    { key: "rounds", value: String(windowSize), label: "Recent rounds" },
     { key: "used", value: String(countUsed), label: "Best used" },
     {
       key: "differential",

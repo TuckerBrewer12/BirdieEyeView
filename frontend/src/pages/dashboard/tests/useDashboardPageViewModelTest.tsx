@@ -67,17 +67,6 @@ describe("useDashboardPageViewModel", () => {
     expect(result.current.hasRounds).toBe(false);
   });
 
-  it("counts every recorded round, not only the ones in the handicap window", async () => {
-    const { result } = renderVm({
-      dashboard: { ...populatedDashboard, total_rounds: 24 },
-      user: dashboardUser,
-      goalReport: dashboardGoalReport,
-    });
-    await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.roundsRecorded).toBe(24);
-    expect(result.current.whs.windowSize).toBe(populatedDashboard.whs.window_size);
-  });
-
   it("lists the three rounds before the last one", async () => {
     const { result } = renderVm();
     await waitFor(() => expect(result.current.loading).toBe(false));

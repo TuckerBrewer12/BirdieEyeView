@@ -51,7 +51,6 @@ export function DashboardPage({ userId }: DashboardPageProps) {
         handicapChange={vm.handicap.change}
         handicapVerdict={vm.handicap.verdict}
         whs={vm.whs}
-        roundsRecorded={vm.roundsRecorded}
       />
     </>
   );
