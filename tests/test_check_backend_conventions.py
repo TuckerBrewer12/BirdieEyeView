@@ -261,3 +261,37 @@ def test_figures_never_treat_unknown_as_zero(expression):
     assert findings(source, "models/round.py", "or 0") == [1]
     assert findings(source, "api/auth_http.py", "or 0") == []
     assert findings('label = color or ""\nflag = done or False\n', "models/tee.py", "or 0") == []
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        'await conn.execute("SET statement_timeout = 5000")',
+        'await conn.execute("SET SESSION search_path TO users")',
+        'await conn.execute("SET ROLE reporting")',
+        'await conn.execute("SET TIME ZONE \'UTC\'")',
+        'await conn.execute("LISTEN round_changes")',
+        'await conn.execute("SELECT pg_advisory_lock($1)", key)',
+        'await conn.fetchval("SELECT pg_try_advisory_lock_shared($1)", key)',
+        "await conn.execute(\"SELECT set_config('app.user', $1, false)\", uid)",
+        'await conn.execute("DECLARE c CURSOR WITH HOLD FOR SELECT 1")',
+        "await conn.add_listener('rounds', callback)",
+    ],
+)
+def test_pooled_connections_keep_no_session_state(statement):
+    assert findings(f"{statement}\n", "database/repositories/round_repo.py", "Session state") == [1]
+
+
+@pytest.mark.parametrize(
+    "statement",
+    [
+        'await conn.execute("SET LOCAL lock_timeout = \'5s\'")',
+        'await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", key)',
+        "await conn.execute(\"SELECT set_config('app.user', $1, true)\", uid)",
+        'await conn.execute("UPDATE users.users SET password_hash = $2 WHERE id = $1", uid, h)',
+        'await conn.execute("INSERT INTO t VALUES ($1) ON CONFLICT (id) DO UPDATE SET par = EXCLUDED.par", v)',
+        'message = "Set a new password to continue."',
+    ],
+)
+def test_transaction_scoped_state_and_plain_updates_pass(statement):
+    assert findings(f"{statement}\n", "database/repositories/round_repo.py", "Session state") == []
