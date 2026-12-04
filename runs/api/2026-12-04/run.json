@@ -21,13 +21,11 @@
   "Decision (unattended): the whole box as one 5-PR stack tonight, moved consumers-first so no import cycles",
   "Decision (unattended): no run issue; box claimed with the PR numbers, following #835 and the note closing #798/#799"
  ],
- "stillOpen": [
-  "CI and the review bots were still running when this report was written; see the PRs"
- ],
+ "stillOpen": [],
  "next": "Merge or comment on ADR #785 and answer the raw_scores question on #777. A separate skill PR should update the four .codex skills that still name api/schemas.py as the home of response models.",
  "session": "https://claude.ai/code/session_01EXYctAnrZ7XUWyQAieQfbZ",
  "startedAt": "2026-12-04T11:10:00Z",
- "finishedAt": "2026-12-04T11:41:43Z",
+ "finishedAt": "2026-12-04T11:47:34Z",
  "stages": [
   {
    "id": "followup",
@@ -56,11 +54,16 @@
   {
    "id": "fix",
    "label": "CI and bots",
-   "status": "running",
-   "detail": "waiting for CI, then marking ready so the review bots run"
+   "status": "done",
+   "detail": "CI green on all 5 heads (21 checks each); Code Review, Backend Rules and No Comments bots found nothing; all marked ready for review"
   }
  ],
  "checks": [
+  {
+   "name": "CI and review bots",
+   "status": "pass",
+   "detail": "#841-#845: every check green, 0 bot findings, 0 comments"
+  },
   {
    "name": "openapi.json unchanged on every PR",
    "status": "pass",
