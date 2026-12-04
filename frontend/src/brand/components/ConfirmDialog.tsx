@@ -79,7 +79,7 @@ function ConfirmDialog({
                 {cancelLabel}
               </AlertDialogPrimitive.Close>
               {alternative && (
-                <Button variant="ghostDestructive" size="lg" disabled={pending} focusableWhenDisabled onClick={alternative.onClick}>
+                <Button variant="destructive" size="lg" disabled={pending} focusableWhenDisabled onClick={alternative.onClick}>
                   {alternative.label}
                 </Button>
               )}
