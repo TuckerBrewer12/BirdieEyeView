@@ -10,6 +10,7 @@ import { defineConfig, globalIgnores } from 'eslint/config'
 import golf from './eslint/golf.js'
 import kit from './eslint/kit.js'
 import specs from './eslint/specs.js'
+import source from './eslint/source.js'
 
 const THEME_IS_CSS = [
   {
@@ -105,6 +106,18 @@ export default defineConfig([
     rules: {
       '@eslint-community/eslint-comments/require-description': 'error',
     },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/types/api.gen.ts'],
+    plugins: { source },
+    rules: { 'source/no-doc-comment': 'error' },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['src/domain/date.ts', 'src/testing/**', '**/tests/**', '**/*.test.{ts,tsx}', '**/*Test.{ts,tsx}'],
+    plugins: { source },
+    rules: { 'source/dates-from-domain': 'error' },
   },
   {
     files: ['src/**/*.tsx'],
