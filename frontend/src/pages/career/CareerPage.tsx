@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { Alert, AlertAction, AlertDescription, Button, EmptyNote, LoadingState, PageHeader, PageTitle } from "@/brand";
 import { CareerDesktopLayout } from "./components/CareerDesktopLayout";
 import { CareerMobileLayout } from "./components/CareerMobileLayout";
-import { EMPTY_MESSAGE, PAGE_SUBTITLE } from "./present";
+import { EMPTY_MESSAGE } from "./present";
 import { useCareerPageViewModel } from "./useCareerPageViewModel";
 
 export function CareerPage({ userId }: { userId: string }) {
@@ -42,7 +42,7 @@ export function CareerPage({ userId }: { userId: string }) {
 
   return (
     <>
-      <PageHeader title="Career" subtitle={PAGE_SUBTITLE} revealAt={100} />
+      <PageHeader title="Career" revealAt={100} />
       <div className="md:hidden">
         <CareerMobileLayout {...layout} />
       </div>

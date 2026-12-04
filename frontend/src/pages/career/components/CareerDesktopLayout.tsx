@@ -1,6 +1,6 @@
 import { PageTitle } from "@/brand";
 import type { Career, CareerWindowFigures } from "../model";
-import { MILESTONE_GROUP_TITLE, NO_NEW_RECORDS, PAGE_SUBTITLE, newRecordsNote, noRoundsInWindow, totalsTitle } from "../present";
+import { MILESTONE_GROUP_TITLE, NO_NEW_RECORDS, newRecordsNote, noRoundsInWindow, totalsTitle } from "../present";
 import type { CareerPageViewModel } from "../useCareerPageViewModel";
 import { CareerWindowPicker } from "./CareerWindowPicker";
 import { HandicapTrendCard } from "./HandicapTrendCard";
@@ -20,11 +20,8 @@ export interface CareerLayoutProps {
 export function CareerDesktopLayout({ vm, career, figures, onOpenRound }: CareerLayoutProps) {
   return (
     <div className="flex flex-col gap-6 pb-12">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <PageTitle size="lg">Career</PageTitle>
-          <p className="mt-1 text-sm text-muted-foreground">{PAGE_SUBTITLE}</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageTitle size="lg">Career</PageTitle>
         <CareerWindowPicker value={vm.timeWindow} onChange={vm.setTimeWindow} windowDays={career.windowDays} />
       </div>
 
