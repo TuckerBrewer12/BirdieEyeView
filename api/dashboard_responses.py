@@ -9,7 +9,7 @@ from analytics import verdicts
 from analytics import windows
 from analytics.player_history import PlayerHistory
 from api.round_responses import round_summary
-from api.schemas import DashboardResponse
+from api.stats_schemas import DashboardResponse
 from models import Round
 from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 

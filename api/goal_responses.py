@@ -1,6 +1,6 @@
 from typing import Any, Dict
 
-from api.schemas import GoalReportResponse
+from api.stats_schemas import GoalReportResponse
 
 
 def saver_response(saver: Dict[str, Any]) -> Dict[str, Any]:
