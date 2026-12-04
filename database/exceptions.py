@@ -14,6 +14,10 @@ class IntegrityError(DatabaseError):
     ...
 
 
+class DatabaseFaultError(DatabaseError):
+    ...
+
+
 class DuplicateProviderIdError(DuplicateError):
     ...
 
