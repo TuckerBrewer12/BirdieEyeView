@@ -15,7 +15,7 @@ from api.analytics_responses import analytics_response
 from api.dashboard_responses import dashboard_response
 from api.goal_responses import goal_report_response
 from api.analytics_schemas import AnalyticsResponse
-from api.schemas import (
+from api.stats_schemas import (
     BenchmarkComparisonResponse,
     CourseAnalyticsResponse,
     DashboardResponse,
