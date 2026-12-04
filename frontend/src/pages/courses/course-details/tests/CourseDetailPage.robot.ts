@@ -129,6 +129,12 @@ export class CourseDetailRobot {
     return this;
   }
 
+  async seesScanAt(courseName: string): Promise<this> {
+    await expect(this.page.getByText(courseName, { exact: true })).toBeVisible();
+    await expect(this.page.getByRole("button", { name: "Clear course" })).toBeVisible();
+    return this;
+  }
+
   async tapRecentRound(dateLabel: string): Promise<this> {
     await this.page.getByRole("button", { name: new RegExp(`^${dateLabel}`) }).click();
     return this;

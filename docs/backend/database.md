@@ -13,7 +13,7 @@
 | [schema.sql](../../database/schema.sql) | Current schema definition used to create fresh test databases. |
 | [migrations](../../database/migrations) | Incremental SQL changes for existing databases. |
 
-The `courses` schema holds course, hole, tee, and yardage information. The `users` schema holds profiles/auth state, rounds/hole scores, user tees, scan records, and friendships. Inspect SQL for exact table definitions. `user_id IS NULL` distinguishes master courses from user-owned courses; row access and authorization still need enforcement at caller boundaries.
+The `courses` schema holds course, hole, tee, and yardage information. The `users` schema holds profiles/auth state, rounds/hole scores, user tees and friendships,. Inspect SQL for exact table definitions. `user_id IS NULL` distinguishes master courses from user-owned courses; row access and authorization still need enforcement at caller boundaries.
 
 ## Data flow
 
@@ -27,13 +27,14 @@ In the [friendship repository](../../database/repositories/friendship_repo.py), 
 
 In the [course repository](../../database/repositories/course_repo.py), a unique violation on a provider-ID index raises `DuplicateProviderIdError` (a `DuplicateError`), so callers can tell it from a name conflict. `clone_course` recovers from a duplicate only with the user's exact copy (same provider ID, or the name and location the uniqueness index compares), never a fuzzy match. The summary queries escape `LIKE` wildcards in search text and end their order with the course ID; the course list orders the user's played courses first.
 
-The converters and repositories persist the Models coverage, rating, goal and historical-context contracts. The integration includes these migrations:
+The converters and repositories persist the Models coverage, rating, goal and historical-context contracts. Gap filling (`course_repo.fill_course_gaps`, from a reviewed scan or a round linked to a course) keeps a rating's coverage: a rating for the course's layout fills the tee's rating with its `rating_holes`, a rating for other holes (a front-nine rating on an 18-hole course) is added to `courses.tee_ratings` when that coverage has none, and an existing rating is never overwritten. The integration includes these migrations:
 
 - [013_add_course_trigram_indexes.sql](../../database/migrations/013_add_course_trigram_indexes.sql): course-name and location search indexes from `main`.
 - [014_persist_domain_context.sql](../../database/migrations/014_persist_domain_context.sql): explicit coverage, rating and goal metadata, historical context and golf bounds.
 - [015_scope_identity_and_history.sql](../../database/migrations/015_scope_identity_and_history.sql): scoped identities and stable round-history order.
 - [016_add_user_sessions.sql](../../database/migrations/016_add_user_sessions.sql): `users.sessions`, one row per signed-in session (`jti`, user, expiry). Additive; apply it before deploying the code that checks sessions, or every authenticated request fails.
+- [017_drop_dead_round_fields.sql](../../database/migrations/017_drop_dead_round_fields.sql): drops `users.scorecard_scans` and the round columns `weather_conditions`, `adjusted_gross_score` and `score_differential` (with `idx_rounds_differential`), which nothing used. Destructive; apply it only after the code that stopped using them is deployed, then restart the service so no connection keeps a cached `SELECT *` on `users.rounds`.
 
-Migrations are applied by hand; there is no tracking table. Migration 013 is safe to re-run. Migration 016 only creates a table and index (`IF NOT EXISTS`). Migrations 014 and 015 are one-time transactional upgrades with data preflight checks; their column/index additions are not idempotent, so inspect the database before applying them and do not blindly replay them. Their presence here does not certify production application. [test_database_migrations.py](../../tests/integration/test_database_migrations.py) checks migration replay against the fresh schema and preflight failures.
+Migrations are applied by hand; there is no tracking table. Migration 013 is safe to re-run. Migration 016 only creates a table and index (`IF NOT EXISTS`), and 017 only drops with `IF EXISTS`; both are safe to re-run. Migrations 014 and 015 are one-time transactional upgrades with data preflight checks; their column/index additions are not idempotent, so inspect the database before applying them and do not blindly replay them. Their presence here does not certify production application. [test_database_migrations.py](../../tests/integration/test_database_migrations.py) checks migration replay against the fresh schema and preflight failures.
 
 Unit/fake-query coverage lives in `tests/test_database*.py`. Real repository tests are in [tests/integration](../../tests/integration) and reset schemas in an explicitly designated disposable database; see [testing practices](../practices/testing.md).
