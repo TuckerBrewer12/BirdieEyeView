@@ -1,0 +1,112 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-04",
+  "branch": "agent/speed/skip-pool-reset-query",
+  "pr": 837,
+  "title": "[speed] Skip the connection-pool reset query: round detail 226 → 178 ms",
+  "summary": "A round's detail comes back about 48 ms sooner with the database 12.6 ms away (226 → 178 ms), and the round list about 40 ms sooner (132 → 92 ms). Every request saves one database round trip per pool checkout, because releasing a connection no longer runs asyncpg's reset query. Responses are byte-identical.",
+  "reviewFirst": [
+    "database/connection.py: pooled connections skip asyncpg's reset query. Safety rests on asyncpg rolling back an open transaction (new integration test) and a new convention rule that flags session-level SQL",
+    "Decision (unattended): a no-op reset hook rather than a smaller reset query; any statement costs the same round trip",
+    "Decision (unattended): no run issue. The box was claimed with ' — in progress' and then '— #837', following #835 (unmerged) and the owner's comment closing #801 and #830",
+    "Decision (unattended): #837 doesn't finish the box. The route-level remainder (ownership query, whole history loaded for the handicap index) waits for the API ADR and was added to #778 as a new box"
+  ],
+  "stillOpen": [
+    "Code Review Bot timed out at its 5-minute limit three times without reviewing; PR kept as a draft until it gets through"
+  ],
+  "next": "#778 box: stop recomputing Round.scored_holes for every figure (7,180 calls per Analytics request)",
+  "session": "https://claude.ai/code/session_01EXYctD42BjCqYJT3NnfeoW",
+  "startedAt": "2026-12-04T09:17:00Z",
+  "finishedAt": "2026-12-04T09:49:32Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#786 and #823 green with no open comments; run issues #801 and #830 already closed by the owner, so no box ticks or releases were due"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "Traced GET /api/rounds/{id}: 14 sequential DB trips on the critical path, 4 of them asyncpg's pool reset query. Skills read from main; #835's issue-free claim flow followed"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "database/connection.py no-op reset, a session-state rule in check_backend_conventions.py, an integration test, docs and AGENTS.md; also fixed the stale import in scripts/perf/seed_user.py"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#837 labelled agent and lane:speed; box in #778 ends with — #837; new box added for the route-level remainder"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "warn",
+      "detail": "All CI checks pass; Backend Rules and No Comments bots clean; Code Review Bot timed out 3 times, so the PR is a draft with a Still open line"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Round detail, 12.6 ms DB round trip (median of 21)",
+      "status": "pass",
+      "detail": "226 ms → 178 ms"
+    },
+    {
+      "name": "Round list, 12.6 ms DB round trip",
+      "status": "pass",
+      "detail": "132 ms → 92 ms"
+    },
+    {
+      "name": "Analytics, 12.6 ms DB round trip",
+      "status": "pass",
+      "detail": "350 ms → 304 ms"
+    },
+    {
+      "name": "Dashboard, 12.6 ms DB round trip",
+      "status": "pass",
+      "detail": "326 ms → 293 ms"
+    },
+    {
+      "name": "Round detail, 2.4 ms DB round trip",
+      "status": "pass",
+      "detail": "86 ms → 75 ms"
+    },
+    {
+      "name": "Round detail, same host (0.1 ms)",
+      "status": "pass",
+      "detail": "52 ms → 54 ms (within noise)"
+    },
+    {
+      "name": "Round detail sequential DB trips",
+      "status": "pass",
+      "detail": "14 → 10 (queries 22 → 17)"
+    },
+    {
+      "name": "Responses byte-identical",
+      "status": "pass",
+      "detail": "4 of 4 endpoints"
+    },
+    {
+      "name": "Unit tests",
+      "status": "pass",
+      "detail": "1137 passed, 1 skipped"
+    },
+    {
+      "name": "Integration tests (Postgres 16)",
+      "status": "pass",
+      "detail": "224 passed"
+    },
+    {
+      "name": "Code Review Bot",
+      "status": "fail",
+      "detail": "timed out 3× at 5 min, nothing reviewed"
+    }
+  ],
+  "screenshots": []
+}
