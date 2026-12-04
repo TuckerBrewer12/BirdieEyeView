@@ -4,6 +4,7 @@ import { type Download, type Page } from "@playwright/test";
 import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackend, FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
+import type { CourseDto } from "../../../types/api";
 import { scannedCard } from "../../../testing/fixtures/scan";
 import { switchToDark } from "../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
@@ -48,6 +49,21 @@ export class ScanRobot {
     await this.page.goto("/scan");
     await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect(this.title()).toBeVisible();
+    return this;
+  }
+
+  async openFromCourse(course: CourseDto, seed: FakeBackendSeed = {}): Promise<this> {
+    await this.page.emulateMedia({ reducedMotion: "reduce" });
+    await this.page.clock.setFixedTime(new Date("2026-10-15T12:00:00Z"));
+    this.backend = await FakeSession.install(this.page, { scan: scannedCard, fullCourses: [course], ...seed });
+    await this.page.goto(`/courses/${course.id}`);
+    await this.page.getByRole("button", { name: "Scan a round" }).click();
+    await expect(this.title()).toBeVisible();
+    return this;
+  }
+
+  async seesScanSentFor(courseId: string): Promise<this> {
+    await expect.poll(() => this.backend?.scanRequests.at(-1)?.course_id).toBe(courseId);
     return this;
   }
 
@@ -151,6 +167,31 @@ export class ScanRobot {
     await expect(
       this.page.locator("[data-slot=scan-progress]").filter({ hasText: "Finding the course…" }),
     ).toBeVisible();
+    return this;
+  }
+
+  async holdsTheClock(): Promise<this> {
+    await this.page.clock.install({ time: new Date("2026-10-15T12:00:00Z") });
+    return this;
+  }
+
+  async waitFor(ms: number): Promise<this> {
+    await this.page.clock.runFor(ms);
+    return this;
+  }
+
+  async seesReadTakingLong(): Promise<this> {
+    await expect(this.page.locator("[data-slot=scan-progress]")).toContainText("Taking longer than usual.");
+    return this;
+  }
+
+  async seesNoSlowNote(): Promise<this> {
+    await expect(this.page.locator("[data-slot=scan-progress]")).not.toContainText("Taking longer than usual.");
+    return this;
+  }
+
+  async tapCancelRead(): Promise<this> {
+    await this.page.getByRole("button", { name: "Cancel", exact: true }).click();
     return this;
   }
 

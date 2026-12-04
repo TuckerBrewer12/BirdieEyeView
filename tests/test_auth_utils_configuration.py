@@ -1,13 +1,14 @@
 import pytest
 
 import api.auth_utils as auth_utils
+import services.auth_tokens as auth_tokens
 
 
 def test_secret_key_is_required(monkeypatch):
     monkeypatch.delenv("SECRET_KEY", raising=False)
 
     with pytest.raises(EnvironmentError):
-        auth_utils.get_secret_key()
+        auth_tokens.get_secret_key()
 
 
 @pytest.mark.parametrize(
@@ -20,9 +21,9 @@ def test_secret_key_is_required(monkeypatch):
 )
 def test_duration_configuration_uses_safe_defaults(monkeypatch, environment_name, configured_value, expected):
     getters = {
-        "ACCESS_TOKEN_EXPIRE_MINUTES": auth_utils.get_access_token_expiry_seconds,
-        "EMAIL_VERIFICATION_TTL_MINUTES": auth_utils.get_email_verification_ttl_minutes,
-        "PASSWORD_RESET_TTL_MINUTES": auth_utils.get_password_reset_ttl_minutes,
+        "ACCESS_TOKEN_EXPIRE_MINUTES": auth_tokens.get_access_token_expiry_seconds,
+        "EMAIL_VERIFICATION_TTL_MINUTES": auth_tokens.get_email_verification_ttl_minutes,
+        "PASSWORD_RESET_TTL_MINUTES": auth_tokens.get_password_reset_ttl_minutes,
     }
     monkeypatch.setenv(environment_name, configured_value)
 
@@ -59,7 +60,7 @@ def test_auth_identifier_configuration_defaults_and_override(monkeypatch):
     monkeypatch.setenv("ACCESS_TOKEN_COOKIE_NAME", "custom_cookie")
 
     assert auth_utils.get_access_token_cookie_name() == "custom_cookie"
-    assert (auth_utils.get_jwt_issuer(), auth_utils.get_jwt_audience()) == (
+    assert (auth_tokens.get_jwt_issuer(), auth_tokens.get_jwt_audience()) == (
         "scanscorecards-api",
         "scanscorecards-users",
     )
@@ -70,10 +71,10 @@ def test_auth_identifier_configuration_defaults_and_override(monkeypatch):
     [("", ""), ("plain", "not-a-bcrypt-hash")],
 )
 def test_password_verification_rejects_unusable_values(plain, hashed):
-    assert auth_utils.verify_password(plain, hashed) is False
+    assert auth_tokens.verify_password(plain, hashed) is False
 
 
 def test_malformed_access_token_is_rejected(monkeypatch):
     monkeypatch.setenv("SECRET_KEY", "s" * 32)
 
-    assert auth_utils.decode_access_token("not-a-jwt") is None
+    assert auth_tokens.decode_access_token("not-a-jwt") is None
