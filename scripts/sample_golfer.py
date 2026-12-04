@@ -16,7 +16,7 @@ from analytics.player_history import PlayerHistory
 from api.round_responses import round_detail
 from analytics import dashboard as dashboard_module
 from api.routers import stats
-from api.schemas import UserResponse
+from api.user_schemas import UserResponse
 from models import Course, Hole, HoleScore, Round, Tee, User
 
 OUT = Path(__file__).resolve().parent.parent / "frontend" / "src" / "testing" / "fixtures" / "sampleGolfer.ts"
