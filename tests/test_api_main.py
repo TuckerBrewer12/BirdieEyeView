@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 import api.main as api_main
@@ -126,3 +127,13 @@ def test_large_responses_are_gzipped_with_cors_headers():
     assert preflight.status_code == 200
     assert preflight.headers["access-control-allow-origin"] == "http://localhost:5173"
     assert "content-encoding" not in preflight.headers
+
+
+def test_every_documented_reply_has_a_schema_and_only_status_probes_are_hidden():
+    hidden = sorted(r.path for r in api_main.app.routes if isinstance(r, APIRoute) and not r.include_in_schema)
+    assert hidden == ["/", "/api/health", "/health"]
+    for path, operations in api_main.app.openapi()["paths"].items():
+        for method, operation in operations.items():
+            replies = {code: reply for code, reply in operation["responses"].items() if code.startswith("2")}
+            for code, reply in replies.items():
+                assert code == "204" or reply["content"]["application/json"]["schema"], (method, path)

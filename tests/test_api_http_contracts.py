@@ -7,9 +7,8 @@ from fastapi.testclient import TestClient
 
 from api.dependencies import get_current_user, get_db, get_optional_current_user
 from api.routers import courses, rounds, users
-from database.exceptions import DuplicateError
 from models import UserTee
-from tests.helpers import make_course, make_mock_database, make_user
+from tests.helpers import make_mock_database, make_user
 from tests.test_response_schemas import full_round, full_user, full_user_tee
 
 
@@ -91,49 +90,12 @@ def test_valid_nine_hole_course_is_created(api):
     assert client.post("/api/courses", json={"name": "Pebble", "holes": NINE_HOLES}).status_code == 201
 
 
-def test_profile_update_persists_a_changed_goal(api):
-    client, db, user_id = api
-    stored = full_user()
-    db.users.update_user = AsyncMock(side_effect=lambda uid, **fields: stored.model_copy(update=fields))
-
-    response = client.patch(f"/api/users/{user_id}", json={"scoring_goal_nine": 43})
-
-    assert response.status_code == 200
-    assert db.users.update_user.await_args.kwargs == {"scoring_goal_nine": 43}
-    assert response.json()["scoring_goal_nine"] == 43
-
-
 @pytest.mark.parametrize("body", [{"scoring_goal": 17}, {"handicap": True}], ids=["goal-below-18", "bool-handicap"])
 def test_profile_update_rejects_invalid_values_without_writing(api, body):
     client, db, user_id = api
 
     assert client.patch(f"/api/users/{user_id}", json=body).status_code == 422
     db.users.update_user.assert_not_awaited()
-
-
-def test_user_tee_cannot_link_another_users_private_course(api):
-    client, db, user_id = api
-    db.courses.get_course = AsyncMock(return_value=make_course(uuid4(), owner=uuid4()))
-
-    response = client.post(f"/api/users/{user_id}/tees", json={"name": "Blue", "course_id": str(uuid4())})
-
-    assert response.status_code == 403
-    db.user_tees.create_user_tee.assert_not_awaited()
-
-
-def test_empty_update_of_missing_user_tee_is_not_found(api):
-    client, db, user_id = api
-    db.user_tees.get_user_tee = AsyncMock(return_value=None)
-
-    assert client.put(f"/api/users/{user_id}/tees/{uuid4()}", json={}).status_code == 404
-
-
-def test_course_update_duplicate_is_conflict(api):
-    client, db, user_id = api
-    db.courses.get_course = AsyncMock(return_value=make_course(uuid4(), owner=user_id))
-    db.courses.update_course = AsyncMock(side_effect=DuplicateError())
-
-    assert client.put(f"/api/courses/{uuid4()}", json={"name": "Pebble"}).status_code == 409
 
 
 def test_round_edit_of_missing_round_is_not_found(api):

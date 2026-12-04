@@ -75,8 +75,6 @@ async def report_failed_scan(
     except HTTPException:
         raise HTTPException(400, REPORT_FILE_TYPE_UNSUPPORTED) from None
 
-    # Do not read/copy the image when nothing can store it. UploadFile is closed
-    # by FastAPI after the request; there is no temporary report archive.
     if store is None:
         return JSONResponse(
             status_code=503,

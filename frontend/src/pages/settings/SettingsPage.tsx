@@ -1,3 +1,4 @@
+import { useLeaveGuard } from "@/app/useLeaveGuard";
 import {
   ActionBar,
   Alert,
@@ -16,7 +17,6 @@ import { courseLabel } from "@/domain/course";
 import { GolfGroup } from "./components/GolfGroup";
 import { HomeCourseSheet } from "./components/HomeCourseSheet";
 import { PreferencesSection } from "./components/PreferencesSection";
-import { useLeaveGuard } from "./useLeaveGuard";
 import { useSettingsPageViewModel } from "./useSettingsPageViewModel";
 
 export function SettingsPage({ userId }: { userId: string }) {
@@ -82,7 +82,7 @@ export function SettingsPage({ userId }: { userId: string }) {
       {viewModel.dirty && (
         <ActionBar pinned="always" contentClassName="max-w-2xl">
           <span className="flex-1 text-sm text-foreground-secondary">Unsaved changes</span>
-          <Button variant="ghostDestructive" onClick={viewModel.discard} disabled={viewModel.saving}>
+          <Button variant="destructive" onClick={viewModel.discard} disabled={viewModel.saving}>
             Discard
           </Button>
           <Button onClick={() => viewModel.save()} disabled={!viewModel.canSave}>
