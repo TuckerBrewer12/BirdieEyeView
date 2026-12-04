@@ -1,0 +1,40 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-04",
+  "branch": "agent/cleanup/course-repo-gaps",
+  "pr": 839,
+  "title": "[cleanup] Split the course repository: summary queries (#838) and gap filling (#839)",
+  "summary": "The course repository drops from 687 to 432 lines across a two-PR stack: the course list and search queries move to course_summaries.py, and gap filling (what a reviewed scan or a linked round writes into a course) moves to course_gaps.py, split into named steps. find_course_by_name goes from ten queries to three. Nothing a golfer sees changes; the name lookup's user and location scopes are now tested for every tier.",
+  "reviewFirst": [
+    "database/repositories/course_repo.py:find_course_by_name (#838): the one rewritten body, ten queries into one per tier; 14 new pinning cases pass on main and on the branch, and three mutations of the new queries each fail 1-2 cases",
+    "database/repositories/course_gaps.py:_fill_tee_rating and _insert_tee (#839): early return in place of a double if, fetchval in place of fetchrow()['id']; same SQL",
+    "Decision (unattended): took the course_repo box over the two parser boxes above it, because #788/#789/#824 are still changing services/mistral_scorecard_parser.py",
+    "Decision (unattended): claimed the box with the in-progress suffix and then the PR numbers, with no run issue, following #835, since the cleanup run issues were closed on 2026-12-04 as no longer used",
+    "Decision (unattended): summaries and gap filling as functions over a connection, keeping every CourseRepositoryDB method, so nothing in api/ changes before the API ADR",
+    "Decision (unattended): a stack of two PRs, since the box is 631 changed lines in one",
+    "Decision (unattended, #839): unit tests with a small FakeConnection for the hole step, so the unit-only changed-line coverage gate passes (20.5% to 37.2%)"
+  ],
+  "stillOpen": [],
+  "next": "#778: break up _extract_2d_from_raw_lines once #788-#824 merge (or stacked on #824), else the scored_holes speed box",
+  "session": "https://claude.ai/code/session_01EXYctAbonTjxNSe3YZTV24",
+  "startedAt": "2026-12-04T09:20:00Z",
+  "finishedAt": "2026-12-04T10:40:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "#788, #789, #824 green and clean with no new comments; none merged, so no box to tick. Run issues #800 and #831 were already closed by the owner (runs no longer get issues)"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "Parser boxes skipped (open cleanup stack on that file); took 'Split course_repo.py' (687 lines now). Callers traced across services, api, data and tests; user-scoped name lookups untested on main. Skills read from main, box claim per #835"},
+    {"id": "build", "label": "Implement", "status": "ok", "detail": "Pinning tests first; summaries to course_summaries.py and name lookup collapsed (#838); gap filling to course_gaps.py in named steps plus hole-step unit tests (#839); database guide updated"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#838 on main, #839 stacked on it; labelled agent and lane:cleanup; box on #778 ends with #838, #839; both ready for review"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "#839's changed-line coverage failed (20.5% < 25%, unit suite only); fixed with 3 unit tests. All checks green on both; Code Review, Backend Rules and No Comments bots found nothing"}
+  ],
+  "checks": [
+    {"name": "Net code lines (stack vs main)", "status": "pass", "detail": "+298 / -294 = +4 (#838: -53; #839: +57, signatures of the six functions the 153-line method became)"},
+    {"name": "Net test lines", "status": "pass", "detail": "+88 (14 integration cases for find_course_by_name, 3 unit tests for the hole step)"},
+    {"name": "course_repo.py length", "status": "pass", "detail": "687 -> 432 lines; longest method 153 -> 44 lines"},
+    {"name": "Unit tests", "status": "pass", "detail": "1121 passed, 1 skipped, 1 xfailed on main; 1124 passed after (+3 new)"},
+    {"name": "Integration tests (Postgres 16)", "status": "pass", "detail": "223 passed on main; 237 after (+14 new)"},
+    {"name": "Changed-line coverage (#839)", "status": "pass", "detail": "37.2% (gate 25%)"},
+    {"name": "CI on #838 and #839", "status": "pass", "detail": "All required checks green"}
+  ],
+  "screenshots": []
+}
