@@ -39,7 +39,6 @@ export interface DashboardPageViewModel {
   lastRound: RoundSummary | null;
   recentRounds: RoundSummary[];
   best: BestRound | null;
-  roundsThisYear: number;
   recentMix: ScoreMix;
   goal: GoalProgress | null;
   whs: WhsBreakdown;
@@ -101,7 +100,6 @@ export function useDashboardPageViewModel(
     lastRound: rounds[0] ?? null,
     recentRounds: rounds.slice(1, 1 + RECENT_ROUNDS),
     best: data ? bestRoundFrom(data) : null,
-    roundsThisYear: data?.rounds_this_year ?? 0,
     recentMix: data?.recent_score_mix ?? EMPTY_MIX,
     goal: goalProgress(user?.scoring_goal, goalReport ?? null),
     whs: data ? whsFrom(data.whs) : EMPTY_WHS,

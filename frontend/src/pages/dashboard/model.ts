@@ -95,7 +95,6 @@ export function whsFrom(dto: WhsBreakdownDto): WhsBreakdown {
 export interface GoalProgress {
   target: number;
   progressPct: number | null;
-  onTrack: boolean;
 }
 
 export function goalProgress(scoringGoal: number | null | undefined, report: GoalReportDto | null): GoalProgress | null {
@@ -103,6 +102,5 @@ export function goalProgress(scoringGoal: number | null | undefined, report: Goa
   return {
     target: scoringGoal,
     progressPct: report?.progress_pct ?? null,
-    onTrack: report?.on_track ?? false,
   };
 }
