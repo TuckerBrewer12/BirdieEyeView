@@ -22,7 +22,7 @@ from analytics.player_history import PlayerHistory
 from analytics.handicap import tee_course_handicap
 from api.scan_errors import ScanExtractionError
 from api.scan_uploads import check_upload_name, prepared_upload
-from api.schemas import OcrTextResponse, SaveScanResponse, ScanResponse
+from api.scan_schemas import OcrTextResponse, SaveScanResponse, ScanResponse
 from models import User
 from services.mistral_scorecard_parser import parse_mistral_scorecard_rows
 from services.scan_assembly import assemble_scan, scan_confidence

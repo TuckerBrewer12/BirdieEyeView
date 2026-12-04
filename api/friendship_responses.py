@@ -1,7 +1,7 @@
 from typing import List, Optional
 
 from analytics.player_history import PlayerHistory
-from api.schemas import FriendshipResponse
+from api.user_schemas import FriendshipResponse
 from database.db_manager import DatabaseManager
 
 
