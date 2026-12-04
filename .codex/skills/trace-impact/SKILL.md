@@ -22,7 +22,7 @@ The verdict answers that question and nothing wider.
 
 ## Search Rules
 
-These extend `AGENTS.md` > Searching & Checks and hold for every step.
+These hold for every step.
 
 - Search every file git knows, never a chosen list of folders. From the repository root, `git grep -n --untracked <pattern>` covers tracked and new uncommitted files, skips gitignored ones (`.codex/change-artifacts/`, `handoff.md`) and includes hidden folders (`.github/`, `.codex/`). Callers live in `data/`, `scripts/`, `tests/`, `.github/`, `frontend/`, docs, SQL and JSON, so do not narrow by path or extension until a broad search shows which kinds of file hold hits.
 - `rg` is not installed everywhere. When you use it, add `--hidden --glob '!.git'`: by default it skips `.github/` and `.codex/`.
@@ -156,7 +156,7 @@ Follow the chain that fits the target. Static hits say where a name appears; thi
 When static search cannot settle the question, prove it:
 
 - **Runtime claims** (what a client sees, what a request does): a throwaway probe as in `$codebase-recon` > Reproducing Behavior, deleted before you finish.
-- **"Is it used?":** a deliberate breakage. Copy the file aside, rename or remove the target, then run the unit suite (`.venv/bin/python -m pytest -q --ignore=tests/integration`), the integration suite when a disposable test database is configured (`docs/practices/testing.md`), and `npm run typecheck` in `frontend/` for TypeScript. Restore by copying the file back, check `git diff -- <file>` matches what it was before, and delete the `__pycache__` folders before any rerun (`AGENTS.md` > Searching & Checks). Do not restore with `git checkout` or `git stash`: they discard uncommitted work in the file.
+- **"Is it used?":** a deliberate breakage. Copy the file aside, rename or remove the target, then run the unit suite (`.venv/bin/python -m pytest -q --ignore=tests/integration`), the integration suite when a disposable test database is configured, and `npm run typecheck` in `frontend/` for TypeScript. Restore by copying the file back, check `git diff -- <file>` matches what it was before, and delete the `__pycache__` folders before any rerun (`AGENTS.md` > Checks). Do not restore with `git checkout` or `git stash`: they discard uncommitted work in the file.
 
 A failure proves use. A clean run does not prove dead code: the suites do not run `data/` or `scripts/` entry points, and they skip code without tests. Dead needs steps 1 to 4 as well.
 
@@ -167,7 +167,7 @@ Label each reference, then the target:
 - **live:** used by app code (step 4) or CI.
 - **script-only:** used only by a manual entry point in `data/` or `scripts/`. Live while that script is still run; say so and leave the call to the user.
 - **test-only:** only tests use it. It is dead for the app; deleting it means deleting or rewriting those tests. Say which.
-- **doc-only:** only docs name it. Not a use, but the docs need updating with the change (`AGENTS.md` when a rule names it, otherwise its `docs/` guide).
+- **doc-only:** only docs name it. Not a use, but the docs need updating with the change (`AGENTS.md` when a rule names it).
 - **dead:** nothing outside its own definition.
 
 Mark each **verified** (you ran the search or probe and read the hit) or **unverified** (say what is missing). State only the reach you traced.
