@@ -43,7 +43,7 @@ Write the list down, with each left-out path and why. It goes in the report.
 
 ### Split Commits
 
-When the plan splits the change into commits (`docs/practices/shared.md` keeps behavior-preserving cleanup separate from behavior changes), commit them in the plan's order:
+When the plan splits the change into commits (behavior-preserving cleanup stays separate from behavior changes), commit them in the plan's order:
 
 1. Get a patch holding exactly commit 1's changes to tracked files:
    - Best: one saved during implementation, before commit 2's edits began: `git diff -- <commit 1 paths> > <scratch>/commit1.patch`, naming paths so no binary file such as `.DS_Store` is in it.
