@@ -1,0 +1,87 @@
+from unittest.mock import AsyncMock
+
+import pytest
+
+from api import auth_http
+from config import env_int
+from services import auth_service
+from models import User
+from tests.helpers import make_async_repo, make_http_request, make_mock_database
+
+
+def make_auth_database(user: User | None = None):
+    return make_mock_database(
+        users=make_async_repo(
+            get_user_by_email=None,
+            create_user=user,
+            create_auth_token=None,
+            consume_auth_token=None,
+            mark_email_verified=None,
+            has_recent_auth_token=False,
+            get_auth_user_by_email=None,
+            set_password_hash=None,
+        ),
+        courses=make_async_repo(get_course=object()),
+    )
+
+
+@pytest.mark.parametrize(
+    ("environment_name", "builder", "expected_path"),
+    [
+        ("AUTH_VERIFY_URL_BASE", auth_http.verification_link, "/verify?token=token"),
+        (
+            "AUTH_PASSWORD_RESET_URL_BASE",
+            auth_http.password_reset_link,
+            "/reset?token=token",
+        ),
+    ],
+)
+def test_auth_url_uses_configured_base(monkeypatch, environment_name, builder, expected_path):
+    monkeypatch.setenv(environment_name, f"https://app.test{expected_path.split('?')[0]}/")
+
+    assert builder(make_http_request(), "token") == f"https://app.test{expected_path}"
+
+
+def test_auth_urls_use_frontend_fallback(monkeypatch):
+    monkeypatch.delenv("AUTH_VERIFY_URL_BASE", raising=False)
+    monkeypatch.delenv("AUTH_PASSWORD_RESET_URL_BASE", raising=False)
+    monkeypatch.setenv("FRONTEND_URL", "https://frontend.test/")
+
+    assert auth_http.verification_link(make_http_request(), "token").endswith("/verify-email?token=token")
+    assert auth_http.password_reset_link(make_http_request(), "token").endswith("/reset-password?token=token")
+
+
+def test_auth_urls_use_api_fallback(monkeypatch):
+    for name in ("AUTH_VERIFY_URL_BASE", "AUTH_PASSWORD_RESET_URL_BASE", "FRONTEND_URL"):
+        monkeypatch.delenv(name, raising=False)
+
+    assert "api/auth/verify-email" in auth_http.verification_link(make_http_request(), "token")
+    assert "reset-password" in auth_http.password_reset_link(make_http_request(), "token")
+
+
+def test_auth_helper_fingerprints_email():
+    assert len(auth_http.email_fingerprint("ada@example.com")) == 12
+
+
+@pytest.mark.parametrize(
+    ("environment_name", "default", "expected"),
+    [("DOES_NOT_EXIST", 7, 7), ("BAD_INT", 8, 8)],
+)
+def test_auth_integer_environment_uses_default(monkeypatch, environment_name, default, expected):
+    if environment_name == "BAD_INT":
+        monkeypatch.setenv(environment_name, "bad")
+    else:
+        monkeypatch.delenv(environment_name, raising=False)
+
+    assert env_int(environment_name, default) == expected
+
+
+@pytest.mark.asyncio
+async def test_invalid_reset_token_is_refused_before_hashing(monkeypatch):
+    db = make_auth_database()
+    db.users.auth_token_user = AsyncMock(return_value=None)
+    hashing = AsyncMock()
+    monkeypatch.setattr(auth_service, "hash_password_async", hashing)
+
+    assert await auth_service.reset_password(db, "x" * 32, "a brand new password") is None
+    hashing.assert_not_awaited()

@@ -1,0 +1,586 @@
+from datetime import date, datetime, timezone
+
+import pytest
+
+from analytics.handicap import round_half_up
+from analytics.greens import (
+    gir_per_round,
+    gir_vs_non_gir_score_distribution,
+    overall_gir_percentage,
+    scrambling_per_round,
+)
+from analytics.putting import (
+    overall_putts_per_gir,
+    putts_per_gir,
+    putts_per_round,
+    three_putts_per_round,
+)
+from analytics.scoring import (
+    score_mix_from_to_par,
+    score_trend,
+    score_type_distribution_per_round,
+    scoring_by_par,
+    scoring_by_yardage_buckets,
+    scoring_vs_hole_handicap,
+)
+from analytics.holes import (
+    average_putts_by_hole,
+    average_score_relative_to_par_by_hole,
+    course_difficulty_profile_by_hole,
+    gir_percentage_by_hole,
+    score_type_distribution_by_hole,
+    score_variance_by_hole,
+)
+from analytics.achievements import notable_achievements
+from analytics.windows import rolling_average
+from models.course import Course
+from models.hole import Hole
+from models.hole_score import HoleScore
+from models.round import Round
+from models.tee import Tee
+from models.user_tee import UserTee
+
+
+def _build_course() -> Course:
+    holes = []
+    for i in range(1, 19):
+        if i <= 4:
+            par = 3
+        elif i <= 14:
+            par = 4
+        else:
+            par = 5
+        holes.append(Hole(number=i, par=par, handicap=i))
+    return Course(id="course-1", name="Demo Course", par=72, holes=holes)
+
+
+def _build_rounds():
+    course = _build_course()
+
+    round_1_scores = [
+        HoleScore(
+            hole_number=i,
+            strokes=4,
+            putts=2,
+            green_in_regulation=(i <= 10),
+        )
+        for i in range(1, 19)
+    ]
+    round_2_scores = [
+        HoleScore(
+            hole_number=i,
+            strokes=(5 if i % 2 == 1 else 4),
+            putts=(2 if i % 2 == 1 else 1),
+            green_in_regulation=(i % 2 == 0),
+        )
+        for i in range(1, 19)
+    ]
+
+    round_1 = Round(id="r1", course=course, date=datetime(2026, 2, 1, tzinfo=timezone.utc), hole_scores=round_1_scores)
+    round_2 = Round(id="r2", course=course, date=datetime(2026, 2, 2, tzinfo=timezone.utc), hole_scores=round_2_scores)
+    return [round_1, round_2]
+
+
+def _build_course_with_yardages() -> Course:
+    course = _build_course()
+    hole_yardages = {}
+    for i in range(1, 19):
+        if i <= 4:
+            hole_yardages[i] = 160
+        elif i <= 14:
+            hole_yardages[i] = 380
+        else:
+            hole_yardages[i] = 520
+    course.tees = [Tee(color="Blue", hole_yardages=hole_yardages)]
+    return course
+
+
+def test_putts_and_gir_per_round():
+    rounds = _build_rounds()
+
+    putts_rows = putts_per_round(rounds)
+    gir_rows = gir_per_round(rounds)
+
+    assert [row["total_putts"] for row in putts_rows] == [36, 27]
+    assert [row["total_gir"] for row in gir_rows] == [10, 9]
+    assert gir_rows[0]["gir_percentage"] == pytest.approx(55.5555, rel=1e-3)
+    assert gir_rows[1]["gir_percentage"] == 50.0
+
+
+def test_putts_per_gir():
+    rounds = _build_rounds()
+    rows = putts_per_gir(rounds)
+
+    assert rows[0]["gir_count"] == 10
+    assert rows[0]["putts_on_gir"] == 20
+    assert rows[0]["putts_per_gir"] == pytest.approx(2.0)
+
+    assert rows[1]["gir_count"] == 9
+    assert rows[1]["putts_on_gir"] == 9
+    assert rows[1]["putts_per_gir"] == pytest.approx(1.0)
+
+
+def test_overall_putts_per_gir_and_gir_percentage():
+    rounds = _build_rounds()
+
+    overall_ppg = overall_putts_per_gir(rounds)
+    assert overall_ppg["total_gir"] == 19
+    assert overall_ppg["total_putts_on_gir"] == 29
+    assert overall_ppg["putts_per_gir"] == pytest.approx(29 / 19)
+
+    overall_gir = overall_gir_percentage(rounds)
+    assert overall_gir["holes_played"] == 36
+    assert overall_gir["total_gir"] == 19
+    assert overall_gir["total_missed_gir"] == 17
+    assert overall_gir["gir_percentage"] == pytest.approx((19 / 36) * 100)
+
+
+def test_gir_vs_non_gir_score_distribution():
+    rounds = _build_rounds()
+    rows = gir_vs_non_gir_score_distribution(rounds)
+    by_bucket = {row["bucket"]: row for row in rows}
+
+    assert by_bucket["GIR"]["holes_counted"] == 19
+    assert by_bucket["No GIR"]["holes_counted"] == 17
+
+    assert by_bucket["GIR"]["bogey"] == pytest.approx((6 / 19) * 100)
+    assert by_bucket["GIR"]["par"] == pytest.approx((11 / 19) * 100)
+    assert by_bucket["GIR"]["birdie"] == pytest.approx((2 / 19) * 100)
+
+    assert by_bucket["No GIR"]["double_bogey"] == pytest.approx((2 / 17) * 100)
+    assert by_bucket["No GIR"]["bogey"] == pytest.approx((5 / 17) * 100)
+    assert by_bucket["No GIR"]["par"] == pytest.approx((6 / 17) * 100)
+    assert by_bucket["No GIR"]["birdie"] == pytest.approx((4 / 17) * 100)
+
+    for row in rows:
+        total_pct = sum(row[name] for name in (
+            "eagle",
+            "birdie",
+            "par",
+            "bogey",
+            "double_bogey",
+            "triple_bogey",
+            "quad_bogey",
+        ))
+        assert total_pct == pytest.approx(100.0)
+
+
+def test_score_variance_by_hole():
+    rounds = _build_rounds()
+    rows = score_variance_by_hole(rounds)
+
+    assert len(rows) == 18
+    by_hole = {row["hole_number"]: row for row in rows}
+    assert by_hole[2]["score_variance"] == pytest.approx(0.0)
+    assert by_hole[2]["score_std_dev"] == pytest.approx(0.0)
+    assert by_hole[2]["sample_size"] == 2
+    assert all(row["variance_rank"] is None for row in rows)
+
+    ranked = score_variance_by_hole([*rounds, rounds[1].model_copy(update={"id": "r3"})])
+    assert ranked[0]["score_std_dev"] >= ranked[1]["score_std_dev"]
+    assert (ranked[0]["variance_rank"], ranked[1]["variance_rank"]) == (1, 2)
+
+
+def test_three_putts_per_round():
+    rounds = _build_rounds()
+    three_and_four = rounds[0].model_copy(deep=True)
+    for score in three_and_four.hole_scores:
+        score.putts = {1: 3, 2: 4}.get(score.hole_number, 2)
+    rows = three_putts_per_round([rounds[0], three_and_four])
+
+    assert (rows[0]["three_putt_count"], rows[0]["holes_with_putt_data"], rows[0]["three_putt_percentage"]) == (0, 18, 0.0)
+    assert rows[1]["three_putt_count"] == 2
+    assert rows[1]["three_putt_percentage"] == pytest.approx(2 / 18 * 100)
+
+
+def test_scrambling_per_round():
+    rounds = _build_rounds()
+    rows = scrambling_per_round(rounds)
+
+    assert rows[0]["scramble_opportunities"] == 8
+    assert rows[0]["scramble_successes"] == 8
+    assert rows[0]["scrambling_percentage"] == 100.0
+
+    assert rows[1]["scramble_opportunities"] == 9
+    assert rows[1]["scramble_successes"] == 2
+    assert rows[1]["scrambling_percentage"] == pytest.approx((2 / 9) * 100)
+
+
+def test_score_trend():
+    rounds = _build_rounds()
+    rows = score_trend(rounds)
+
+    assert [row["total_score"] for row in rows] == [72, 81]
+    assert [row["to_par"] for row in rows] == [0, 9]
+    assert [row["par"] for row in rows] == [72, 72]
+
+
+def test_scoring_by_par():
+    rounds = _build_rounds()
+    rows = scoring_by_par(rounds)
+    by_par = {row["par"]: row for row in rows}
+
+    assert set(by_par.keys()) == {3, 4, 5}
+    assert by_par[3]["sample_size"] == 8
+    assert by_par[4]["sample_size"] == 20
+    assert by_par[5]["sample_size"] == 8
+
+    assert by_par[3]["average_to_par"] == pytest.approx(1.25)
+    assert by_par[4]["average_to_par"] == pytest.approx(0.25)
+    assert by_par[5]["average_to_par"] == pytest.approx(-0.75)
+
+
+def test_scoring_by_yardage_buckets_handles_tee_label_variants():
+    course = _build_course_with_yardages()
+    hole_scores = [
+        HoleScore(hole_number=i, strokes=course.get_hole(i).par, green_in_regulation=True)
+        for i in range(1, 19)
+    ]
+    round_obj = Round(
+        id="r-yardage-1",
+        course=course,
+        tee_box="Blue tees",
+        date=datetime(2026, 3, 1, tzinfo=timezone.utc),
+        hole_scores=hole_scores,
+    )
+
+    rows = scoring_by_yardage_buckets([round_obj])
+    assert len(rows) == 3
+    assert sum(row["sample_size"] for row in rows) == 18
+    assert all(row["average_to_par"] == pytest.approx(0.0) for row in rows)
+    assert all(row["gir_percentage"] == pytest.approx(100.0) for row in rows)
+
+
+def test_scoring_by_yardage_buckets_falls_back_to_user_tee_yardages():
+    course = _build_course()
+    user_tee = UserTee(
+        user_id="u-1",
+        name="Scanned Tee",
+        hole_yardages={
+            **{i: 160 for i in range(1, 5)},
+            **{i: 380 for i in range(5, 15)},
+            **{i: 520 for i in range(15, 19)},
+        },
+    )
+    hole_scores = [
+        HoleScore(hole_number=i, strokes=course.get_hole(i).par, green_in_regulation=True)
+        for i in range(1, 19)
+    ]
+    round_obj = Round(
+        id="r-yardage-2",
+        course=course,
+        tee_box="Unknown Tee",
+        user_tee=user_tee,
+        date=datetime(2026, 3, 2, tzinfo=timezone.utc),
+        hole_scores=hole_scores,
+    )
+
+    rows = scoring_by_yardage_buckets([round_obj])
+    assert len(rows) == 3
+    assert sum(row["sample_size"] for row in rows) == 18
+
+
+def test_average_score_relative_to_par_by_hole():
+    rounds = _build_rounds()
+    rows = average_score_relative_to_par_by_hole(rounds)
+
+    assert len(rows) == 18
+    by_hole = {row["hole_number"]: row for row in rows}
+
+    assert by_hole[1]["par"] == 3
+    assert by_hole[1]["average_score"] == pytest.approx(4.5)
+    assert by_hole[1]["average_to_par"] == pytest.approx(1.5)
+    assert by_hole[1]["sample_size"] == 2
+
+    assert by_hole[2]["par"] == 3
+    assert by_hole[2]["average_score"] == pytest.approx(4.0)
+    assert by_hole[2]["average_to_par"] == pytest.approx(1.0)
+    assert by_hole[2]["sample_size"] == 2
+
+
+def test_course_difficulty_profile_by_hole():
+    rounds = _build_rounds()
+    rows = course_difficulty_profile_by_hole(rounds)
+
+    assert len(rows) == 18
+    assert rows[0]["average_to_par"] >= rows[1]["average_to_par"]
+    assert rows[0]["difficulty_rank"] == 1
+    assert rows[1]["difficulty_rank"] == 2
+
+    assert rows[0]["hole_number"] == 1
+    assert rows[0]["average_to_par"] == pytest.approx(1.5)
+
+    assert rows[-1]["average_to_par"] == pytest.approx(-1.0)
+
+
+def test_gir_percentage_by_hole():
+    rounds = _build_rounds()
+    rows = gir_percentage_by_hole(rounds)
+
+    assert len(rows) == 18
+    by_hole = {row["hole_number"]: row for row in rows}
+
+    assert by_hole[1]["sample_size"] == 2
+    assert by_hole[1]["gir_hits"] == 1
+    assert by_hole[1]["gir_percentage"] == pytest.approx(50.0)
+
+    assert by_hole[2]["sample_size"] == 2
+    assert by_hole[2]["gir_hits"] == 2
+    assert by_hole[2]["gir_percentage"] == pytest.approx(100.0)
+
+
+def test_average_putts_by_hole():
+    rounds = _build_rounds()
+    rows = average_putts_by_hole(rounds)
+
+    assert len(rows) == 18
+    by_hole = {row["hole_number"]: row for row in rows}
+
+    assert by_hole[1]["sample_size"] == 2
+    assert by_hole[1]["average_putts"] == pytest.approx(2.0)
+
+    assert by_hole[2]["sample_size"] == 2
+    assert by_hole[2]["average_putts"] == pytest.approx(1.5)
+
+
+def test_score_type_distribution_by_hole():
+    rounds = _build_rounds()
+    rows = score_type_distribution_by_hole(rounds)
+    assert len(rows) == 18
+    by_hole = {row["hole_number"]: row for row in rows}
+
+    assert by_hole[1]["sample_size"] == 2
+    assert by_hole[1]["bogey"] == pytest.approx(50.0)
+    assert by_hole[1]["double_bogey"] == pytest.approx(50.0)
+    assert by_hole[1]["par"] == 0.0
+
+    assert by_hole[2]["sample_size"] == 2
+    assert by_hole[2]["bogey"] == pytest.approx(100.0)
+
+    total_pct_hole_1 = (
+        by_hole[1]["eagle"]
+        + by_hole[1]["birdie"]
+        + by_hole[1]["par"]
+        + by_hole[1]["bogey"]
+        + by_hole[1]["double_bogey"]
+        + by_hole[1]["triple_bogey"]
+        + by_hole[1]["quad_bogey"]
+    )
+    assert total_pct_hole_1 == pytest.approx(100.0)
+
+
+def test_score_type_distribution_per_round():
+    rounds = _build_rounds()
+    rows = score_type_distribution_per_round(rounds)
+
+    assert rows[0]["bogey"] == pytest.approx((4 / 18) * 100)
+    assert rows[0]["par"] == pytest.approx((10 / 18) * 100)
+    assert rows[0]["birdie"] == pytest.approx((4 / 18) * 100)
+
+    assert rows[1]["double_bogey"] == pytest.approx((2 / 18) * 100)
+    assert rows[1]["bogey"] == pytest.approx((7 / 18) * 100)
+    assert rows[1]["par"] == pytest.approx((7 / 18) * 100)
+    assert rows[1]["birdie"] == pytest.approx((2 / 18) * 100)
+
+    total_pct = (
+        rows[1]["eagle"]
+        + rows[1]["birdie"]
+        + rows[1]["par"]
+        + rows[1]["bogey"]
+        + rows[1]["double_bogey"]
+        + rows[1]["triple_bogey"]
+        + rows[1]["quad_bogey"]
+    )
+    assert total_pct == pytest.approx(100.0)
+
+
+def test_scoring_vs_hole_handicap():
+    rounds = _build_rounds()
+    rows = scoring_vs_hole_handicap(rounds)
+
+    assert len(rows) == 18
+    assert rows[0]["handicap"] == 1
+    assert rows[0]["average_to_par"] == pytest.approx(1.5)
+    assert rows[0]["sample_size"] == 2
+
+    assert rows[1]["handicap"] == 2
+    assert rows[1]["average_to_par"] == pytest.approx(1.0)
+    assert rows[1]["sample_size"] == 2
+
+
+def test_notable_achievements_lifetime_and_one_year():
+    rounds = _build_rounds()
+    summary = notable_achievements(rounds, reference_date=date(2026, 2, 15), days=365)
+
+    assert summary["window_days"] == 365
+    assert summary["scoring_records"]["lifetime"]["lowest_round"] == 72
+    assert summary["scoring_records"]["lifetime"]["highest_round"] == 81
+    assert summary["scoring_records"]["one_year"]["lowest_round"] == 72
+    assert summary["scoring_records_events"]["lifetime"]["lowest_round"] == {"date": "2026/2/1", "course": "Demo Course", "round_id": "r1"}
+    assert summary["scoring_records_events"]["lifetime"]["highest_round"] == {"date": "2026/2/2", "course": "Demo Course", "round_id": "r2"}
+
+    lifetime_totals = summary["career_totals"]["lifetime"]
+    assert lifetime_totals["total_rounds_played"] == 2
+    assert lifetime_totals["total_holes_played"] == 36
+    assert lifetime_totals["total_birdies"] == 6
+    assert lifetime_totals["total_eagles"] == 0
+    assert lifetime_totals["total_hole_in_ones"] == 0
+    assert lifetime_totals["total_pars"] == 17
+    assert lifetime_totals["total_bogeys"] == 11
+    assert lifetime_totals["total_double_bogeys"] == 2
+    assert lifetime_totals["total_triple_bogeys"] == 0
+    assert lifetime_totals["total_quad_bogeys_plus"] == 0
+    assert lifetime_totals["total_gir"] == 19
+    assert lifetime_totals["total_3_putts"] == 0
+
+    year_totals = summary["career_totals"]["one_year"]
+    assert year_totals["rounds_played"] == 2
+    assert year_totals["birdies"] == 6
+    assert year_totals["triple_bogeys"] == 0
+    assert summary["best_performance_streaks"]["lifetime"]["longest_par_streak"] == 14
+    assert summary["best_performance_streaks_events"]["lifetime"]["longest_par_streak"] == {
+        "date": "2026/2/1",
+        "course": "Demo Course",
+        "round_id": "r1",
+    }
+
+    assert summary["home_course_records"]["lifetime"]["home_course_name"] is None
+    assert summary["home_course_records"]["lifetime"]["lowest_score_on_home_course"] is None
+    assert summary["home_course_records"]["lifetime"]["most_rounds_played_at_home_course"] == 0
+
+    putt_breaks = {row["threshold"]: row["achievement"] for row in summary["putting_milestones"]["lifetime"]["putt_breaks"]}
+    assert putt_breaks[45]["date"] == "2026/2/1"
+    assert putt_breaks[42]["date"] == "2026/2/1"
+    assert putt_breaks[39]["date"] == "2026/2/1"
+    assert putt_breaks[30]["date"] == "2026/2/2"
+    assert putt_breaks[27] is None
+    assert summary["putting_milestones"]["one_year"]["putting_milestones_achieved_from_lifetime_set"] == 6
+    assert summary["putting_milestones_events"]["lifetime"]["fewest_putts_in_round"] == {"date": "2026/2/2", "course": "Demo Course", "round_id": "r2"}
+
+    breaks = {row["threshold"]: row["achievement"] for row in summary["round_milestones"]["lifetime"]["score_breaks"]}
+    assert breaks[120]["date"] == "2026/2/1"
+    assert breaks[120]["course"] == "Demo Course"
+    assert breaks[75]["date"] == "2026/2/1"
+    assert breaks[70] is None
+    assert summary["round_milestones"]["lifetime"]["first_round_under_par"] is None
+    assert summary["round_milestones"]["lifetime"]["first_eagle"] is None
+    assert summary["round_milestones"]["lifetime"]["first_hole_in_one"] is None
+
+    gir_breaks = {row["threshold"]: row["achievement"] for row in summary["gir_milestones"]["lifetime"]["gir_breaks"]}
+    assert gir_breaks[3]["date"] == "2026/2/1"
+    assert gir_breaks[6]["date"] == "2026/2/1"
+    assert gir_breaks[9]["date"] == "2026/2/1"
+    assert gir_breaks[12] is None
+    assert summary["gir_milestones"]["lifetime"]["most_gir_in_round"] == 10
+    assert summary["gir_milestones"]["lifetime"]["highest_gir_percentage_in_round"] == pytest.approx((10 / 18) * 100)
+    assert summary["gir_milestones"]["one_year"]["best_gir_round"] == {"date": "2026/2/1", "course": "Demo Course", "round_id": "r1"}
+    assert summary["gir_milestones"]["one_year"]["best_gir_in_round"] == 10
+    assert summary["gir_milestones"]["one_year"]["highest_gir_percentage"] == pytest.approx((10 / 18) * 100)
+    assert summary["gir_milestones"]["one_year"]["gir_milestones_achieved_from_lifetime_set"] == 3
+    assert summary["gir_milestones_events"]["lifetime"]["most_gir_in_round"] == {"date": "2026/2/1", "course": "Demo Course", "round_id": "r1"}
+
+
+def test_round_half_up_takes_a_half_up_as_the_app_always_has():
+    assert round_half_up(82.25, 1) == 82.3
+    assert round_half_up(82.24, 1) == 82.2
+    assert round_half_up(0.125, 2) == 0.13
+    assert round_half_up(-0.25, 1) == -0.3
+
+
+def test_rolling_average_over_five_rounds_skips_unscored_ones():
+    assert rolling_average([80, None, 90, 85, 75, 70, 100]) == [80.0, 80.0, 85.0, 85.0, 82.5, 80.0, 84.0]
+    assert rolling_average([82, 83, 82, 82]) == [82.0, 82.5, 82.3, 82.3]
+    assert rolling_average([None, 80]) == [None, 80.0]
+    assert rolling_average([]) == []
+
+
+def test_score_mix_from_to_par_shares_every_kind_to_a_hundredth():
+    assert score_mix_from_to_par([-3, -1, 0, 0, 1, 4, 6]) == {
+        "eagle": 14.29,
+        "birdie": 14.29,
+        "par": 28.57,
+        "bogey": 14.29,
+        "double": 0.0,
+        "triple": 0.0,
+        "quad": 28.57,
+    }
+    assert set(score_mix_from_to_par([]).values()) == {0.0}
+
+
+def test_scoring_by_yardage_buckets_send_each_bands_average_and_score_mix():
+    course = _build_course_with_yardages()
+    strokes = {1: 2, 2: 5}
+    hole_scores = [
+        HoleScore(hole_number=i, strokes=strokes.get(i, course.get_hole(i).par), green_in_regulation=True)
+        for i in range(1, 19)
+    ]
+    round_obj = Round(id="r-yardage", course=course, tee_box="Blue", date=datetime(2026, 3, 1, tzinfo=timezone.utc), hole_scores=hole_scores)
+
+    par3 = next(row for row in scoring_by_yardage_buckets([round_obj]) if row["par"] == 3)
+    assert par3["bucket_label"] == "150–199"
+    assert par3["average_to_par"] == pytest.approx(0.25)
+    assert par3["average_strokes"] == pytest.approx(3.25)
+    assert par3["score_mix"] == {
+        "eagle": 0.0, "birdie": 25.0, "par": 50.0, "bogey": 0.0, "double": 25.0, "triple": 0.0, "quad": 0.0,
+    }
+
+
+def test_scoring_by_yardage_buckets_mark_the_worst_band_of_each_par():
+    course = _build_course_with_yardages()
+    yardages = dict(course.tees[0].hole_yardages)
+    yardages.update({1: 120, 2: 120, 5: 330, 6: 330})
+    assert course.tees[0].update_yardages(yardages) is None
+    hole_scores = [
+        HoleScore(hole_number=i, strokes=course.get_hole(i).par + (2 if i in (1, 2) else 0), green_in_regulation=True)
+        for i in range(1, 19)
+    ]
+    round_obj = Round(id="r-worst", course=course, tee_box="Blue", date=datetime(2026, 3, 1, tzinfo=timezone.utc), hole_scores=hole_scores)
+
+    rows = scoring_by_yardage_buckets([round_obj])
+    for par in {row["par"] for row in rows}:
+        bands = [row for row in rows if row["par"] == par]
+        flagged = [row for row in bands if row["worst"]]
+        if len(bands) > 1:
+            assert flagged == [max(bands, key=lambda row: row["average_to_par"])]
+        else:
+            assert flagged == []
+    assert [row["bucket_label"] for row in rows if row["worst"]] == ["< 150", "< 350"]
+
+
+def test_notable_achievements_mark_each_milestone_first_reached_in_the_window():
+    rounds = _build_rounds()
+    course = rounds[0].course
+    ace = Round(
+        id="r3",
+        course=course,
+        date=datetime(2026, 2, 10, tzinfo=timezone.utc),
+        hole_scores=[
+            HoleScore(
+                hole_number=i,
+                strokes=1 if i == 1 else course.get_hole(i).par,
+                putts=0 if i == 1 else 2,
+                green_in_regulation=False,
+            )
+            for i in range(1, 19)
+        ],
+    )
+    summary = notable_achievements([*rounds, ace], reference_date=date(2026, 2, 12), days=10)
+
+    putt_breaks = {row["threshold"]: row["achievement"] for row in summary["putting_milestones"]["lifetime"]["putt_breaks"]}
+    assert {t: putt_breaks[t]["in_window"] for t in (45, 42, 39, 36, 33, 30)} == {
+        45: False, 42: False, 39: False, 36: True, 33: True, 30: True,
+    }
+    assert summary["putting_milestones"]["one_year"]["putting_milestones_achieved_from_lifetime_set"] == 3
+
+    gir_breaks = [row["achievement"] for row in summary["gir_milestones"]["lifetime"]["gir_breaks"] if row["achievement"]]
+    assert [event["in_window"] for event in gir_breaks] == [False, False, False]
+    assert summary["gir_milestones"]["one_year"]["gir_milestones_achieved_from_lifetime_set"] == 0
+
+    lifetime = summary["round_milestones"]["lifetime"]
+    assert all(not row["achievement"]["in_window"] for row in lifetime["score_breaks"] if row["achievement"])
+    for key in ("first_round_under_par", "first_eagle", "first_hole_in_one"):
+        assert lifetime[key]["round_id"] == "r3"
+        assert lifetime[key]["in_window"] is True
+    assert summary["round_milestones"]["one_year"]["new_personal_records_achieved_count"] == 3
+
+    assert "in_window" not in summary["scoring_records_events"]["lifetime"]["lowest_round"]
