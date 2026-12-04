@@ -20,7 +20,7 @@
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
     "test:screenshots": "playwright test --project=desktop --project=mobile",
-    "test:screenshots:update": "playwright test --project=desktop --project=mobile --update-snapshots=all",
+    "test:screenshots:update": "playwright test --project=desktop --project=mobile --update-snapshots=changed",
     "test:ui": "playwright test --project=ui",
     "test:ui:coverage": "VITE_COVERAGE=true playwright test --project=ui",
     "preview": "vite preview",
