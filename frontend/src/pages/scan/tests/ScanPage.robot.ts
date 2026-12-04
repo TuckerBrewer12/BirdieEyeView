@@ -229,10 +229,7 @@ export class ScanRobot {
     return this;
   }
 
-  /**
-   * Shares the saved round. The test browser has no share sheet, so the image comes down as a
-   * file instead.
-   */
+  // The test browser has no share sheet, so the image comes down as a file.
   async tapShare(): Promise<this> {
     const download = this.page.waitForEvent("download");
     await this.page.getByRole("button", { name: "Share" }).click();

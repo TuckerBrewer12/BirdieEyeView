@@ -2,12 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/data/queryKeys";
 import type { AuthActions } from "./authActions";
 
-/**
- * A query rather than a mutation, though it posts: the token is single-use, and keying on it
- * means it is sent once however often the page mounts. React's development double-mount, and the
- * route swap when the new session lands, would otherwise send it again and report the second
- * try as an expired link.
- */
+// A query, not a mutation: keyed on the single-use token, it is sent once despite double mounts.
 export function useVerifyEmail(auth: Pick<AuthActions, "verifyEmail">, token: string) {
   return useQuery({
     queryKey: queryKeys.emailVerification(token),
