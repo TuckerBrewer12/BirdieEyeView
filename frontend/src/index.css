@@ -1,0 +1,35 @@
+@import "tailwindcss";
+@import "./brand/theme/tokens.gen.css";
+@custom-variant dark (&:where(.dark, .dark *));
+@custom-variant field-focus (&:is(:focus-visible, :has([data-slot=input-group-control]:focus-visible)));
+@custom-variant field-invalid (&:is([aria-invalid="true"], :has([data-slot][aria-invalid="true"])));
+
+/* iOS WebView: remove tap highlight and 300ms click delay */
+* {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button, a, [role="button"], label {
+  touch-action: manipulation;
+  cursor: pointer;
+}
+
+html {
+  background-color: var(--background);
+}
+
+body {
+  margin: 0;
+  font-family: var(--brand-font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  background-color: var(--background);
+  color: var(--foreground);
+  -webkit-overflow-scrolling: touch;
+  padding-top: env(safe-area-inset-top);
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+#root {
+  min-height: 100vh;
+}
