@@ -18,6 +18,7 @@ BirdieEyeView turns a photo of a paper golf scorecard into a round, then tracks 
 | `api/`, `services/`, `models/`, `analytics/`, `database/`, scanning, `tests/` | `docs/backend/<area>.md` |
 | Frontend structure, the kit, each page | `docs/frontend/` |
 | Conventions | `docs/practices/` |
+| Measuring a speed change | `docs/practices/performance.md` |
 | Review bots | `.github/review-bots/README.md` |
 
 ## Commands
@@ -37,6 +38,7 @@ Checks, narrowest first:
 .venv/bin/python -m pytest -q tests/test_<area>.py
 .venv/bin/python -m pytest -q --ignore=tests/integration
 .venv/bin/ruff check .
+.venv/bin/python scripts/ci/dead_code.py       # needs vulture==2.16
 for c in scripts/ci/check_*.py; do .venv/bin/python "$c"; done
 .venv/bin/python scripts/ci/dead_code.py   # vulture==2.16, which CI's lint job installs
 
@@ -51,7 +53,7 @@ npm run test:screenshots      # Playwright looks
 - `tests/integration` needs `TEST_DATABASE_URL` pointing at a disposable database; it drops the schemas.
 - After a mutation check (breaking code to prove a test catches it), delete `__pycache__` folders before rerunning: a stale `.pyc` survives when the restored file has the same size and modification second.
 - Run Playwright locally with `--workers=1` and only the specs you changed; CI runs the full suite.
-- Screenshot baselines are the Linux renders of CI's Playwright image, so a Mac's screenshot run doesn't match them; CI checks looks. To refresh them, look at the failing run's diffs, then add the `update-screenshots` label to the PR: CI regenerates the baselines, commits them to the branch and checks them again.
+- Screenshot baselines are the renders of CI's Playwright image, so a local screenshot run doesn't match them, on Linux too (fonts differ); CI checks looks. To check a change locally, compare its failures with a run on its base. To refresh them, look at the failing run's diffs, then add the `update-screenshots` label to the PR: CI regenerates the baselines, commits them to the branch and checks them again.
 - The live scan eval costs provider credits. Run it with the `run-scan-evals` or `run-quick-scan-eval` label on a PR.
 
 Generated files are never edited by hand:
@@ -91,6 +93,7 @@ Searching:
 - **Shared code is portable.** `domain/`, `data/`, repositories and view models import nothing from `@/brand`, `react-router` or the DOM, so they can move to React Native later. ESLint enforces it.
 - **Build from the kit** in `src/brand/` (`components/`, `charts/`, `theme/`). A generic piece another page will want goes in the kit, with a preview and a screenshot spec. Kit components take domain types, never DTOs.
 - **Every design value is a token** in `src/brand/theme/tokens.ts`, used through its Tailwind utility (`bg-card`, `text-muted-foreground`, `text-score-birdie`) or `tokens.*` for SVG paint and motion. No hex, `rgb()`, raw palette classes (`text-gray-500`), arbitrary values (`text-[11px]`) or raw animation numbers. Dark mode comes from the tokens and `dark:` variants; `useTheme()` only reads and sets the preference.
+- **Button colour means something.** Positive actions (Save, Add) are solid green (`default`), negative ones (Discard, Delete) solid red (`destructive`), and ways out (Cancel) neutral (`outline`, `ghost`). No red text-only or tinted buttons.
 - **Formatting lives in `src/domain/`** (`format.ts`, `date.ts`, `score.ts`, `course.ts`). A date-only string is a calendar day, never UTC midnight.
 - **No mocks.** Tests use `Fake*` doubles from `src/testing/`, never `vi.fn` or `vi.mock`. Pages are tested through a Playwright robot against `FakeBackend`: UI tests for behaviour, screenshot specs for looks.
 - **The repo's lint rules** (`frontend/eslint/`: `golf/*`, `kit/*`, `specs/*`) name the kit piece, token or helper to use instead. A new rule lands with the fixes for everything it flags: no exemption lists, and no `eslint-disable` without a reason.
@@ -111,7 +114,7 @@ Everything else goes, including `/** */` doc comments: nothing here is a public 
 
 ## Pull requests
 
-- Branch from `main` and open PRs against `main`. The description is two sections, **What?** and **Why?**, and nothing else besides the template's size box.
+- Branch from `main` and open PRs against `main`, unless asked for a stack: then each PR targets the branch of the one below it and its **What?** opens with "Stacked on #N". The description is two sections, **What?** and **Why?**, and nothing else besides the template's size box.
 - Keep a PR under 500 changed lines; generated files and images don't count. The `PR size` check fails above that. Split the work; when it truly can't be split, say why under **Why?** and tick "Over 500 lines on purpose" or add the `large-pr` label.
 - After every push, wait for CI and the review bots (Brand Kit, MVVM, UI Test Checker, Backend Rules, Code Review, Frontend coverage, No Comments). Fix what is right, reply on each thread with what you did or why you didn't, and repeat until they have nothing new. A check that also fails on `main` is inherited: say so rather than fixing it in an unrelated PR.
 - The bots' fix PRs (`bot-fix/…`, labelled `skip-bots`) target your branch. Check one against the latest base before merging it; if it duplicates or conflicts with something already there, fix it on your branch and close it with a note.
@@ -123,7 +126,7 @@ Edit this file when a rule, command or responsibility changes, and the `docs/` g
 
 ## Agent lanes
 
-Scheduled agents work the checkboxes of the `epic` issues, one box per run, following `.claude/skills/agent-pr/` and their lane's skill in `.claude/skills/<lane>/`. Their PRs carry the labels `agent` and `lane:<lane>`. They are the one exception to the two-section description: after **Why?** they add **Review first**, **Evidence** and, when stacked, **Stack**. Each lane's skill fixes what its evidence is: timings before and after for speed, lines deleted against added for cleanup, screenshots for design. Review them like any PR; the lane's next run answers the comments. The open-source skills they build on are vendored in `.claude/vendor/`.
+Scheduled agents work the checkboxes of the `epic` issues, one box per run. Each run opens a sub-issue of the epic for its box, and its PR closes that sub-issue. They follow `.claude/skills/agent-pr/` and their lane's skill in `.claude/skills/<lane>/`. Their PRs carry the labels `agent` and `lane:<lane>`. They are the one exception to the two-section description: after **Why?** they add **Review first**, **Evidence** and, when stacked, **Stack**. Each lane's skill fixes what its evidence is: timings before and after for speed, lines deleted against added for cleanup, screenshots for design. Review them like any PR; the lane's next run answers the comments. The open-source skills they build on are vendored in `.claude/vendor/`.
 
 ## Agent skills
 

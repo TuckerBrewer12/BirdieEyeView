@@ -33,15 +33,25 @@ Before anything new, go through the lane's own open PRs (label `lane:<lane>`):
 - Answer every review comment from a person or a bot. Fix what is right and reply with what changed; otherwise reply with why not. Resolve threads you've handled.
 - Comments from the nightly factory dashboard are ordinary PR comments from TuckerBrewer12 or GuoAnWang25. A comment containing `<!-- factory:verdict=changes -->` is a change request: do it first. A closed PR labelled `factory:rejected` has its reason in the last factory comment: don't propose that idea again. Never add or remove `factory:*` labels.
 - Bot fix PRs (`bot-fix/…`) follow the Pull requests rules in `AGENTS.md`.
-- For each of the lane's PRs merged since the last run, tick its box in the epic issue (step 6).
+- For each of the lane's run issues closed since the last run (their PR merged), tick its box in the epic (`- [x]`). Re-read the epic body right before the edit, since another lane may have changed it.
+- For each of the lane's open run issues with no open PR (a run that stopped before opening one), close the run issue as not planned with a line saying why, and drop the ` — #<n>` suffix from its box in the epic. Re-read the epic body right before the edit. The box stays unchecked, so a later run can claim it.
 
 ## 2. Pick one box
 
 Find the lane's epic: `gh api "$R/issues?labels=epic,lane:<lane>&state=open"`. Read its body: an overview, `- [ ]` boxes and a **Goal**.
 
-- Take the first unchecked box that has no PR after it (a claimed box ends with ` — #<n>`). Honour ordering notes in the issue ("the router moves wait for the ADR box").
+- Take the first unchecked box that nobody has claimed (a claimed box ends with ` — #<n>`, its run issue). Honour ordering notes in the issue ("the router moves wait for the ADR box").
 - If no box fits, explore toward the **Goal**, add what you find as a new box at the end of the list, and work that. One box is one run; if you find more, add them as boxes for later runs.
 - If the box needs a decision Unattended Runs says to stop on, comment the question on the epic, quoting the box, and take the next box.
+
+Then open the run issue, the link between the epic and your PR:
+
+```bash
+gh api "$R/issues" -f title='<what this run changes, in plain words>' -F body=@/tmp/run.md -f 'labels[]=agent' -f 'labels[]=lane:<lane>'
+gh api "$R/issues/<epic>/sub_issues" -F sub_issue_id=<the new issue's id, not its number>
+```
+
+The body quotes the box and names the epic and lane: `One agent run for a box in #<epic>:`, the box as a `>` quote, then `Lane: \`<lane>\`.` Claim the box at once by editing the epic so the box ends with ` — #<run issue>`, re-reading the body right before the edit. One box, one run issue, even when the work becomes a stack.
 
 ## 3. Branch
 
@@ -60,7 +70,7 @@ Title `[<lane>] <what changed, in plain words>`. Open it as a draft against `mai
 ```markdown
 ## What?
 
-Part of #<epic>: "<the box, quoted>"
+Closes #<run issue>
 
 - <what changed, by file or behaviour>
 
@@ -91,7 +101,7 @@ Part of #<epic>: "<the box, quoted>"
 - [ ] Over 500 lines on purpose
 ```
 
-Leave out Stack when the PR isn't stacked, and the details block when there's no recon. List every `Decision (unattended)` under Review first.
+Only the PR that finishes the box says `Closes #<run issue>`; the PRs below it in a stack say `Part of #<run issue>`, so the issue closes when the last one merges. Leave out Stack when the PR isn't stacked, and the details block when there's no recon. List every `Decision (unattended)` under Review first.
 
 **Images.** Push screenshots and videos to the orphan branch `factory-artifacts` under `runs/<lane>/<YYYY-MM-DD>/shots/` and embed them by raw URL: `https://raw.githubusercontent.com/TuckerBrewer12/BirdieEyeView/factory-artifacts/runs/<lane>/<date>/shots/<file>`. Touch nothing else on that branch:
 
@@ -107,7 +117,7 @@ If the push is rejected, fetch, rebase onto `origin/factory-artifacts` and retry
 
 - Watch the check runs on the head commit until they finish, then wait a few minutes for the review bots and read every comment. Fix and reply as in step 1. Repeat up to 3 rounds (`loop-on-ci`, `get-pr-comments`).
 - When checks pass and every comment has an answer, mark it ready for review. Otherwise keep it a draft and put a **Still open** line at the top of the body saying what fails and why.
-- Claim the box: edit the epic body so the box ends with ` — #<pr>`. Re-read the body right before the edit, since another lane may have changed it. When the PR has merged, a later run ticks the box (`- [x]`).
+- Add a line to the run issue with the PR number (`PR: #<pr>`, every PR when stacked). Merging the closing PR closes the run issue; a later run ticks the box.
 - Never merge, never push to `main` or a branch you didn't create, and never disable, skip or loosen a test, lint rule, screenshot threshold or bot to get green.
 
 ## 7. Factory report
