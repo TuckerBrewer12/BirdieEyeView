@@ -12,6 +12,7 @@ From the repository root, with the existing environment/dependencies available:
 .venv/bin/ruff check .
 .venv/bin/python scripts/dump_openapi.py --check
 for c in scripts/ci/check_*.py; do .venv/bin/python "$c"; done
+.venv/bin/python scripts/ci/dead_code.py   # needs vulture==2.16, which CI's lint job installs
 ```
 
 Use the relevant test file instead of `test_models.py` for another domain. Broaden testing when cross-domain behavior changes or failures leave uncertainty. Check real model inputs for numerical behavior; mocking the entire aggregator only proves response construction.
@@ -42,7 +43,7 @@ npm run test:screenshots
 
 Use focused test filters where appropriate. Vitest runs view-model, hook and helper tests in jsdom, with `Fake*` repositories rather than mocks. Playwright runs UI tests (behaviour, through each page's robot) and screenshot specs (looks); both start their own Vite server on port 5174 and answer the API from `FakeBackend`. Screenshot baselines are the Linux renders of CI's Playwright image (`mcr.microsoft.com/playwright`, the version in `package-lock.json`), so a screenshot run on a Mac doesn't match them; CI runs the suite in three shards. Update them only after reviewing the intended visual change in the failing run's diffs; do not regenerate baselines to hide an unexplained failure.
 
-To refresh them, add the `update-screenshots` label to the PR. [update-screenshots.yml](../../.github/workflows/update-screenshots.yml) regenerates the baselines in the same image, commits them to the branch, removes the label and runs the check again; review the PNG diff before merging. [check_no_snapshot_updates.py](../../scripts/ci/check_no_snapshot_updates.py) rejects any other workflow that would regenerate them, so the check itself can always fail.
+To refresh them, add the `update-screenshots` label to the PR. [update-screenshots.yml](../../.github/workflows/update-screenshots.yml) regenerates the baselines that fail the comparison in the same image (`--update-snapshots=changed`, so anti-aliasing noise inside the tolerance doesn't rewrite passing ones), commits them to the branch, removes the label and runs the check again; review the PNG diff before merging. [check_no_snapshot_updates.py](../../scripts/ci/check_no_snapshot_updates.py) rejects any other workflow that would regenerate them, so the check itself can always fail.
 
 ## Live checks
 
