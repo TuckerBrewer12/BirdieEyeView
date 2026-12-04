@@ -10,7 +10,6 @@ export interface LeaveGuard {
   request: (to: LeaveDestination) => void;
 }
 
-// BrowserRouter has no blocker, so this catches link clicks itself; Back needs the data router's useBlocker.
 export function useLeaveGuard(active: boolean): LeaveGuard {
   const location = useLocation();
   const navigate = useNavigate();
