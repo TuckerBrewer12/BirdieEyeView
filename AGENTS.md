@@ -126,7 +126,7 @@ Edit this file when a rule, command or responsibility changes, and the `docs/` g
 
 ## Agent lanes
 
-Scheduled agents work the checkboxes of the `epic` issues, one box per run, following `.claude/skills/agent-pr/` and their lane's skill in `.claude/skills/<lane>/`. Their PRs carry the labels `agent` and `lane:<lane>`. They are the one exception to the two-section description: after **Why?** they add **Review first**, **Evidence** and, when stacked, **Stack**. Each lane's skill fixes what its evidence is: timings before and after for speed, lines deleted against added for cleanup, screenshots for design. Review them like any PR; the lane's next run answers the comments. The open-source skills they build on are vendored in `.claude/vendor/`.
+Scheduled agents work the checkboxes of the `epic` issues, one box per run. Each run opens a sub-issue of the epic for its box, and its PR closes that sub-issue. They follow `.claude/skills/agent-pr/` and their lane's skill in `.claude/skills/<lane>/`. Their PRs carry the labels `agent` and `lane:<lane>`. They are the one exception to the two-section description: after **Why?** they add **Review first**, **Evidence** and, when stacked, **Stack**. Each lane's skill fixes what its evidence is: timings before and after for speed, lines deleted against added for cleanup, screenshots for design. Review them like any PR; the lane's next run answers the comments. The open-source skills they build on are vendored in `.claude/vendor/`.
 
 ## Agent skills
 
