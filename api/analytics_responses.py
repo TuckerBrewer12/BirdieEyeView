@@ -16,7 +16,7 @@ from analytics.headline import headline
 from analytics.peak import peak_game
 from analytics.player_history import PlayerHistory, RoundWindow
 from api.round_responses import round_summary
-from api.schemas import AnalyticsKpis, AnalyticsResponse
+from api.analytics_schemas import AnalyticsKpis, AnalyticsResponse
 from models import Round
 
 
