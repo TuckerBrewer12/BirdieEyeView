@@ -14,6 +14,10 @@ async def write_transaction(pool: asyncpg.Pool, connection=None) -> AsyncIterato
         yield conn
 
 
+async def keep_session_state(_connection: asyncpg.Connection) -> None:
+    return None
+
+
 class DatabasePool:
     def __init__(self):
         self._pool: Optional[asyncpg.Pool] = None
@@ -47,6 +51,7 @@ class DatabasePool:
                 password=None if dsn else password,
                 min_size=min_size,
                 max_size=max_size,
+                reset=keep_session_state,
                 **pool_kwargs,
             )
 
