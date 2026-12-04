@@ -1,0 +1,126 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-04",
+  "branch": "agent/design/landing-tour-pictures",
+  "pr": 840,
+  "title": "[design] Recapture the landing tour pictures, with a dark set for a dark page",
+  "summary": "On a dark landing page, the demo's tour now shows dark app screens instead of cutting to bright light-mode ones. All eight tour pictures were recaptured from the current app, so they show today's numbers (handicap 7.1, not the stale 7.0).",
+  "reviewFirst": [
+    "ScannerDemo.tsx TourPicture: theme swap is CSS only (dark:hidden / hidden dark:block) because lint bans reading useTheme().resolved; loading=lazy keeps the hidden theme from downloading",
+    "ScannerDemo.tsx preload container: invisible instead of hidden, so lazy images in it still load",
+    "Decision (unattended): fresh captures of the same four screens plus a dark set, rather than choosing new screens or data",
+    "Decision (unattended): kept the 1100 px wide capture; desktop text in the frame is about 6 px, added as a new box",
+    "Decision (unattended): Score mix legend overlap is a dashboard bug, added as a new box rather than fixed here",
+    "Decision (unattended): no run issue; followed the PR-number claims from #835, since the owner closed the run issues",
+    "PR 813: Sign out moved to the solid red destructive button after main dropped ghostDestructive"
+  ],
+  "stillOpen": [
+    "PR 840: Code Review Bot timed out on all three runs (only this PR; likely the 16 PNGs), so the PR is back in draft"
+  ],
+  "next": "Next design box on #780: 'I don't love the BirdieEyeView logo'. The 'Try it with a photo' box still waits on issuecomment-7375844949.",
+  "session": "https://claude.ai/code/session_01EXYct9yTFmWQdX9ZswXQUY",
+  "startedAt": "2026-12-04T10:40:00Z",
+  "finishedAt": "2026-12-04T11:36:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "Merged main into 6 design PRs (791, 796, 812, 813, 814, 825; 795 already current) to pick up main's bundle-size fix. 791 and 813 conflicted only on baselines; kept the PR's. 813 then failed types because main dropped ghostDestructive: switched Sign out to destructive, CI regenerated 11 Settings baselines and they pass. Fixed 3 broken image embeds in PR 825's body. Added lane:design to 795, 796, 812, 813, 814. Skills read from main."
+    },
+    {
+      "id": "context",
+      "label": "Pick a box",
+      "status": "done",
+      "detail": "Skipped 'Try it with a photo' (open question on #780). Took 'Replace the tour pictures in the landing demo'. Found the dark landing shows light app screens and the captures are stale."
+    },
+    {
+      "id": "build",
+      "label": "Change",
+      "status": "done",
+      "detail": "Recaptured 8 light and added 8 dark tour PNGs with the demo-tour Playwright project; ScannerDemo picks the set by theme in CSS; new UI test, mutation-checked."
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "PR 840, Part of #780; box now ends with #840; added two new boxes (Score mix legend overlap, tour text size)."
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "partial",
+      "detail": "All CI green, no baselines changed. MVVM, Brand Kit, UI Test Checker, No Comments pass. Code Review Bot timed out 3 times; PR left in draft with a Still open line. Answered the coverage bot's screenshot suggestion."
+    }
+  ],
+  "checks": [
+    {
+      "name": "CI on PR 840",
+      "status": "pass",
+      "detail": "26 checks pass; screenshots unchanged"
+    },
+    {
+      "name": "Code Review Bot on PR 840",
+      "status": "fail",
+      "detail": "Timed out after 5 min on 3 runs"
+    },
+    {
+      "name": "Landing UI tests",
+      "status": "pass",
+      "detail": "12 pass locally; new test 6/6 repeats; fails under mutation"
+    },
+    {
+      "name": "Bundle size",
+      "status": "pass",
+      "detail": "239 / 19.04 / 353.28 kB gzipped against 335 / 20 / 400 kB"
+    },
+    {
+      "name": "Tour images",
+      "status": "pass",
+      "detail": "16 PNGs, 67-160 kB each; only the page theme's set downloads"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "dashboard desktop dark",
+      "before": "shots/landing-tour-dashboard-desktop-dark-before.png",
+      "after": "shots/landing-tour-dashboard-desktop-dark-after.png"
+    },
+    {
+      "name": "dashboard mobile dark",
+      "before": "shots/landing-tour-dashboard-mobile-dark-before.png",
+      "after": "shots/landing-tour-dashboard-mobile-dark-after.png"
+    },
+    {
+      "name": "handicap desktop dark",
+      "before": "shots/landing-tour-handicap-desktop-dark-before.png",
+      "after": "shots/landing-tour-handicap-desktop-dark-after.png"
+    },
+    {
+      "name": "profile desktop dark",
+      "before": "shots/landing-tour-profile-desktop-dark-before.png",
+      "after": "shots/landing-tour-profile-desktop-dark-after.png"
+    },
+    {
+      "name": "analytics mobile dark",
+      "before": "shots/landing-tour-analytics-mobile-dark-before.png",
+      "after": "shots/landing-tour-analytics-mobile-dark-after.png"
+    },
+    {
+      "name": "dashboard desktop light",
+      "before": "shots/landing-tour-dashboard-desktop-light-before.png",
+      "after": "shots/landing-tour-dashboard-desktop-light-after.png"
+    },
+    {
+      "name": "handicap mobile light",
+      "before": "shots/landing-tour-handicap-mobile-light-before.png",
+      "after": "shots/landing-tour-handicap-mobile-light-after.png"
+    },
+    {
+      "name": "profile mobile light",
+      "before": "shots/landing-tour-profile-mobile-light-before.png",
+      "after": "shots/landing-tour-profile-mobile-light-after.png"
+    }
+  ]
+}
