@@ -7,7 +7,7 @@ export function PublicNav() {
   const { toggle: toggleTheme } = useTheme();
 
   return (
-    <header className="mx-auto flex max-w-276 items-center justify-between px-5 pt-13 pb-3 md:px-6 md:py-5">
+    <header className="mx-auto flex w-full max-w-276 items-center justify-between px-5 pt-13 pb-3 md:px-6 md:py-5 2xl:max-w-320">
       <Link to="/" aria-label="BirdieEyeView home">
         <BrandMark size="sm" />
       </Link>
