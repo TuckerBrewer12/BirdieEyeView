@@ -72,7 +72,7 @@ export function SettingsPage({ userId }: { userId: string }) {
               getUpdates={viewModel.getUpdates}
               onGetUpdatesChange={viewModel.setGetUpdates}
             />
-            <Button variant="ghostDestructive" className="self-start" disabled={signingOut} onClick={signOut}>
+            <Button variant="destructive" className="self-start" disabled={signingOut} onClick={signOut}>
               {signingOut ? "Signing out…" : "Sign out"}
             </Button>
           </>
