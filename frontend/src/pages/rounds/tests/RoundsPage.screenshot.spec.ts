@@ -1,6 +1,6 @@
 import { test } from "./RoundsPage.robot";
 import { searchableCourses } from "../../../testing/fixtures/courses";
-import { storedRounds } from "../../../testing/fixtures/rounds";
+import { storedNines, storedRounds } from "../../../testing/fixtures/rounds";
 
 test("populated list, light and dark", async ({ rounds }) => {
   await rounds.open(storedRounds);
@@ -44,4 +44,19 @@ test("sort menu open", async ({ rounds }) => {
   await rounds.openSortMenu();
   await rounds.seesSortMenu();
   await rounds.capture("rounds-sort-open.png", { fullPage: false });
+});
+
+test("nines with the holes switch, light and dark", async ({ rounds }) => {
+  await rounds.open([...storedRounds, ...storedNines]);
+  await rounds.seesNineHolesTags(2);
+  await rounds.capture("rounds-nines.png");
+  await rounds.switchToDark();
+  await rounds.capture("rounds-nines-dark.png");
+});
+
+test("9 holes picked", async ({ rounds }) => {
+  await rounds.open([...storedRounds, ...storedNines]);
+  await rounds.tapHoles("9 holes");
+  await rounds.seesRoundCount(2);
+  await rounds.capture("rounds-nines-only.png");
 });

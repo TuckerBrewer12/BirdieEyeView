@@ -4,6 +4,7 @@ import { EmptyNote } from "./EmptyNote";
 import { HoleScoreBars } from "@/brand/charts/HoleScoreBars";
 import { HoleScoreShapes } from "@/brand/charts/HoleScoreShapes";
 import { Button, RowButton } from "@/brand/components/Button";
+import { RoundFormatTag } from "@/brand/components/RoundFormatTag";
 import { StatValue } from "@/brand/components/Stat";
 import { ToParPill } from "@/brand/components/ToParPill";
 import { toParLabel, toParTextClass } from "@/brand/theme";
@@ -103,16 +104,19 @@ function RoundListRow({ round, onClick, onLinkClick }: Omit<RoundListProps, "var
 
       <div className="flex min-w-0 flex-1 flex-col gap-1.5">
         <div className="flex min-w-0 flex-col gap-1 md:flex-row md:flex-wrap md:items-baseline md:gap-x-2.5 md:gap-y-1">
-          <RowButton
-            onClick={onClick}
-            disabled={!onClick}
-            className={cn(
-              "min-w-0 max-w-full truncate text-body-lg font-semibold text-foreground outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
-              onClick ? "cursor-pointer" : "cursor-default",
-            )}
-          >
-            <span>{courseName}</span>
-          </RowButton>
+          <span className="flex min-w-0 max-w-full items-center gap-2">
+            <RowButton
+              onClick={onClick}
+              disabled={!onClick}
+              className={cn(
+                "min-w-0 max-w-full truncate text-body-lg font-semibold text-foreground outline-none after:absolute after:inset-0 focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-inset",
+                onClick ? "cursor-pointer" : "cursor-default",
+              )}
+            >
+              <span>{courseName}</span>
+            </RowButton>
+            <RoundFormatTag format={round.format} />
+          </span>
           {(meta.length > 0 || unlinked) && (
             <span className="text-body-sm text-muted-foreground">
               {meta.join(" · ")}
@@ -249,13 +253,19 @@ function RoundCompact({ round, layout = "inline", onClick }: Omit<RoundCompactPr
     >
       {stacked ? (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body-lg font-semibold text-foreground">{courseName}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-body-lg font-semibold text-foreground">{courseName}</span>
+            <RoundFormatTag format={round.format} />
+          </span>
           <span className="text-body-sm text-muted-foreground">{date}</span>
         </span>
       ) : (
         <>
           <span className="text-body text-muted-foreground">{date}</span>
-          <span className="min-w-0 truncate text-body-lg font-semibold text-foreground">{courseName}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-body-lg font-semibold text-foreground">{courseName}</span>
+            <RoundFormatTag format={round.format} />
+          </span>
           <span>{round.holes.length > 0 && <HoleScoreBars holes={round.holes} variant="strip" size="sm" />}</span>
         </>
       )}

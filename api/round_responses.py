@@ -1,5 +1,6 @@
 from typing import Dict, List, Optional
 
+from analytics import eligibility as el
 from analytics.handicap import round_course_handicap, round_net_score
 from analytics.best_rounds import best_round_ranks, worst_round_ranks
 from api.course_responses import course_detail
@@ -71,6 +72,7 @@ def round_summary(
         course_name=round_.course_name_played or (round_.course.name if round_.course else None),
         tee_box=round_.tee_box,
         date=round_.date,
+        holes=el.round_format(round_),
         total_score=round_.calculate_total_score(),
         to_par=round_.total_to_par(),
         front_nine=round_.calculate_front_nine(),
@@ -93,8 +95,8 @@ def round_summary(
 
 
 def round_list(rounds: List[Round]) -> List[RoundSummaryResponse]:
-    best: Dict[int, int] = best_round_ranks(rounds)
-    worst: Dict[int, int] = worst_round_ranks(rounds)
+    best: Dict[int, int] = {**best_round_ranks(rounds, el.EIGHTEEN), **best_round_ranks(rounds, el.NINE)}
+    worst: Dict[int, int] = {**worst_round_ranks(rounds, el.EIGHTEEN), **worst_round_ranks(rounds, el.NINE)}
     return [round_summary(r, best.get(i), worst.get(i)) for i, r in enumerate(rounds)]
 
 

@@ -2,7 +2,7 @@
 
 Route: `/rounds`. Access: Signed in.
 
-Every round, searchable, with a scope (all, last 20, best), a course filter and named sorts, and a way to link a round to a course.
+Every round, searchable, with a scope (all, last 20), a holes switch (all holes, 18 holes, 9 holes; shown once the golfer has a nine), a course filter and named sorts, and a way to link a round to a course.
 
 ## Entry points
 
@@ -14,7 +14,7 @@ Every round, searchable, with a scope (all, last 20, best), a course filter and 
 
 ## How it works
 
-The list reads light round summaries; each carries its `best_rank` and `worst_rank`, which the Best scope and the sorts use. Rows are `RoundPreview` rows. A round not linked to a course offers Link: under the row on a computer, a bottom sheet on a phone, both on `CourseLinkSearch`. A failed load shows the error with Retry rather than an empty list.
+The list reads light round summaries; each carries its format (`holes`: 18, 9, or null when unknown), which the holes switch filters on, and its `best_rank` and `worst_rank` (an 18 among 18s, a nine among nines), which the Best and Worst score sorts use: under all holes the ranked 18s come first, then the ranked nines, then unranked rounds. Rows are `RoundPreview` rows; a nine's carries a "9 holes" tag. A round not linked to a course offers Link: under the row on a computer, a bottom sheet on a phone, both on `CourseLinkSearch`. A failed load shows the error with Retry rather than an empty list.
 
 ## Boundaries and checks when changing it
 

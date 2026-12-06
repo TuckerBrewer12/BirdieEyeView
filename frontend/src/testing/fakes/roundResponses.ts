@@ -212,18 +212,28 @@ export function roundResponse(round: StoredRound): RoundDto {
   };
 }
 
+function roundFormat(round: StoredRound): 9 | 18 | null {
+  const courseHoles = round.course?.holes.length ?? 0;
+  if (courseHoles === 9 || courseHoles === 18) return courseHoles;
+  return new Set(round.hole_scores.map((h) => h.hole_number)).size === 18 ? 18 : null;
+}
+
 export function listRanks(rounds: StoredRound[]): { best: number | null; worst: number | null }[] {
   const keyed = rounds.map((round, i) => {
     const scored = round.hole_scores.filter((h) => h.strokes != null);
     const total = scored.length > 0 ? sum(scored.map((h) => h.strokes!)) : null;
-    return { i, short: holesPlayed(round) < 18, toPar: toPar(round, total) };
+    const nine = roundFormat(round) === 9;
+    return { i, nine, short: holesPlayed(round) < (nine ? 9 : 18), toPar: toPar(round, total) };
   });
   const placed = keyed.filter((k) => k.toPar != null);
+  const groups = [placed.filter((k) => !k.nine), placed.filter((k) => k.nine)];
   const place = (direction: 1 | -1) => {
     const ranks: (number | null)[] = rounds.map(() => null);
-    [...placed]
-      .sort((a, b) => Number(a.short) - Number(b.short) || direction * (a.toPar! - b.toPar!) || a.i - b.i)
-      .forEach((k, at) => (ranks[k.i] = at + 1));
+    for (const group of groups) {
+      [...group]
+        .sort((a, b) => Number(a.short) - Number(b.short) || direction * (a.toPar! - b.toPar!) || a.i - b.i)
+        .forEach((k, at) => (ranks[k.i] = at + 1));
+    }
     return ranks;
   };
   const best = place(1);
@@ -243,6 +253,7 @@ export function summaryResponse(
     course_name: round.course_name_played ?? round.course?.name ?? null,
     tee_box: round.tee_box,
     date: round.date,
+    holes: roundFormat(round),
     total_score,
     to_par,
     front_nine,

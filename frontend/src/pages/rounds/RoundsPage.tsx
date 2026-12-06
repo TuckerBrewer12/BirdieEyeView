@@ -125,6 +125,21 @@ export function RoundsPage({ userId }: RoundsPageProps) {
               className="shrink-0 md:order-5"
             />
           </div>
+          {viewModel.holesOptions && (
+            <ToggleGroup
+              aria-label="Holes"
+              size="sm"
+              value={[viewModel.holes]}
+              onValueChange={(values: string[]) => viewModel.pickHoles(values[0])}
+              className="order-6 md:order-5"
+            >
+              {viewModel.holesOptions.map((option) => (
+                <ToggleGroupItem key={option.value} value={option.value}>
+                  {option.label}
+                </ToggleGroupItem>
+              ))}
+            </ToggleGroup>
+          )}
         </div>
 
         <Card className="gap-0 py-0">

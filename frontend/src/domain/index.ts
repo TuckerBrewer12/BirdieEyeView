@@ -76,6 +76,7 @@ export type {
   Nine,
   RoundDetail,
   RoundEdits,
+  RoundFormat,
   RoundSummary,
   ScoreCounts,
 } from "./round";
