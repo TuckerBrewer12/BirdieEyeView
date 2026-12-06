@@ -118,7 +118,7 @@ Restart the Railway service after a migration that drops or retypes a column of 
 ## 5. Write The Migration
 
 - Next number: `ls database/migrations | tail -1`, plus one.
-- First line `-- Migration NNN: <what, in one line>.`, as 014–016 do; a second comment line only for a rule the SQL cannot show. No other comments (`docs/practices/backend.md`), except `-- destructive: approved` once step 3 is done and the user approved the drop.
+- First line `-- Migration NNN: <what, in one line>.`, as 014–016 do; a second comment line only for a rule the SQL cannot show. No other comments, except `-- destructive: approved` once step 3 is done and the user approved the drop.
 - `BEGIN;` … `COMMIT;`, so a failure leaves nothing half-applied. After `BEGIN;`, `SET LOCAL lock_timeout = '5s';` when the migration alters a table the app uses, so it fails fast instead of queueing every request behind its lock.
 - Re-runnable where SQL allows it: `IF NOT EXISTS`, `IF EXISTS`. Where it cannot be (a new constraint, a type change, a data rewrite), start with a preflight `DO $$ … RAISE EXCEPTION '<what to resolve>; sample IDs: %', … $$;` that refuses bad data, as 014 and 015 do.
 - A backfill follows 006: add the column nullable, `UPDATE`, then `SET NOT NULL`.
@@ -134,7 +134,7 @@ Restart the Railway service after a migration that drops or retypes a column of 
 
 ## 7. Test
 
-Commands come from `docs/practices/testing.md`. With `TEST_DATABASE_URL` set to the disposable database:
+With `TEST_DATABASE_URL` set to the disposable database:
 
 1. `.venv/bin/python -m pytest -q tests/integration`: every repository and E2E test on the new `schema.sql`, and the replay test.
 2. The upgrade from the previous state, with representative rows (for a backfill or a preflight, include the rows it must handle or refuse):
@@ -156,7 +156,7 @@ Commands come from `docs/practices/testing.md`. With `TEST_DATABASE_URL` set to 
 
 ## 8. Docs
 
-Run `$update-docs` for: the migration list, the paragraph on which migrations are re-runnable and the tables in `docs/backend/database.md`; the `AGENTS.md` migration rule only when the rule itself changes; `database/db_diagram.txt` when a table or column it draws changes.
+Update the `AGENTS.md` migration rule only when the rule itself changes, and `database/db_diagram.txt` when a table or column it draws changes.
 
 ## 9. Report And PR Text
 
