@@ -10,7 +10,7 @@ import { FakeScanReportRepository } from "@/testing/fakes/FakeScanReportReposito
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import { SCAN_SLOW_AFTER_MS } from "@/domain/scan";
-import { SCANNED_COURSE_NAME, scannedCard } from "@/testing/fixtures/scan";
+import { NINE_SCORE, SCANNED_COURSE_NAME, nineCard, scannedCard } from "@/testing/fixtures/scan";
 import { ScanSessionProvider } from "../ScanSessionProvider";
 import {
   useScanPageViewModel,
@@ -322,6 +322,22 @@ describe("useScanPageViewModel", () => {
     expect(review.linkedName).toBeUndefined();
     expect(review.customName).toBe("Muni Nine");
     expect(review.round?.holes).toHaveLength(18);
+  });
+
+  it("tells the scan a nine was played, checks one nine, and saves it as the front nine", async () => {
+    const { result, scan } = renderVm({ result: nineCard });
+    act(() => result.current.setCard({ holes: 9 }));
+    await scanToReview(result);
+
+    expect(scan.extractRequests[0].userContext).toBe("no putts recorded. 9 holes played");
+    expect(result.current.review.round?.frontNine.holes).toHaveLength(9);
+    expect(result.current.review.round?.backNine.holes).toEqual([]);
+    act(() => result.current.review.save());
+
+    await waitFor(() => expect(result.current.savedRound).not.toBeNull());
+    expect(scan.saveRequests[0]).toMatchObject({ nine: "front" });
+    expect(scan.saveRequests[0].hole_scores).toHaveLength(9);
+    expect(result.current.savedRound?.score).toBe(NINE_SCORE);
   });
 
   it("saves the checked card and shows the round it became", async () => {

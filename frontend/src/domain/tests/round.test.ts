@@ -10,7 +10,7 @@ import {
   scannedRound,
 } from "@/testing/fixtures/roundDetails";
 import { populatedRounds, storedRounds } from "@/testing/fixtures/rounds";
-import { scannedTeeCard } from "@/testing/fixtures/scan";
+import { NINE_SCORE, nineCard, scannedTeeCard } from "@/testing/fixtures/scan";
 import { Round } from "../round";
 
 describe("Round.fromSummary", () => {
@@ -151,5 +151,58 @@ describe("Round.fromScan", () => {
     const round = Round.fromScan({ ...scannedTeeCard, course: null });
     expect(round.holes[0]).toMatchObject({ par: null, toPar: null, kind: null, yardage: null });
     expect(round).toMatchObject({ score: 81, par: null, toPar: null });
+  });
+});
+
+const ninesRatedCourse = courseResponse({
+  ...halfMoonBayCourse,
+  tees: [
+    {
+      ...halfMoonBayCourse.tees[0],
+      total_yardage: null,
+      hole_yardages: yardsFrom(300),
+      course_handicap: 14,
+      front_nine_course_handicap: 7,
+      back_nine_course_handicap: 8,
+    },
+  ],
+});
+
+describe("a nine-hole round", () => {
+  it("reads a scanned nine as one nine, with no back nine to draw", () => {
+    const round = Round.fromScan(nineCard.round, "front");
+    expect(round.frontNine.holes.map((hole) => hole.hole)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(round.backNine.holes).toEqual([]);
+    expect(round).toMatchObject({ score: NINE_SCORE, par: nineCard.round.course!.par, holesPlayed: 9 });
+  });
+
+  it("previews a scanned nine against the nine's course handicap, not the tee's eighteen", () => {
+    const asRead = Round.fromScan({ ...nineCard.round, tee_box: "Blue" }, "front");
+    const preview = Round.previewEdits(asRead, {}, ninesRatedCourse, "Blue");
+    expect(preview).toMatchObject({ courseHandicap: 7, netScore: NINE_SCORE - 7, par: 36, yards: 2736 });
+    const asEighteen = Round.previewEdits(Round.fromScan({ ...nineCard.round, tee_box: "Blue" }), {}, ninesRatedCourse, "Blue");
+    expect(asEighteen.courseHandicap).toBeNull();
+  });
+
+  it("has no course handicap until every hole of the nine has a score", () => {
+    const asRead = Round.fromScan({ ...nineCard.round, tee_box: "Blue" }, "front");
+    expect(Round.previewEdits(asRead, { 4: { strokes: null } }, ninesRatedCourse, "Blue").courseHandicap).toBeNull();
+  });
+
+  it("keeps a saved nine's course handicap while it is edited", () => {
+    const [eighteen] = storedRounds;
+    const saved = Round.fromDto(
+      roundResponse({
+        ...eighteen,
+        course: ninesRatedCourse,
+        tee_box: "Blue",
+        hole_scores: eighteen.hole_scores.slice(0, 9),
+        intended_holes: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+      }),
+    );
+    expect(saved).toMatchObject({ playedNine: "front", courseHandicap: 7, par: 36 });
+    expect(Round.previewEdits(saved, {}, ninesRatedCourse, "Blue")).toEqual(saved);
+    const edited = Round.previewEdits(saved, { 1: { strokes: saved.holes[0].strokes! + 1 } }, ninesRatedCourse, "Blue");
+    expect(edited).toMatchObject({ courseHandicap: 7, netScore: saved.score! + 1 - 7 });
   });
 });

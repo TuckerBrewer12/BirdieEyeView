@@ -10,7 +10,7 @@ import { useCourseSearch, type CourseSearch } from "@/data/useCourseSearch";
 import { failedScanAttempt, scanFailureOf } from "@/lib/scanReports";
 import { messageFrom, USER_FACING_ERRORS } from "@/lib/userFacingErrors";
 import type { CourseSummary } from "@/domain/course";
-import { SCAN_SLOW_AFTER_MS, SCAN_STEPS, SCAN_STEP_HOLD_MS, cardContext, type CardFacts } from "@/domain/scan";
+import { SCAN_SLOW_AFTER_MS, SCAN_STEPS, SCAN_STEP_HOLD_MS, cardContext, playedNineOf, type CardFacts } from "@/domain/scan";
 import { coursesRepository, type CoursesRepository } from "../courses/coursesRepository";
 import { roundsRepository, type RoundsRepository } from "../rounds/roundsRepository";
 import {
@@ -187,7 +187,9 @@ export function useScanPageViewModel(
       .then((result) => {
         if (read.signal.aborted) return;
         setSession((current) =>
-          stillPicked(current) ? { ...current, review: reviewFromScan(result, todayIso()) } : current,
+          stillPicked(current)
+            ? { ...current, review: reviewFromScan(result, todayIso(), playedNineOf(card.holes)) }
+            : current,
         );
         if (presetCourse) setReviewQuery(courseQueryFrom(result.round.course?.name));
       })

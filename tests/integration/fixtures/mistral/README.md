@@ -10,3 +10,7 @@ To refresh one, run the live evaluator (`python -m scripts.quick_scan_eval --sui
 paid) with `LOG_SENSITIVE_OCR_DEBUG=true` or save the response from
 `MistralOCRService.ocr_file`, then raise the case minimums in `test_api_e2e.py` if the
 parser now reads more cells.
+
+`front_nine_two_golfers.md` is cleaned OCR text, not a raw response, of a two-golfer card
+where only the front nine was played. It is not an eval case; the nine-hole scan tests post
+it as prefetched OCR text.
