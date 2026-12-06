@@ -36,8 +36,8 @@ If the bug does not reproduce (see Reproduce), do not fix it. Report what you tr
 ### 1. Locate
 
 1. Settle the branch as `$make-code-change` describes under Working Branch: a fix does not go on `main` or an integration branch. Run `git status --short` and leave unrelated work alone.
-2. Read `AGENTS.md` and the `docs/backend/` guide for the domain the bug is in.
-3. Find the code path from the entry point the user hit (the route, script or screen's request) to where the wrong value or status is produced. Search as `AGENTS.md` > Searching & Checks says. Trace who sees the bug end to end as `$codebase-recon` > Reproducing Behavior describes: the response model, and what the real caller sends.
+2. Read `AGENTS.md` and the code for the domain the bug is in.
+3. Find the code path from the entry point the user hit (the route, script or screen's request) to where the wrong value or status is produced. Search as `$trace-impact` > Search Rules says. Trace who sees the bug end to end as `$codebase-recon` > Reproducing Behavior describes: the response model, and what the real caller sends.
 4. Run the tests for the affected domain once and note failures that exist before any edit, so none is blamed on the fix.
 
 ### 2. Reproduce
@@ -69,7 +69,7 @@ Wait for explicit approval. If the user declines, delete the reproduction test u
 
 ### 4. Fix
 
-Make the smallest change that fixes the cause, in the code that owns the rule (`docs/practices/shared.md`). No refactoring, renaming or cleanup alongside it; note those for later. If the fix turns out to need more than the approved change, stop and ask again.
+Make the smallest change that fixes the cause, in the code that owns the rule. No refactoring, renaming or cleanup alongside it; note those for later. If the fix turns out to need more than the approved change, stop and ask again.
 
 ### 5. Prove
 
@@ -85,7 +85,7 @@ Make the smallest change that fixes the cause, in the code that owns the rule (`
 ### 6. Finish
 
 1. Run the Final Gates and then the Completion Review Loop in `.codex/skills/implementation-loop/SKILL.md`. Read them there; do not skip or restate them. In the review, the approved diagnosis and fix stand in for the plan.
-2. When the fix changes behavior that `docs/` or `AGENTS.md` describes, run `$update-docs`.
+2. When the fix changes a rule `AGENTS.md` states, update that line.
 3. Do not commit. When the user asks to commit, push or write PR text, run `$ship-pr`; the confirmation message stands in for the implementation plan when it lists what to stage.
 
 ## Final Response

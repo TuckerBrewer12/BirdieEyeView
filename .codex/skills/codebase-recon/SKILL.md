@@ -24,7 +24,7 @@ Do not create or modify the implementation artifact.
 
 1. Capture the current branch with `git branch --show-current` and its base (the Working Branch section of `$make-code-change`); record both at the top of the artifact.
 2. Check the worktree with `git status --short`; note unrelated dirty files and avoid touching them.
-3. Read `AGENTS.md` if present, then the relevant guides in `docs/`: start from `docs/backend/README.md` and read the guide for each backend domain the change touches. Read `handoff.md` and earlier artifacts for the same workstream when they exist; they carry deferred items and decisions already made. They are local notes, so check a claim against the code before relying on it.
+3. Read `AGENTS.md`. Read `handoff.md` and earlier artifacts for the same workstream when they exist; they carry deferred items and decisions already made. They are local notes, so check a claim against the code before relying on it.
 4. Search with `rg` and `rg --files` before broader commands. When finding a module's or function's callers, match whole words with `rg -w` or `grep -w`, never `\b` in `git grep -E` or BSD `grep -E` (it silently matches nothing on macOS). Include relative imports (`from .stats import`) and module aliases (`from analytics import stats as analytics`) as well as the dotted path. Search every tracked Python file (`git ls-files '*.py'`), never a chosen list of folders: a seeding script under `data/` was missed that way. For a method call, match `[.]name\(` without `-w`: with a leading dot, `-w` needs a non-word character before the dot, so `db.courses.name(` never matches.
 5. Identify the likely implementation surface:
    - API routers, request/response schemas, and dependencies
@@ -57,7 +57,7 @@ A finding that the code misbehaves needs evidence. Prefer a throwaway probe agai
 
 ## Golf ScoreCard Map
 
-Use these landmarks while investigating. The domain guides in `docs/backend/` are the maintained source; prefer them when they disagree with this list.
+Use these landmarks while investigating. The code is the source of truth; prefer it when it disagrees with this list.
 
 - `models/`: Pydantic domain models with optional fields for partial scanned data.
 - `services/`: workflows and provider adapters. The active extraction pipeline is `mistral_ocr_service.py` (OCR), `gemini_table_merger.py` (optional table merging), and `mistral_scorecard_parser.py` (rows, players, hole columns), run by `scan_ocr.py` and assembled into round payloads by `scan_assembly.py`; `scan_service.py` handles the reviewed-save workflow.

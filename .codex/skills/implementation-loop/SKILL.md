@@ -45,7 +45,7 @@ Do not commit. Do not revert unrelated dirty work.
 
 ## Final Gates
 
-Run these once the planned edits are done, and again after the last fix from the Completion Review Loop. Commands come from `docs/practices/testing.md`:
+Run these once the planned edits are done, and again after the last fix from the Completion Review Loop. Commands come from `AGENTS.md` > Checks:
 
 - the full unit suite and the full PostgreSQL integration suite
 - lint, the OpenAPI check and the `scripts/ci/check_*.py` convention checks
@@ -101,14 +101,14 @@ The loop is complete when:
 
 ## Project-Specific Guidance
 
-Follow the layer responsibilities in `docs/practices/backend.md`. In particular:
+Follow the layer boundaries `scripts/ci/check_backend_conventions.py` enforces. In particular:
 
 - Keep domain validation in `models/` and request/response shape in `api/request_models.py` and `api/schemas.py`.
 - Keep business logic in `services/` when it would otherwise crowd routers.
 - Keep async database behavior in repositories and row/model conversion in `database/converters.py`.
 - Normalize scan-derived values with `services/scan_normalization.py` before constructing strict Pydantic models; reject values that would need guessing instead of clamping or rewriting them.
 
-Take test and lint commands from `docs/practices/testing.md`; do not copy them from memory or older notes. Mock provider APIs and other true external boundaries. For database work, use fakes only for Python-side branching, conversion, or error translation; validate SQL, constraints, transactions, ownership filters, PostgreSQL types/extensions, and persistence round trips with the disposable PostgreSQL integration suite.
+Take test and lint commands from `AGENTS.md` > Checks; do not copy them from memory or older notes. Mock provider APIs and other true external boundaries. For database work, use fakes only for Python-side branching, conversion, or error translation; validate SQL, constraints, transactions, ownership filters, PostgreSQL types/extensions, and persistence round trips with the disposable PostgreSQL integration suite.
 
 ## Final Response
 
@@ -118,7 +118,7 @@ Finish with:
 - tests added by layer (E2E, integration, unit with its necessity reason) and the checks run with their results
 - completion review outcome, including gaps fixed and anything unresolved or unverified
 - plan amendments and small deviations, if any
-- `docs/` guides and `AGENTS.md` rules the change made inaccurate
+- `AGENTS.md` rules the change made inaccurate
 - what the frontend owner needs to know, if anything
 - recon and implementation artifact paths
 - residual risks or review notes

@@ -16,7 +16,7 @@ Apply `.claude/vendor/pstack/skills/principle-experience-first` and `.claude/ven
 
 ## Doing it
 
-- Follow the Frontend rules in `AGENTS.md`: build from the kit, every value a token, MVVM per page, no mocks. A generic fix goes into the kit component, with its preview and screenshot spec, so every page gets it.
+- Follow `AGENTS.md` and the frontend lint rules: build from the kit, every value a token, MVVM per page, no mocks. A generic fix goes into the kit component, with its preview and screenshot spec, so every page gets it.
 - The direction already set: solid colours for buttons and banners rather than tinted treatments, polish at whole-page level, and the current banner and dialog designs stay.
 - Screenshots will change on purpose. Push, let CI fail with the diffs, check that only the screens you meant changed, then add the `update-screenshots` label so CI regenerates the baselines. A screenshot you didn't mean to change means a cause to fix, not a baseline to update.
 
