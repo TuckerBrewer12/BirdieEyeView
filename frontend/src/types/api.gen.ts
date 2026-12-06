@@ -1941,6 +1941,8 @@ export interface components {
             front_nine: number | null;
             /** Hole Scores */
             hole_scores: components["schemas"]["HoleSummaryResponse"][];
+            /** Holes */
+            holes: number | null;
             /** Id */
             id: string;
             score_counts: components["schemas"]["ScoreCounts"];

@@ -5465,6 +5465,17 @@
             "title": "Hole Scores",
             "type": "array"
           },
+          "holes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holes"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5534,6 +5545,7 @@
           "course_name",
           "tee_box",
           "date",
+          "holes",
           "total_score",
           "to_par",
           "front_nine",

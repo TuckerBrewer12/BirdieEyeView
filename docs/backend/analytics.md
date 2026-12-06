@@ -12,7 +12,7 @@
 | [scoring.py](../../analytics/scoring.py) | Score and net-score trends, scoring by par, yardage and hole handicap, and score-type distributions. |
 | [putting.py](../../analytics/putting.py) | Putts per round, three-putts, putts a hole, and putts per green in regulation. |
 | [greens.py](../../analytics/greens.py) | Greens in regulation, scores on and off the green, scrambling and up-and-down. |
-| [best_rounds.py](../../analytics/best_rounds.py) | The best and worst round and their ranks (complete 18-hole rounds by gross score), full rounds, and a course's record. |
+| [best_rounds.py](../../analytics/best_rounds.py) | The best and worst round (complete 18-hole rounds by gross score), the ranks of complete rounds of one format (18 by default; the round list also ranks nines among nines), full rounds, and a course's record. |
 | [score_types.py](../../analytics/score_types.py) | The chart score buckets (eagle-or-better to quad-or-worse) and their order. |
 | [player_history.py](../../analytics/player_history.py) | A golfer's rounds in one order (by date, same-day in save order, undated last), the windows the stats endpoints read, the handicap index and each round's trend row. |
 | [windows.py](../../analytics/windows.py) | Five-round rolling averages and the one-year records window. |

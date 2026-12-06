@@ -1,10 +1,11 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Round, type RoundSummary } from "@/domain";
-import { populatedRounds } from "@/testing/fixtures/rounds";
+import { populatedNines, populatedRounds } from "@/testing/fixtures/rounds";
 import { RoundPreview } from "./RoundPreview";
 
 const [halfMoonBay, , , scanned] = populatedRounds.map(Round.fromSummary);
+const [twilight] = populatedNines.map(Round.fromSummary);
 
 const blank: RoundSummary = {
   ...scanned,
@@ -84,6 +85,25 @@ describe("RoundPreview list row (no variant)", () => {
     const row = preview(container);
     expect(row).toHaveTextContent(/^—Unknown courseNot linked · Link—/);
     expect(row.querySelector('[data-slot="hole-score-bars"]')).toBeNull();
+  });
+});
+
+describe("RoundPreview nine-hole tag", () => {
+  it("tags a nine on the list row and the compact rows, and never an 18", () => {
+    const tags = (node: React.ReactElement) =>
+      render(node).container.querySelectorAll('[data-slot="round-format-tag"]').length;
+    expect(tags(<RoundPreview round={twilight} />)).toBe(1);
+    expect(tags(<RoundPreview variant="compact" round={twilight} />)).toBe(1);
+    expect(tags(<RoundPreview variant="compact" layout="stacked" round={twilight} />)).toBe(1);
+    expect(tags(<RoundPreview round={halfMoonBay} />)).toBe(0);
+    expect(tags(<RoundPreview variant="compact" round={halfMoonBay} />)).toBe(0);
+  });
+
+  it("draws a nine's summary as one nine of pills", () => {
+    const { container } = render(<RoundPreview variant="summary" round={twilight} />);
+    const bars = container.querySelectorAll('[data-slot="hole-score-bars"]');
+    expect(bars).toHaveLength(1);
+    expect(bars[0]?.children).toHaveLength(9);
   });
 });
 

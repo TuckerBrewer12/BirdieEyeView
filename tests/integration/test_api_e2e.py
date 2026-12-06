@@ -550,6 +550,33 @@ def test_course_score_trends_plot_only_18_hole_rounds(api):
     assert mixed["rounds_played"] == 3
 
 
+def test_round_summaries_carry_their_format_and_rank_nines_among_nines(api):
+    alice = api.user("alice@example.com")
+    nine_course, eighteen_course = nine_hole_course(api, alice), custom_course(api, alice)
+    eighteens = [save_round(api, alice, eighteen_course, over=over, date=f"2026-10-0{day}") for day, over in ((1, 9), (2, 3))]
+    nines = [api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": nine_course, "tee_box": "Blue", "date": f"2026-10-0{day}", "hole_scores": _card(NINE_PARS, offsets, [2]),
+    }).json()["id"] for day, offsets in ((3, [0]), (4, [1]))]
+    front = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": eighteen_course, "tee_box": "Blue", "date": "2026-10-05", "hole_scores": _card(NINE_PARS, [-1], [2]),
+    }).json()["id"]
+    asyncio.run(_make_front_nine(api.url, front))
+    incomplete = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": eighteen_course, "tee_box": "Blue", "date": "2026-10-06", "hole_scores": _card(NINE_PARS, [0], [2]),
+    }).json()["id"]
+
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    by_id = {row["id"]: (row["holes"], row["best_rank"], row["worst_rank"]) for row in listed}
+    assert by_id == {
+        eighteens[0]: (18, 2, 1), eighteens[1]: (18, 1, 2),
+        nines[0]: (9, 2, 2), nines[1]: (9, 3, 1), front: (9, 1, 3),
+        incomplete: (18, None, None),
+    }
+    dashboard = api.client.get(f"/api/stats/dashboard/{alice['id']}", headers=alice["headers"]).json()
+    assert dashboard["best_round_id"] == eighteens[1]
+    assert [row["holes"] for row in dashboard["recent_rounds"]] == [18, 9, 9, 9]
+
+
 def test_saved_round_is_listed_edited_and_deleted(api):
     alice = api.user("alice@example.com")
     round_id = save_round(api, alice, custom_course(api, alice), over=10)

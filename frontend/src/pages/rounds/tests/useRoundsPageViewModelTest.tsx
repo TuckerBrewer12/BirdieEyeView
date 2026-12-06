@@ -2,7 +2,7 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect } from "vitest";
 import type { ReactNode } from "react";
-import { storedRounds, nRounds } from "@/testing/fixtures/rounds";
+import { storedNines, storedRounds, nRounds } from "@/testing/fixtures/rounds";
 import {
   FakeRoundsRepository,
   type FakeRoundsRepositorySeed,
@@ -44,22 +44,53 @@ describe("useRoundsPageViewModel", () => {
     expect(result.current.courseLabel).toBe("All courses");
   });
 
-  it("the Best scope follows the server's order and shows Best score as the sort", async () => {
+  it("Best score follows the server's order and names the sort", async () => {
     const { result } = renderVm();
     await waitFor(() => expect(result.current.loading).toBe(false));
-    act(() => result.current.pickScope("best"));
+    act(() => result.current.selectSort("best"));
     expect(result.current.filteredRounds.map((r) => r.score)).toEqual([69, 72, 78, 85]);
     expect(result.current.sortKey).toBe("best");
     expect(result.current.sortLabel).toBe("Best score");
   });
 
-  it("picking a sort leaves the Best scope", async () => {
+  it("a sort keeps the scope picked", async () => {
     const { result } = renderVm();
     await waitFor(() => expect(result.current.loading).toBe(false));
-    act(() => result.current.pickScope("best"));
+    act(() => result.current.pickScope("last20"));
     act(() => result.current.selectSort("oldest"));
-    expect(result.current.scope).toBe("all");
+    expect(result.current.scope).toBe("last20");
     expect(result.current.sortLabel).toBe("Oldest");
+  });
+
+  it("offers no holes switch to a golfer with no nines", async () => {
+    const { result } = renderVm();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.holesOptions).toBeNull();
+    expect(result.current.holes).toBe("all");
+  });
+
+  it("switches the list between all holes, 18 holes and 9 holes", async () => {
+    const { result } = renderVm({ rounds: [...storedRounds, ...storedNines] });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.holesOptions?.map((option) => option.label)).toEqual(["All holes", "18 holes", "9 holes"]);
+    expect(result.current.filteredRounds).toHaveLength(6);
+
+    act(() => result.current.pickHoles("9"));
+    expect(result.current.holes).toBe("9");
+    expect(result.current.filteredRounds.map((r) => r.id)).toEqual(["round-nine-1", "round-nine-2"]);
+
+    act(() => result.current.pickHoles("18"));
+    expect(result.current.filteredRounds.map((r) => r.format)).toEqual([18, 18, 18, 18]);
+  });
+
+  it("Best score under 9 holes orders the nines among themselves, keeping the scope", async () => {
+    const { result } = renderVm({ rounds: [...storedRounds, ...storedNines] });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.pickScope("last20"));
+    act(() => result.current.pickHoles("9"));
+    act(() => result.current.selectSort("best"));
+    expect(result.current.filteredRounds.map((r) => r.score)).toEqual([38, 43]);
+    expect(result.current.scope).toBe("last20");
   });
 
   it("tapping the pressed scope again keeps it", async () => {
