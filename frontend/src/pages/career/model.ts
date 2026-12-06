@@ -1,4 +1,4 @@
-import { buildRadarData, shapeFrom, trendPointsFrom, type RadarEntry, type RoundTrendPoint, type ScoreMix } from "@/domain";
+import { buildRadarData, handicapPointsFrom, shapeFrom, type RadarEntry, type RoundTrendPoint, type ScoreMix } from "@/domain";
 import type { AnalyticsFilters } from "@/domain/analyticsFilters";
 import type { AnalyticsDto, MilestoneAchievementDto, MilestoneEventDto, NotableAchievementsDto } from "@/types/api";
 
@@ -187,7 +187,7 @@ function windowFrom(a: Achievements, trend: RoundTrendPoint[], timeWindow: Caree
 
 export function careerFrom(dto: AnalyticsDto): Career {
   const a = dto.notable_achievements;
-  const trend = trendPointsFrom(dto);
+  const trend = handicapPointsFrom(dto);
   return {
     roundCount: dto.kpis.total_rounds,
     holesPlayed: a.career_totals.lifetime.total_holes_played,

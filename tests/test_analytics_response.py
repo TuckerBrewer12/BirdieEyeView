@@ -44,7 +44,7 @@ def _two_rounds():
 
 def _whole_history_response(rounds, today):
     history = history_of(rounds)
-    return analytics_response(history, history.window(), today=today)
+    return analytics_response(history, history.window(), history.window(exclude_nines=True), today=today)
 
 
 def test_each_handicap_trend_row_says_whether_its_round_falls_in_the_last_year():

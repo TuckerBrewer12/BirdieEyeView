@@ -55,6 +55,10 @@ def complete_rounds(rounds: Iterable[Round], holes: Optional[int] = None) -> Lis
     ]
 
 
+def without_nines(rounds: Iterable[Round]) -> List[Round]:
+    return [r for r in rounds if round_format(r) != NINE]
+
+
 def by_format(rounds: Iterable[Round]) -> Dict[int, List[Round]]:
     grouped: Dict[int, List[Round]] = {EIGHTEEN: [], NINE: []}
     for round_obj in complete_rounds(rounds):
