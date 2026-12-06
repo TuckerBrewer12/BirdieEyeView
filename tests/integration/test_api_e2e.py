@@ -432,6 +432,124 @@ def test_putts_split_counts_only_scored_holes(api):
     assert analytics["putts_per_hole"] == {"holes": 17, "one_or_fewer": 0.0, "two": 100.0, "three_or_more": 0.0}
 
 
+NINE_PARS = {n: PARS[n] for n in range(1, 10)}
+
+
+def nine_hole_course(api: Api, owner: dict) -> str:
+    response = api.client.post("/api/courses", headers=owner["headers"], json={
+        "name": "Nine Links", "holes": [{"number": n, "par": p, "handicap": n} for n, p in NINE_PARS.items()],
+        "tees": [{"color": "Blue", "course_rating": 35.6, "slope_rating": 125, "hole_yardages": {str(n): 400 for n in NINE_PARS}}],
+    })
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def _card(pars: dict, offsets: list, putts: list) -> list:
+    card = []
+    for i, (n, par) in enumerate(pars.items()):
+        strokes, hole_putts = par + offsets[i % len(offsets)], putts[i % len(putts)]
+        card.append({"hole_number": n, "strokes": strokes, "putts": hole_putts,
+                     "green_in_regulation": strokes - hole_putts <= par - 2})
+    return card
+
+
+def test_a_nine_moves_only_the_stats_that_count_nines_even_at_the_round_limit(api):
+    alice = api.user("alice@example.com")
+    eighteen = custom_course(api, alice)
+    nine = nine_hole_course(api, alice)
+    assert api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"scoring_goal": 85}).status_code == 200
+    for day, (offsets, putts) in enumerate([([0, 1, 2], [2]), ([1, 0, 1], [2, 3]), ([0, 2, 1], [1, 2]),
+                                            ([1, 1, 0], [2]), ([2, 0, 1], [2, 2, 3])], start=1):
+        api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": eighteen, "tee_box": "Blue", "date": f"2026-10-0{day}", "hole_scores": _card(PARS, offsets, putts),
+        }).raise_for_status()
+
+    def get(path):
+        return api.client.get(path, headers=alice["headers"]).json()
+
+    def stats():
+        return (get(f"/api/stats/analytics/{alice['id']}?limit=5"), get(f"/api/stats/{alice['id']}/goal-report?limit=5"),
+                get(f"/api/stats/dashboard/{alice['id']}"))
+
+    before, goal_before, dashboard_before = stats()
+    saved_nine = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": nine, "tee_box": "Blue", "date": "2026-10-09", "hole_scores": _card(NINE_PARS, [-1, 3, 0], [1, 3]),
+    })
+    saved_nine.raise_for_status()
+    after, goal_after, dashboard_after = stats()
+
+    for field in ("score_trend", "net_score_trend", "putts_trend", "three_putts_trend", "scoring_by_handicap", "peak_game"):
+        assert after[field] == before[field], field
+    for kpi in ("scoring_average", "average_putts", "three_putt_rate", "three_putts_per_round", "best_round"):
+        assert after["kpis"][kpi] == before["kpis"][kpi], kpi
+    def by_metric(reply):
+        return {row["metric"]: row for row in reply["headline"]}
+
+    for metric in ("scoring_average", "average_putts", "three_putt_rate"):
+        assert by_metric(after)[metric] == by_metric(before)[metric], metric
+    assert {k: v for k, v in goal_after.items() if k != "nine_hole"} == {k: v for k, v in goal_before.items() if k != "nine_hole"}
+    for field in ("scoring_average", "scoring_average_l5", "score_trend", "best_round", "average_putts"):
+        assert dashboard_after[field] == dashboard_before[field], field
+
+    nine_id = saved_nine.json()["id"]
+    assert nine_id in [row["round_id"] for row in after["gir_trend"]]
+    assert after["putts_per_hole"]["holes"] == 4 * 18 + 9
+    assert after["scoring_by_par"] != before["scoring_by_par"]
+    assert after["score_mix"] != before["score_mix"]
+    assert by_metric(after)["gir_percentage"]["trend"] != by_metric(before)["gir_percentage"]["trend"]
+
+
+def test_where_to_find_strokes_ignores_nines_on_a_nine_hole_home_course(api):
+    alice = api.user("alice@example.com")
+    home = nine_hole_course(api, alice)
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"],
+                     json={"scoring_goal": 80, "home_course_id": home}).raise_for_status()
+    save_round(api, alice, custom_course(api, alice), over=18, date="2026-10-01")
+    for day in range(2, 8):
+        api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": home, "tee_box": "Blue", "date": f"2026-10-0{day}", "hole_scores": _card(NINE_PARS, [0, 0, 3], [2]),
+        }).raise_for_status()
+
+    report = api.client.get(f"/api/stats/{alice['id']}/goal-report", headers=alice["headers"]).json()
+
+    assert report["gap"] is not None
+    assert "home_course_demon" not in [saver["type"] for saver in report["savers"]]
+
+
+async def _make_front_nine(url, round_id):
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("UPDATE users.rounds SET intended_holes = '{1,2,3,4,5,6,7,8,9}' WHERE id = $1", uuid.UUID(round_id))
+    finally:
+        await conn.close()
+
+
+def test_course_score_trends_plot_only_18_hole_rounds(api):
+    alice = api.user("alice@example.com")
+    nine_course, eighteen_course = nine_hole_course(api, alice), custom_course(api, alice)
+    for day in (1, 2):
+        api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": nine_course, "tee_box": "Blue", "date": f"2026-10-0{day}", "hole_scores": _card(NINE_PARS, [0], [2]),
+        }).raise_for_status()
+    full = [save_round(api, alice, eighteen_course, over=over, date=f"2026-10-0{day}") for day, over in ((3, 6), (4, 2))]
+    front = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": eighteen_course, "tee_box": "Blue", "date": "2026-10-05", "hole_scores": _card(NINE_PARS, [0], [2]),
+    }).json()["id"]
+    asyncio.run(_make_front_nine(api.url, front))
+
+    def course(course_id):
+        return api.client.get(f"/api/stats/course-analytics/{alice['id']}/{course_id}", headers=alice["headers"]).json()
+
+    nines_only = course(nine_course)
+    assert nines_only["score_trend"] == []
+    assert nines_only["rounds_played"] == len(nines_only["rounds"]) == 2
+    assert len(nines_only["holes"]) == 9 and nines_only["hole_to_par_front_nine"] is not None
+    mixed = course(eighteen_course)
+    assert [row["round_id"] for row in mixed["score_trend"]] == full
+    assert all(row["total_score"] is not None for row in mixed["score_trend"])
+    assert mixed["rounds_played"] == 3
+
+
 def test_saved_round_is_listed_edited_and_deleted(api):
     alice = api.user("alice@example.com")
     round_id = save_round(api, alice, custom_course(api, alice), over=10)

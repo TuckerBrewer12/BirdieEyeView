@@ -25,6 +25,16 @@ describe("careerFrom", () => {
     expect(career.windows.lifetime.handicapTrend.at(-1)).toMatchObject({ handicapIndex: 7.1, differentialStatus: "counting" });
   });
 
+  it("keeps every round's own handicap when a nine has no score row", () => {
+    const nineAt = dto.handicap_trend.length - 2;
+    const nineId = dto.handicap_trend[nineAt].round_id;
+    const trend = careerFrom({ ...dto, score_trend: dto.score_trend.filter((row) => row.round_id !== nineId) })
+      .windows.lifetime.handicapTrend;
+    expect(trend.map((point) => point.handicapIndex)).toEqual(dto.handicap_trend.map((row) => row.handicap_index));
+    expect(trend[nineAt].score).toBeNull();
+    expect(trend.at(-1)).toMatchObject({ handicapIndex: 7.1, differentialStatus: "counting" });
+  });
+
   it("keeps only the radar axes the golfer has figures for", () => {
     expect(career.profile.map((entry) => entry.axis)).toEqual(["GIR", "Scrambling", "Putting", "Par 3s", "Par 4s", "Par 5s"]);
     expect(career.profile.every((entry) => entry.hasData)).toBe(true);
