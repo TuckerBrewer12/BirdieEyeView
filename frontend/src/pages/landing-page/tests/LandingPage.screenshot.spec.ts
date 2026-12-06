@@ -1,4 +1,5 @@
 import { test } from "./LandingPage.robot";
+import { nineCard } from "../../../testing/fixtures/scan";
 
 test("landing page, light and dark", async ({ landing }) => {
   await landing.open();
@@ -21,4 +22,14 @@ test("a scanned card, with the way to keep it", async ({ landing }) => {
   await landing.tapScan();
   await landing.seesScannedCard();
   await landing.capture("landing-scanned.png");
+});
+
+test("a card scanned as 9 holes", async ({ landing }) => {
+  await landing.open({ scan: nineCard });
+  await landing.chooseScorecard();
+  await landing.chooseHoles(9);
+  await landing.tapScan();
+  await landing.seesScannedCard();
+  await landing.seesOneNine();
+  await landing.capture("landing-scanned-nine.png");
 });
