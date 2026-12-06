@@ -121,6 +121,13 @@ export class ScanRobot {
     return this;
   }
 
+  async chooseHoles(holes: 9 | 18): Promise<this> {
+    const picker = this.page.getByRole("group", { name: "Holes" });
+    await picker.getByRole("button", { name: `${holes} holes` }).click();
+    await expect(picker.getByRole("button", { name: `${holes} holes` })).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
   async scoresWrittenToPar(): Promise<this> {
     await this.page.getByRole("group", { name: "Scores written as" }).getByRole("button", { name: /^To par/ }).click();
     return this;
@@ -479,6 +486,12 @@ export class ScanRobot {
     return this;
   }
 
+  async seesHoles(holes: number[]): Promise<this> {
+    await expect(this.page.getByRole("textbox", { name: /^Hole \d+ strokes/ })).toHaveCount(holes.length);
+    for (const hole of holes) await expect(this.strokesCell(hole)).toBeVisible();
+    return this;
+  }
+
   async seesScoresToCheck(holes: number[]): Promise<this> {
     const count = holes.length === 1 ? "1 score to check" : `${holes.length} scores to check`;
     await expect(this.page.locator("[data-slot=scores-to-check]")).toContainText(count);
@@ -533,6 +546,11 @@ export class ScanRobot {
   async seesSavedPutts(hole: number, putts: number): Promise<this> {
     const saved = this.backend?.store.savedScans.at(-1);
     expect(saved?.hole_scores.find((score) => score.hole_number === hole)?.putts).toBe(putts);
+    return this;
+  }
+
+  async seesSavedNine(nine: "front" | null): Promise<this> {
+    expect(this.backend?.store.savedScans.at(-1)?.nine ?? null).toBe(nine);
     return this;
   }
 

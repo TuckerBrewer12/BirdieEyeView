@@ -31,6 +31,21 @@ export const scannedCard: ScanDto = {
   fields_needing_review: [],
 };
 
+export const NINE_SCORE = STROKES.slice(0, 9).reduce((total, strokes) => total + strokes, 0);
+
+export const nineCard: ScanDto = {
+  ...scannedCard,
+  round: {
+    ...scannedCard.round,
+    course: {
+      ...scannedCard.round.course!,
+      par: PARS.slice(0, 9).reduce((total, par) => total + par, 0),
+      holes: scannedCard.round.course!.holes.slice(0, 9),
+    },
+    hole_scores: scannedCard.round.hole_scores.slice(0, 9),
+  },
+};
+
 export const UNSURE_HOLES = [4, 11];
 
 const level = (sure: boolean): FieldConfidenceDto["level"] => (sure ? "high" : "very_low");

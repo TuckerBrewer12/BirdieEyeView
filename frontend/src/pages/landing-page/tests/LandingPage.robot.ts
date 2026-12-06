@@ -4,6 +4,7 @@ import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackend } from "../../../testing/fakes/FakeBackend";
 import { SCANNED_COURSE_NAME, scannedCard } from "../../../testing/fixtures/scan";
+import type { ScanDto } from "../../../types/api";
 import { expectTheme, switchToDark } from "../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
 
@@ -31,11 +32,15 @@ export class LandingRobot {
     return this;
   }
 
-  async open({ scanFails = false, reportStorage = false }: { scanFails?: boolean; reportStorage?: boolean } = {}): Promise<this> {
+  async open({
+    scanFails = false,
+    reportStorage = false,
+    scan = scannedCard,
+  }: { scanFails?: boolean; reportStorage?: boolean; scan?: ScanDto } = {}): Promise<this> {
     await this.page.emulateMedia({ reducedMotion: "reduce" });
     this.backend = await FakeSession.install(this.page, {
       signedOut: true,
-      scan: scanFails ? undefined : scannedCard,
+      scan: scanFails ? undefined : scan,
       reportStorage,
     });
     await this.page.goto("/");
@@ -112,6 +117,25 @@ export class LandingRobot {
     const sent = this.backend?.reportRequests ?? [];
     expect(sent).toHaveLength(1);
     expect(sent[0].metadata).not.toContain(CARD_NAME);
+    return this;
+  }
+
+  async chooseHoles(holes: 9 | 18): Promise<this> {
+    const picker = this.page.getByRole("group", { name: "Holes" });
+    await picker.getByRole("button", { name: `${holes} holes` }).click();
+    await expect(picker.getByRole("button", { name: `${holes} holes` })).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async seesScanToldNineHoles(): Promise<this> {
+    await expect.poll(() => this.backend?.scanRequests.at(-1)?.user_context).toContain("9 holes played");
+    return this;
+  }
+
+  async seesOneNine(): Promise<this> {
+    const card = this.page.locator("[data-slot=round-scorecard]");
+    await expect(card.getByText("Out", { exact: true })).toBeVisible();
+    await expect(card.getByText("In", { exact: true })).toHaveCount(0);
     return this;
   }
 

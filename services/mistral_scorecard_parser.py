@@ -35,6 +35,7 @@ class ParsedScorecardRows(BaseGolfModel):
     warnings: List[str] = Field(default_factory=list)
     diagnostics: List[str] = Field(default_factory=list)
     player_row_found: bool = False
+    nine_holes_played: bool = False
     markdown: str = ""
     extraction_mode: str = "positional"
 
@@ -47,6 +48,9 @@ _ROW_NAME_RE = re.compile(r"\b(?:scan|read|use)\s+([a-z0-9][a-z0-9 '\-]{1,40})\s
 _TO_PAR_TOKEN_RE = re.compile(r"[+\-−]?\d+|[①②③④⑤⑥⑦⑧⑨❶❷❸❹❺❻❼❽❾➀➁➂➃➄➅➆➇➈⓿⓪]|[eE]")
 _NAME_ON_ROW_RE = re.compile(r"name on (shots?(?: to green)?|putts?|score)\s+row", re.IGNORECASE)
 _SIMPLE_ROW_ORDER_RE = re.compile(r"row order:\s*([a-z ,]+?)(?:\.|$)", re.IGNORECASE)
+_NINE_HOLES_PLAYED_RE = re.compile(
+    r"\b(?:(?:9|nine)[ -]holes? played|played (?:9|nine) holes?|(?:9|nine)[ -]hole round)\b", re.IGNORECASE
+)
 
 _CIRCLED_TO_DIGIT = {
     "①": "1", "②": "2", "③": "3", "④": "4", "⑤": "5",
@@ -211,6 +215,12 @@ def parse_mistral_scorecard_rows(
     *,
     user_context: Optional[str] = None,
 ) -> ParsedScorecardRows:
+    parsed = _parse_rows(markdown_text, user_context=user_context)
+    parsed.nine_holes_played = _extract_row_hints(user_context)["nine_holes_played"]
+    return parsed
+
+
+def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedScorecardRows:
     text = (markdown_text or "").strip()
 
     raw_lines = text.splitlines()
@@ -1134,7 +1144,8 @@ def _extract_2d_from_raw_lines(
                         break
 
     score_count = sum(1 for v in parsed.score_row if v is not None)
-    required_scores = len(col_map) if require_name_match and player_name else min_scores
+    named_row_scores = min(len(col_map), HOLES_PER_NINE) if row_hints.get("nine_holes_played") else len(col_map)
+    required_scores = named_row_scores if require_name_match and player_name else min_scores
     if score_count < required_scores:
         diag.append(
             f"score row at line {anchor_raw_line_idx} has {score_count} of {required_scores} required hole values"
@@ -1214,6 +1225,7 @@ def _extract_row_hints(user_context: Optional[str]) -> dict:
             and ("score" in ctx or "final score" in ctx)
         ),
         "score_to_par": ("to par" in ctx) or ("scored to par" in ctx) or ("score-to-par" in ctx),
+        "nine_holes_played": bool(_NINE_HOLES_PLAYED_RE.search(ctx)),
         "single_score_row": single_score_row,
         "suppress_putts": any(
             phrase in ctx

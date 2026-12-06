@@ -11,7 +11,7 @@ from api.input_validation import (
     sanitize_user_text,
 )
 from models import Course, Hole, Tee
-from models.hole_layout import FRONT_NINE, FULL_ROUND, rated_coverage
+from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND, rated_coverage
 from models.hole import HOLES_PER_ROUND
 from services.scan_normalization import normalize_decimal, normalize_whole_number
 from services.scan_service import ReviewedScan, ScannedHole, ScannedTee
@@ -43,6 +43,7 @@ ExternalCourseId = Annotated[str, sanitized_text("external_course_id", 100)]
 CourseName = Annotated[str, sanitized_text("name", 140), AfterValidator(normalize_course_display_name)]
 CourseLocation = Annotated[str, sanitized_text("location", 140)]
 UserTeeName = Annotated[str, sanitized_text("name", 60)]
+NINES = {"front": FRONT_NINE, "back": BACK_NINE}
 
 
 def normalize_hole_yardages(value, field: str = "hole_yardages") -> Optional[Dict[int, int]]:
@@ -159,6 +160,7 @@ class SaveRoundRequest(BaseModel):
     course_holes: Optional[List[CourseHoleInput]] = None
     date: Optional[str] = None
     notes: Optional[Notes] = None
+    nine: Optional[Literal["front", "back"]] = None
 
     _normalize_ratings = field_validator("tee_slope_rating", "tee_course_rating", mode="before")(decimal_field)
     _normalize_yardages = field_validator("tee_yardages", mode="before")(_string_keyed_yardages)
@@ -188,6 +190,8 @@ class SaveRoundRequest(BaseModel):
         hole_nums = [h.hole_number for h in self.hole_scores]
         if len(set(hole_nums)) != len(hole_nums):
             raise ValueError("hole_scores cannot contain duplicate hole_number values.")
+        if self.nine and not set(hole_nums) <= set(NINES[self.nine]):
+            raise ValueError(f"hole_scores must all be on the {self.nine} nine.")
         holes = self.course_holes or []
         reject_duplicate_course_entries(
             (h.hole_number for h in holes), (h.handicap for h in holes), (t.color for t in self.all_tees or [])
@@ -208,6 +212,7 @@ class SaveRoundRequest(BaseModel):
             ],
             played_on=datetime.fromisoformat(self.date) if self.date else None,
             notes=self.notes,
+            intended_holes=NINES[self.nine] if self.nine else None,
         )
 
     def _scanned_tees(self) -> List[ScannedTee]:
@@ -217,11 +222,12 @@ class SaveRoundRequest(BaseModel):
             tees = [(self.tee_box, self.tee_slope_rating, self.tee_course_rating, self.tee_yardages or {})]
         else:
             tees = []
+        rates_the_course = self.nine is None
         return [
             ScannedTee(
                 color=color,
-                slope_rating=slope,
-                course_rating=rating,
+                slope_rating=slope if rates_the_course else None,
+                course_rating=rating if rates_the_course else None,
                 hole_yardages={int(hole): int(yards) for hole, yards in yardages.items() if yards is not None},
             )
             for color, slope, rating, yardages in tees

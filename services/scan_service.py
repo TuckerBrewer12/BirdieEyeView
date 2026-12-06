@@ -57,6 +57,7 @@ class ReviewedScan:
     course_holes: List[ScannedHole] = field(default_factory=list)
     played_on: Optional[datetime] = None
     notes: Optional[str] = None
+    intended_holes: Optional[Tuple[int, ...]] = None
 
 
 @dataclass
@@ -336,7 +337,10 @@ class ScanService:
         hole_scores: List[HoleScore],
     ) -> Round:
         try:
-            return Round(course=course, tee_box=tee_box, date=scan.played_on, hole_scores=hole_scores, notes=scan.notes)
+            return Round(
+                course=course, tee_box=tee_box, date=scan.played_on, hole_scores=hole_scores,
+                intended_holes=scan.intended_holes, notes=scan.notes,
+            )
         except ValidationError as exc:
             raise ScanSaveRejected(["The round does not fit this course.", *_messages(exc)]) from exc
 

@@ -8,7 +8,15 @@ import { useExtractScorecard } from "@/data/useExtractScorecard";
 import { useFailedScanReport, type FailedScanReport } from "@/data/useFailedScanReport";
 import type { FailedScanAttempt } from "@/domain/scanReport";
 import { failedScanAttempt, scanFailureOf } from "@/lib/scanReports";
-import { NO_CARD_FACTS, SCAN_STEPS, SCAN_STEP_HOLD_MS, cardContext, scanStepAt, type CardFacts } from "@/domain/scan";
+import {
+  NO_CARD_FACTS,
+  SCAN_STEPS,
+  SCAN_STEP_HOLD_MS,
+  cardContext,
+  playedNineOf,
+  scanStepAt,
+  type CardFacts,
+} from "@/domain/scan";
 
 export interface TryItYourselfViewModel {
   step: "upload" | "processing" | "review";
@@ -97,7 +105,8 @@ export function useTryItYourselfViewModel(
   }, [resetExtraction]);
 
   const result = extraction.data;
-  const round = useMemo(() => (result ? Round.fromScan(result.round) : null), [result]);
+  const nine = playedNineOf(card.holes);
+  const round = useMemo(() => (result ? Round.fromScan(result.round, nine) : null), [result, nine]);
 
   return {
     step,

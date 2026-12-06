@@ -2270,10 +2270,12 @@ export const sampleGolfer = {
         "par": 72,
         "tees": [
           {
+            "back_nine_course_handicap": null,
             "back_nine_yardage": 3356,
             "color": "Blue",
             "course_handicap": 7,
             "course_rating": 70.8,
+            "front_nine_course_handicap": null,
             "front_nine_yardage": 3330,
             "hole_yardages": {"1": 378, "10": 389, "11": 441, "12": 172, "13": 365, "14": 498, "15": 155, "16": 410, "17": 395, "18": 531, "2": 512, "3": 431, "4": 165, "5": 402, "6": 356, "7": 148, "8": 418, "9": 520},
             "rating_holes": null,

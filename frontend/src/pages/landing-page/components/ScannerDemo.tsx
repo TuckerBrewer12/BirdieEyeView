@@ -12,6 +12,7 @@ const DEMO_MOTION = tokens.motion.demo;
 
 const DEMO_FACTS: CardFacts = {
   name: "T",
+  holes: 18,
   writtenAs: "toPar",
   putts: true,
   shotsToGreen: true,

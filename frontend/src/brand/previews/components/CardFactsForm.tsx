@@ -6,6 +6,7 @@ export default function CardFactsFormPreview() {
   const [blank, setBlank] = useState<CardFacts>(NO_CARD_FACTS);
   const [filled, setFilled] = useState<CardFacts>({
     name: "Tucker",
+    holes: 9,
     writtenAs: "toPar",
     putts: true,
     shotsToGreen: true,
