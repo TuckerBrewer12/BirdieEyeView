@@ -76,13 +76,14 @@ export type {
   Nine,
   RoundDetail,
   RoundEdits,
+  RoundFormat,
   RoundSummary,
   ScoreCounts,
 } from "./round";
 
 export type { AnalyticsFilters } from "./analyticsFilters";
 
-export { averageLine, moveOf, trendPointsFrom } from "./trend";
+export { averageLine, handicapPointsFrom, moveOf, trendPointsFrom } from "./trend";
 export type { AverageLine, Move, RoundTrendPoint } from "./trend";
 
 export { NO_CARD_FACTS, cardContext, cardRows, nameRowOf, strokesToCheck } from "./scan";

@@ -60,9 +60,12 @@ export interface RoundCourse {
 
 export type ScoreCounts = ScoreCountsDto;
 
+export type RoundFormat = 9 | 18;
+
 export interface RoundSummary {
   id: string;
   date: string | null;
+  format: RoundFormat | null;
   course: Pick<RoundCourse, "id" | "name"> | null;
   teeBox: string | null;
   holes: HoleSummary[];
@@ -151,11 +154,16 @@ function holeSummary(dto: HoleSummaryDto): HoleSummary {
   return { hole: dto.hole_number, strokes: dto.strokes, kind: dto.kind, runningToPar: dto.running_to_par };
 }
 
+function formatOf(holes: number | null): RoundFormat | null {
+  return holes === 9 || holes === 18 ? holes : null;
+}
+
 function fromSummary(dto: RoundSummaryDto): RoundSummary {
   const holes = dto.hole_scores.map(holeSummary);
   return {
     id: dto.id,
     date: dto.date,
+    format: formatOf(dto.holes),
     course: { id: dto.course_id, name: dto.course_name },
     teeBox: dto.tee_box,
     holes,
@@ -195,6 +203,7 @@ function fromDto(dto: RoundDto): Round {
     holesPlayed: dto.holes_played,
     courseHandicap: dto.course_handicap,
     netScore: dto.net_score,
+    format: null,
     bestRank: null,
     worstRank: null,
     worstStretch: dto.worst_stretch && {
@@ -352,6 +361,7 @@ function fromScan(scan: ScannedRoundDto): Round {
     gir: null,
     yards: null,
     scoreCounts: Object.fromEntries(SCORE_KINDS.map((kind) => [kind, 0])) as ScoreCounts,
+    format: null,
     bestRank: null,
     worstRank: null,
     holesPlayed: 0,

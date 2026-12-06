@@ -18,16 +18,19 @@ def worst_round(rounds: List[Round]) -> Optional[Round]:
     return next((rounds[i] for i, place in ranks.items() if place == 1), None)
 
 
-def best_round_ranks(rounds: List[Round]) -> Dict[int, int]:
-    ranked = sorted((i for i,r in enumerate(rounds) if r.is_complete() and el.round_format(r) == el.EIGHTEEN),
-                    key=lambda i: rounds[i].calculate_total_score())
-    return {i: place for place,i in enumerate(ranked, start=1)}
+def best_round_ranks(rounds: List[Round], holes: int = el.EIGHTEEN) -> Dict[int, int]:
+    return _ranks(rounds, holes, lowest_first=True)
 
 
-def worst_round_ranks(rounds: List[Round]) -> Dict[int, int]:
-    ranked = sorted((i for i,r in enumerate(rounds) if r.is_complete() and el.round_format(r) == el.EIGHTEEN),
-                    key=lambda i: -rounds[i].calculate_total_score())
-    return {i: place for place,i in enumerate(ranked, start=1)}
+def worst_round_ranks(rounds: List[Round], holes: int = el.EIGHTEEN) -> Dict[int, int]:
+    return _ranks(rounds, holes, lowest_first=False)
+
+
+def _ranks(rounds: List[Round], holes: int, lowest_first: bool) -> Dict[int, int]:
+    sign = 1 if lowest_first else -1
+    ranked = sorted((i for i, r in enumerate(rounds) if r.is_complete() and el.round_format(r) == holes),
+                    key=lambda i: sign * rounds[i].calculate_total_score())
+    return {i: place for place, i in enumerate(ranked, start=1)}
 
 
 def course_record(rounds: List[Round]) -> Dict[str, Any]:

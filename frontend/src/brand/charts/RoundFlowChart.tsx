@@ -226,8 +226,8 @@ export function RoundFlowChart({ round }: RoundFlowChartProps) {
 
 export function RoundFlowFigures({ round }: RoundFlowChartProps) {
   const figures = [
-    { label: "Out", toPar: round.frontNine.toPar },
-    { label: "In", toPar: round.backNine.toPar },
+    ...(round.frontNine.holes.length > 0 ? [{ label: "Out", toPar: round.frontNine.toPar }] : []),
+    ...(round.backNine.holes.length > 0 ? [{ label: "In", toPar: round.backNine.toPar }] : []),
     { label: "Total", toPar: round.toPar },
   ];
   return (

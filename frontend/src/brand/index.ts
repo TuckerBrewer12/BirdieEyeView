@@ -96,6 +96,8 @@ export type { StatDirection, StatTone } from "./components/Stat";
 export { TeeSwatch } from "./components/TeeSwatch";
 export { ToParFigure } from "./components/ToParFigure";
 export { ToParPill } from "./components/ToParPill";
+export { RoundFormatTag } from "./components/RoundFormatTag";
+export type { RoundFormatTagProps } from "./components/RoundFormatTag";
 export { ScanProgress } from "./components/ScanProgress";
 export { CardFactsForm } from "./components/CardFactsForm";
 export { CheckChip } from "./components/CheckChip";

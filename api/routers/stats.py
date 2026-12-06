@@ -75,8 +75,10 @@ async def get_analytics(
 
     today = dashboard.today()
     history = await PlayerHistory.load(db.rounds, user)
-    window = history.window(limit=limit, course_id=window_course_id, since=timeframe_start(timeframe, today))
-    return analytics_response(history, window)
+    since = timeframe_start(timeframe, today)
+    window = history.window(limit=limit, course_id=window_course_id, since=since)
+    round_totals = history.window(limit=limit, course_id=window_course_id, since=since, exclude_nines=True)
+    return analytics_response(history, window, round_totals)
 
 
 @router.get("/{user_id}/played-courses", response_model=List[PlayedCourseResponse])
@@ -98,10 +100,13 @@ async def get_goal_report(
         raise HTTPException(400, NO_SCORING_GOAL)
 
     history = await PlayerHistory.load(db.rounds, user)
-    rounds = history.window(limit=limit).rounds
-    home_course_rounds = history.window(course_id=HOME_COURSE).rounds or None
+    rounds = history.window(limit=limit, exclude_nines=True).rounds
+    home_course_rounds = history.window(course_id=HOME_COURSE, exclude_nines=True).rounds or None
 
-    report = goal_report(rounds, user.scoring_goal, home_course_rounds, scoring_goal_nine=user.scoring_goal_nine)
+    report = goal_report(
+        rounds, user.scoring_goal, home_course_rounds,
+        scoring_goal_nine=user.scoring_goal_nine, nine_rounds=history.window(limit=limit).rounds,
+    )
     return goal_report_response(report)
 
 

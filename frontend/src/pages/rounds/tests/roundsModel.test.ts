@@ -1,13 +1,6 @@
 import { describe, it, expect } from "vitest";
-import {
-  ALL_COURSES,
-  courseOptions,
-  effectiveSort,
-  filterRounds,
-  scopeAfterPickingSort,
-  type ListedRound,
-  type RoundsQuery,
-} from "../roundsModel";
+import type { RoundFormat } from "@/domain";
+import { ALL_COURSES, SCOPE_OPTIONS, courseOptions, filterRounds, type ListedRound, type RoundsQuery } from "../roundsModel";
 
 function round(
   course: string | null,
@@ -15,12 +8,14 @@ function round(
   date = "2026-01-01",
   bestRank: number | null = null,
   worstRank: number | null = null,
+  format: RoundFormat | null = 18,
 ): ListedRound {
-  return { course: course == null ? null : { name: course }, toPar, date, bestRank, worstRank };
+  return { course: course == null ? null : { name: course }, toPar, date, bestRank, worstRank, format };
 }
 
 const query = (over: Partial<RoundsQuery> = {}): RoundsQuery => ({
   scope: "all",
+  holes: "all",
   course: ALL_COURSES,
   search: "",
   sort: "newest",
@@ -47,19 +42,26 @@ describe("filterRounds", () => {
     expect(filterRounds(rounds, query({ sort: "oldest" })).map((r) => r.course?.name)).toEqual(["C", "A", "B"]);
   });
 
-  it("Worst score follows the server's order, a full round ahead of a nine, unplaced rounds last", () => {
-    const rounds = [round("A", null), round("Nine", 20, undefined, 3, 3), round("B", 18, undefined, 2, 1), round("C", 8, undefined, 1, 2)];
+  it("Worst score follows the server's order, the 18s ahead of the nines, unplaced rounds last", () => {
+    const rounds = [round("A", null), round("Nine", 20, undefined, 1, 1, 9), round("B", 18, undefined, 2, 1), round("C", 8, undefined, 1, 2)];
     expect(filterRounds(rounds, query({ sort: "worst" })).map((r) => r.course?.name)).toEqual(["B", "C", "Nine", "A"]);
   });
 
-  it("Best score follows the server's order, unplaced rounds last", () => {
-    const rounds = [round("A", 13, undefined, 2), round("Nine", 2, undefined, 3), round("B", 2, undefined, 1), round("C", null)];
+  it("Best score follows the server's order, the 18s ahead of the nines, unplaced rounds last", () => {
+    const rounds = [round("A", 13, undefined, 2), round("Nine", 2, undefined, 1, null, 9), round("B", 2, undefined, 1), round("C", null)];
     expect(filterRounds(rounds, query({ sort: "best" })).map((r) => r.course?.name)).toEqual(["B", "A", "Nine", "C"]);
   });
 
-  it("the Best scope orders by the server's rank whatever sort was chosen", () => {
-    const rounds = [round("A", 13, "2026-03-01", 2), round("B", 2, "2026-01-01", 1)];
-    expect(filterRounds(rounds, query({ scope: "best", sort: "newest" })).map((r) => r.course?.name)).toEqual(["B", "A"]);
+  it("18 holes and 9 holes keep only rounds of that format", () => {
+    const rounds = [round("Full", 8), round("Nine", 3, undefined, null, null, 9), round("Unknown", null, undefined, null, null, null)];
+    expect(filterRounds(rounds, query({ holes: "18" })).map((r) => r.course?.name)).toEqual(["Full"]);
+    expect(filterRounds(rounds, query({ holes: "9" })).map((r) => r.course?.name)).toEqual(["Nine"]);
+    expect(filterRounds(rounds, query({ holes: "all" }))).toHaveLength(3);
+  });
+
+  it("Best score under 9 holes orders the nines by their rank among nines", () => {
+    const rounds = [round("Slow", 9, undefined, 2, 1, 9), round("Full", 2, undefined, 1, 1), round("Quick", 1, undefined, 1, 2, 9)];
+    expect(filterRounds(rounds, query({ holes: "9", sort: "best" })).map((r) => r.course?.name)).toEqual(["Quick", "Slow"]);
   });
 
   it("Last 20 keeps the twenty most recent rounds at the course picked, however they arrive", () => {
@@ -79,23 +81,9 @@ describe("filterRounds", () => {
   });
 });
 
-describe("scopeAfterPickingSort", () => {
-  it("leaves Best, which would ignore the pick", () => {
-    expect(scopeAfterPickingSort("best")).toBe("all");
-  });
-
-  it("keeps the other scopes", () => {
-    expect(scopeAfterPickingSort("last20")).toBe("last20");
-  });
-});
-
-describe("effectiveSort", () => {
-  it("passes the chosen sort through outside Best", () => {
-    expect(effectiveSort("all", "oldest")).toBe("oldest");
-  });
-
-  it("is Best score in the Best scope", () => {
-    expect(effectiveSort("best", "oldest")).toBe("best");
+describe("SCOPE_OPTIONS", () => {
+  it("is All and Last 20, the best rounds being a sort", () => {
+    expect(SCOPE_OPTIONS.map((option) => option.label)).toEqual(["All", "Last 20"]);
   });
 });
 

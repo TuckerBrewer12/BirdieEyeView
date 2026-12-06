@@ -210,6 +210,7 @@ def goal_report(
     home_course_rounds: Optional[List[Round]] = None,
     *,
     scoring_goal_nine: Optional[int] = None,
+    nine_rounds: Optional[List[Round]] = None,
 ) -> Dict[str, Any]:
     eighteen = el.complete_rounds(rounds, el.EIGHTEEN)
     report = _summary(eighteen, scoring_goal)
@@ -234,7 +235,8 @@ def goal_report(
     report["savers"] = savers
 
     if scoring_goal_nine is not None:
-        report["nine_hole"] = _summary(el.complete_rounds(rounds, el.NINE), scoring_goal_nine)
+        played = rounds if nine_rounds is None else nine_rounds
+        report["nine_hole"] = _summary(el.complete_rounds(played, el.NINE), scoring_goal_nine)
     return report
 
 
