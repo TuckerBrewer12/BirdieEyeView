@@ -10,7 +10,7 @@ import type {
 
 export type ScanMode = "scan" | "manual";
 
-export type ScanStep = "upload" | "processing" | "setup" | "review" | "success";
+export type ScanStep = "upload" | "processing" | "player" | "setup" | "review" | "success";
 
 export interface PickedCourse {
   id: string | null;

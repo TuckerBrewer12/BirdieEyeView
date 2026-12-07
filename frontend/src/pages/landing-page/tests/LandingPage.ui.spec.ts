@@ -1,5 +1,5 @@
 import { test } from "./LandingPage.robot";
-import { nineCard } from "../../../testing/fixtures/scan";
+import { NINE_SCORE, SECOND_PLAYER_SCORE, nineCard } from "../../../testing/fixtures/scan";
 
 test("the scanner is on screen without scrolling", async ({ landing }) => {
   await landing.open();
@@ -50,6 +50,45 @@ test("a failed scan can be reported without an account", async ({ landing }) => 
   await landing.tapReportScan();
   await landing.tapSendReport();
   await landing.seesReportSent();
+});
+
+test("a card whose golfer can't be found asks which player you are, with Player 1 selected, and shows it as it is", async ({
+  landing,
+}) => {
+  await landing.open({ severalPlayers: true });
+  await landing.chooseScorecard();
+  await landing.tapScan();
+  await landing.seesPlayerChoice(2);
+  await landing.seesPlayerSelected(1);
+  await landing.confirmPlayer(1);
+  await landing.seesScanSentAs("no putts recorded. I am player 1");
+  await landing.seesScannedCard();
+  await landing.seesScannedScore(NINE_SCORE);
+});
+
+test("switching the choice to Player 2 shows their nine once confirmed", async ({ landing }) => {
+  await landing.open({ severalPlayers: true });
+  await landing.chooseScorecard();
+  await landing.chooseHoles(9);
+  await landing.tapScan();
+  await landing.seesPlayerChoice(2);
+  await landing.selectPlayer(2);
+  await landing.seesPlayerSelected(2);
+  await landing.seesScansSent(1);
+  await landing.confirmPlayer(2);
+  await landing.seesScanSentAs("no putts recorded. 9 holes played. I am player 2");
+  await landing.seesScannedCard();
+  await landing.seesOneNine();
+  await landing.seesScannedScore(SECOND_PLAYER_SCORE);
+});
+
+test("the player choice goes back to the card", async ({ landing }) => {
+  await landing.open({ severalPlayers: true });
+  await landing.chooseScorecard();
+  await landing.tapScan();
+  await landing.seesPlayerChoice(2);
+  await landing.tapBackFromPlayers();
+  await landing.seesChosenCard();
 });
 
 test("Sign up free beside Try it goes to register", async ({ landing }) => {

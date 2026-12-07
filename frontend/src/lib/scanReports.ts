@@ -1,12 +1,35 @@
 import { isFailureCategory, isFailureStage, type FailedScanAttempt, type ScanFailure } from "@/domain/scanReport";
+import type { ScanPlayerChoiceDto, ScanPlayerOptionDto } from "@/types/api";
 
 export class ScanFailedError extends Error {
   readonly failure: ScanFailure;
+  readonly players: readonly ScanPlayerOptionDto[];
 
-  constructor(message: string, failure: ScanFailure) {
+  constructor(message: string, failure: ScanFailure, players: readonly ScanPlayerOptionDto[] = []) {
     super(message);
     this.name = "ScanFailedError";
     this.failure = failure;
+    this.players = players;
+  }
+}
+
+function isPlayerChoice(payload: unknown): payload is ScanPlayerChoiceDto {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "code" in payload &&
+    payload.code === "choose_player" &&
+    "players" in payload &&
+    Array.isArray(payload.players)
+  );
+}
+
+export async function readPlayerChoice(response: Response): Promise<ScanPlayerOptionDto[]> {
+  try {
+    const payload: unknown = await response.clone().json();
+    return isPlayerChoice(payload) ? payload.players : [];
+  } catch {
+    return [];
   }
 }
 

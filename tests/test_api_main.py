@@ -137,3 +137,16 @@ def test_every_documented_reply_has_a_schema_and_only_status_probes_are_hidden()
             replies = {code: reply for code, reply in operation["responses"].items() if code.startswith("2")}
             for code, reply in replies.items():
                 assert code == "204" or reply["content"]["application/json"]["schema"], (method, path)
+
+
+def test_the_extract_route_documents_its_player_choice_and_other_routes_keep_the_plain_error_reply():
+    schema = api_main.app.openapi()
+
+    def invalid(path: str) -> dict:
+        return schema["paths"][path]["post"]["responses"]["422"]["content"]["application/json"]["schema"]
+
+    assert [option["$ref"] for option in invalid("/api/scan/extract")["anyOf"]] == [
+        "#/components/schemas/ErrorResponse", "#/components/schemas/ScanPlayerChoiceError",
+    ]
+    assert invalid("/api/scan/save") == {"$ref": "#/components/schemas/ErrorResponse"}
+    assert "HTTPValidationError" not in schema["components"]["schemas"]

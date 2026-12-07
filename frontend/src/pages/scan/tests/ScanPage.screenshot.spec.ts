@@ -5,6 +5,7 @@ import {
   nineCard,
   scannedCard,
   scannedTeeCard,
+  twoGolfersNine,
   UNSURE_HOLES,
   unsureCard,
 } from "../../../testing/fixtures/scan";
@@ -48,6 +49,16 @@ test("a failed scan", async ({ scan }) => {
   await scan.tapExtract();
   await scan.seesScanFailed();
   await scan.capture("scan-failed.png");
+});
+
+test("choosing which player you are, light and dark", async ({ scan }) => {
+  await scan.open({ scanPlayers: twoGolfersNine });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesPlayerSelected(1);
+  await scan.capture("scan-choose-player.png");
+  await scan.switchToDark();
+  await scan.capture("scan-choose-player-dark.png");
 });
 
 test("reporting a failed scan", async ({ scan }) => {

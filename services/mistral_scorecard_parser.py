@@ -36,6 +36,7 @@ class ParsedScorecardRows(BaseGolfModel):
     diagnostics: List[str] = Field(default_factory=list)
     player_row_found: bool = False
     nine_holes_played: bool = False
+    player_choices: int = 0
     markdown: str = ""
     extraction_mode: str = "positional"
 
@@ -51,6 +52,7 @@ _SIMPLE_ROW_ORDER_RE = re.compile(r"row order:\s*([a-z ,]+?)(?:\.|$)", re.IGNORE
 _NINE_HOLES_PLAYED_RE = re.compile(
     r"\b(?:(?:9|nine)[ -]holes? played|played (?:9|nine) holes?|(?:9|nine)[ -]hole round)\b", re.IGNORECASE
 )
+_CHOSEN_PLAYER_RE = re.compile(r"\bi am player (\d{1,2})\b", re.IGNORECASE)
 
 _CIRCLED_TO_DIGIT = {
     "①": "1", "②": "2", "③": "3", "④": "4", "⑤": "5",
@@ -151,10 +153,11 @@ def _candidate_rows(
     raw_lines: List[str], col_map: Dict[int, int], row_hints: dict
 ) -> List[Tuple[int, List[str]]]:
     to_par = bool(row_hints.get("score_to_par"))
+    unplayed = len(col_map) - min(len(col_map), HOLES_PER_NINE) if row_hints.get("nine_holes_played") else 0
     out: List[Tuple[int, List[str]]] = []
     for idx, line in enumerate(raw_lines):
         cells = _split_pipe_row(line)
-        if cells and _is_candidate_row(cells, col_map, to_par=to_par):
+        if cells and _is_candidate_row(cells, col_map, to_par=to_par, missing_allowed=2 + unplayed):
             out.append((idx, cells))
     return out
 
@@ -182,32 +185,49 @@ def _player_blocks(
     return blocks
 
 
+def _name_row_of_block(
+    block: List[Tuple[int, List[str]]], row_hints: dict, diagnostics: List[str], *, use: str, which: str
+) -> Optional[int]:
+    row_order = row_hints.get("row_order") or []
+    name_on_row = row_hints.get("name_on_row")
+    position = row_order.index(name_on_row) if name_on_row in row_order else 0
+    if position >= len(block):
+        diagnostics.append(f"{use} refused: {which} has {len(block)} row(s), layout needs {position + 1}")
+        return None
+    diagnostics.append(f"{use}: used {which} ({len(block)} rows) at line {block[position][0]}")
+    return block[position][0]
+
+
 def _unlabeled_player_anchor(
-    raw_lines: List[str],
+    blocks: List[List[Tuple[int, List[str]]]],
     col_map: Dict[int, int],
     row_hints: dict,
     diagnostics: List[str],
 ) -> Optional[int]:
-    blocks = _player_blocks(_candidate_rows(raw_lines, col_map, row_hints), raw_lines, row_hints)
     unlabeled = [b for b in blocks if not any(_label_has_name_text(cells, col_map) for _, cells in b)]
     if len(unlabeled) != 1:
         diagnostics.append(
             f"missing-name fallback refused: {len(unlabeled)} unlabeled player block(s) among {len(blocks)}"
         )
         return None
-    block = unlabeled[0]
-    row_order = row_hints.get("row_order") or []
-    name_on_row = row_hints.get("name_on_row")
-    position = row_order.index(name_on_row) if name_on_row in row_order else 0
-    if position >= len(block):
-        diagnostics.append(
-            f"missing-name fallback refused: unlabeled block has {len(block)} row(s), layout needs {position + 1}"
-        )
-        return None
-    diagnostics.append(
-        f"missing-name fallback: used the only unlabeled player block ({len(block)} rows) at line {block[position][0]}"
+    return _name_row_of_block(
+        unlabeled[0], row_hints, diagnostics, use="missing-name fallback", which="the only unlabeled player block"
     )
-    return block[position][0]
+
+
+def _chosen_player_anchor(
+    blocks: List[List[Tuple[int, List[str]]]], player: int, row_hints: dict, diagnostics: List[str]
+) -> Optional[int]:
+    if player > len(blocks):
+        diagnostics.append(f"chosen player {player} refused: the card has {len(blocks)} player block(s)")
+        return None
+    return _name_row_of_block(
+        blocks[player - 1], row_hints, diagnostics, use="chosen player", which=f"player block {player} of {len(blocks)}"
+    )
+
+
+def as_chosen_player(user_context: Optional[str], player: int) -> str:
+    return f"{user_context or ''}. I am player {player}"
 
 
 def parse_mistral_scorecard_rows(
@@ -225,7 +245,8 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
 
     raw_lines = text.splitlines()
     row_hints_2d = _extract_row_hints(user_context)
-    player_name_2d = _extract_player_name_hint(user_context)
+    chosen_player: Optional[int] = row_hints_2d["player"]
+    player_name_2d = None if chosen_player else _extract_player_name_hint(user_context)
 
     logger.debug(
         "Parser hints: has_user_context=%s has_player_name_hint=%s name_on_row=%r row_order=%r",
@@ -236,6 +257,13 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
     )
 
     diag: List[str] = []
+    player_choices = 0
+
+    def _no_player_read() -> ParsedScorecardRows:
+        return _finish(ParsedScorecardRows(
+            player_choices=player_choices,
+            warnings=["Could not read the chosen player's row" if chosen_player else "Choose which player you are"],
+        ))
 
     def _finish(result: ParsedScorecardRows) -> ParsedScorecardRows:
         result.markdown = text
@@ -250,17 +278,28 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
         min_scores: int,
         anchor: Optional[int] = None,
     ) -> Tuple[Optional[ParsedScorecardRows], int]:
+        nonlocal player_choices
         if anchor is not None:
             return _extract_2d_from_raw_lines(
                 lines, col_map, player_name_2d, row_hints_2d, min_scores=min_scores,
                 forced_anchor_line_idx=anchor, exact_anchor=True, diagnostics=diag,
             )
+        blocks = _player_blocks(_candidate_rows(lines, col_map, row_hints_2d), lines, row_hints_2d)
+        if chosen_player:
+            chosen = _chosen_player_anchor(blocks, chosen_player, row_hints_2d, diag)
+            if chosen is None:
+                return None, -1
+            return _extract_half(lines, col_map, min_scores=min_scores, anchor=chosen)
+        if not player_name_2d and len(blocks) > 1:
+            diag.append(f"no name and {len(blocks)} player blocks: the golfer chooses")
+            player_choices = player_choices or len(blocks)
+            return None, -1
         result, anchor_idx = _extract_2d_from_raw_lines(
             lines, col_map, player_name_2d, row_hints_2d, min_scores=min_scores,
             require_name_match=bool(player_name_2d), diagnostics=diag,
         )
         if result is None and player_name_2d:
-            fallback = _unlabeled_player_anchor(lines, col_map, row_hints_2d, diag)
+            fallback = _unlabeled_player_anchor(blocks, col_map, row_hints_2d, diag)
             if fallback is not None:
                 result, anchor_idx = _extract_2d_from_raw_lines(
                     lines, col_map, player_name_2d, row_hints_2d, min_scores=min_scores,
@@ -268,6 +307,8 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
                 )
                 if result is not None:
                     result.player_row_found = False
+            elif len(blocks) > 1:
+                player_choices = player_choices or len(blocks)
         return result, anchor_idx
 
     sections = _split_sections(raw_lines)
@@ -324,8 +365,11 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
             return _finish(ParsedScorecardRows(
                 player_name=player_name_2d,
                 player_row_found=front_result is not None and front_result.player_row_found,
+                player_choices=player_choices,
                 warnings=["Player score row is incomplete across split tables"],
             ))
+        if chosen_player or player_choices:
+            return _no_player_read()
 
     col_map = _find_hole_column_map(raw_lines)
     if col_map is not None:
@@ -340,12 +384,16 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
             return _finish(ParsedScorecardRows(
                 player_name=player_name_2d,
                 player_row_found=named_row_present,
+                player_choices=player_choices,
                 warnings=[
                     "Named player row is incomplete"
                     if named_row_present
                     else "Could not detect player score row"
                 ],
             ))
+
+    if chosen_player or player_choices:
+        return _no_player_read()
 
     lines = _normalize_lines(text)
     parsed = ParsedScorecardRows(markdown=text)
@@ -880,6 +928,10 @@ def _identify_row_label(cells: List[str], first_data_col: int = 1) -> str:
     return "score_candidate"
 
 
+def _named_row_minimum(min_scores: int) -> int:
+    return max(2, min_scores // 2)
+
+
 def _extract_2d_from_raw_lines(
     raw_lines: List[str],
     col_map: Dict[int, int],
@@ -954,6 +1006,7 @@ def _extract_2d_from_raw_lines(
     anchor_classified_idx: Optional[int] = None
     anchor_cells: Optional[List[str]] = None
     anchor_raw_line_idx: int = -1
+    row_minimum = _named_row_minimum(min_scores) if exact_anchor else min_scores
 
     # OCR multi-line cells and differing row counts between front/back can shift rows by up to ±4.
     if forced_anchor_line_idx is not None and forced_anchor_line_idx >= 0:
@@ -976,15 +1029,17 @@ def _extract_2d_from_raw_lines(
             if cnt > best_count:
                 best_count = cnt
                 best_cls_i = cls_i
-        if best_cls_i is not None and best_count >= min_scores:
+        if best_cls_i is not None and best_count >= row_minimum:
             anchor_classified_idx = best_cls_i
             anchor_cells = classified[best_cls_i][1]
             anchor_raw_line_idx = classified[best_cls_i][2]
         else:
             diag.append(
                 f"no usable row at forced anchor line {forced_anchor_line_idx} "
-                f"(best had {best_count} values, needed {min_scores})"
+                f"(best had {best_count} values, needed {row_minimum})"
             )
+            if exact_anchor:
+                return None, -1
 
     if anchor_cells is None:
         handicap_classified_idx = next(
@@ -1001,7 +1056,7 @@ def _extract_2d_from_raw_lines(
                     cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15)
                 )
                 found = sum(1 for v in d.values() if v is not None)
-                if found >= max(2, min_scores // 2):
+                if found >= _named_row_minimum(min_scores):
                     anchor_classified_idx = i
                     anchor_cells = cells
                     parsed.player_row_found = True
@@ -1145,7 +1200,7 @@ def _extract_2d_from_raw_lines(
 
     score_count = sum(1 for v in parsed.score_row if v is not None)
     named_row_scores = min(len(col_map), HOLES_PER_NINE) if row_hints.get("nine_holes_played") else len(col_map)
-    required_scores = named_row_scores if require_name_match and player_name else min_scores
+    required_scores = named_row_scores if require_name_match and player_name else row_minimum
     if score_count < required_scores:
         diag.append(
             f"score row at line {anchor_raw_line_idx} has {score_count} of {required_scores} required hole values"
@@ -1195,6 +1250,11 @@ def _extract_player_name_hint(user_context: Optional[str]) -> Optional[str]:
     return " ".join(w.capitalize() for w in name.split()) or None
 
 
+def _chosen_player(ctx: str) -> Optional[int]:
+    match = _CHOSEN_PLAYER_RE.search(ctx)
+    return int(match.group(1)) if match else None
+
+
 def _extract_row_hints(user_context: Optional[str]) -> dict:
     ctx = (user_context or "").lower()
     single_score_row = any(
@@ -1226,6 +1286,7 @@ def _extract_row_hints(user_context: Optional[str]) -> dict:
         ),
         "score_to_par": ("to par" in ctx) or ("scored to par" in ctx) or ("score-to-par" in ctx),
         "nine_holes_played": bool(_NINE_HOLES_PLAYED_RE.search(ctx)),
+        "player": _chosen_player(ctx),
         "single_score_row": single_score_row,
         "suppress_putts": any(
             phrase in ctx

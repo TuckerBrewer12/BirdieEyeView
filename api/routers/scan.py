@@ -10,7 +10,7 @@ from database.db_manager import DatabaseManager
 from database.exceptions import IntegrityError
 from api.messages import (
     COURSE_ID_MUST_BE_A_VALID_UUID, COURSE_ID_NOT_FOUND, FORBIDDEN, OCR_TEXT_INVALID, OCR_TEXT_TOO_LONG,
-    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES,
+    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES, SEVERAL_PLAYERS_NO_NAME,
     UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
 )
 from api.course_access import load_linkable_course
@@ -22,9 +22,12 @@ from analytics.player_history import PlayerHistory
 from analytics.handicap import tee_course_handicap
 from api.scan_errors import ScanExtractionError
 from api.scan_uploads import check_upload_name, prepared_upload
-from api.schemas import OcrTextResponse, SaveScanResponse, ScanResponse
-from models import User
-from services.mistral_scorecard_parser import parse_mistral_scorecard_rows
+from api.schemas import (
+    CHOOSE_PLAYER, ErrorResponse, OcrTextResponse, SaveScanResponse, ScanPlayerChoiceError, ScanPlayerHole,
+    ScanPlayerOption, ScanResponse,
+)
+from models import Course, User
+from services.mistral_scorecard_parser import as_chosen_player, parse_mistral_scorecard_rows
 from services.scan_assembly import assemble_scan, scan_confidence
 from services.scan_ocr import LOG_SENSITIVE_OCR_DEBUG, MAX_OCR_TEXT_CHARS, OcrTextTooLong, read_scorecard
 from services.scan_service import ScanSaveRejected, ScanService
@@ -52,6 +55,19 @@ def _add_course_handicaps(round_payload: Dict, handicap_index: Optional[float]) 
         )
 
 
+def _players_on_card(
+    markdown_text: str, user_context: Optional[str], course: Optional[Course], players: int
+) -> List[ScanPlayerOption]:
+    options = []
+    for player in range(1, players + 1):
+        parsed = parse_mistral_scorecard_rows(markdown_text, user_context=as_chosen_player(user_context, player))
+        hole_scores = assemble_scan(parsed, course=course, to_par_scoring=None).round.get("hole_scores", [])
+        options.append(ScanPlayerOption(player=player, hole_scores=[
+            ScanPlayerHole(hole_number=hole["hole_number"], strokes=hole.get("strokes")) for hole in hole_scores
+        ]))
+    return options
+
+
 def _log_diagnostics(stage: str, diagnostics: List[str]) -> None:
     logger.info("Scan diagnostics (%s): %s", stage, " | ".join(diagnostics) or "none")
 
@@ -69,7 +85,9 @@ async def prefetch_ocr(file: UploadFile = File(...)):
     return OcrTextResponse(ocr_text=markdown_text)
 
 
-@router.post("/extract", response_model=ScanResponse)
+@router.post(
+    "/extract", response_model=ScanResponse, responses={422: {"model": ErrorResponse | ScanPlayerChoiceError}}
+)
 async def extract_scan(
     file: UploadFile = File(...),
     user_context: Optional[str] = Form(None),
@@ -173,6 +191,7 @@ async def extract_scan(
                 SCAN_REVIEW_NOTES[note.kind].format(hole=note.hole) for note in assembly.notes
             ]
             name_missing = bool(parsed_rows.player_name) and not parsed_rows.player_row_found
+            choose_player = parsed_rows.player_choices > 1
 
             present_strokes = len(
                 [h for h in round_data.get("hole_scores", []) if h.get("strokes") is not None]
@@ -180,12 +199,17 @@ async def extract_scan(
             if present_strokes == 0:
                 diagnostics.append("assembly: no strokes could be assembled")
                 _log_diagnostics("extract", diagnostics)
-                error = ScanExtractionError(
-                    422,
-                    UNCLEAR_PLAYER_NAME if name_missing else UNREADABLE_SCORE_ROWS,
-                    category="unreadable_scores", stage="parse",
+                detail = (
+                    UNCLEAR_PLAYER_NAME if name_missing
+                    else SEVERAL_PLAYERS_NO_NAME if choose_player
+                    else UNREADABLE_SCORE_ROWS
                 )
+                error = ScanExtractionError(422, detail, category="unreadable_scores", stage="parse")
                 error.diagnostics = diagnostics
+                if choose_player:
+                    error.choice = ScanPlayerChoiceError(detail=detail, code=CHOOSE_PLAYER, players=_players_on_card(
+                        markdown_text, user_context, course_model, parsed_rows.player_choices,
+                    ))
                 raise error
             name_notes = [PLAYER_NAME_NOT_READ] if name_missing else []
             fields_needing_review.extend(name_notes)

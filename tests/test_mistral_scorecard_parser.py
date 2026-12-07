@@ -3,6 +3,7 @@ import pytest
 from services.mistral_scorecard_parser import (
     ParsedScorecardRows,
     _merge_parsed_halves,
+    as_chosen_player,
     parse_mistral_scorecard_rows,
 )
 
@@ -319,6 +320,92 @@ def test_missing_name_with_two_unlabeled_blocks_is_refused() -> None:
     assert parsed.score_row == []
     assert any("fallback refused: 2 unlabeled player block(s)" in line for line in parsed.diagnostics)
     assert parsed.warnings == ["Could not detect player score row"]
+    assert parsed.player_choices == 2
+
+
+TWO_UNLABELED_PLAYERS = ONE_UNLABELED_BLOCK.replace("| G | 2", "|  | 2", 1).replace("| 0 | 3", "|  | 3", 1)
+PLAYER_CONTEXT = "scores written to par. name on {row} row. row order: shots to green, putts, score"
+
+
+@pytest.mark.parametrize("name_row", ["shots to green", "putts", "score"])
+def test_a_chosen_player_reads_their_block_whichever_row_holds_the_name(name_row) -> None:
+    context = PLAYER_CONTEXT.format(row=name_row)
+
+    second = parse_mistral_scorecard_rows(TWO_UNLABELED_PLAYERS, user_context=as_chosen_player(context, 2))
+    first = parse_mistral_scorecard_rows(TWO_UNLABELED_PLAYERS, user_context=as_chosen_player(context, 1))
+
+    assert (second.shots_to_green_row[:9], second.putts_row[:9], second.score_row[:9]) == ([3] * 9, [1] * 9, [1] * 9)
+    assert (first.shots_to_green_row[:9], first.putts_row[:9], first.score_row[:9]) == ([2] * 9, [2] * 9, [0, 1] * 4 + [0])
+    assert second.player_choices == first.player_choices == 0
+
+
+def test_a_chosen_player_on_split_tables_reads_both_nines_by_their_place() -> None:
+    nameless = parse_mistral_scorecard_rows(BLUE_ROCK_SPLIT, user_context="no putts recorded")
+    second = parse_mistral_scorecard_rows(BLUE_ROCK_SPLIT, user_context=as_chosen_player("no putts recorded", 2))
+
+    assert (nameless.score_row, nameless.player_choices) == ([], 4)
+    assert second.score_row == [4, 4, 4, 5, 6, 4, 7, 3, 4, 4, 4, 4, 4, 5, 6, 6, 5, 7]
+
+
+def _card_row(label: str, values) -> str:
+    return "| " + " | ".join([label, *("" if v is None else str(v) for v in values)]) + " |"
+
+
+NINE_COLUMNS_ONE_BLANK = "\n".join([
+    _card_row("HOLE", range(1, 10)),
+    _card_row("PAR", [4] * 9),
+    _card_row("", [5] * 8 + [None]),
+    _card_row("", [6] * 9),
+])
+
+TWO_PLAYERS_SPLIT = "\n".join([
+    _card_row("HOLE", [*range(1, 10), "OUT"]),
+    _card_row("PAR", [4] * 9 + [36]),
+    _card_row("", [5] * 9 + [45]),
+    _card_row("", [6] * 9 + [54]),
+    "",
+    _card_row("HOLE", [*range(10, 19), "IN"]),
+    _card_row("PAR", [4] * 9 + [36]),
+    _card_row("", [4] * 9 + [36]),
+    _card_row("", [3] * 9 + [27]),
+])
+
+
+def test_a_chosen_player_with_a_blank_keeps_their_own_row_and_the_blank() -> None:
+    first = parse_mistral_scorecard_rows(NINE_COLUMNS_ONE_BLANK, user_context=as_chosen_player("no putts recorded", 1))
+    second = parse_mistral_scorecard_rows(NINE_COLUMNS_ONE_BLANK, user_context=as_chosen_player("no putts recorded", 2))
+
+    assert first.score_row[:9] == [5] * 8 + [None]
+    assert second.score_row[:9] == [6] * 9
+
+
+def test_a_chosen_row_the_reader_cannot_use_is_refused_never_swapped_for_another() -> None:
+    dated = NINE_COLUMNS_ONE_BLANK.replace(_card_row("", [5] * 8 + [None]), _card_row("6/12", [5] * 9))
+    parsed = parse_mistral_scorecard_rows(dated, user_context=as_chosen_player("no putts recorded", 1))
+
+    assert (parsed.score_row, parsed.warnings) == ([], ["Could not read the chosen player's row"])
+
+
+def test_a_split_card_counts_its_players_not_its_halves_and_refuses_a_player_past_them() -> None:
+    nameless = parse_mistral_scorecard_rows(TWO_PLAYERS_SPLIT, user_context="no putts recorded")
+    second = parse_mistral_scorecard_rows(TWO_PLAYERS_SPLIT, user_context=as_chosen_player("no putts recorded", 2))
+    third = parse_mistral_scorecard_rows(TWO_PLAYERS_SPLIT, user_context=as_chosen_player("no putts recorded", 3))
+
+    assert (nameless.score_row, nameless.player_choices) == ([], 2)
+    assert second.score_row == [6] * 9 + [3] * 9
+    assert (third.score_row, third.player_choices) == ([], 0)
+
+
+@pytest.mark.parametrize(("user_context", "choices", "warning"), [
+    (PLAYER_CONTEXT.format(row="score"), 2, "Choose which player you are"),
+    (as_chosen_player(PLAYER_CONTEXT.format(row="score"), 0), 2, "Choose which player you are"),
+    (as_chosen_player(PLAYER_CONTEXT.format(row="score"), 3), 0, "Could not read the chosen player's row"),
+    (as_chosen_player("my name is G. " + PLAYER_CONTEXT.format(row="score"), 3), 0, "Could not read the chosen player's row"),
+])
+def test_no_player_is_read_without_a_choice_among_several(user_context, choices, warning) -> None:
+    parsed = parse_mistral_scorecard_rows(TWO_UNLABELED_PLAYERS, user_context=user_context)
+
+    assert (parsed.score_row, parsed.player_choices, parsed.warnings) == ([], choices, [warning])
 
 
 def test_single_letter_name_matches_a_border_stroke_misread() -> None:

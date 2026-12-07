@@ -1803,7 +1803,8 @@
                   "EMAIL_NOT_VERIFIED",
                   "NOT_AUTHENTICATED",
                   "INVALID_OR_EXPIRED_TOKEN",
-                  "FORBIDDEN"
+                  "FORBIDDEN",
+                  "choose_player"
                 ],
                 "type": "string"
               },
@@ -5801,6 +5802,79 @@
         "title": "ScanConfidence",
         "type": "object"
       },
+      "ScanPlayerChoiceError": {
+        "properties": {
+          "code": {
+            "const": "choose_player",
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/ScanPlayerOption"
+            },
+            "title": "Players",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail",
+          "code",
+          "players"
+        ],
+        "title": "ScanPlayerChoiceError",
+        "type": "object"
+      },
+      "ScanPlayerHole": {
+        "properties": {
+          "hole_number": {
+            "title": "Hole Number",
+            "type": "integer"
+          },
+          "strokes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strokes"
+          }
+        },
+        "required": [
+          "hole_number",
+          "strokes"
+        ],
+        "title": "ScanPlayerHole",
+        "type": "object"
+      },
+      "ScanPlayerOption": {
+        "properties": {
+          "hole_scores": {
+            "items": {
+              "$ref": "#/components/schemas/ScanPlayerHole"
+            },
+            "title": "Hole Scores",
+            "type": "array"
+          },
+          "player": {
+            "title": "Player",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "player",
+          "hole_scores"
+        ],
+        "title": "ScanPlayerOption",
+        "type": "object"
+      },
       "ScanReportErrorResponse": {
         "properties": {
           "code": {
@@ -8878,11 +8952,19 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScanPlayerChoiceError"
+                    }
+                  ],
+                  "title": "Response 422 Extract Scan Api Scan Extract Post"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Content"
           }
         },
         "security": [

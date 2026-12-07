@@ -3,7 +3,7 @@ import { type Page } from "@playwright/test";
 import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackend } from "../../../testing/fakes/FakeBackend";
-import { SCANNED_COURSE_NAME, scannedCard } from "../../../testing/fixtures/scan";
+import { SCANNED_COURSE_NAME, scannedCard, twoGolfersNine } from "../../../testing/fixtures/scan";
 import type { ScanDto } from "../../../types/api";
 import { expectTheme, switchToDark } from "../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
@@ -36,11 +36,13 @@ export class LandingRobot {
     scanFails = false,
     reportStorage = false,
     scan = scannedCard,
-  }: { scanFails?: boolean; reportStorage?: boolean; scan?: ScanDto } = {}): Promise<this> {
+    severalPlayers = false,
+  }: { scanFails?: boolean; reportStorage?: boolean; scan?: ScanDto; severalPlayers?: boolean } = {}): Promise<this> {
     await this.page.emulateMedia({ reducedMotion: "reduce" });
     this.backend = await FakeSession.install(this.page, {
       signedOut: true,
       scan: scanFails ? undefined : scan,
+      scanPlayers: severalPlayers ? twoGolfersNine : undefined,
       reportStorage,
     });
     await this.page.goto("/");
@@ -90,6 +92,59 @@ export class LandingRobot {
   async seesChosenCard(): Promise<this> {
     await expect(this.page.getByText(CARD_NAME)).toBeVisible();
     await expect(this.page.locator('img[src^="data:image/"]')).toBeVisible();
+    return this;
+  }
+
+  private playerChoice() {
+    return this.page.locator("[data-slot=player-picker]");
+  }
+
+  async seesPlayerChoice(players: number): Promise<this> {
+    await expect(this.playerChoice().getByRole("heading", { name: "Which player are you?" })).toBeVisible();
+    await expect(this.playerChoice().locator("[data-slot=player-option]")).toHaveCount(players);
+    await expect(this.page.getByRole("alert")).toHaveCount(0);
+    await expect(this.page.getByRole("button", { name: "Report scan" })).toHaveCount(0);
+    return this;
+  }
+
+  async seesPlayerSelected(player: number): Promise<this> {
+    const choice = this.playerChoice();
+    await expect(choice.getByRole("radio", { name: `Player ${player}`, exact: true })).toBeChecked();
+    await expect(choice.getByRole("radio", { checked: true })).toHaveCount(1);
+    await expect(choice.getByRole("button", { name: `Use Player ${player}`, exact: true })).toBeVisible();
+    return this;
+  }
+
+  async selectPlayer(player: number): Promise<this> {
+    await this.playerChoice().getByRole("radio", { name: `Player ${player}`, exact: true }).click();
+    return this;
+  }
+
+  async confirmPlayer(player: number): Promise<this> {
+    await this.playerChoice().getByRole("button", { name: `Use Player ${player}`, exact: true }).click();
+    return this;
+  }
+
+  async seesScansSent(count: number): Promise<this> {
+    await expect.poll(() => this.backend?.scanRequests.length).toBe(count);
+    return this;
+  }
+
+  async tapBackFromPlayers(): Promise<this> {
+    await this.playerChoice().getByRole("button", { name: "Back", exact: true }).click();
+    return this;
+  }
+
+  async seesScanSentAs(userContext: string): Promise<this> {
+    await expect.poll(() => this.backend?.scanRequests.at(-1)?.user_context).toBe(userContext);
+    return this;
+  }
+
+  async seesScannedScore(score: number): Promise<this> {
+    const scoreRow = this.page
+      .locator("[data-slot=round-scorecard] tr")
+      .filter({ has: this.page.locator("th", { hasText: /^Score$/ }) });
+    await expect(scoreRow.locator("td").last()).toHaveText(String(score));
     return this;
   }
 

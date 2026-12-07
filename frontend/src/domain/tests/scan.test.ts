@@ -5,6 +5,8 @@ import {
   NO_CARD_FACTS,
   SCAN_STEPS,
   cardContext,
+  confirmPlayerLabel,
+  playerChoiceOf,
   cardRows,
   nameRowOf,
   playedNineOf,
@@ -63,9 +65,26 @@ describe("scanStepAt", () => {
   });
 });
 
+describe("playerChoiceOf", () => {
+  it("starts on the player nearest the top of the card, whatever order the options come in", () => {
+    const second = { player: 2, holes: [] };
+    const first = { player: 1, holes: [] };
+
+    expect(playerChoiceOf([second, first])).toEqual({ players: [second, first], selected: 1 });
+    expect(confirmPlayerLabel(1)).toBe("Use Player 1");
+  });
+});
+
 describe("cardContext", () => {
   it("says only that there are no putts, for a card the golfer said nothing about", () => {
     expect(cardContext(NO_CARD_FACTS)).toBe("no putts recorded");
+  });
+
+  it("says which player the golfer picked, last, in the words the scan reads", () => {
+    expect(cardContext({ ...NO_CARD_FACTS, name: "G", holes: 9 }, 2)).toBe(
+      "my name is G. no putts recorded. 9 holes played. I am player 2",
+    );
+    expect(cardContext(NO_CARD_FACTS, null)).toBe("no putts recorded");
   });
 
   it("names the golfer's row, the scores to par, and the rows the card has", () => {

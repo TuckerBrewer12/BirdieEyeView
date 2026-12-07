@@ -5,8 +5,11 @@ import { pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
 import {
   NINE_SCORE,
   SCANNED_COURSE_NAME,
+  SECOND_PLAYER_SCORE,
+  cardPlayers,
   nineCard,
   scannedCard,
+  twoGolfersNine,
   UNSURE_HOLES,
   unsureCard,
 } from "../../../testing/fixtures/scan";
@@ -464,6 +467,52 @@ test("a card scanned as 9 holes tells the scan so, is checked as one nine, and s
   await scan.tapSave();
   await scan.seesSaved();
   await scan.seesSavedNine("front");
+});
+
+const PLAYERS_SHOWN = cardPlayers.map(({ player, holes }) => ({ player, strokes: holes.map((hole) => hole.strokes) }));
+
+test("a card whose golfer can't be found asks which player you are, with Player 1 selected, and reads it as it is", async ({
+  scan,
+}) => {
+  await scan.open({ scanPlayers: twoGolfersNine });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesPlayerChoice(PLAYERS_SHOWN);
+  await scan.seesPlayerSelected(1);
+  await scan.confirmPlayer(1);
+  await scan.seesScanNote("no putts recorded. I am player 1");
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesRoundScore(NINE_SCORE);
+});
+
+test("switching the choice to Player 2 reads their nine once confirmed, and saves it", async ({ scan }) => {
+  await scan.open({ scanPlayers: twoGolfersNine });
+  await scan.chooseScorecard();
+  await scan.nameOnCard("G");
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesPlayerChoice(PLAYERS_SHOWN);
+  await scan.seesNoReport();
+  await scan.selectPlayer(2);
+  await scan.seesPlayerSelected(2);
+  await scan.seesScansSent(1);
+  await scan.confirmPlayer(2);
+  await scan.seesScanNote("my name is G. no putts recorded. 9 holes played. I am player 2");
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesRoundScore(SECOND_PLAYER_SCORE);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine("front");
+});
+
+test("the player choice goes back to the card, to scan again", async ({ scan }) => {
+  await scan.open({ scanPlayers: twoGolfersNine });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesPlayerChoice(PLAYERS_SHOWN);
+  await scan.tapBackFromPlayers();
+  await scan.seesChosenCard();
+  await scan.seesNoScanFailure();
 });
 
 test("a card scanned as 18 holes saves with no nine", async ({ scan }) => {

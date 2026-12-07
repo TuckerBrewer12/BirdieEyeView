@@ -214,6 +214,54 @@ export class ScanRobot {
     return this;
   }
 
+  private playerChoice() {
+    return this.page.locator("[data-slot=player-picker]");
+  }
+
+  async seesPlayerChoice(players: { player: number; strokes: (number | null)[] }[]): Promise<this> {
+    const choice = this.playerChoice();
+    await expect(choice.getByRole("heading", { name: "Which player are you?" })).toBeVisible();
+    const options = choice.locator("[data-slot=player-option]");
+    await expect(options).toHaveCount(players.length);
+    for (const [i, { player, strokes }] of players.entries()) {
+      const option = options.nth(i);
+      await expect(option).toHaveAccessibleName(`Player ${player}`);
+      await expect(option.locator("[data-slot=player-hole]")).toHaveText(
+        strokes.map((score, hole) => `${hole + 1}${score ?? "-"}`),
+      );
+    }
+    await expect(this.page.getByRole("button", { name: "Save round" })).toHaveCount(0);
+    return this;
+  }
+
+  async seesPlayerSelected(player: number): Promise<this> {
+    const choice = this.playerChoice();
+    await expect(choice.getByRole("radio", { name: `Player ${player}`, exact: true })).toBeChecked();
+    await expect(choice.getByRole("radio", { checked: true })).toHaveCount(1);
+    await expect(choice.getByRole("button", { name: `Use Player ${player}`, exact: true })).toBeVisible();
+    return this;
+  }
+
+  async selectPlayer(player: number): Promise<this> {
+    await this.playerChoice().getByRole("radio", { name: `Player ${player}`, exact: true }).click();
+    return this;
+  }
+
+  async confirmPlayer(player: number): Promise<this> {
+    await this.playerChoice().getByRole("button", { name: `Use Player ${player}`, exact: true }).click();
+    return this;
+  }
+
+  async seesScansSent(count: number): Promise<this> {
+    await expect.poll(() => this.backend?.scanRequests.length).toBe(count);
+    return this;
+  }
+
+  async tapBackFromPlayers(): Promise<this> {
+    await this.playerChoice().getByRole("button", { name: "Back", exact: true }).click();
+    return this;
+  }
+
   async tapSave(): Promise<this> {
     await this.page.getByRole("button", { name: "Save round" }).click();
     return this;

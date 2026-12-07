@@ -10,7 +10,17 @@ import { useCourseSearch, type CourseSearch } from "@/data/useCourseSearch";
 import { failedScanAttempt, scanFailureOf } from "@/lib/scanReports";
 import { messageFrom, USER_FACING_ERRORS } from "@/lib/userFacingErrors";
 import type { CourseSummary } from "@/domain/course";
-import { SCAN_SLOW_AFTER_MS, SCAN_STEPS, SCAN_STEP_HOLD_MS, cardContext, playedNineOf, type CardFacts } from "@/domain/scan";
+import {
+  PlayerChoiceNeeded,
+  SCAN_SLOW_AFTER_MS,
+  SCAN_STEPS,
+  SCAN_STEP_HOLD_MS,
+  cardContext,
+  playedNineOf,
+  type CardFacts,
+  playerChoiceOf,
+  type PlayerChoice,
+} from "@/domain/scan";
 import { coursesRepository, type CoursesRepository } from "../courses/coursesRepository";
 import { roundsRepository, type RoundsRepository } from "../rounds/roundsRepository";
 import {
@@ -62,6 +72,11 @@ export interface ScanPageViewModel {
   slow: boolean;
   cancelRead: () => void;
 
+  playerChoice: PlayerChoice | null;
+  selectPlayer: (player: number) => void;
+  confirmPlayer: () => void;
+  backToCard: () => void;
+
   setup: ScanSetupViewModel;
 
   review: ScanReviewViewModel;
@@ -98,9 +113,11 @@ export function useScanPageViewModel(
       ? "review"
       : extracting
         ? "processing"
-        : session.mode === "manual"
-          ? "setup"
-          : "upload";
+        : session.playerChoice
+          ? "player"
+          : session.mode === "manual"
+            ? "setup"
+            : "upload";
 
   useEffect(() => {
     if (step !== "processing") return;
@@ -146,7 +163,7 @@ export function useScanPageViewModel(
       void preparePhotoForUpload(picked).then((file) => {
         if (pick !== latestPick.current) return;
         const id = `${file.name}-${file.size}-${Date.now()}`;
-        setSession((current) => ({ ...current, photo: { id, file }, error: null, failedScan: null }));
+        setSession((current) => ({ ...current, photo: { id, file }, playerChoice: null, error: null, failedScan: null }));
       });
     },
     [setSession],
@@ -170,7 +187,7 @@ export function useScanPageViewModel(
     [setSession],
   );
 
-  const extract = useCallback(() => {
+  const readCard = useCallback((player: number | null) => {
     const { photo, card, presetCourse } = session;
     if (!photo) return;
     const stillPicked = (current: typeof session) => current.photo?.id === photo.id;
@@ -179,7 +196,7 @@ export function useScanPageViewModel(
     setSession((current) => ({ ...current, error: null, failedScan: null }));
     extractCard({
       photo: photo.file,
-      userContext: cardContext(card),
+      userContext: cardContext(card, player),
       ocrText: cardText,
       courseId: presetCourse?.id ?? null,
       signal: read.signal,
@@ -188,17 +205,22 @@ export function useScanPageViewModel(
         if (read.signal.aborted) return;
         setSession((current) =>
           stillPicked(current)
-            ? { ...current, review: reviewFromScan(result, todayIso(), playedNineOf(card.holes)) }
+            ? { ...current, playerChoice: null, review: reviewFromScan(result, todayIso(), playedNineOf(card.holes)) }
             : current,
         );
         if (presetCourse) setReviewQuery(courseQueryFrom(result.round.course?.name));
       })
       .catch((err: unknown) => {
         if (read.signal.aborted) return;
+        if (err instanceof PlayerChoiceNeeded) {
+          setSession((current) => (stillPicked(current) ? { ...current, playerChoice: playerChoiceOf(err.players) } : current));
+          return;
+        }
         setSession((current) =>
           stillPicked(current)
             ? {
                 ...current,
+                playerChoice: null,
                 error: messageFrom(err, USER_FACING_ERRORS.scan),
                 failedScan: failedScanAttempt(photo.file, scanFailureOf(err)),
               }
@@ -209,6 +231,26 @@ export function useScanPageViewModel(
         if (readingRef.current === read) readingRef.current = null;
       });
   }, [session, setSession, readingRef, extractCard, cardText, setReviewQuery]);
+
+  const extract = useCallback(() => readCard(null), [readCard]);
+
+  const selectPlayer = useCallback(
+    (player: number) =>
+      setSession((current) =>
+        current.playerChoice ? { ...current, playerChoice: { ...current.playerChoice, selected: player } } : current,
+      ),
+    [setSession],
+  );
+
+  const chosen = session.playerChoice?.selected;
+  const confirmPlayer = useCallback(() => {
+    if (chosen != null) readCard(chosen);
+  }, [chosen, readCard]);
+
+  const backToCard = useCallback(
+    () => setSession((current) => ({ ...current, playerChoice: null })),
+    [setSession],
+  );
 
   const cancelRead = useCallback(() => {
     readingRef.current?.abort();
@@ -247,6 +289,11 @@ export function useScanPageViewModel(
     phase,
     slow,
     cancelRead,
+
+    playerChoice: session.playerChoice,
+    selectPlayer,
+    confirmPlayer,
+    backToCard,
 
     setup,
 
