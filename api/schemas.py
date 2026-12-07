@@ -9,7 +9,8 @@ from models.hole_score import ScoreKind
 from services.scan_assembly import ConfidenceLevel
 
 
-ErrorCode = Literal[tuple(ERROR_CODES.values())]
+CHOOSE_PLAYER = "choose_player"
+ErrorCode = Literal[(*ERROR_CODES.values(), CHOOSE_PLAYER)]
 
 
 class ErrorResponse(BaseModel):
@@ -50,6 +51,8 @@ class TeeResponse(ResponseModel):
     front_nine_yardage: Optional[int] = None
     back_nine_yardage: Optional[int] = None
     course_handicap: Optional[int] = None
+    front_nine_course_handicap: Optional[int] = None
+    back_nine_course_handicap: Optional[int] = None
 
 
 class CourseResponse(ResponseModel):
@@ -893,6 +896,22 @@ class ScanResponse(ResponseModel):
     round: ScannedRound
     confidence: ScanConfidence
     fields_needing_review: List[str] = Field(default_factory=list)
+
+
+class ScanPlayerHole(BaseModel):
+    hole_number: int
+    strokes: Optional[int]
+
+
+class ScanPlayerOption(BaseModel):
+    player: int
+    hole_scores: List[ScanPlayerHole]
+
+
+class ScanPlayerChoiceError(BaseModel):
+    detail: str
+    code: Literal["choose_player"]
+    players: List[ScanPlayerOption]
 
 
 class OcrTextResponse(ResponseModel):

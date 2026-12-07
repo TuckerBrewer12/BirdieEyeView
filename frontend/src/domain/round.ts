@@ -62,6 +62,8 @@ export type ScoreCounts = ScoreCountsDto;
 
 export type RoundFormat = 9 | 18;
 
+export type PlayedNine = "front" | "back";
+
 export interface RoundSummary {
   id: string;
   date: string | null;
@@ -91,6 +93,7 @@ export interface Round extends RoundSummary {
   courseHandicap: number | null;
   netScore: number | null;
   worstStretch: WorstStretch | null;
+  playedNine: PlayedNine | null;
 }
 
 export type HoleEdits = Record<number, { strokes?: number | null; putts?: number | null; gir?: boolean | null }>;
@@ -154,6 +157,11 @@ function holeSummary(dto: HoleSummaryDto): HoleSummary {
   return { hole: dto.hole_number, strokes: dto.strokes, kind: dto.kind, runningToPar: dto.running_to_par };
 }
 
+function playedNineOf(intended: readonly number[] | null): PlayedNine | null {
+  if (intended?.length !== 9) return null;
+  return intended[0] >= 10 ? "back" : "front";
+}
+
 function formatOf(holes: number | null): RoundFormat | null {
   return holes === 9 || holes === 18 ? holes : null;
 }
@@ -211,6 +219,7 @@ function fromDto(dto: RoundDto): Round {
       lastHole: dto.worst_stretch.last_hole,
       toPar: dto.worst_stretch.to_par,
     },
+    playedNine: playedNineOf(dto.intended_holes),
   };
 }
 
@@ -237,6 +246,14 @@ function puttsOf(holes: HoleScore[]): number | null {
 function girOf(holes: HoleScore[]): number | null {
   const recorded = holes.filter((hole) => hole.gir != null);
   return recorded.length > 0 ? recorded.filter((hole) => hole.gir).length : null;
+}
+
+type TeeDto = CourseDto["tees"][number];
+
+function teeCourseHandicap(tee: TeeDto, nine: PlayedNine | null): number | null {
+  if (nine === "front") return tee.front_nine_course_handicap;
+  if (nine === "back") return tee.back_nine_course_handicap;
+  return tee.course_handicap;
 }
 
 function previewEdits(round: Round, edits: HoleEdits, course?: CourseDto | null, teeBox?: string | null): Round {
@@ -278,27 +295,39 @@ function previewEdits(round: Round, edits: HoleEdits, course?: CourseDto | null,
     return { holes: onNine, total, par, toPar: strokesToPar(total, par), putts: puttsOf(onNine), gir: girOf(onNine), yards };
   };
 
+  const frontNine = nine(FRONT_HOLES, round.frontNine, course?.front_nine_par, tee?.front_nine_yardage);
+  const backNine = nine(BACK_HOLES, round.backNine, course?.back_nine_par, tee?.back_nine_yardage);
+  const played = round.playedNine === "front" ? frontNine : round.playedNine === "back" ? backNine : null;
   const puttsEdited = holes.some((hole, i) => hole.putts !== round.holes[i].putts);
   const girEdited = holes.some((hole, i) => hole.gir !== round.holes[i].gir);
   const scored = holes.filter((hole) => hole.strokes != null);
   const score = scored.length > 0 ? scored.reduce((sum, hole) => sum + hole.strokes!, 0) : null;
-  const par = (course ? course.par ?? round.par : round.par) ?? sumIfAll(holes.map((hole) => hole.par));
-  const fullRound = scored.length >= 18;
-  const toPar = strokesToPar(score, sumIfAll(scored.map((hole) => hole.par)) ?? (fullRound ? par : null));
-  const courseHandicap = !fullRound ? null : tee ? tee.course_handicap : yardsCleared ? null : round.courseHandicap;
+  const par = played
+    ? played.par
+    : (course ? course.par ?? round.par : round.par) ?? sumIfAll(holes.map((hole) => hole.par));
+  const complete = played ? played.total != null : scored.length >= 18;
+  const toPar = strokesToPar(score, sumIfAll(scored.map((hole) => hole.par)) ?? (complete ? par : null));
+  const courseHandicap = !complete
+    ? null
+    : tee
+      ? teeCourseHandicap(tee, round.playedNine)
+      : yardsCleared
+        ? null
+        : round.courseHandicap;
+  const roundYards = tee ? tee.total_yardage ?? sumIfAll(Object.values(tee.hole_yardages)) : yardsCleared ? null : round.yards;
   const scoreCounts = Object.fromEntries(SCORE_KINDS.map((kind) => [kind, 0])) as ScoreCounts;
   for (const hole of holes) if (hole.kind) scoreCounts[hole.kind] += 1;
   return {
     ...round,
     holes: flowHoles,
-    frontNine: nine(FRONT_HOLES, round.frontNine, course?.front_nine_par, tee?.front_nine_yardage),
-    backNine: nine(BACK_HOLES, round.backNine, course?.back_nine_par, tee?.back_nine_yardage),
+    frontNine,
+    backNine,
     score,
     par,
     toPar,
     putts: puttsEdited || round.putts == null ? puttsOf(holes) : round.putts,
     gir: girEdited || round.gir == null ? girOf(holes) : round.gir,
-    yards: tee ? tee.total_yardage ?? sumIfAll(Object.values(tee.hole_yardages)) : yardsCleared ? null : round.yards,
+    yards: played && tee ? played.yards : roundYards,
     scoreCounts,
     holesPlayed: scored.length,
     courseHandicap,
@@ -309,7 +338,7 @@ function previewEdits(round: Round, edits: HoleEdits, course?: CourseDto | null,
 
 const NO_NINE_FIGURES: NinesDto["front"] = { par: null, to_par: null, putts: null, gir: null, yards: null };
 
-function fromScan(scan: ScannedRoundDto): Round {
+function fromScan(scan: ScannedRoundDto, playedNine: PlayedNine | null = null): Round {
   const holes: HoleScore[] = scan.hole_scores.map((score) => ({
     hole: score.hole_number,
     par: null,
@@ -342,6 +371,8 @@ function fromScan(scan: ScannedRoundDto): Round {
       total_yardage: null,
       front_nine_yardage: null,
       back_nine_yardage: null,
+      front_nine_course_handicap: null,
+      back_nine_course_handicap: null,
       rating_holes: null,
       ratings: [],
       yardage_holes: null,
@@ -368,6 +399,7 @@ function fromScan(scan: ScannedRoundDto): Round {
     courseHandicap: null,
     netScore: null,
     worstStretch: null,
+    playedNine,
   };
   return previewEdits(unread, {}, course, scan.tee_box);
 }

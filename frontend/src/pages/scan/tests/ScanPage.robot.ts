@@ -121,6 +121,13 @@ export class ScanRobot {
     return this;
   }
 
+  async chooseHoles(holes: 9 | 18): Promise<this> {
+    const picker = this.page.getByRole("group", { name: "Holes" });
+    await picker.getByRole("button", { name: `${holes} holes` }).click();
+    await expect(picker.getByRole("button", { name: `${holes} holes` })).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
   async scoresWrittenToPar(): Promise<this> {
     await this.page.getByRole("group", { name: "Scores written as" }).getByRole("button", { name: /^To par/ }).click();
     return this;
@@ -204,6 +211,54 @@ export class ScanRobot {
     await expect(this.page.locator("[data-slot=page-title]").filter({ hasText: "Check your card" })).toBeVisible();
     await expect(this.page.getByRole("button", { name: "Save round" })).toBeVisible();
     await expect(this.page.getByText(courseName).first()).toBeVisible();
+    return this;
+  }
+
+  private playerChoice() {
+    return this.page.locator("[data-slot=player-picker]");
+  }
+
+  async seesPlayerChoice(players: { player: number; strokes: (number | null)[] }[]): Promise<this> {
+    const choice = this.playerChoice();
+    await expect(choice.getByRole("heading", { name: "Which player are you?" })).toBeVisible();
+    const options = choice.locator("[data-slot=player-option]");
+    await expect(options).toHaveCount(players.length);
+    for (const [i, { player, strokes }] of players.entries()) {
+      const option = options.nth(i);
+      await expect(option).toHaveAccessibleName(`Player ${player}`);
+      await expect(option.locator("[data-slot=player-hole]")).toHaveText(
+        strokes.map((score, hole) => `${hole + 1}${score ?? "-"}`),
+      );
+    }
+    await expect(this.page.getByRole("button", { name: "Save round" })).toHaveCount(0);
+    return this;
+  }
+
+  async seesPlayerSelected(player: number): Promise<this> {
+    const choice = this.playerChoice();
+    await expect(choice.getByRole("radio", { name: `Player ${player}`, exact: true })).toBeChecked();
+    await expect(choice.getByRole("radio", { checked: true })).toHaveCount(1);
+    await expect(choice.getByRole("button", { name: `Use Player ${player}`, exact: true })).toBeVisible();
+    return this;
+  }
+
+  async selectPlayer(player: number): Promise<this> {
+    await this.playerChoice().getByRole("radio", { name: `Player ${player}`, exact: true }).click();
+    return this;
+  }
+
+  async confirmPlayer(player: number): Promise<this> {
+    await this.playerChoice().getByRole("button", { name: `Use Player ${player}`, exact: true }).click();
+    return this;
+  }
+
+  async seesScansSent(count: number): Promise<this> {
+    await expect.poll(() => this.backend?.scanRequests.length).toBe(count);
+    return this;
+  }
+
+  async tapBackFromPlayers(): Promise<this> {
+    await this.playerChoice().getByRole("button", { name: "Back", exact: true }).click();
     return this;
   }
 
@@ -479,6 +534,12 @@ export class ScanRobot {
     return this;
   }
 
+  async seesHoles(holes: number[]): Promise<this> {
+    await expect(this.page.getByRole("textbox", { name: /^Hole \d+ strokes/ })).toHaveCount(holes.length);
+    for (const hole of holes) await expect(this.strokesCell(hole)).toBeVisible();
+    return this;
+  }
+
   async seesScoresToCheck(holes: number[]): Promise<this> {
     const count = holes.length === 1 ? "1 score to check" : `${holes.length} scores to check`;
     await expect(this.page.locator("[data-slot=scores-to-check]")).toContainText(count);
@@ -533,6 +594,11 @@ export class ScanRobot {
   async seesSavedPutts(hole: number, putts: number): Promise<this> {
     const saved = this.backend?.store.savedScans.at(-1);
     expect(saved?.hole_scores.find((score) => score.hole_number === hole)?.putts).toBe(putts);
+    return this;
+  }
+
+  async seesSavedNine(nine: "front" | null): Promise<this> {
+    expect(this.backend?.store.savedScans.at(-1)?.nine ?? null).toBe(nine);
     return this;
   }
 

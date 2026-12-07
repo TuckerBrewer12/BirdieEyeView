@@ -6,6 +6,7 @@ import {
   Field,
   FieldLabel,
   Input,
+  RoundFormatPicker,
 } from "@/brand";
 import { formatCourseName } from "@/domain/course";
 import { TeeField } from "./TeeField";
@@ -38,6 +39,7 @@ export function ScanSetupStep({ setup }: { setup: ScanSetupViewModel }) {
             />
           </Field>
         </div>
+        <RoundFormatPicker format={setup.holes} onChange={setup.setHoles} />
         <Button size="lg" className="md:self-end" onClick={setup.start}>
           Enter scores
         </Button>

@@ -11,6 +11,7 @@ import {
   FileButton,
   FileChip,
   PageTitle,
+  PlayerPicker,
   ScanProgress,
   ScanReport,
 } from "@/brand";
@@ -64,6 +65,26 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
           >
             <Card className="py-0">
               <ScanProgress photoUrl={previewUrl} label={viewModel.phaseLabel} steps={SCAN_STEPS.length} phase={viewModel.phase} />
+            </Card>
+          </motion.div>
+        ) : viewModel.playerChoice ? (
+          <motion.div
+            key="player"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: tokens.motion.scanStep.upload }}
+          >
+            <Card data-slot="try-it-player">
+              <CardContent>
+                <PlayerPicker
+                  players={viewModel.playerChoice.players}
+                  selected={viewModel.playerChoice.selected}
+                  onSelect={viewModel.selectPlayer}
+                  onConfirm={viewModel.confirmPlayer}
+                  onBack={viewModel.backToCard}
+                />
+              </CardContent>
             </Card>
           </motion.div>
         ) : viewModel.photo ? (

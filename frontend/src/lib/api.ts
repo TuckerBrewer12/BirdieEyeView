@@ -28,7 +28,7 @@ import type {
 import { apiUrl } from "@/lib/apiBase";
 import { withAuthHeaders } from "@/lib/sessionToken";
 import type { FailedScanAttempt } from "@/domain/scanReport";
-import { readScanFailure, ScanFailedError } from "@/lib/scanReports";
+import { readPlayerChoice, readScanFailure, ScanFailedError } from "@/lib/scanReports";
 import {
   fetchWithUserFacingError,
   getUserFacingError,
@@ -135,7 +135,8 @@ export const api = {
     }
     if (!res.ok) {
       const failure = await readScanFailure(res);
-      throw new ScanFailedError(await getUserFacingError(res, USER_FACING_ERRORS.scan), failure);
+      const players = await readPlayerChoice(res);
+      throw new ScanFailedError(await getUserFacingError(res, USER_FACING_ERRORS.scan), failure, players);
     }
     try {
       return await parseJsonResponse<ScanDto>(res, USER_FACING_ERRORS.scan);
