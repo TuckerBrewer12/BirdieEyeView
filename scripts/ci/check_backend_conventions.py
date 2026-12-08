@@ -27,7 +27,14 @@ ROUND_ORDERING = {"reversed", "chronological"}
 
 ENV_HELPERS = {"env_str", "env_bool", "env_int", "env_float"}
 ROUTE_METHODS = {"get", "post", "put", "patch", "delete", "api_route"}
-SCHEMA_MODULES = {"api/request_models.py", "api/schemas.py", "api/auth_schemas.py", "api/scan_report_schemas.py"}
+SCHEMA_MODULES = {
+    "api/request_models.py",
+    "api/schemas.py",
+    "api/achievement_schemas.py",
+    "api/analytics_schemas.py",
+    "api/auth_schemas.py",
+    "api/scan_report_schemas.py",
+}
 FIGURE_DIRS = ("analytics/", "models/")
 LAYER_IMPORTS = {
     "models": set(),
