@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-13",
+  "branch": "agent/cleanup/round-assembly",
+  "pr": 857,
+  "title": "[cleanup] Read a single round and a user's history through one assembly path",
+  "summary": "The round repository now builds a round one way, whether it reads one round or a golfer's whole history. The 87-line bulk loader became a 20-line method over four small loaders, and the separate one-round path is gone. Nothing a golfer sees changes, and the query count per call is the same.",
+  "reviewFirst": [
+    "database/repositories/round_repo.py:_assemble_rounds: tee colour fallback from tee_id when no tee box is stored; dropping it fails one integration and one unit test",
+    "database/repositories/round_repo.py:_load_courses: tee yardages gained ORDER BY hole_number (the single path had it, the bulk path did not); no test can force a different heap order",
+    "Decision (unattended): added a new box on #778 over the open parser and course_repo boxes, because #788, #789, #824, #838 and #839 are still changing those files",
+    "Decision (unattended): one round goes through the bulk loader instead of CourseRepositoryDB.get_course; query counts unchanged",
+    "Decision (unattended): box claimed with the in-progress suffix and then the PR number, no run issue, as in #835 and the Dec 4 run"
+  ],
+  "stillOpen": [],
+  "next": "#778: the parser boxes once #788-#824 merge; otherwise another weak spot outside files open PRs change (database/repositories/user_repo.py, 328 lines, or database/converters.py)",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-13T09:48:40Z",
+  "finishedAt": "2026-12-13T10:12:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "#788, #789, #824, #838, #839 green and mergeable with no new comments; none merged, so no box to tick. No open run issues. Skills read from main"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "Open boxes all sit on mistral_scorecard_parser.py or course_repo.py (open PRs) or are speed/deploy boxes; added a box for round_repo.py's duplicated single and bulk round assembly"},
+    {"id": "build", "label": "Implement", "status": "ok", "detail": "Pinning integration tests first (pass on main); single path now uses the bulk path, split into four loaders; _resolve_tee_color deleted; unit tests with a FakeConnection for the coverage gate"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#857 on main, labelled agent and lane:cleanup; box on #778 ends with #857; marked ready for review"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "All checks green on 032971a (one PR size run cancelled by a newer one that passed); Backend Rules, Code Review and No Comments bots found nothing"}
+  ],
+  "checks": [
+    {"name": "Net code lines", "status": "pass", "detail": "+77 / -115 = -38"},
+    {"name": "Net test lines", "status": "pass", "detail": "+208 (2 integration pinning tests, 4 unit tests)"},
+    {"name": "round_repo.py length", "status": "pass", "detail": "605 -> 565 lines; bulk loader 87 -> 20 lines"},
+    {"name": "Unit tests", "status": "pass", "detail": "main 1131 passed; branch 1135 passed (1 skipped, 1 xfailed both)"},
+    {"name": "Integration tests", "status": "pass", "detail": "main 223 passed; branch 225 passed"},
+    {"name": "Changed-line coverage (unit)", "status": "pass", "detail": "97% (gate 25%)"},
+    {"name": "Queries per call", "status": "pass", "detail": "unchanged: get_round 7 (tee box) / 9 (custom tee), get_rounds_for_user 9, edit_round 15, create_round 16"}
+  ],
+  "screenshots": []
+}
