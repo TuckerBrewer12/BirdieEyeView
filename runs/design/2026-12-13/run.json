@@ -1,0 +1,42 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-13",
+  "branch": "agent/design/brand-mark-pin-on-green",
+  "pr": 858,
+  "title": "[design] Give BirdieEyeView one logo: a pin on a green",
+  "summary": "The logo is now a flag on a pin standing in a green, drawn as one filled glyph, instead of a stock outline flag. The sidebar, sign-in cards, landing nav and share card all show the same mark, and the browser tab gets it as a favicon (it had none).",
+  "reviewFirst": [
+    "BrandMark.tsx glyph: a proposal for the logo itself; comment a direction on the PR to have the next run redo it",
+    "Decision (unattended): pin-on-green glyph over a wordmark change or eye motif; badge + wordmark layout kept",
+    "Decision (unattended): sidebar word now matches BrandMark sm (text-lg, title tracking)",
+    "Decision (unattended): native app icon left alone"
+  ],
+  "stillOpen": ["CI running; screenshot baselines will change on purpose and get the update-screenshots label once the diffs are checked"],
+  "next": "Next design box on #780: 'I don't like the green highlighted background on the confirm password'. The 'Try it with a photo' box still waits on issuecomment-7375844949.",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-13T10:49:21Z",
+  "finishedAt": null,
+  "notes": "Lane skills read from main.",
+  "stages": [
+    {"id": "followup", "label": "Follow up", "status": "done", "detail": "8 open design PRs; no new comments, reviews or failing checks since Dec 4"},
+    {"id": "context", "label": "Context", "status": "done", "detail": "Took the logo box; the photo box still waits on a question to Tucker"},
+    {"id": "build", "label": "Build", "status": "done", "detail": "BrandMark glyph + rail tone, SideNav uses BrandMark, favicon; lint, typecheck, 64 kit unit tests, build and size pass locally"},
+    {"id": "pr", "label": "PR", "status": "done", "detail": "Draft #858 opened, labelled, box claimed"},
+    {"id": "fix", "label": "Fix", "status": "running", "detail": "Waiting on CI and screenshot diffs"}
+  ],
+  "checks": [
+    {"name": "lint + typecheck", "status": "pass", "detail": "local"},
+    {"name": "All JS size", "status": "pass", "detail": "238.88 kB gzipped of 335 kB"}
+  ],
+  "screenshots": [
+    {"name": "Sign in, desktop, light", "before": "shots/login-desktop-light-before.png", "after": "shots/login-desktop-light-after.png"},
+    {"name": "Sign in, desktop, dark", "before": "shots/login-desktop-dark-before.png", "after": "shots/login-desktop-dark-after.png"},
+    {"name": "Sign in, mobile, light", "before": "shots/login-mobile-light-before.png", "after": "shots/login-mobile-light-after.png"},
+    {"name": "Sign in, mobile, dark", "before": "shots/login-mobile-dark-before.png", "after": "shots/login-mobile-dark-after.png"},
+    {"name": "Dashboard sidebar, desktop, light", "before": "shots/dashboard-desktop-light-before.png", "after": "shots/dashboard-desktop-light-after.png"},
+    {"name": "Dashboard sidebar, desktop, dark", "before": "shots/dashboard-desktop-dark-before.png", "after": "shots/dashboard-desktop-dark-after.png"},
+    {"name": "Landing nav, desktop, light", "before": "shots/landing-desktop-light-before.png", "after": "shots/landing-desktop-light-after.png"},
+    {"name": "Landing nav, mobile, dark", "before": "shots/landing-mobile-dark-before.png", "after": "shots/landing-mobile-dark-after.png"}
+  ]
+}
