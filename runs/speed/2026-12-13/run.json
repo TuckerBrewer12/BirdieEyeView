@@ -1,0 +1,103 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-13",
+  "branch": "agent/speed/scored-holes-once",
+  "pr": 856,
+  "title": "[speed] Work out a round's scored holes once instead of for every figure",
+  "summary": "The Analytics page's data comes back about 23 ms sooner (190 → 168 ms median on a local database, 332 → 300 ms with the database 10.6 ms away). A round now works out which holes count once and reuses that for every figure, instead of 10,581 times per request. Responses are byte-identical.",
+  "reviewFirst": [
+    "models/base.py:_note_edit: the cache is only as fresh as this global edit counter, bumped by every validated model update and every CheckedList mutation; direct __dict__ writes and model_construct don't count (none in production)",
+    "models/round.py:scored_holes: cache kept in the instance __dict__, not a PrivateAttr, because pydantic's __eq__ compares private attributes",
+    "Decision (unattended): one global edit counter over a per-round key of hole revisions, because building that key costs about what it saves",
+    "Decision (unattended): cache only the unfiltered call; scored_holes(numbers) runs twice per request",
+    "Decision (unattended): fix it in the model, as the box says, rather than hoisting totals out of the achievement threshold loops"
+  ],
+  "stillOpen": [
+    "CI still running on #856 when this report was first written"
+  ],
+  "next": "#778: the remaining speed box (round detail's ownership query and full history load) waits for the API ADR; next run measures Analytics again (get_hole_par and get_hole_score are now the top model calls: 35,604 and 44,712 per request) and adds a box",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-13T09:17:34Z",
+  "finishedAt": "2026-12-13T09:41:14Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#837 had a merge conflict with main (#846's layer rule beside its session-state rule in check_backend_conventions.py); merged main, kept both, checks green, marked ready so the Code Review Bot runs again. #786 and #823 green with no open comments. Skills read from main"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "Took the unclaimed #778 box on Round.scored_holes; run issue #855. cProfile: 10,581 calls per Analytics request, 2.8 µs each, about 24% of analytics_response"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "Global edit counter in models/base.py, cached scored_holes in models/round.py, 19 new tests in tests/test_round_figures.py with every bump mutation-checked, docs/backend/models.md"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#856 draft, labelled agent and lane:speed, closes #855; box in #778 ends with — #855"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "running",
+      "detail": "CI running on #856; bots run once it's marked ready"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Analytics response, local DB (median of 41)",
+      "status": "pass",
+      "detail": "190.5 ms → 167.7 ms"
+    },
+    {
+      "name": "Analytics response, 10.6 ms DB round trip (median of 21)",
+      "status": "pass",
+      "detail": "332.0 ms → 299.8 ms"
+    },
+    {
+      "name": "analytics_response in-process (median of 45)",
+      "status": "pass",
+      "detail": "112.9 ms → 86.4 ms"
+    },
+    {
+      "name": "scored_holes computations per Analytics request",
+      "status": "pass",
+      "detail": "10,581 → 226"
+    },
+    {
+      "name": "Dashboard response, local DB (median of 41)",
+      "status": "pass",
+      "detail": "179.7 ms → 168.7 ms (ranges overlap)"
+    },
+    {
+      "name": "Round detail, local DB (median of 41)",
+      "status": "pass",
+      "detail": "58.2 ms → 54.9 ms (within noise)"
+    },
+    {
+      "name": "Responses byte-identical (analytics, dashboard, round detail)",
+      "status": "pass",
+      "detail": "92,604 / 19,273 / 6,931 bytes"
+    },
+    {
+      "name": "Unit tests",
+      "status": "pass",
+      "detail": "1,150 passed locally"
+    },
+    {
+      "name": "PostgreSQL integration",
+      "status": "pass",
+      "detail": "223 passed locally"
+    }
+  ],
+  "screenshots": []
+}
