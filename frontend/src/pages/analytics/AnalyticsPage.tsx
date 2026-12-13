@@ -7,19 +7,23 @@ import { HeadlineStrip } from "./components/HeadlineStrip";
 import { ProfileSection } from "./components/ProfileSection";
 import { PuttingSection } from "./components/PuttingSection";
 import { ScoringSection } from "./components/ScoringSection";
-import { DEFAULT_TAB, tabFrom, type Analytics } from "./model";
+import type { AnalyticsRepository } from "./analyticsRepository";
+import { DEFAULT_TAB, tabFrom, type Analytics, type AnalyticsTab } from "./model";
 import { ANALYTICS_TAB_OPTIONS, emptyMessage } from "./present";
 import { useAnalyticsPageViewModel, type AnalyticsPageViewModel } from "./useAnalyticsPageViewModel";
 
 interface AnalyticsPageProps {
   userId: string;
+  tab?: AnalyticsTab;
+  repository?: AnalyticsRepository;
 }
 
-export function AnalyticsPage({ userId }: AnalyticsPageProps) {
+export function AnalyticsPage({ userId, tab, repository }: AnalyticsPageProps) {
   const [params] = useSearchParams();
   const vm = useAnalyticsPageViewModel(userId, {
-    initialTab: tabFrom(params.get("tab")) ?? DEFAULT_TAB,
+    initialTab: tab ?? tabFrom(params.get("tab")) ?? DEFAULT_TAB,
     initialFriendId: params.get("friend"),
+    repository,
   });
 
   if (vm.loading) {

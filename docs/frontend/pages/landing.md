@@ -14,10 +14,10 @@ The public page: the hero with its scan demo and app tour, and trying a scan wit
 
 ## How it works
 
-A picked photo brings `CardFactsForm` and then the scan's progress into the photo's place; the scanned card becomes "Here's your round" with a sign-up strip. Nothing is saved. The demo's tour shows captures in `public/demo-tour/`, made by the `demo-tour` Playwright project. A failed scan can be reported, anonymously, as on the scan page.
+A picked photo brings `CardFactsForm` and then the scan's progress into the photo's place; the scanned card becomes "Here's your round" with a sign-up strip. Nothing is saved. The demo's tour renders the real dashboard, handicap sheet, analytics and Profile, loaded on demand (`DemoTourScreen`), from the sample golfer in `demoGolfer.ts` through `demoRepository`, so it follows the current design and theme with no image downloads. `scripts/sample_golfer.py` generates `demoGolfer.ts`. A failed scan can be reported, anonymously, as on the scan page.
 
 ## Boundaries and checks when changing it
 
-Recapture the tour (`--project=demo-tour --update-snapshots=all`) when the dashboard, analytics or Profile change. Check a failed scan and its report.
+The tour needs no recapture when the dashboard, analytics or Profile change; its screenshot spec (`DemoTour.screenshot.spec.ts`) shows the change. Re-run `scripts/sample_golfer.py` when their responses change shape. Check a failed scan and its report.
 
 These checks describe useful validation scenarios, not a claim that dedicated tests already cover every case. Shared conventions are in [frontend practices](../../practices/frontend.md). Return to the [page index](../README.md).

@@ -71,12 +71,6 @@ export default defineConfig({
       },
     },
     {
-      name: "demo-tour",
-      testMatch: "**/*.capture.spec.ts",
-      snapshotPathTemplate: "{testDir}/../public/demo-tour/{arg}{ext}",
-      use: { ...devices["Desktop Chrome"] },
-    },
-    {
       name: "ui",
       testMatch: "**/*.ui.spec.ts",
       use: {
