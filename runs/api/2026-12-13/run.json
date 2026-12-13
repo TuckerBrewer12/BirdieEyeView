@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-13",
+  "branch": "agent/api/breaking-change-check",
+  "pr": 859,
+  "title": "[api] Fail CI when a PR breaks the API contract installed app builds read",
+  "summary": "A new API contract check fails a PR that removes a route or response field, loosens a reply field, or newly requires a request field, unless the owner adds the breaking-api label. Replayed over main, it would have flagged 4 of the 7 PRs that changed openapi.json (#817, #714, #688, #681). Nothing a golfer sees changes.",
+  "reviewFirst": [
+    "scripts/ci/api_breaking_changes.py: a new response enum value counts as breaking (strict Swift decoding)",
+    "Decision (unattended): no existing box fit (all wait on #785, #792, the schemas stack or the raw_scores answer), so added this box to #777",
+    "Decision (unattended): stdlib script over the checked-in openapi.json, not oasdiff",
+    "Decision (unattended): breaking-api override label, mirroring large-pr; label created tonight",
+    "Decision (unattended): no byte/p50 table, since no endpoint changed and openapi.json is byte-identical to main"
+  ],
+  "stillOpen": [
+    "Code Review Bot timed out at its 5-minute limit twice on #859; PR left as draft"
+  ],
+  "next": "Review ADR #785 and answer the raw_scores question on #777; every remaining box waits on them. The schemas stack #841-#845 still passes against current main.",
+  "session": "https://claude.ai/code/session_01EXYctBCLg9j6P3F8LxZLpS",
+  "startedAt": "2026-12-13T11:17:42Z",
+  "finishedAt": "2026-12-13T11:47:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "7 open api PRs, no new comments since Dec 4. Merged main into the #841-#845 stack locally: pytest 1131 passed, ruff, conventions and dead code clean. #792's Code Review Bot timeout already reported."
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Every #777 box waits on ADR #785 or an owner answer; added a new box toward the Goal and claimed it with #859."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "scripts/ci/api_breaking_changes.py, workflow api-contract.yml, 15 tests, AGENTS.md and docs/backend/api.md lines. 476 changed lines."
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#859 opened against main, labelled agent and lane:api, assigned to TuckerBrewer12."
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "blocked",
+      "detail": "All CI green; Code Review Bot timed out twice; back to draft with a Still open line."
+    }
+  ],
+  "checks": [
+    {
+      "name": "pytest (no integration)",
+      "status": "pass",
+      "detail": "1146 passed locally; Python (test) green in CI"
+    },
+    {
+      "name": "API contract",
+      "status": "pass",
+      "detail": "0 breaking changes on this PR"
+    },
+    {
+      "name": "Replay over main",
+      "status": "info",
+      "detail": "#817: 5 flags, #714: 1, #688: 5, #681: 1; #816, #774, #711: 0"
+    },
+    {
+      "name": "Endpoint bytes and p50",
+      "status": "info",
+      "detail": "No endpoint touched; openapi.json byte-identical to main"
+    },
+    {
+      "name": "Code Review Bot",
+      "status": "fail",
+      "detail": "Timed out at 5 minutes, 2 attempts"
+    }
+  ],
+  "screenshots": []
+}
