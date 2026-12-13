@@ -12,31 +12,111 @@
     "Decision (unattended): sidebar word now matches BrandMark sm (text-lg, title tracking)",
     "Decision (unattended): native app icon left alone"
   ],
-  "stillOpen": ["CI running; screenshot baselines will change on purpose and get the update-screenshots label once the diffs are checked"],
+  "stillOpen": [],
   "next": "Next design box on #780: 'I don't like the green highlighted background on the confirm password'. The 'Try it with a photo' box still waits on issuecomment-7375844949.",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-13T10:49:21Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-13T11:23:30Z",
   "notes": "Lane skills read from main.",
   "stages": [
-    {"id": "followup", "label": "Follow up", "status": "done", "detail": "8 open design PRs; no new comments, reviews or failing checks since Dec 4"},
-    {"id": "context", "label": "Context", "status": "done", "detail": "Took the logo box; the photo box still waits on a question to Tucker"},
-    {"id": "build", "label": "Build", "status": "done", "detail": "BrandMark glyph + rail tone, SideNav uses BrandMark, favicon; lint, typecheck, 64 kit unit tests, build and size pass locally"},
-    {"id": "pr", "label": "PR", "status": "done", "detail": "Draft #858 opened, labelled, box claimed"},
-    {"id": "fix", "label": "Fix", "status": "running", "detail": "Waiting on CI and screenshot diffs"}
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "8 open design PRs; no new comments, reviews or failing checks since Dec 4"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took the logo box; the photo box still waits on a question to Tucker"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "BrandMark glyph + rail tone, SideNav uses BrandMark, favicon; lint, typecheck, 64 kit unit tests, build and size pass locally"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "Draft #858 opened, labelled, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "done",
+      "detail": "88 desktop screenshots with the side rail changed as intended; update-screenshots regenerated 95 baselines; all checks and review bots green; PR marked ready"
+    }
   ],
   "checks": [
-    {"name": "lint + typecheck", "status": "pass", "detail": "local"},
-    {"name": "All JS size", "status": "pass", "detail": "238.88 kB gzipped of 335 kB"}
+    {
+      "name": "lint + typecheck",
+      "status": "pass",
+      "detail": "local"
+    },
+    {
+      "name": "All JS size",
+      "status": "pass",
+      "detail": "238.88 kB gzipped of 335 kB"
+    },
+    {
+      "name": "CI (screenshots, frontend, python)",
+      "status": "pass",
+      "detail": "all green on 1720cba"
+    },
+    {
+      "name": "Review bots",
+      "status": "pass",
+      "detail": "Brand Kit, MVVM, UI Test Checker, Code Review, No Comments: nothing to flag"
+    },
+    {
+      "name": "Regenerated baselines",
+      "status": "pass",
+      "detail": "95 PNGs, all desktop screens showing the side rail plus BrandMark/SideNav/AppShell previews"
+    }
   ],
   "screenshots": [
-    {"name": "Sign in, desktop, light", "before": "shots/login-desktop-light-before.png", "after": "shots/login-desktop-light-after.png"},
-    {"name": "Sign in, desktop, dark", "before": "shots/login-desktop-dark-before.png", "after": "shots/login-desktop-dark-after.png"},
-    {"name": "Sign in, mobile, light", "before": "shots/login-mobile-light-before.png", "after": "shots/login-mobile-light-after.png"},
-    {"name": "Sign in, mobile, dark", "before": "shots/login-mobile-dark-before.png", "after": "shots/login-mobile-dark-after.png"},
-    {"name": "Dashboard sidebar, desktop, light", "before": "shots/dashboard-desktop-light-before.png", "after": "shots/dashboard-desktop-light-after.png"},
-    {"name": "Dashboard sidebar, desktop, dark", "before": "shots/dashboard-desktop-dark-before.png", "after": "shots/dashboard-desktop-dark-after.png"},
-    {"name": "Landing nav, desktop, light", "before": "shots/landing-desktop-light-before.png", "after": "shots/landing-desktop-light-after.png"},
-    {"name": "Landing nav, mobile, dark", "before": "shots/landing-mobile-dark-before.png", "after": "shots/landing-mobile-dark-after.png"}
+    {
+      "name": "Sign in, desktop, light",
+      "before": "shots/login-desktop-light-before.png",
+      "after": "shots/login-desktop-light-after.png"
+    },
+    {
+      "name": "Sign in, desktop, dark",
+      "before": "shots/login-desktop-dark-before.png",
+      "after": "shots/login-desktop-dark-after.png"
+    },
+    {
+      "name": "Sign in, mobile, light",
+      "before": "shots/login-mobile-light-before.png",
+      "after": "shots/login-mobile-light-after.png"
+    },
+    {
+      "name": "Sign in, mobile, dark",
+      "before": "shots/login-mobile-dark-before.png",
+      "after": "shots/login-mobile-dark-after.png"
+    },
+    {
+      "name": "Dashboard sidebar, desktop, light",
+      "before": "shots/dashboard-desktop-light-before.png",
+      "after": "shots/dashboard-desktop-light-after.png"
+    },
+    {
+      "name": "Dashboard sidebar, desktop, dark",
+      "before": "shots/dashboard-desktop-dark-before.png",
+      "after": "shots/dashboard-desktop-dark-after.png"
+    },
+    {
+      "name": "Landing nav, desktop, light",
+      "before": "shots/landing-desktop-light-before.png",
+      "after": "shots/landing-desktop-light-after.png"
+    },
+    {
+      "name": "Landing nav, mobile, dark",
+      "before": "shots/landing-mobile-dark-before.png",
+      "after": "shots/landing-mobile-dark-after.png"
+    }
   ]
 }
