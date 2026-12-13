@@ -37,6 +37,12 @@ SESSION_STATE_SQL = re.compile(
     r"|\bset_config\s*\((?![^)]*,\s*true\s*\))",
     re.IGNORECASE | re.DOTALL,
 )
+LAYER_IMPORTS = {
+    "models": set(),
+    "analytics": {"models"},
+    "database": {"models"},
+    "services": {"models", "database", "analytics"},
+}
 
 Finding = tuple[int, str]
 
@@ -317,6 +323,29 @@ def _session_state_findings(tree: ast.AST) -> Iterator[Finding]:
             )
 
 
+def _imported_packages(tree: ast.AST) -> Iterator[tuple[int, str]]:
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                yield node.lineno, alias.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+            yield node.lineno, node.module.split(".")[0]
+
+
+def _layer_findings(tree: ast.AST, filename: str) -> Iterator[Finding]:
+    layer = Path(filename).parts[0] if Path(filename).parts else ""
+    if layer not in LAYER_IMPORTS:
+        return
+    allowed = LAYER_IMPORTS[layer] | {layer}
+    for lineno, package in _imported_packages(tree):
+        if package in SCAN_DIRS and package not in allowed:
+            yield lineno, (
+                f"`{layer}/` imports `{package}`: {layer} may import only "
+                f"{', '.join(sorted(LAYER_IMPORTS[layer])) or 'nothing else in the backend'}. "
+                "Move the shared piece down a layer or pass it in."
+            )
+
+
 def check_source(source: str, filename: str = "<string>") -> list[Finding]:
     tree = ast.parse(source, filename=filename)
     leaks = _LeakVisitor()
@@ -332,6 +361,7 @@ def check_source(source: str, filename: str = "<string>") -> list[Finding]:
         + list(_schema_class_findings(tree, filename))
         + list(_or_zero_findings(tree, filename))
         + list(_session_state_findings(tree))
+        + list(_layer_findings(tree, filename))
     )
 
 

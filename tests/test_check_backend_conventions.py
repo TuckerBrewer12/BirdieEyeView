@@ -295,3 +295,23 @@ def test_pooled_connections_keep_no_session_state(statement):
 )
 def test_transaction_scoped_state_and_plain_updates_pass(statement):
     assert findings(f"{statement}\n", "database/repositories/round_repo.py", "Session state") == []
+
+
+@pytest.mark.parametrize(
+    ("filename", "source", "flagged"),
+    [
+        ("services/x.py", "from api.schemas import RoundResponse", True),
+        ("models/x.py", "from analytics.handicap import course_handicap", True),
+        ("models/x.py", "import database.converters", True),
+        ("analytics/x.py", "from services.scan_service import ScanService", True),
+        ("database/x.py", "from analytics.player_history import PlayerHistory", True),
+        ("services/x.py", "from database.db_manager import DatabaseManager", False),
+        ("analytics/x.py", "from models.round import Round", False),
+        ("models/x.py", "from models.hole import HOLES_PER_ROUND", False),
+        ("api/x.py", "from services.scan_service import ScanService", False),
+        ("services/x.py", "from .scan_image import prepare_for_ocr", False),
+    ],
+)
+def test_layers_import_only_the_layers_below(filename: str, source: str, flagged: bool) -> None:
+    findings = check_source(source, filename=filename)
+    assert bool(findings) is flagged
