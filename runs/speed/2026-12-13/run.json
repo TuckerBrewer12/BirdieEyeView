@@ -14,12 +14,12 @@
     "Decision (unattended): fix it in the model, as the box says, rather than hoisting totals out of the achievement threshold loops"
   ],
   "stillOpen": [
-    "CI still running on #856 when this report was first written"
+    "#856 and #837: Code Review Bot times out at its 5-minute limit without reviewing (failing on most PRs since Dec 6); both kept as drafts until it gets through or someone reviews by hand"
   ],
   "next": "#778: the remaining speed box (round detail's ownership query and full history load) waits for the API ADR; next run measures Analytics again (get_hole_par and get_hole_score are now the top model calls: 35,604 and 44,712 per request) and adds a box",
   "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
   "startedAt": "2026-12-13T09:17:34Z",
-  "finishedAt": "2026-12-13T09:41:14Z",
+  "finishedAt": "2026-12-13T09:55:05Z",
   "stages": [
     {
       "id": "followup",
@@ -48,8 +48,8 @@
     {
       "id": "fix",
       "label": "CI and bots",
-      "status": "running",
-      "detail": "CI running on #856; bots run once it's marked ready"
+      "status": "warn",
+      "detail": "All CI checks pass on #856; Backend Rules and No Comments bots clean; Code Review Bot timed out at 5 minutes twice (one re-run), as it has on most PRs since Dec 6, so #856 is a draft with a Still open line. #837: merged main, CI green, Code Review Bot timed out again; back to draft with a comment"
     }
   ],
   "checks": [
