@@ -183,3 +183,65 @@ def test_a_stored_putt_total_still_counts_until_a_hole_changes():
 
     assert round_.update_hole_score(7, strokes=5) is None
     assert round_.get_total_putts() is None
+
+
+def test_a_round_works_out_its_scored_holes_once_for_every_figure(monkeypatch):
+    round_ = Round(hole_scores=_holes([4] * 18))
+    calls = []
+    find = Round._find_scored_holes
+    monkeypatch.setattr(Round, "_find_scored_holes", lambda self, numbers: calls.append(numbers) or find(self, numbers))
+    for _ in range(3):
+        assert round_.calculate_total_score() == 72
+        assert round_.is_complete()
+        assert round_.total_to_par() == 0
+        assert round_.get_total_putts() is None
+    assert calls == [None]
+
+
+def _numbers(round_):
+    scored = round_.scored_holes()
+    return None if scored is None else [s.hole_number for s in scored]
+
+
+def _repeat_first():
+    return HoleScore(hole_number=1, strokes=4)
+
+
+EDITS = {
+    "hole assigned": lambda r: setattr(r.hole_scores[0], "strokes", None),
+    "hole updated": lambda r: r.hole_scores[0].update_fields(strokes=None),
+    "round hole updated": lambda r: r.update_hole_score(1, strokes=None),
+    "holes reassigned": lambda r: setattr(r, "hole_scores", r.hole_scores[1:]),
+    "layout narrowed": lambda r: setattr(r, "intended_holes", (1, 2, 3, 4, 5, 6, 7, 8, 9)),
+    "item replaced": lambda r: r.hole_scores.__setitem__(0, HoleScore(hole_number=1)),
+    "appended": lambda r: r.hole_scores.append(_repeat_first()),
+    "inserted": lambda r: r.hole_scores.insert(0, _repeat_first()),
+    "extended": lambda r: r.hole_scores.extend([_repeat_first()]),
+    "added to": lambda r: r.hole_scores.__iadd__([_repeat_first()]),
+    "repeated": lambda r: r.hole_scores.__imul__(2),
+    "item deleted": lambda r: r.hole_scores.__delitem__(0),
+    "removed": lambda r: r.hole_scores.remove(r.hole_scores[0]),
+    "popped": lambda r: r.hole_scores.pop(),
+    "cleared": lambda r: r.hole_scores.clear(),
+    "reversed": lambda r: r.hole_scores.reverse(),
+    "sorted": lambda r: r.hole_scores.sort(key=lambda s: -s.hole_number),
+}
+
+
+@pytest.mark.parametrize("edit", EDITS.values(), ids=EDITS.keys())
+def test_scored_holes_follow_every_edit_made_after_they_were_read(edit):
+    round_ = Round(hole_scores=_holes([4] * 18))
+    before = _numbers(round_)
+    edit(round_)
+    after = _numbers(round_)
+    assert after != before
+    assert after == _numbers(Round(hole_scores=list(round_.hole_scores), intended_holes=round_.intended_holes))
+
+
+def test_a_copied_round_works_out_its_own_scored_holes():
+    round_ = Round(hole_scores=_holes([4] * 18))
+    assert round_.calculate_total_score() == 72
+    copied = round_.model_copy(update={"hole_scores": _holes([5] * 18)})
+    assert copied.calculate_total_score() == 90
+    assert round_.calculate_total_score() == 72
+    assert copied.model_copy(deep=True) == copied

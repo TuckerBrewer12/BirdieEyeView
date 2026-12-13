@@ -2,7 +2,7 @@ from datetime import datetime
 from pydantic import Field, PrivateAttr, model_serializer, model_validator
 from typing import Annotated, Any, Dict, List, Optional, Union, cast
 
-from .base import BaseGolfModel, checked_list
+from .base import BaseGolfModel, checked_list, edit_count
 from .course import Course
 from .hole import HOLES_PER_NINE, HOLES_PER_ROUND
 from .hole_score import HoleScore, ScoreKind, score_kind
@@ -13,6 +13,7 @@ from .user_tee import UserTee
 
 STRETCH_HOLES = 4
 STRETCH_LEAST = 2
+SCORED_CACHE = "_scored_holes_cache"
 
 class Round(BaseGolfModel):
     id: Optional[str] = None
@@ -86,6 +87,16 @@ class Round(BaseGolfModel):
                 self._summary_sources[field] = None
 
     def scored_holes(self, numbers=None) -> Optional[list[HoleScore]]:
+        if numbers is not None:
+            return self._find_scored_holes(numbers)
+        key = (edit_count(), id(self))
+        cached = self.__dict__.get(SCORED_CACHE)
+        if cached is None or cached[:2] != key:
+            cached = self.__dict__[SCORED_CACHE] = (*key, self._find_scored_holes(None))
+        scored = cached[2]
+        return None if scored is None else list(scored)
+
+    def _find_scored_holes(self, numbers) -> Optional[list[HoleScore]]:
         selected = [s for s in self.hole_scores if s.hole_number is not None
                     and (numbers is None or s.hole_number in numbers)]
         identities = [s.hole_number for s in selected]
