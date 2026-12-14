@@ -1,0 +1,41 @@
+name: PR tags
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, ready_for_review, converted_to_draft, labeled, unlabeled]
+  workflow_run:
+    workflows: [Tests, Code Review Bot, Backend Rules Bot, Brand Kit Bot, MVVM Bot, No Comments Bot, UI Test Checker, Frontend coverage, Screenshots, PR size, Secret Scan]
+    types: [completed]
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  issues: write
+  checks: read
+
+concurrency:
+  group: pr-tags-${{ github.event.pull_request.number || github.event.workflow_run.head_sha || 'all' }}
+  cancel-in-progress: true
+
+jobs:
+  tag:
+    name: Tag pull requests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          sparse-checkout: scripts/pr-tags
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: node scripts/pr-tags/tag.js
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
