@@ -25,7 +25,6 @@ jobs:
       issues: write
     outputs:
       sha: ${{ steps.pr.outputs.sha }}
-      status_comment: ${{ steps.status.outputs.id }}
     steps:
       - name: Find the PR head
         id: pr
@@ -41,6 +40,7 @@ jobs:
             echo "Not a /build command; ignoring."
             exit 0
           fi
+          gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}/reactions" -f content=+1 >/dev/null
           pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
           head_repo="$(jq -r '.head.repo.full_name' <<<"$pr")"
           if [[ "$head_repo" != "$GITHUB_REPOSITORY" ]]; then
@@ -48,21 +48,7 @@ jobs:
               -f body="Previews only build branches of this repository, not forks." >/dev/null
             exit 0
           fi
-          gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}/reactions" -f content=rocket >/dev/null
           echo "sha=$(jq -r '.head.sha' <<<"$pr")" >> "$GITHUB_OUTPUT"
-
-      - name: Post a status comment
-        id: status
-        if: steps.pr.outputs.sha != ''
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.issue.number }}
-          SHA: ${{ steps.pr.outputs.sha }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: |
-          id="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-            -f body="Building a preview of \`${SHA:0:7}\`… ([run](${RUN_URL}))" --jq .id)"
-          echo "id=${id}" >> "$GITHUB_OUTPUT"
 
   build:
     name: Build frontend
@@ -109,7 +95,7 @@ jobs:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
       VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-      PREVIEW_API_URL: ${{ vars.PREVIEW_API_URL }}
+      PREVIEW_API_URL: ${{ vars.PREVIEW_API_URL || secrets.PREVIEW_API_URL }}
       VERCEL_CLI: vercel@69.1.0
     steps:
       - name: Check setup
@@ -154,25 +140,25 @@ jobs:
           echo "url=${url}" >> "$GITHUB_OUTPUT"
 
       - name: Report the link
-        if: always() && needs.request.outputs.status_comment != ''
+        if: always()
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMENT_ID: ${{ needs.request.outputs.status_comment }}
+          PR_NUMBER: ${{ github.event.issue.number }}
           SHA: ${{ needs.request.outputs.sha }}
           URL: ${{ steps.deploy.outputs.url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           if [[ -n "$URL" ]]; then
-            body="Preview of \`${SHA:0:7}\` is ready: ${URL}"$'\n\n'"Frontend from this PR, talking to the API at ${PREVIEW_API_URL}. Comment \`/build\` again after new pushes."
+            body="Preview of \`${SHA:0:7}\`: ${URL}"
           else
             body="Preview of \`${SHA:0:7}\` failed. See the [run](${RUN_URL})."
           fi
-          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}" -f body="$body" >/dev/null
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" -f body="$body" >/dev/null
 
   failed:
     name: Report a failed build
     needs: [request, build]
-    if: failure() && needs.request.outputs.status_comment != ''
+    if: failure() && needs.request.outputs.sha != ''
     runs-on: ubuntu-latest
     permissions:
       pull-requests: write
@@ -180,9 +166,9 @@ jobs:
     steps:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          COMMENT_ID: ${{ needs.request.outputs.status_comment }}
+          PR_NUMBER: ${{ github.event.issue.number }}
           SHA: ${{ needs.request.outputs.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}" \
+          gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
             -f body="Preview of \`${SHA:0:7}\` failed to build. See the [run](${RUN_URL})." >/dev/null
