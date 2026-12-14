@@ -245,3 +245,37 @@ def test_a_copied_round_works_out_its_own_scored_holes():
     assert copied.calculate_total_score() == 90
     assert round_.calculate_total_score() == 72
     assert copied.model_copy(deep=True) == copied
+
+
+def _lookups(round_):
+    return [(round_.get_hole_par(n), round_.get_hole_score(n)) for n in range(1, 20)]
+
+
+@pytest.mark.parametrize("edit", EDITS.values(), ids=EDITS.keys())
+def test_hole_lookups_follow_every_edit_made_after_they_were_read(edit):
+    round_ = Round(hole_scores=_holes([4] * 18))
+    _lookups(round_)
+    edit(round_)
+    fresh = Round(hole_scores=list(round_.hole_scores), intended_holes=round_.intended_holes)
+    assert [(par, id(score)) for par, score in _lookups(round_)] == [(par, id(score)) for par, score in _lookups(fresh)]
+
+
+def test_a_renumbered_hole_is_found_under_its_new_number():
+    round_ = Round(hole_scores=_holes([4] * 9, par_played=3))
+    assert round_.get_hole_par(1) == 3
+    assert round_.get_hole_par(10) is None
+    round_.hole_scores[0].hole_number = 10
+    assert round_.get_hole_score(1) is None
+    assert round_.get_hole_par(10) == 3
+
+
+def test_a_round_indexes_its_holes_once_for_every_lookup(monkeypatch):
+    round_ = Round(hole_scores=_holes([4] * 18))
+    calls = []
+    index = Round._index_holes
+    monkeypatch.setattr(Round, "_index_holes", lambda self: calls.append(1) or index(self))
+    for _ in range(3):
+        assert round_.total_to_par() == 0
+        assert round_.get_par() == 72
+        assert round_.get_hole_score(7).strokes == 4
+    assert calls == [1]

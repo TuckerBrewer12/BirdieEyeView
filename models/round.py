@@ -1,6 +1,6 @@
 from datetime import datetime
 from pydantic import Field, PrivateAttr, model_serializer, model_validator
-from typing import Annotated, Any, Dict, List, Optional, Union, cast
+from typing import Annotated, Any, Callable, Dict, List, Optional, Union, cast
 
 from .base import BaseGolfModel, checked_list, edit_count
 from .course import Course
@@ -14,6 +14,7 @@ from .user_tee import UserTee
 STRETCH_HOLES = 4
 STRETCH_LEAST = 2
 SCORED_CACHE = "_scored_holes_cache"
+HOLES_CACHE = "_holes_by_number_cache"
 
 class Round(BaseGolfModel):
     id: Optional[str] = None
@@ -89,12 +90,27 @@ class Round(BaseGolfModel):
     def scored_holes(self, numbers=None) -> Optional[list[HoleScore]]:
         if numbers is not None:
             return self._find_scored_holes(numbers)
-        key = (edit_count(), id(self))
-        cached = self.__dict__.get(SCORED_CACHE)
-        if cached is None or cached[:2] != key:
-            cached = self.__dict__[SCORED_CACHE] = (*key, self._find_scored_holes(None))
-        scored = cached[2]
+        scored = self._cached(SCORED_CACHE, self._find_all_scored_holes)
         return None if scored is None else list(scored)
+
+    def _cached(self, name: str, compute: Callable[[], Any]) -> Any:
+        key = (edit_count(), id(self))
+        cached = self.__dict__.get(name)
+        if cached is None or cached[0] != key:
+            cached = self.__dict__[name] = (key, compute())
+        return cached[1]
+
+    def _find_all_scored_holes(self) -> Optional[list[HoleScore]]:
+        return self._find_scored_holes(None)
+
+    def _holes_numbered(self, hole_number: Optional[int]) -> list[HoleScore]:
+        return self._cached(HOLES_CACHE, self._index_holes).get(hole_number, [])
+
+    def _index_holes(self) -> dict[Optional[int], list[HoleScore]]:
+        index: dict[Optional[int], list[HoleScore]] = {}
+        for score in self.hole_scores:
+            index.setdefault(score.hole_number, []).append(score)
+        return index
 
     def _find_scored_holes(self, numbers) -> Optional[list[HoleScore]]:
         selected = [s for s in self.hole_scores if s.hole_number is not None
@@ -172,14 +188,14 @@ class Round(BaseGolfModel):
         return {s.hole_number for s in scored} == set(intended)
 
     def get_hole_score(self, hole_number: int) -> Optional[HoleScore]:
-        matches = [s for s in self.hole_scores if s.hole_number == hole_number]
+        matches = self._holes_numbered(hole_number)
         return matches[0] if len(matches) == 1 else None
 
     def get_hole_par(self, hole_number: int) -> Optional[int]:
-        matches = [s for s in self.hole_scores if s.hole_number == hole_number]
+        matches = self._holes_numbered(hole_number)
         if len(matches) > 1:
             return None
-        score = self.get_hole_score(hole_number)
+        score = matches[0] if matches else None
         if score is not None and score.par_played is not None:
             return score.par_played
         if self.course:
