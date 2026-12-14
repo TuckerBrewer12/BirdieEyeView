@@ -35,14 +35,14 @@ Before anything new, go through the lane's own open PRs (label `lane:<lane>`):
 - Bot fix PRs (`bot-fix/…`) follow the Pull requests rules in `AGENTS.md`.
 - Go through the boxes in its epic claimed by the lane's PRs (a claimed box ends with ` — #<pr>`, or ` — #<pr>, #<pr>` for a stack). Re-read the epic body right before each edit, since another lane may have changed it.
   - When the claim's last PR has merged, tick the box (`- [x]`).
-  - When its PRs were all closed without merging, drop the suffix so a later run can claim the box.
+  - When its PRs were all closed without merging and none is labelled `factory:rejected`, drop the suffix so a later run can claim the box.
   - When the box ends with ` — in progress (<lane>, <date>)` from an earlier date and no PR came of it, drop the suffix. If a PR for that box exists, replace the suffix with ` — #<pr>` and tick it once that PR has merged.
 
 ## 2. Pick one box
 
 Find the lane's epic: `gh api "$R/issues?labels=epic,lane:<lane>&state=open"`. Read its body: an overview, `- [ ]` boxes and a **Goal**.
 
-- Take the first unchecked box that nobody has claimed (a claimed box ends with ` — #<pr>` or ` — in progress (…)`). Honour ordering notes in the issue ("the router moves wait for the ADR box").
+- Take the first unchecked box that nobody has claimed (a claimed box ends with ` — #<pr>`, ` — #<pr>, #<pr>`, or ` — in progress (…)`). Honour ordering notes in the issue ("the router moves wait for the ADR box").
 - If no box fits, explore toward the **Goal**, add what you find as a new box at the end of the list, and work that. One box is one run; if you find more, add them as boxes for later runs.
 - If the box needs a decision Unattended Runs says to stop on, comment the question on the epic, quoting the box, and take the next box.
 
