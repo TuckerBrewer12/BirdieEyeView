@@ -69,3 +69,11 @@ test("my performance shows the trend and the hole charts, and orders the holes h
   await courseDetail.tapView("Course");
   await courseDetail.seesAverageRow();
 });
+
+test("hovering a hole in greens and putts shows its GIR and putts", async ({ courseDetail }) => {
+  await courseDetail.open(halfMoonBayCourse, { courseAnalytics: halfMoonBayAnalytics });
+  await courseDetail.tapView("My performance");
+  await courseDetail.seesPerformance();
+  await courseDetail.hoverGreensAndPuttsHole(3);
+  await courseDetail.seesGreensAndPuttsHoverCard(["Hole 3", "GIR 50%", "Putts 2.0"]);
+});

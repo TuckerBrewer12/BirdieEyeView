@@ -6,7 +6,7 @@ import { useTryItYourselfViewModel } from "./useTryItYourselfViewModel";
 export function LandingPage() {
   const viewModel = useTryItYourselfViewModel();
   return (
-    <div className="min-h-screen bg-card">
+    <div className="flex min-h-screen flex-col bg-card">
       <PublicNav />
       {viewModel.step === "review" ? <ScannedSection viewModel={viewModel} /> : <HeroSection viewModel={viewModel} />}
     </div>
