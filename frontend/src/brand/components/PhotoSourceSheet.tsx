@@ -9,10 +9,6 @@ interface PhotoSourceSheetProps {
   trigger: React.ReactElement;
   children: React.ReactNode;
   onFile: (file: File) => void;
-  /**
-   * On a phone app, the camera and the photo library are the app's own (Capacitor's). Without it,
-   * each opens the browser's file picker: the camera's asks for the back camera.
-   */
   pickNative?: (source: PhotoSource) => Promise<File | null>;
   accept?: string;
 }

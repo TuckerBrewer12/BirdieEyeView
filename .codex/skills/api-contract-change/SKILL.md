@@ -91,7 +91,7 @@ Use `$trace-impact` (`.codex/skills/trace-impact/SKILL.md`) for each changed fie
 
 ## 5. Update The Frontend
 
-Follow the current branch's `AGENTS.md` Frontend rules and `docs/practices/frontend.md`:
+Follow `AGENTS.md` and the frontend lint rules:
 
 - Map the DTO field into the domain type in the repository or domain mapper; view models and the kit read the domain type.
 - Make each fake and fixture fill the field the way the server does, so tests keep seeing what production sends.
@@ -100,10 +100,10 @@ Follow the current branch's `AGENTS.md` Frontend rules and `docs/practices/front
 
 ## 6. Checks
 
-- **Backend:** the Final Gates in `.codex/skills/implementation-loop/SKILL.md`, commands from `docs/practices/testing.md`. They include `dump_openapi.py --check`.
-- **Frontend**, from `frontend/` (exact scripts in `package.json`, list in `docs/practices/testing.md`): `npm run check:api`, `npm run typecheck`, `npm run lint -- --max-warnings=0`, `npm run knip`, `npm test`. Run `npm run build` when the change touched more than types and mapping.
+- **Backend:** the Final Gates in `.codex/skills/implementation-loop/SKILL.md`. They include `dump_openapi.py --check`.
+- **Frontend**, from `frontend/` (exact scripts in `package.json`): `npm run check:api`, `npm run typecheck`, `npm run lint -- --max-warnings=0`, `npm run knip`, `npm test`. Run `npm run build` when the change touched more than types and mapping.
 - **Playwright:** none when no page's view changed (a field mapped but not yet shown). Otherwise only the specs of pages whose view changed, locally with `--workers=1`, e.g. `npx playwright test --project=<ui project> --workers=1 <spec paths>`. The project and script are `ui` / `npm run test:ui` on `main` and `espresso` / `npm run test:espresso` on `backend-refactor`; check `package.json`. CI runs the full suite.
-- **Screenshots:** follow the branch's `docs/practices/testing.md`. On `main` the baselines are Linux renders from CI's Playwright image: do not commit Mac renders; review the failing run's diffs, then add the `update-screenshots` label to the PR. A branch whose guide still describes `*-darwin.png` baselines refreshes them locally with `npm run test:screenshots:update` after reviewing the change.
+- **Screenshots:** the baselines are Linux renders from CI's Playwright image: do not commit Mac renders; review the failing run's diffs, then add the `update-screenshots` label to the PR.
 
 A check you could not run is reported as not run, with the reason.
 
@@ -114,7 +114,7 @@ End with, for the final response and `$ship-pr`'s PR text (its What section):
 - **Contract change:** each endpoint and model, field by field, classified additive, breaking or behavior only; for a breaking change, the migration and what an older native app sees.
 - **Frontend:** files changed, or "no frontend change", and what is left for the frontend owner (a field now available to show, a breaking change to finish).
 - **Generated files** regenerated, and the checks run on both sides with results.
-- **Docs:** the `docs/backend/` guide describing the builder or endpoint, and any `AGENTS.md` rule it changes, are `$update-docs`' job; name them so it updates them.
+- **Docs:** update any `AGENTS.md` rule the change makes wrong.
 
 ## Continuous Skill Improvement
 
@@ -123,6 +123,6 @@ At the end of every invocation, check whether this run exposed a reusable gap in
 - A frontend use, fake or fixture surfaced only in CI or review, not in step 4.
 - The generated diff held something the steps above did not explain.
 - A classification was wrong: an "additive" change broke a client.
-- A command or script name here no longer matches `package.json` or `docs/practices/testing.md`.
+- A command or script name here no longer matches `package.json`.
 
 When the evidence is concrete, follow the rules under Continuous Skill Improvement in `.codex/skills/make-code-change/SKILL.md`: the smallest correction, kept separate from the user's task and listed under "Skill changes", with no weakened gates. If no reusable gap appeared, leave the skill unchanged.

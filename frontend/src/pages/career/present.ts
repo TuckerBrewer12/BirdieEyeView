@@ -104,8 +104,6 @@ export function noRoundsInWindow(windowDays: number): string {
 
 export const NO_NEW_RECORDS = "No new records yet. Keep playing!";
 
-export const PAGE_SUBTITLE = "Player achievement records";
-
 export const EMPTY_MESSAGE ="Play some rounds to start your career record.";
 
 export function profileAxes(profile: RadarEntry[]): RadarAxis[] {
