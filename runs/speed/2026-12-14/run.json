@@ -1,0 +1,97 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-14",
+  "branch": "agent/speed/hole-lookup",
+  "pr": 868,
+  "title": "[speed] Look up a hole by number without scanning every hole",
+  "summary": "On top of #856, the Analytics page's data comes back about 26 ms sooner again (169 → 143 ms median on a local database, 319 → 294 ms with the database 10.6 ms away). A round looks up a hole's par and score in one index instead of walking all its holes, about 80,000 times per request. Responses are byte-identical.",
+  "reviewFirst": [
+    "models/round.py:_index_holes: keys are whatever hole_number holds, None included, so duplicate and missing numbers behave as the old == scan did",
+    "Decision (unattended): stacked on #856, because the index needs its edit count to stay fresh after in-place edits",
+    "Decision (unattended): no speed box was free (round detail waits for the API ADR), so this run measured Analytics on top of #856 and added the box to #778",
+    "docs/backend/models.md, where #856 described the cache, was deleted on main, so no guide to update"
+  ],
+  "stillOpen": [
+    "CI still running on #868 when this report was first written"
+  ],
+  "next": "#778 has no free speed box after this; next run profiles Analytics and the dashboard on top of #868 and adds one",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-14T09:17:36Z",
+  "finishedAt": "2026-12-14T09:24:43Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#856, #837, #823 and #786: CI green, no conflicts, no new comments. #856 and #837 had main merged in since the last run. Skills read from main"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "No free speed box. cProfile on Analytics showed get_hole_par (35,604 calls) and get_hole_score (44,712) as the top model calls after #856; added that box to #778, run issue #867"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "Hole-number index in models/round.py sharing #856's cache helper; tests in tests/test_round_figures.py, each cache path mutation-checked"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#868 draft, stacked on #856, labelled agent and lane:speed, closes #867; box in #778 ends with — #867"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "running",
+      "detail": "CI running on #868"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Analytics response, local DB (median of 41)",
+      "status": "pass",
+      "detail": "168.9 ms → 142.6 ms"
+    },
+    {
+      "name": "Analytics response, 10.6 ms DB round trip (median of 21)",
+      "status": "pass",
+      "detail": "318.9 ms → 293.5 ms"
+    },
+    {
+      "name": "analytics_response in-process (median of 45)",
+      "status": "pass",
+      "detail": "90.5 ms → 61.0 ms"
+    },
+    {
+      "name": "Dashboard response, local DB (median of 41)",
+      "status": "pass",
+      "detail": "183.9 ms → 179.4 ms (within noise)"
+    },
+    {
+      "name": "Round detail, local DB (median of 41)",
+      "status": "pass",
+      "detail": "60.9 ms → 62.6 ms (within noise)"
+    },
+    {
+      "name": "Responses byte-identical (analytics, dashboard, round detail)",
+      "status": "pass",
+      "detail": "92,604 / 19,273 / 6,931 bytes"
+    },
+    {
+      "name": "Unit tests",
+      "status": "pass",
+      "detail": "1,171 passed locally"
+    },
+    {
+      "name": "PostgreSQL integration",
+      "status": "pass",
+      "detail": "223 passed locally"
+    }
+  ],
+  "screenshots": []
+}
