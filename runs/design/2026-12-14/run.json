@@ -12,18 +12,19 @@
     "Decision (unattended): fixed in the kit; may also settle the handicap-index and putts green-outline boxes, left unticked until reviewed"
   ],
   "stillOpen": [
-    "CI running; screenshot baselines with a focused field will change on purpose"
+    "PR 840: Code Review Bot times out at 5 min on its 16-PNG diff (4th time); back in draft, needs a human code review",
+    "PR 858: waits on Tucker picking a logo direction"
   ],
   "next": "Next design box on #780: 'The sign in and create account cards are kind of ugly...'. The photo box waits on issuecomment-7375844949; the logo (#858) waits on Tucker picking one of four sketches.",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-14T10:49:19Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-14T11:10:00Z",
   "stages": [
     {
       "id": "followup",
       "label": "Follow up",
       "status": "done",
-      "detail": "Ticked 6 merged boxes (791, 795, 796, 812, 814, 825); marked 840 ready after its main merge went green; 858 waits on a logo pick; 813 has no new comments"
+      "detail": "Ticked 6 merged boxes (791, 795, 796, 812, 814, 825); marked 840 ready after its main merge went green; 858 waits on a logo pick; 813 has no new comments; 840 went back to draft after Code Review Bot timed out again (UI Test Checker passed on one re-run)"
     },
     {
       "id": "context",
@@ -46,8 +47,8 @@
     {
       "id": "fix",
       "label": "Fix",
-      "status": "running",
-      "detail": "Waiting on CI"
+      "status": "done",
+      "detail": "11 screenshots with a focused text field changed as intended; update-screenshots regenerated 12 baselines; all checks and review bots green; PR 870 marked ready"
     }
   ],
   "checks": [
@@ -55,6 +56,21 @@
       "name": "lint + typecheck",
       "status": "pass",
       "detail": "local"
+    },
+    {
+      "name": "CI + screenshots",
+      "status": "pass",
+      "detail": "green on f0f762f"
+    },
+    {
+      "name": "Review bots",
+      "status": "pass",
+      "detail": "Code Review, MVVM, Brand Kit, UI Test Checker, No Comments: nothing to flag"
+    },
+    {
+      "name": "Regenerated baselines",
+      "status": "pass",
+      "detail": "12 PNGs: CourseLinkSearch preview, course link panels, scan manual entry, settings search/unsaved"
     }
   ],
   "screenshots": [
