@@ -2,14 +2,7 @@ import { type ClassValue, clsx } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 import { borderWidth, shadow, type } from "./theme/tokens";
 
-/**
- * The kit's `text-*` type roles are font sizes, not colors. Without this,
- * `text-body-sm` collides with `text-primary-foreground` and a primary sm
- * button loses its white label. Likewise `border-callout` is a border width,
- * not a colour, so `border-status-info` beside it does not drop it. And
- * `shadow-surface` is a shadow, not a shadow colour, so `shadow-none` after it
- * takes it off (a card with `surface="none"`).
- */
+// tailwind-merge reads the kit's text-*, border-callout and shadow-surface roles as colours unless told they are sizes.
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
