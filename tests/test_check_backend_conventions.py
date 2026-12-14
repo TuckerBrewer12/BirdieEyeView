@@ -261,3 +261,23 @@ def test_figures_never_treat_unknown_as_zero(expression):
     assert findings(source, "models/round.py", "or 0") == [1]
     assert findings(source, "api/auth_http.py", "or 0") == []
     assert findings('label = color or ""\nflag = done or False\n', "models/tee.py", "or 0") == []
+
+
+@pytest.mark.parametrize(
+    ("filename", "source", "flagged"),
+    [
+        ("services/x.py", "from api.schemas import RoundResponse", True),
+        ("models/x.py", "from analytics.handicap import course_handicap", True),
+        ("models/x.py", "import database.converters", True),
+        ("analytics/x.py", "from services.scan_service import ScanService", True),
+        ("database/x.py", "from analytics.player_history import PlayerHistory", True),
+        ("services/x.py", "from database.db_manager import DatabaseManager", False),
+        ("analytics/x.py", "from models.round import Round", False),
+        ("models/x.py", "from models.hole import HOLES_PER_ROUND", False),
+        ("api/x.py", "from services.scan_service import ScanService", False),
+        ("services/x.py", "from .scan_image import prepare_for_ocr", False),
+    ],
+)
+def test_layers_import_only_the_layers_below(filename: str, source: str, flagged: bool) -> None:
+    findings = check_source(source, filename=filename)
+    assert bool(findings) is flagged
