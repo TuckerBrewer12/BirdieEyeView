@@ -1,7 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { scannedCard, UNSURE_HOLES, unsureCard } from "@/testing/fixtures/scan";
 import type { ScanDto } from "@/types/api";
-import { NO_CARD_FACTS, SCAN_STEPS, cardContext, cardRows, nameRowOf, scanStepAt, strokesToCheck } from "../scan";
+import {
+  NO_CARD_FACTS,
+  SCAN_STEPS,
+  cardContext,
+  confirmPlayerLabel,
+  playerChoiceOf,
+  cardRows,
+  nameRowOf,
+  playedNineOf,
+  scanStepAt,
+  strokesToCheck,
+} from "../scan";
 
 describe("strokesToCheck", () => {
   it("is empty for a card the scan read cleanly", () => {
@@ -54,13 +65,30 @@ describe("scanStepAt", () => {
   });
 });
 
+describe("playerChoiceOf", () => {
+  it("starts on the player nearest the top of the card, whatever order the options come in", () => {
+    const second = { player: 2, holes: [] };
+    const first = { player: 1, holes: [] };
+
+    expect(playerChoiceOf([second, first])).toEqual({ players: [second, first], selected: 1 });
+    expect(confirmPlayerLabel(1)).toBe("Use Player 1");
+  });
+});
+
 describe("cardContext", () => {
   it("says only that there are no putts, for a card the golfer said nothing about", () => {
     expect(cardContext(NO_CARD_FACTS)).toBe("no putts recorded");
   });
 
+  it("says which player the golfer picked, last, in the words the scan reads", () => {
+    expect(cardContext({ ...NO_CARD_FACTS, name: "G", holes: 9 }, 2)).toBe(
+      "my name is G. no putts recorded. 9 holes played. I am player 2",
+    );
+    expect(cardContext(NO_CARD_FACTS, null)).toBe("no putts recorded");
+  });
+
   it("names the golfer's row, the scores to par, and the rows the card has", () => {
-    expect(cardContext({ name: " Tucker ", writtenAs: "toPar", putts: true, shotsToGreen: true })).toBe(
+    expect(cardContext({ ...NO_CARD_FACTS, name: " Tucker ", writtenAs: "toPar", putts: true, shotsToGreen: true })).toBe(
       "my name is Tucker. scores written to par. name on score row. row order: score, putts, shots to green",
     );
   });
@@ -75,10 +103,32 @@ describe("cardContext", () => {
     expect(cardContext(facts)).toBe("name on putts row. row order: putts, score");
   });
 
+  it("says a nine was played, in the words the scan reads", () => {
+    const frontNineCard = {
+      ...NO_CARD_FACTS,
+      holes: 9 as const,
+      writtenAs: "toPar" as const,
+      putts: true,
+      shotsToGreen: true,
+      rowOrder: ["shots", "putts", "score"] as const,
+      nameRow: "shots" as const,
+    };
+    expect(cardContext(frontNineCard)).toBe(
+      "scores written to par. 9 holes played. name on shots to green row. row order: shots to green, putts, score",
+    );
+  });
+
   it("puts the name on the score row when its row isn't on the card", () => {
     expect(cardContext({ ...NO_CARD_FACTS, putts: true, nameRow: "shots" })).toBe(
       "name on score row. row order: score, putts",
     );
+  });
+});
+
+describe("playedNineOf", () => {
+  it("is the front nine for a nine, and no nine for eighteen", () => {
+    expect(playedNineOf(9)).toBe("front");
+    expect(playedNineOf(18)).toBeNull();
   });
 });
 

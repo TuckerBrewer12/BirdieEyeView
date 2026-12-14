@@ -1,3 +1,4 @@
+import type { ScanPlayer } from "../../domain/scan";
 import type { FieldConfidenceDto, ScanDto, ScannedRoundDto } from "../../types/api";
 
 export const SCANNED_COURSE_NAME = "Half Moon Bay Golf Links";
@@ -30,6 +31,41 @@ export const scannedCard: ScanDto = {
   confidence: { overall: 1, level: "high", hole_scores: [] },
   fields_needing_review: [],
 };
+
+export const NINE_SCORE = STROKES.slice(0, 9).reduce((total, strokes) => total + strokes, 0);
+
+export const nineCard: ScanDto = {
+  ...scannedCard,
+  round: {
+    ...scannedCard.round,
+    course: {
+      ...scannedCard.round.course!,
+      par: PARS.slice(0, 9).reduce((total, par) => total + par, 0),
+      holes: scannedCard.round.course!.holes.slice(0, 9),
+    },
+    hole_scores: scannedCard.round.hole_scores.slice(0, 9),
+  },
+};
+
+const SECOND_PLAYER_NINE = [6, 7, 4, 6, 5, 7, 5, 4, 5];
+
+export const SECOND_PLAYER_SCORE = SECOND_PLAYER_NINE.reduce((total, strokes) => total + strokes, 0);
+
+export const twoGolfersNine: ScanDto[] = [
+  nineCard,
+  {
+    ...nineCard,
+    round: {
+      ...nineCard.round,
+      hole_scores: nineCard.round.hole_scores.map((score, i) => ({ ...score, strokes: SECOND_PLAYER_NINE[i] })),
+    },
+  },
+];
+
+export const cardPlayers: ScanPlayer[] = twoGolfersNine.map((scan, i) => ({
+  player: i + 1,
+  holes: scan.round.hole_scores.map((score) => ({ hole: score.hole_number, strokes: score.strokes })),
+}));
 
 export const UNSURE_HOLES = [4, 11];
 

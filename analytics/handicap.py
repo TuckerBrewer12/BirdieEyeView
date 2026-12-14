@@ -7,6 +7,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from analytics import eligibility as el
 from models.hole import HOLES_PER_NINE
+from models.tee import Tee
 from models.user import User
 from models.round import Round
 
@@ -47,11 +48,17 @@ def round_rating(round_obj: Round) -> Optional[Tuple[float, float]]:
     coverage = round_obj.get_intended_holes()
     if tee is None or coverage is None:
         return None
+    layout = round_obj.course.get_expected_holes() if round_obj.course is not None else None
+    return tee_rating(tee, layout, coverage)
+
+
+def tee_rating(
+    tee: Tee, layout: Optional[Tuple[int, ...]], coverage: Tuple[int, ...]
+) -> Optional[Tuple[float, float]]:
     rating = tee.get_rating(coverage)
     if rating is not None:
         values = (rating.course_rating, rating.slope_rating)
     elif tee.rating_holes is None and not tee.ratings:
-        layout = round_obj.course.get_expected_holes() if round_obj.course is not None else None
         values = (tee.course_rating, tee.slope_rating) if layout == coverage else (None, None)
     else:
         values = (None, None)
@@ -285,10 +292,19 @@ def round_net_score(round_obj: Round, handicap_index: Optional[float]) -> Option
 
 
 def round_course_handicap(round_obj: Round, handicap_index: Optional[float]) -> Optional[int]:
-    rating = round_rating(round_obj)
-    par = round_obj.get_par()
     coverage = round_obj.get_intended_holes()
-    if handicap_index is None or rating is None or par is None or coverage is None or not round_obj.is_complete():
+    if coverage is None or not round_obj.is_complete():
+        return None
+    return coverage_course_handicap(handicap_index, round_rating(round_obj), round_obj.get_par(), coverage)
+
+
+def coverage_course_handicap(
+    handicap_index: Optional[float],
+    rating: Optional[Tuple[float, float]],
+    par: Optional[int],
+    coverage: Tuple[int, ...],
+) -> Optional[int]:
+    if handicap_index is None or rating is None or par is None:
         return None
     course_rating, slope = rating
     index = handicap_index / 2 if len(coverage) == HOLES_PER_NINE else handicap_index

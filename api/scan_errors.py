@@ -1,5 +1,8 @@
+from typing import Optional
+
 from fastapi import HTTPException
 
+from api.schemas import ScanPlayerChoiceError
 from services.scan_report_service import FailureCategory, FailureStage
 
 
@@ -8,3 +11,4 @@ class ScanExtractionError(HTTPException):
         super().__init__(status_code=status_code, detail=detail)
         self.failure = {"category": category, "stage": stage}
         self.diagnostics: list[str] = []
+        self.choice: Optional[ScanPlayerChoiceError] = None

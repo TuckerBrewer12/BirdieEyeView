@@ -959,7 +959,7 @@ export interface components {
              * Code
              * @default null
              */
-            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN") | null;
+            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN" | "choose_player") | null;
             /** Detail */
             detail: string;
         };
@@ -1975,6 +1975,8 @@ export interface components {
             external_course_id?: string | null;
             /** Hole Scores */
             hole_scores: components["schemas"]["HoleScoreInput"][];
+            /** Nine */
+            nine?: ("front" | "back") | null;
             /** Notes */
             notes?: string | null;
             /** Tee Box */
@@ -2012,6 +2014,32 @@ export interface components {
             level: "high" | "medium" | "low" | "very_low";
             /** Overall */
             overall: number;
+        };
+        /** ScanPlayerChoiceError */
+        ScanPlayerChoiceError: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "choose_player";
+            /** Detail */
+            detail: string;
+            /** Players */
+            players: components["schemas"]["ScanPlayerOption"][];
+        };
+        /** ScanPlayerHole */
+        ScanPlayerHole: {
+            /** Hole Number */
+            hole_number: number;
+            /** Strokes */
+            strokes: number | null;
+        };
+        /** ScanPlayerOption */
+        ScanPlayerOption: {
+            /** Hole Scores */
+            hole_scores: components["schemas"]["ScanPlayerHole"][];
+            /** Player */
+            player: number;
         };
         /** ScanReportErrorResponse */
         ScanReportErrorResponse: {
@@ -2296,6 +2324,8 @@ export interface components {
         };
         /** TeeResponse */
         TeeResponse: {
+            /** Back Nine Course Handicap */
+            back_nine_course_handicap: number | null;
             /** Back Nine Yardage */
             back_nine_yardage: number | null;
             /** Color */
@@ -2304,6 +2334,8 @@ export interface components {
             course_handicap: number | null;
             /** Course Rating */
             course_rating: number | null;
+            /** Front Nine Course Handicap */
+            front_nine_course_handicap: number | null;
             /** Front Nine Yardage */
             front_nine_yardage: number | null;
             /** Hole Yardages */
@@ -3254,13 +3286,13 @@ export interface operations {
                     "application/json": components["schemas"]["ScanResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ScanPlayerChoiceError"];
                 };
             };
         };

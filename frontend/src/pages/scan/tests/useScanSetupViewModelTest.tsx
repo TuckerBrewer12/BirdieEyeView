@@ -115,6 +115,20 @@ describe("useScanSetupViewModel", () => {
     expect(review?.scan.round.hole_scores.every((score) => score.strokes === null)).toBe(true);
   });
 
+  it("starts a card of nine holes when 9 holes is chosen", () => {
+    const { result, session } = renderSetup();
+    expect(result.current.holes).toBe(18);
+    act(() => result.current.nameCourse("Muni Nine"));
+    act(() => result.current.setHoles(9));
+
+    act(() => result.current.start());
+
+    expect(result.current.holes).toBe(9);
+    const review = session().review;
+    expect(review?.nine).toBe("front");
+    expect(review?.scan.round.hole_scores.map((score) => score.hole_number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  });
+
   it("starts a card on the picked course's holes, linked to it", async () => {
     const { result, session } = renderSetup();
     act(() => result.current.pickCourse(pebbleBeachSummary));

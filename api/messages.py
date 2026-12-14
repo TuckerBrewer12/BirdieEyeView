@@ -94,6 +94,9 @@ UNREADABLE_SCORE_ROWS = (
     "Unable to clearly read the score rows from this image. Please upload a cleaner image with clearer handwriting "
     "and better lighting, then try again."
 )
+SEVERAL_PLAYERS_NO_NAME = (
+    "This card has more than one player. Enter your name as it is written on the card and scan again."
+)
 PLAYER_NAME_NOT_READ = (
     "Your name could not be read on the card, so these scores come from the only unlabeled row. "
     "Please check they are yours."
