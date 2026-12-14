@@ -13,12 +13,13 @@
     "docs/backend/models.md, where #856 described the cache, was deleted on main, so no guide to update"
   ],
   "stillOpen": [
-    "CI still running on #868 when this report was first written"
+    "#868: Code Review Bot times out at its 5-minute limit without reviewing; draft until it gets through or someone reviews by hand",
+    "#868 is stacked on #856, which merges first"
   ],
   "next": "#778 has no free speed box after this; next run profiles Analytics and the dashboard on top of #868 and adds one",
   "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
   "startedAt": "2026-12-14T09:17:36Z",
-  "finishedAt": "2026-12-14T09:24:43Z",
+  "finishedAt": "2026-12-14T09:33:17Z",
   "stages": [
     {
       "id": "followup",
@@ -47,8 +48,8 @@
     {
       "id": "fix",
       "label": "CI and bots",
-      "status": "running",
-      "detail": "CI running on #868"
+      "status": "warn",
+      "detail": "All CI checks pass on #868; Backend Rules Bot clean; Code Review Bot timed out at 5 minutes (not re-run: the same job times out on most PRs since Dec 6), so #868 is a draft with a Still open line"
     }
   ],
   "checks": [
