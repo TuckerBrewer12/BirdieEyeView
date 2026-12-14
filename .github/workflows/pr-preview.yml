@@ -41,6 +41,7 @@ jobs:
             echo "Not a /build command; ignoring."
             exit 0
           fi
+          gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}/reactions" -f content=+1 >/dev/null
           pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
           head_repo="$(jq -r '.head.repo.full_name' <<<"$pr")"
           if [[ "$head_repo" != "$GITHUB_REPOSITORY" ]]; then
@@ -48,7 +49,6 @@ jobs:
               -f body="Previews only build branches of this repository, not forks." >/dev/null
             exit 0
           fi
-          gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}/reactions" -f content=rocket >/dev/null
           echo "sha=$(jq -r '.head.sha' <<<"$pr")" >> "$GITHUB_OUTPUT"
 
       - name: Post a status comment
