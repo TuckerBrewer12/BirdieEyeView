@@ -12,7 +12,6 @@ Use this parent skill to run a full, confirmation-gated backend code change in t
 - `.codex/skills/codebase-recon/SKILL.md`
 - `.codex/skills/implementation-plan/SKILL.md`
 - `.codex/skills/implementation-loop/SKILL.md`
-- `.codex/skills/update-docs/SKILL.md`
 
 Supporting skills, read when a phase needs them: `$trace-impact` (who uses code before it changes or is called dead), `$api-contract-change` (a request or response model change), `$schema-migration` (a schema change) and `$parser-eval` (a change that can affect scan output).
 
@@ -64,7 +63,7 @@ For one clear bug whose fix needs no contract, schema or product decision, use `
 6. If planning identifies a new material choice that needs user direction, ask immediately and stop. After the user answers, update the implementation artifact with the resolution before continuing.
 7. Stop and ask the user to confirm the completed plan. Do not edit application or test code before explicit approval.
 8. After approval, read and run `$implementation-loop`. If it stops for a plan amendment, get the user's approval before it continues.
-9. When the change altered behavior, responsibilities, contracts, or source file locations described in `docs/` or `AGENTS.md`, read and run `$update-docs` for the guides the plan and implementation named.
+9. When the change made an `AGENTS.md` rule wrong, update that line.
 10. End with a concise summary of changed files, tests run, docs updated, residual risks, and both artifact paths. Offer to write the pull request description (see Pull Request Text). Do not commit unless the user asks.
 
 Do not silently turn an unresolved recon or planning question into a decision. A recommended option may accompany the question, but the user's answer must be recorded before advancing to the next phase. Unattended runs replace the answer with a recorded decision; see Unattended Runs.
@@ -98,7 +97,7 @@ When a review (the user's, another agent's, or a pull request's) finds gaps afte
 
 1. Reproduce each finding and report which ones hold.
 2. Treat the fixes as a plan amendment: get the user's approval, then append a dated entry to `### Plan Amendments` as `$implementation-loop` describes.
-3. Run `$implementation-loop` for the amendment, including its Completion Review Loop and final gates, and `$update-docs` if the fixes change documented behavior.
+3. Run `$implementation-loop` for the amendment, including its Completion Review Loop and final gates.
 
 ## Pull Request Text
 
@@ -119,7 +118,7 @@ Wait for explicit approval before making code changes. Approval can be natural l
 
 ## Project Context
 
-Respect this repository's backend architecture, described in `docs/architecture.md` and `docs/backend/`:
+Respect this repository's backend architecture:
 
 - Backend: FastAPI, asyncpg, PostgreSQL schemas `courses` and `users`, Pydantic v2 models.
 - Scan extraction: `services/mistral_ocr_service.py`, `services/gemini_table_merger.py`, and `services/mistral_scorecard_parser.py`, orchestrated by `services/scan_ocr.py` and assembled in `services/scan_assembly.py`; `api/routers/scan.py` owns the HTTP side. The old `llm/` package is gone; do not follow references to it.
@@ -127,7 +126,7 @@ Respect this repository's backend architecture, described in `docs/architecture.
 - Business logic: `services/scan_service.py` and the other `services/` workflows.
 - API request models: `api/request_models.py` and `api/schemas.py`.
 - Frontend contract: `frontend/openapi.json` and `frontend/src/types/api.gen.ts` are generated from the backend's response models, and CI fails when either is stale. The frontend owner maintains everything else under `frontend/`. `$api-contract-change` carries a model change through to them; contract-keeping frontend edits (types, mapping, fakes, fixtures) are part of the change, and using a new field in a page is the frontend owner's unless the user asks.
-- Tests: Python pytest under `tests/`, including marked PostgreSQL integration tests under `tests/integration/`. Commands live in `docs/practices/testing.md`.
+- Tests: Python pytest under `tests/`, including marked PostgreSQL integration tests under `tests/integration/`. Commands live in `AGENTS.md` > Checks.
 
 ## Testing Priority
 
