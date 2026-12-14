@@ -35,7 +35,7 @@ Before anything new, go through the lane's own open PRs (label `lane:<lane>`):
 - Bot fix PRs (`bot-fix/…`) follow the Pull requests rules in `AGENTS.md`.
 - Go through the boxes in its epic claimed by the lane's PRs (a claimed box ends with ` — #<pr>`, or ` — #<pr>, #<pr>` for a stack). Re-read the epic body right before each edit, since another lane may have changed it.
   - When the claim's last PR has merged, tick the box (`- [x]`).
-  - When its PRs were all closed without merging, drop the suffix so a later run can claim the box.
+  - When its PRs were all closed without merging and none is labelled `factory:rejected`, drop the suffix so a later run can claim the box.
   - When the box ends with ` — in progress (<lane>, <date>)` from an earlier date and no PR came of it, drop the suffix.
 
 ## 2. Pick one box
