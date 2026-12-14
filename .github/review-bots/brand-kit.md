@@ -44,6 +44,11 @@ If no token matches, say so and name the closest one in `tokens.ts`.
 chip, banner, panel, search input, or card that the kit already provides. Name
 the component it should be using.
 
+**A button in the wrong colour.** A positive action (Save, Add, Confirm) that isn't
+`Button`'s solid green `default`, a negative one (Discard, Delete, Remove) that
+isn't solid red `destructive`, or a red text-only or tinted button. Ways out that
+change nothing (Cancel, Keep editing) stay `outline` or `ghost`.
+
 **A copy of something the theme or domain already has.** A lookup table,
 formatter or branch that redoes what `brand/theme/` or `frontend/src/domain/`
 already provides: score-type words or colours (`scoreKindLabel`,
