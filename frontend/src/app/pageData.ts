@@ -1,0 +1,45 @@
+import type { QueryClient } from "@tanstack/react-query";
+import { matchPath, type Params } from "react-router-dom";
+import { analyticsQuery } from "@/data/useAnalytics";
+import { friendshipsQuery } from "@/data/useFriendships";
+import { userQuery } from "@/data/useUser";
+import { DEFAULT_FILTERS } from "@/pages/analytics/model";
+import { playedCoursesQuery } from "@/pages/analytics/usePlayedCourses";
+import { CAREER_FILTERS } from "@/pages/career/model";
+import { courseAnalyticsQuery, courseQuery, coursesQuery } from "@/pages/courses/coursesQueries";
+import { dashboardQuery } from "@/pages/dashboard/dashboardQuery";
+import { roundQuery, roundsQuery } from "@/pages/rounds/roundsQueries";
+
+type Prefetch = (client: QueryClient, userId: string, params: Params) => Array<Promise<void>>;
+
+const PAGE_DATA: Array<[path: string, prefetch: Prefetch]> = [
+  ["/", (client, userId) => [client.prefetchQuery(dashboardQuery(userId)), client.prefetchQuery(userQuery(userId))]],
+  ["/rounds", (client, userId) => [client.prefetchQuery(roundsQuery(userId))]],
+  ["/rounds/:roundId", (client, _userId, { roundId }) => [client.prefetchQuery(roundQuery(roundId))]],
+  ["/courses", (client, userId) => [client.prefetchQuery(coursesQuery(userId, ""))]],
+  [
+    "/courses/:courseId",
+    (client, userId, { courseId }) => [
+      client.prefetchQuery(courseQuery(courseId)),
+      client.prefetchQuery(courseAnalyticsQuery(userId, courseId)),
+    ],
+  ],
+  [
+    "/analytics",
+    (client, userId) => [
+      client.prefetchQuery(analyticsQuery(userId, DEFAULT_FILTERS)),
+      client.prefetchQuery(playedCoursesQuery(userId)),
+      client.prefetchQuery(userQuery(userId)),
+      client.prefetchQuery(friendshipsQuery(userId)),
+    ],
+  ],
+  ["/career", (client, userId) => [client.prefetchQuery(analyticsQuery(userId, CAREER_FILTERS))]],
+];
+
+export function prefetchPageData(client: QueryClient, userId: string, pathname: string): Promise<unknown> {
+  for (const [path, prefetch] of PAGE_DATA) {
+    const match = matchPath(path, pathname);
+    if (match) return Promise.all(prefetch(client, userId, match.params));
+  }
+  return Promise.resolve();
+}
