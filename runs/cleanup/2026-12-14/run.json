@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-14",
+  "branch": "agent/cleanup/summary-course-par",
+  "pr": 869,
+  "title": "[cleanup] Drop the unused per-hole course par from the round list",
+  "summary": "The round list query no longer joins the course's holes once per hole score to send a course par that nothing read. The converter's fallback that used it is gone too. Nothing a golfer sees changes; stacked on #857.",
+  "reviewFirst": [
+    "tests/test_converters.py:_summary_row and tests/test_round_figures.py:test_list_row_preserves_historical_par_without_inventing_coverage: fixtures gained the course_holes column the real query always returns (they ran the deleted fallback before); every assertion unchanged",
+    "database/converters.py:_summary_course: row['course_holes'] is now required; its only production caller is get_round_summaries_for_user; returning no holes fails the new integration test",
+    "Decision (unattended): stacked on #857 because this box edits the same round_repo.py and the lane keeps runs off files an open agent PR is changing; parser and course_repo boxes still held by #788-#824 and #838-#839",
+    "Decision (unattended): added this box and a follow-up box ('Load custom tees in one place') to #778, since no open box was free"
+  ],
+  "stillOpen": [],
+  "next": "#778: 'Load custom tees in one place' (round_repo._load_user_tees repeats UserTeeRepositoryDB._assemble_many), stacked on #869 or after #857 merges; the parser boxes once #788-#824 merge",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-14T09:48:51Z",
+  "finishedAt": "2026-12-14T10:06:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "#788, #789, #824, #838, #839, #857 green and mergeable; only new activity was Code Review Bot re-runs finding nothing (one timeout on #839 followed by a clean run). None merged, so no box to tick. Skills read from main (AGENTS.md trimmed there since the last run)"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "No free box; found the round list's per-hole course par feeding only a converter fallback that the query makes unreachable; added it and a custom-tee dedupe box to #778"},
+    {"id": "build", "label": "Implement", "status": "ok", "detail": "Pinning integration test first (passes on #857); deleted the fallback and the per-hole join; summary fixtures given course_holes like the real query"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#869 stacked on #857, labelled agent and lane:cleanup; box on #778 ends with #869; #857 body gained a Stack table; marked ready for review"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "All checks green on 86ea788 (one PR size run cancelled by a newer one that passed); Backend Rules, Code Review and No Comments bots found nothing"}
+  ],
+  "checks": [
+    {"name": "Net code lines (vs #857)", "status": "pass", "detail": "+4 / -14 = -10"},
+    {"name": "Net test lines", "status": "pass", "detail": "+22 (1 integration pinning test; 2 fixture edits)"},
+    {"name": "Unit tests", "status": "pass", "detail": "#857 1135 passed; branch 1135 passed (1 skipped, 1 xfailed both)"},
+    {"name": "Integration tests", "status": "pass", "detail": "#857 225 passed; branch 226 passed"},
+    {"name": "Round list timing (local, 100 rounds)", "status": "pass", "detail": "within noise: median 25-34 ms after vs 27-29 ms before; no speed claim"}
+  ],
+  "screenshots": []
+}
