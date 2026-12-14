@@ -16,7 +16,6 @@ const buttonVariants = cva(
           "bg-destructive text-status-danger-on-base hover:bg-destructive-hover focus-visible:border-destructive/recessed focus-visible:ring-destructive/wash dark:focus-visible:ring-destructive/recessed",
         onPrimary:
           "border-primary-foreground/half bg-transparent text-primary-foreground hover:bg-primary-foreground/tint",
-        ghostDestructive: "text-destructive hover:bg-destructive/tint",
         link: "text-primary underline-offset-4 decoration-2 hover:underline",
         linkMuted: "text-muted-foreground transition-colors hover:text-primary",
       },

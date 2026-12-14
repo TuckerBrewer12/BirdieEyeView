@@ -1,6 +1,5 @@
-import { ArrowDown } from "lucide-react";
 import { cn } from "@/brand/cn";
-import { Button, Card, CardAction, CardHeader, CardTitle, PickerMenu, RadarChart, StatValue } from "@/brand";
+import { Card, CardAction, CardHeader, CardTitle, PickerMenu, RadarChart, StatValue } from "@/brand";
 import { verdictTextClass } from "@/brand/theme";
 import type { ProfileViewModel } from "../useProfileViewModel";
 import {
@@ -15,7 +14,7 @@ import {
   standingLines,
 } from "../profilePresent";
 
-export function ShapeCard({ profile, improveId }: { profile: ProfileViewModel; improveId: string | null }) {
+export function ShapeCard({ profile }: { profile: ProfileViewModel }) {
   const name = comparisonName(profile.comparison, profile.selectedFriend);
   const note = profile.friendComparison ? friendNote(profile.friendComparison, profile.selectedFriend) : null;
   const options = comparisonOptions(profile.friends);
@@ -87,15 +86,6 @@ export function ShapeCard({ profile, improveId }: { profile: ProfileViewModel; i
                 ))}
               </div>
             ))}
-            {improveId != null && (
-              <Button
-                className="self-start"
-                onClick={() => document.getElementById(improveId)?.scrollIntoView({ behavior: "smooth" })}
-              >
-                {SHAPE_COPY.improve}
-                <ArrowDown data-icon="inline-end" />
-              </Button>
-            )}
           </div>
         )}
       </div>
