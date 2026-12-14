@@ -1,0 +1,188 @@
+name: PR preview
+
+on:
+  issue_comment:
+    types: [created]
+
+concurrency:
+  group: pr-preview-${{ github.event.issue.number }}-${{ startsWith(github.event.comment.body, '/build') }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  request:
+    name: Read /build
+    if: >-
+      github.event.issue.pull_request &&
+      startsWith(github.event.comment.body, '/build') &&
+      contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.comment.author_association)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+    outputs:
+      sha: ${{ steps.pr.outputs.sha }}
+      status_comment: ${{ steps.status.outputs.id }}
+    steps:
+      - name: Find the PR head
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+          COMMENT_BODY: ${{ github.event.comment.body }}
+        run: |
+          first_line="$(printf '%s\n' "$COMMENT_BODY" | head -n1 | tr -d '\r')"
+          first_line="${first_line%"${first_line##*[![:space:]]}"}"
+          if [[ "$first_line" != "/build" ]]; then
+            echo "Not a /build command; ignoring."
+            exit 0
+          fi
+          pr="$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")"
+          head_repo="$(jq -r '.head.repo.full_name' <<<"$pr")"
+          if [[ "$head_repo" != "$GITHUB_REPOSITORY" ]]; then
+            gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+              -f body="Previews only build branches of this repository, not forks." >/dev/null
+            exit 0
+          fi
+          gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}/reactions" -f content=rocket >/dev/null
+          echo "sha=$(jq -r '.head.sha' <<<"$pr")" >> "$GITHUB_OUTPUT"
+
+      - name: Post a status comment
+        id: status
+        if: steps.pr.outputs.sha != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.issue.number }}
+          SHA: ${{ steps.pr.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          id="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
+            -f body="Building a preview of \`${SHA:0:7}\`… ([run](${RUN_URL}))" --jq .id)"
+          echo "id=${id}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build frontend
+    needs: request
+    if: needs.request.outputs.sha != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.request.outputs.sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build
+        env:
+          VITE_API_BASE_URL: ""
+        run: npm run build
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: preview-dist
+          path: frontend/dist
+          retention-days: 1
+
+  deploy:
+    name: Deploy preview
+    needs: [request, build]
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      issues: write
+    env:
+      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      PREVIEW_API_URL: ${{ vars.PREVIEW_API_URL }}
+      VERCEL_CLI: vercel@69.1.0
+    steps:
+      - name: Check setup
+        working-directory: ${{ runner.temp }}
+        run: |
+          missing=()
+          for name in VERCEL_TOKEN VERCEL_ORG_ID VERCEL_PROJECT_ID PREVIEW_API_URL; do
+            [[ -n "${!name}" ]] || missing+=("$name")
+          done
+          if (( ${#missing[@]} )); then
+            echo "::error::Missing ${missing[*]}. See docs/practices/pr-previews.md."
+            exit 1
+          fi
+          mkdir -p preview/.vercel/output
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: preview-dist
+          path: ${{ runner.temp }}/preview/.vercel/output/static
+
+      - name: Write routing
+        working-directory: ${{ runner.temp }}/preview
+        run: |
+          api="${PREVIEW_API_URL%/}"
+          jq -n --arg api "$api" '{
+            version: 3,
+            routes: [
+              { src: "^/api/(.*)$", dest: ($api + "/api/$1") },
+              { handle: "filesystem" },
+              { src: "/(.*)", dest: "/index.html" }
+            ]
+          }' > .vercel/output/config.json
+
+      - name: Deploy
+        id: deploy
+        working-directory: ${{ runner.temp }}/preview
+        run: |
+          npx --yes "$VERCEL_CLI" pull --yes --environment=preview --token="$VERCEL_TOKEN" >/dev/null
+          npx --yes "$VERCEL_CLI" deploy --prebuilt --token="$VERCEL_TOKEN" > deploy.out
+          url="$(grep -oE 'https://[A-Za-z0-9.-]+\.vercel\.app' deploy.out | head -n1)"
+          [[ -n "$url" ]] || { cat deploy.out; exit 1; }
+          echo "url=${url}" >> "$GITHUB_OUTPUT"
+
+      - name: Report the link
+        if: always() && needs.request.outputs.status_comment != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMENT_ID: ${{ needs.request.outputs.status_comment }}
+          SHA: ${{ needs.request.outputs.sha }}
+          URL: ${{ steps.deploy.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [[ -n "$URL" ]]; then
+            body="Preview of \`${SHA:0:7}\` is ready: ${URL}"$'\n\n'"Frontend from this PR, talking to the API at ${PREVIEW_API_URL}. Comment \`/build\` again after new pushes."
+          else
+            body="Preview of \`${SHA:0:7}\` failed. See the [run](${RUN_URL})."
+          fi
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}" -f body="$body" >/dev/null
+
+  failed:
+    name: Report a failed build
+    needs: [request, build]
+    if: failure() && needs.request.outputs.status_comment != ''
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COMMENT_ID: ${{ needs.request.outputs.status_comment }}
+          SHA: ${{ needs.request.outputs.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh api -X PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${COMMENT_ID}" \
+            -f body="Preview of \`${SHA:0:7}\` failed to build. See the [run](${RUN_URL})." >/dev/null

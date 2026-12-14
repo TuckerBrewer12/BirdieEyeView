@@ -10,6 +10,7 @@ These guides make responsibilities and review expectations visible while the fro
 | [Testing](testing.md) | Focused checks, integration boundaries, and live evaluations. |
 | [Documentation](documentation.md) | Keeping explanations, decisions, and review findings current. |
 | [Performance](performance.md) | Measuring a speed change against its base with `scripts/perf/`. |
+| [PR previews](pr-previews.md) | The `/build` comment that deploys a PR's frontend and links it. |
 
 ## How to interpret these guides
 
