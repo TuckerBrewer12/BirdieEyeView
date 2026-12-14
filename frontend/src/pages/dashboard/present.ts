@@ -75,10 +75,6 @@ export function differentialLabel(value: number | null): string {
   return value != null ? formatSigned(value) : "—";
 }
 
-export function windowFillLabel(windowSize: number): string {
-  return `${windowSize} of 20`;
-}
-
 export function adjustmentLabel(adjustment: number): string | null {
   if (adjustment === 0) return null;
   return adjustment > 0 ? `+${adjustment}` : String(adjustment);
