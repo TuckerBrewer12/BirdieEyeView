@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-14",
+  "branch": "agent/api/name-scan-upload-bodies",
+  "pr": 871,
+  "title": "[api] Name the scan upload bodies instead of deriving them from the path",
+  "summary": "The three scan upload bodies now have their own names (ScanOcrRequest, ScanExtractRequest, ScanReportRequest) instead of FastAPI's path-derived Body_* names, so the generated TypeScript and Swift types keep their names when /scan moves to /api/v1. Nothing a golfer sees changes: all three routes send byte-identical replies, blank form fields included.",
+  "reviewFirst": [
+    "api/request_models.py:MultipartRequest: blank form field -> None, which keeps Form(None) behaviour (a form model would keep \"\")",
+    "api/routers/*: File() marker, because Form() documents the body as urlencoded",
+    "Decision (unattended): no box on #777 was workable, so I added and took this one (no path, field or wire change; the ADR doesn't cover body names)",
+    "Decision (unattended): *Request models in api/request_models.py, over a new module",
+    "Decision (unattended): no paid scan eval; the free quick-eval route test still matches 18/18 cells"
+  ],
+  "stillOpen": [
+    "Code Review Bot timed out at its 5-minute limit twice on #871 (and again tonight on #859 and #792); all three are drafts"
+  ],
+  "next": "Every original #777 box still waits on ADR #785 or the raw_scores answer. The Code Review Bot timeout is blocking #792, #859 and #871. scripts/perf/seed_user.py imports hash_password from api.auth_utils, which moved to services.auth_tokens, so the seed script fails on main (a speed-lane or cleanup fix).",
+  "session": "https://claude.ai/code/session_01EXYctBCLg9j6P3F8LxZLpS",
+  "startedAt": "2026-12-14T11:17:43Z",
+  "finishedAt": "2026-12-14T11:55:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "All 8 api PRs green after main was merged in; Code Review Bot passed on #841-#845. Marked #859 and #792 ready, the bot timed out on both again, and both went back to draft."
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "No workable box; added and claimed 'Name the three scan upload bodies' with #871."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "3 request models, 2 routers, quick-eval runner adapters, 2 new tests; openapi.json equal to main once the 3 renamed bodies are swapped back. About 90 hand-written lines."
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#871 against main, labels agent and lane:api, assigned to TuckerBrewer12."
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "blocked",
+      "detail": "CI, Backend Rules Bot and No Comments Bot pass; Code Review Bot timed out twice, so the PR is a draft again."
+    }
+  ],
+  "checks": [
+    {
+      "name": "POST /api/scan/extract",
+      "status": "pass",
+      "detail": "9,527 B before and after; p50 7.0 -> 6.9 ms (21 runs each); identical body"
+    },
+    {
+      "name": "POST /api/scan/extract (blank fields)",
+      "status": "pass",
+      "detail": "9,527 B before and after; p50 6.7 -> 6.6 ms; identical body"
+    },
+    {
+      "name": "POST /api/scan/reports (no store)",
+      "status": "pass",
+      "detail": "503, 107 B before and after; p50 1.8 -> 1.7 ms"
+    },
+    {
+      "name": "POST /api/scan/reports (blank metadata)",
+      "status": "pass",
+      "detail": "422, 76 B before and after; p50 1.7 -> 1.8 ms"
+    },
+    {
+      "name": "POST /api/scan/ocr (no file)",
+      "status": "pass",
+      "detail": "422, 76 B before and after; p50 1.4 -> 1.4 ms"
+    },
+    {
+      "name": "pytest",
+      "status": "pass",
+      "detail": "1,135 unit + 223 integration passed locally; CI green"
+    },
+    {
+      "name": "API contract (#859 script)",
+      "status": "pass",
+      "detail": "0 breaking changes"
+    },
+    {
+      "name": "Code Review Bot",
+      "status": "fail",
+      "detail": "Timed out at 5 minutes, 2 attempts"
+    }
+  ],
+  "screenshots": []
+}
