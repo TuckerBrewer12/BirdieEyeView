@@ -30,6 +30,10 @@ export function newScanSession(today: string = todayIso()): ScanSession {
   };
 }
 
+export function scanAtCourse(session: ScanSession, course: PickedCourse): ScanSession {
+  return { ...session, mode: "scan", presetCourse: course };
+}
+
 export interface ScanSessionStore {
   session: ScanSession;
   setSession: Dispatch<SetStateAction<ScanSession>>;

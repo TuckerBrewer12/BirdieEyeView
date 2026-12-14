@@ -91,7 +91,6 @@ export const SHAPE_COPY = {
   compareWith: "Compare with",
   compareWithPrefix: "vs",
   empty: "Play a few more rounds to see your shape.",
-  improve: "See how to improve",
 } as const;
 
 export function shapeLabel(name: string | null): string {
