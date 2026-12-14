@@ -141,11 +141,10 @@ def test_list_row_preserves_historical_par_without_inventing_coverage():
         "tee_box_played": "Blue",
         "round_date": date(2026, 4, 18),
         "course_name_played": None,
+        "course_holes": json.dumps([{"number": 1, "par": 4}]),
         "hole_scores": json.dumps([
-            {"hole_number": 1, "strokes": 4, "putts": 2,
-             "green_in_regulation": True, "par_played": 5, "course_par": 4},
-            {"hole_number": 2, "strokes": 4, "putts": 1,
-             "green_in_regulation": False, "par_played": 3, "course_par": None},
+            {"hole_number": 1, "strokes": 4, "putts": 2, "green_in_regulation": True, "par_played": 5},
+            {"hole_number": 2, "strokes": 4, "putts": 1, "green_in_regulation": False, "par_played": 3},
         ]),
     }
     round_ = round_from_summary_row(row)

@@ -268,3 +268,25 @@ async def test_an_edited_round_reads_back_as_it_is_stored(database_manager):
     stored = await database_manager.rounds.get_round(saved.id, user_id=user.id)
     assert edited.model_dump_json() == stored.model_dump_json()
     assert (edited.notes, edited.calculate_total_score()) == ("Edited", 74)
+
+
+async def test_a_round_summary_reads_its_course_holes_from_the_course(database_manager):
+    user, course, _ = await _create_linked_round(database_manager)
+    await database_manager.rounds.create_round(
+        Round(
+            course=course,
+            date=datetime(2026, 9, 8, tzinfo=timezone.utc),
+            hole_scores=[HoleScore(hole_number=n, strokes=5, par_played=3) for n in range(1, 4)],
+        ),
+        user.id,
+    )
+    await create_round(database_manager, user_id=user.id, course_name_played="Unlinked Integration")
+
+    summaries = await database_manager.rounds.get_round_summaries_for_user(user.id, limit=None)
+
+    linked = [summary for summary in summaries if summary.course is not None]
+    assert [[(hole.number, hole.par) for hole in summary.course.holes] for summary in linked] == [
+        [(n, 4) for n in range(1, 19)]
+    ] * 2
+    assert [score.par_played for score in linked[0].hole_scores] == [3, 3, 3]
+    assert [summary.course for summary in summaries if summary.course_name_played] == [None]
