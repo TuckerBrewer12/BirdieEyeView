@@ -172,7 +172,6 @@ export class SettingsRobot {
     return this;
   }
 
-  /** The browser turns clipboard writes down, as it does without permission or focus. */
   async blockClipboard(): Promise<this> {
     await this.page.addInitScript(() => {
       Object.defineProperty(navigator, "clipboard", {
