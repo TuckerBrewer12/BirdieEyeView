@@ -11,7 +11,7 @@ export function ScannedSection({ viewModel }: { viewModel: TryItYourselfViewMode
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: tokens.motion.scanStep.review }}
-      className="mx-auto flex max-w-276 flex-col gap-5 px-5 pt-6 pb-16 md:px-6 md:pt-10"
+      className="mx-auto flex w-full max-w-276 flex-col gap-5 px-5 pt-6 pb-16 md:px-6 md:pt-10 2xl:max-w-320"
     >
       <PageTitle>Here’s your round.</PageTitle>
 
