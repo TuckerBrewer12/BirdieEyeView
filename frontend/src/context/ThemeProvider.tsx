@@ -27,7 +27,7 @@ function savePreference(preference: ThemePreference): void {
   }
 }
 
-/** The device's dark-mode query, or null where there is none (jsdom, old webviews). */
+// jsdom and old webviews have no matchMedia.
 function darkQuery(): MediaQueryList | null {
   return typeof window.matchMedia === "function" ? window.matchMedia(DARK_QUERY) : null;
 }
