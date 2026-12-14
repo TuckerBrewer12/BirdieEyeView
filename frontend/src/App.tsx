@@ -3,19 +3,11 @@ import { Suspense, useEffect } from "react";
 import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/auth";
 import { ScanSessionProvider } from "./pages/scan/ScanSessionProvider";
-import { AppLayout } from "./app/AppLayout";
-import {
-  ForgotPasswordPage,
-  LoginPage,
-  RegisterPage,
-  ResetPasswordPage,
-  VerifyEmailPage,
-  VerifyPendingPage,
-} from "./pages/auth";
 import { needsSignIn, returnPathFrom, signInReturnFor } from "./pages/auth/signInReturnModel";
 import { LandingPage } from "./pages/landing-page";
 import {
   AnalyticsPage,
+  AppLayout,
   CareerPage,
   CourseDetailPage,
   CoursesPage,
@@ -29,6 +21,16 @@ import {
   SocialPage,
 } from "./app/signedInPages";
 import { BrandHarness } from "./brand/BrandHarness";
+import { lazyWithPreload, usePreloadAfterPageLoad } from "./lib/lazyWithPreload";
+
+const authPages = () => import("./pages/auth");
+const LoginPage = lazyWithPreload(() => authPages().then((m) => m.LoginPage));
+const RegisterPage = lazyWithPreload(() => authPages().then((m) => m.RegisterPage));
+const ForgotPasswordPage = lazyWithPreload(() => authPages().then((m) => m.ForgotPasswordPage));
+const ResetPasswordPage = lazyWithPreload(() => authPages().then((m) => m.ResetPasswordPage));
+const VerifyEmailPage = lazyWithPreload(() => authPages().then((m) => m.VerifyEmailPage));
+const VerifyPendingPage = lazyWithPreload(() => authPages().then((m) => m.VerifyPendingPage));
+const SIGN_IN_PAGES = [LoginPage, RegisterPage];
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -57,7 +59,9 @@ function RootRoutes() {
   return (
     <AuthProvider>
       <ScanSessionProvider>
-        <AppRoutes />
+        <Suspense fallback={null}>
+          <AppRoutes />
+        </Suspense>
       </ScanSessionProvider>
     </AuthProvider>
   );
@@ -84,18 +88,7 @@ function AppRoutes() {
   }
 
   if (!userId) {
-    return (
-      <Routes>
-        <Route path="/" element={<LandingPage />} />
-        <Route path="/login" element={<LoginPage />} />
-        <Route path="/register" element={<RegisterPage />} />
-        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-        <Route path="/reset-password" element={<ResetPasswordPage />} />
-        <Route path="/verify-email" element={<VerifyEmailPage />} />
-        <Route path="/verify-pending" element={<VerifyPendingPage />} />
-        <Route path="*" element={<SignedOutRedirect signedOutByUser={signedOutByUser} />} />
-      </Routes>
-    );
+    return <SignedOutRoutes signedOutByUser={signedOutByUser} />;
   }
 
   if (location.pathname === "/verify-email") {
@@ -128,6 +121,22 @@ function AppRoutes() {
         </Routes>
       </Suspense>
     </AppLayout>
+  );
+}
+
+function SignedOutRoutes({ signedOutByUser }: { signedOutByUser: boolean }) {
+  usePreloadAfterPageLoad(SIGN_IN_PAGES);
+  return (
+    <Routes>
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+      <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route path="/verify-email" element={<VerifyEmailPage />} />
+      <Route path="/verify-pending" element={<VerifyPendingPage />} />
+      <Route path="*" element={<SignedOutRedirect signedOutByUser={signedOutByUser} />} />
+    </Routes>
   );
 }
 
