@@ -13,7 +13,7 @@ import {
   CoursesPage,
   DashboardPage,
   FriendsInboxPage,
-  PreloadSignedInPages,
+  PrefetchSignedInPages,
   RoundDetailPage,
   RoundsPage,
   ScanPage,
@@ -59,6 +59,7 @@ function RootRoutes() {
   return (
     <AuthProvider>
       <ScanSessionProvider>
+        <PrefetchSignedInPages />
         <Suspense fallback={null}>
           <AppRoutes />
         </Suspense>
@@ -103,7 +104,6 @@ function AppRoutes() {
   return (
     <AppLayout>
       <Suspense fallback={null}>
-        <PreloadSignedInPages />
         <Routes>
           <Route path="/" element={<DashboardPage userId={userId} />} />
           <Route path="/rounds" element={<RoundsPage userId={userId} />} />
