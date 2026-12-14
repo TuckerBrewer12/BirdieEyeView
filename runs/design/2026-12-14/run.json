@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-14",
+  "branch": "agent/design/confirm-password-no-green",
+  "pr": 870,
+  "title": "[design] Focused text fields get a neutral outline instead of a green glow",
+  "summary": "Typing in a text field no longer puts a pale-green glow around it; the field gets a dark neutral outline instead. It shows first on Confirm password and applies to every text field in the app.",
+  "reviewFirst": [
+    "fieldRing.ts: one line, app-wide focus style for Input and InputGroup",
+    "Decision (unattended): neutral outline over no focus style, for keyboard users (WCAG 2.4.7)",
+    "Decision (unattended): fixed in the kit; may also settle the handicap-index and putts green-outline boxes, left unticked until reviewed"
+  ],
+  "stillOpen": [
+    "CI running; screenshot baselines with a focused field will change on purpose"
+  ],
+  "next": "Next design box on #780: 'The sign in and create account cards are kind of ugly...'. The photo box waits on issuecomment-7375844949; the logo (#858) waits on Tucker picking one of four sketches.",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-14T10:49:19Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "Ticked 6 merged boxes (791, 795, 796, 812, 814, 825); marked 840 ready after its main merge went green; 858 waits on a logo pick; 813 has no new comments"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took the confirm-password box; the green is the kit's field focus ring"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "fieldRing focus: foreground-secondary border + 1 px ring; lint, typecheck, 64 kit tests pass"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "Draft #870, labelled, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "running",
+      "detail": "Waiting on CI"
+    }
+  ],
+  "checks": [
+    {
+      "name": "lint + typecheck",
+      "status": "pass",
+      "detail": "local"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Create account, desktop, light",
+      "before": "shots/register-desktop-light-before.png",
+      "after": "shots/register-desktop-light-after.png"
+    },
+    {
+      "name": "Create account, desktop, dark",
+      "before": "shots/register-desktop-dark-before.png",
+      "after": "shots/register-desktop-dark-after.png"
+    },
+    {
+      "name": "Create account, mobile, light",
+      "before": "shots/register-mobile-light-before.png",
+      "after": "shots/register-mobile-light-after.png"
+    },
+    {
+      "name": "Create account, mobile, dark",
+      "before": "shots/register-mobile-dark-before.png",
+      "after": "shots/register-mobile-dark-after.png"
+    }
+  ]
+}
