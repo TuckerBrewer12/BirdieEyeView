@@ -83,7 +83,7 @@ Before and after the change, every time:
 .venv/bin/python -m pytest -q tests/integration/test_api_e2e.py -k "eval_case or mistral_captures or missing_name"
 ```
 
-- The second command needs `TEST_DATABASE_URL` for a disposable database (`docs/practices/testing.md`). If it is not set, report that the free per-card gate did not run. Do not put a paid run in its place without asking.
+- The second command needs `TEST_DATABASE_URL` for a disposable database. If it is not set, report that the free per-card gate did not run. Do not put a paid run in its place without asking.
 - A case below its floor fails and prints its mismatched cells: a regression. A case above its floor: raise its value in `FIXTURE_MINIMUMS` as part of the change, or a later slide back to the old score would pass.
 - Floors catch a lost cell, not a swap (one cell fixed, another broken, same count). For a parser or OCR clean-up change, also diff the stage dump (step 6) of every case between base and change, and check each changed row against the answer key.
 
