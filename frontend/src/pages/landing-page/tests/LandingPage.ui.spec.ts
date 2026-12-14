@@ -1,4 +1,5 @@
 import { test } from "./LandingPage.robot";
+import { nineCard } from "../../../testing/fixtures/scan";
 
 test("the scanner is on screen without scrolling", async ({ landing }) => {
   await landing.open();
@@ -13,6 +14,16 @@ test("the hero's photo gives way to the card's setup, then to the scanned round"
   await landing.seesHeroPhoto(false);
   await landing.tapScan();
   await landing.seesScannedCard();
+});
+
+test("a card scanned as 9 holes tells the scan so and shows one nine", async ({ landing }) => {
+  await landing.open({ scan: nineCard });
+  await landing.chooseScorecard();
+  await landing.chooseHoles(9);
+  await landing.tapScan();
+  await landing.seesScanToldNineHoles();
+  await landing.seesScannedCard();
+  await landing.seesOneNine();
 });
 
 test("Sign up free under the scanned round goes to register", async ({ landing }) => {

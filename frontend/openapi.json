@@ -5655,6 +5655,21 @@
             "title": "Hole Scores",
             "type": "array"
           },
+          "nine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "front",
+                  "back"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nine"
+          },
           "notes": {
             "anyOf": [
               {
@@ -6654,6 +6669,17 @@
       },
       "TeeResponse": {
         "properties": {
+          "back_nine_course_handicap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back Nine Course Handicap"
+          },
           "back_nine_yardage": {
             "anyOf": [
               {
@@ -6697,6 +6723,17 @@
               }
             ],
             "title": "Course Rating"
+          },
+          "front_nine_course_handicap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Front Nine Course Handicap"
           },
           "front_nine_yardage": {
             "anyOf": [
@@ -6786,7 +6823,9 @@
           "total_yardage",
           "front_nine_yardage",
           "back_nine_yardage",
-          "course_handicap"
+          "course_handicap",
+          "front_nine_course_handicap",
+          "back_nine_course_handicap"
         ],
         "title": "TeeResponse",
         "type": "object"

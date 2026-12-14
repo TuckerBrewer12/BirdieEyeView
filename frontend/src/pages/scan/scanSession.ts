@@ -22,7 +22,7 @@ export function newScanSession(today: string = todayIso()): ScanSession {
     photo: null,
     card: NO_CARD_FACTS,
     presetCourse: null,
-    setup: { course: null, teeBox: "", date: today },
+    setup: { course: null, teeBox: "", date: today, holes: 18 },
     review: null,
     savedRoundId: null,
     error: null,

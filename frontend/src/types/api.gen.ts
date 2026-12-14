@@ -1975,6 +1975,8 @@ export interface components {
             external_course_id?: string | null;
             /** Hole Scores */
             hole_scores: components["schemas"]["HoleScoreInput"][];
+            /** Nine */
+            nine?: ("front" | "back") | null;
             /** Notes */
             notes?: string | null;
             /** Tee Box */
@@ -2296,6 +2298,8 @@ export interface components {
         };
         /** TeeResponse */
         TeeResponse: {
+            /** Back Nine Course Handicap */
+            back_nine_course_handicap: number | null;
             /** Back Nine Yardage */
             back_nine_yardage: number | null;
             /** Color */
@@ -2304,6 +2308,8 @@ export interface components {
             course_handicap: number | null;
             /** Course Rating */
             course_rating: number | null;
+            /** Front Nine Course Handicap */
+            front_nine_course_handicap: number | null;
             /** Front Nine Yardage */
             front_nine_yardage: number | null;
             /** Hole Yardages */

@@ -10,6 +10,7 @@ import type {
 import type { UpdateRoundBody } from "../../pages/rounds/roundsRepository";
 import { emptyCourseAnalytics } from "../fixtures/courseAnalytics";
 import { toCourseSummary } from "../fixtures/roundDetails";
+import { BACK_HOLES, FRONT_HOLES } from "../../domain/course";
 import { courseResponse } from "./courseResponses";
 import { courseSummaryResponse } from "./courseAnalyticsResponses";
 import { listRanks, roundResponse, storedFromRound, summaryResponse, type StoredRound } from "./roundResponses";
@@ -33,6 +34,11 @@ export interface InMemoryRoundsSeed {
   courseAnalyticsError?: string | null;
   searchDelaysMs?: number[];
 }
+
+const NINE_HOLES: Record<NonNullable<SaveScanRequestDto["nine"]>, number[]> = {
+  front: [...FRONT_HOLES],
+  back: [...BACK_HOLES],
+};
 
 function applyUpdate(round: StoredRound, body: UpdateRoundBody): StoredRound {
   const scores = body.hole_scores
@@ -179,6 +185,7 @@ export class InMemoryRounds {
       notes: body.notes ?? null,
       course_name_played: linked ? null : (body.course_name ?? null),
       user_tee: null,
+      intended_holes: body.nine ? NINE_HOLES[body.nine] : null,
     });
     this.listed = [id, ...this.listed];
     this.savedScans = [...this.savedScans, body];

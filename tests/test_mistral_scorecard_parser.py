@@ -95,6 +95,21 @@ def test_no_putting_or_gir_hint_suppresses_extra_rows() -> None:
     assert parsed.gir_row == []
 
 
+@pytest.mark.parametrize(("user_context", "nine"), [
+    ("scores written to par. 9 holes played. name on score row", True),
+    ("Nine holes played", True),
+    ("we played 9 holes", True),
+    ("a 9-hole round", True),
+    ("my name is Tucker. no putts recorded", False),
+    ("19 holes played", False),
+    ("18 holes played", False),
+    (None, False),
+])
+def test_the_nine_holes_hint_is_read_from_the_card_context(user_context, nine) -> None:
+    assert parse_mistral_scorecard_rows(SAMPLE, user_context=user_context).nine_holes_played is nine
+    assert parse_mistral_scorecard_rows("", user_context=user_context).nine_holes_played is nine
+
+
 def test_single_letter_name_does_not_match_tot_substring_row() -> None:
     parsed = parse_mistral_scorecard_rows(
         SAMPLE_SHORT_NAME_AMBIGUOUS,

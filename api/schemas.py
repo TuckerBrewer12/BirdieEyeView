@@ -50,6 +50,8 @@ class TeeResponse(ResponseModel):
     front_nine_yardage: Optional[int] = None
     back_nine_yardage: Optional[int] = None
     course_handicap: Optional[int] = None
+    front_nine_course_handicap: Optional[int] = None
+    back_nine_course_handicap: Optional[int] = None
 
 
 class CourseResponse(ResponseModel):

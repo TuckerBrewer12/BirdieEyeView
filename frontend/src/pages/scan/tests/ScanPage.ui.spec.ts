@@ -2,10 +2,18 @@ import { test } from "./ScanPage.robot";
 import { SCAN_SLOW_AFTER_MS } from "../../../domain/scan";
 import { strokesToPar, toParLabel } from "../../../domain/score";
 import { pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
-import { SCANNED_COURSE_NAME, scannedCard, UNSURE_HOLES, unsureCard } from "../../../testing/fixtures/scan";
+import {
+  NINE_SCORE,
+  SCANNED_COURSE_NAME,
+  nineCard,
+  scannedCard,
+  UNSURE_HOLES,
+  unsureCard,
+} from "../../../testing/fixtures/scan";
 
 const CARD_SCORE = scannedCard.round.hole_scores.reduce((total, score) => total + (score.strokes ?? 0), 0);
 const CARD_PAR = scannedCard.round.course!.par!;
+const FRONT_NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 test("a picked card is read, then comes back to check", async ({ scan }) => {
   await scan.open({ holdScan: true });
@@ -442,4 +450,48 @@ test("a saved round shows its score against par, and shares as an image", async 
   await scan.seesSavedScore(CARD_SCORE, toParLabel(strokesToPar(CARD_SCORE, CARD_PAR))!);
   await scan.tapShare();
   await scan.seesSharedImage("scorecard-half-moon-bay-golf-links.png");
+});
+
+test("a card scanned as 9 holes tells the scan so, is checked as one nine, and saves as the front nine", async ({ scan }) => {
+  await scan.open({ scan: nineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesScanNote("no putts recorded. 9 holes played");
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesHoles(FRONT_NINE);
+  await scan.seesRoundScore(NINE_SCORE);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine("front");
+});
+
+test("a card scanned as 18 holes saves with no nine", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.chooseHoles(18);
+  await scan.tapExtract();
+  await scan.seesScanNote("no putts recorded");
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine(null);
+});
+
+test("9 holes entered by hand opens a card of nine and saves as the front nine", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseManualEntry();
+  await scan.seesSetup();
+  await scan.searchSetupCourse("Muni Nine");
+  await scan.keepTypedCourse("Muni Nine");
+  await scan.chooseHoles(9);
+  await scan.startEntering();
+  await scan.seesBlankCard();
+  await scan.seesHoles(FRONT_NINE);
+  await scan.typeStrokes(1, 5);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine("front");
+  await scan.seesSavedStrokes(1, 5);
 });
