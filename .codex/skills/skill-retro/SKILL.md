@@ -50,7 +50,7 @@ Search the skills, `AGENTS.md` and memory for the topic before calling a rule mi
 Pick the first home on this list that can hold the fix:
 
 1. **A tool can enforce it** → `.gitignore`, a test under `tests/`, a `scripts/ci/check_*.py` check, or a hook. A check beats a sentence the agent has to remember. Tests and checks are code: they get their own commit and their own test run, apart from skill text.
-2. **A fact about the repo or its tools**, true for any task → `AGENTS.md` (`CLAUDE.md` is a symlink to it, which `tests/test_agent_docs.py` checks). It holds rules and pointers; a module's description goes in its `docs/` guide.
+2. **A fact about the repo or its tools**, true for any task → `AGENTS.md` (`CLAUDE.md` is a symlink to it, which `tests/test_agent_docs.py` checks). It holds rules and pointers; a module's description belongs in its code.
 3. **A workflow step or quality bar** → the skill that owns that step in `.codex/skills/`, never the `.claude/skills/` wrapper.
 4. **The user's own preference across projects** → the agent's memory, not the repo. If the repo workflow also needs the rule, it goes in the owning skill as well.
 5. **A one-off** → nothing. Say so and say why.
@@ -71,7 +71,7 @@ Present a numbered list and stop:
 Before presenting, check each fix:
 
 - Sharpen an existing rule before adding one. Several incidents with one cause get one fix.
-- It does not contradict another skill, `AGENTS.md`, or `docs/practices/`; when two places would say the same thing, keep it in one and point to it.
+- It does not contradict another skill, `AGENTS.md`, or a CI check; when two places would say the same thing, keep it in one and point to it.
 - The wording states the rule, not the story. The incident goes in the commit message.
 - When a section grows, say what it can lose. Name lines the fix makes redundant and propose cutting them.
 
@@ -95,7 +95,7 @@ Use these to calibrate:
 |---|---|---|
 | User had to ask "did you do a final review?" | vague: the review compared the diff but did not say to read it file by file before reporting done | `implementation-loop` > Completion Review Loop |
 | Recon called live code dead, claimed `yards: null` without the response model | vague: reproduction did not require tracing reach | `codebase-recon` > Reproducing Behavior |
-| `\b` in macOS `grep -E` silently matched nothing, again | ignored: the rule sat in recon step 4, the miss happened elsewhere | `AGENTS.md` > Searching & Checks |
+| `\b` in macOS `grep -E` silently matched nothing, again | ignored: the rule sat in recon step 4, the miss happened elsewhere | `$trace-impact` > Search Rules |
 | A commit the user had not asked for | user preference, and a repo workflow rule | memory, plus `ship-pr` |
 | A mutation check could not fail; recorded in Plan Amendments | one-off, handled correctly | nothing |
 
