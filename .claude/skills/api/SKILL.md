@@ -17,7 +17,7 @@ Apply, from `.claude/vendor/pstack/skills/`: `principle-migrate-callers-then-del
 
 ## Doing it
 
-- Through `make-code-change` in its Unattended Runs mode. Follow the Backend rules in `AGENTS.md` and the ADR once it exists.
+- Through `make-code-change` in its Unattended Runs mode. Follow `AGENTS.md`, the backend rulebook in `.github/review-bots/backend-rules.md`, and the ADR once it exists.
 - A response change regenerates `frontend/openapi.json` and `api.gen.ts` (`python scripts/dump_openapi.py`, then `npm run gen:api`), and moves the frontend callers in the same PR: repository and DTO mapping, never the view.
 - Removing or renaming a field outside the versioned path is a stop under Unattended Runs. Until `/api/v1` exists, add the new shape beside the old one and leave the old path for a later box.
 - Prove callers with `blast-radius`: the frontend repositories, `api.gen.ts` users, tests, and anything else reading the path.
