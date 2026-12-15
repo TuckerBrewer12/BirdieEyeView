@@ -45,7 +45,7 @@ export function ForgotPasswordPage() {
           />
         </Field>
 
-        <Button type="submit" size="lg" className="mt-1" disabled={viewModel.submitting}>
+        <Button type="submit" className="mt-1" disabled={viewModel.submitting}>
           {viewModel.submitting ? "Sending link…" : "Send reset link"}
         </Button>
       </form>

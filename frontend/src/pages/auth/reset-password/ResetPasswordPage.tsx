@@ -37,7 +37,6 @@ export function ResetPasswordPage() {
 
         {viewModel.done ? (
           <Button
-            size="lg"
             onClick={() => void navigate("/login", { state: { flash: viewModel.notice } })}
           >
             Continue to sign in
@@ -62,7 +61,7 @@ export function ResetPasswordPage() {
               error={fieldErrors.confirm}
               revealName="confirm password"
             />
-            <Button type="submit" size="lg" className="mt-1" disabled={!viewModel.canSubmit}>
+            <Button type="submit" className="mt-1" disabled={!viewModel.canSubmit}>
               {viewModel.submitting ? "Saving…" : "Save password"}
             </Button>
           </>

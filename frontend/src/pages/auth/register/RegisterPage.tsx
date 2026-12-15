@@ -75,7 +75,7 @@ export function RegisterPage() {
           revealName="confirm password"
         />
 
-        <Button type="submit" size="lg" className="mt-1" disabled={viewModel.submitting}>
+        <Button type="submit" className="mt-1" disabled={viewModel.submitting}>
           {viewModel.submitting ? "Creating account…" : "Create account"}
         </Button>
       </form>

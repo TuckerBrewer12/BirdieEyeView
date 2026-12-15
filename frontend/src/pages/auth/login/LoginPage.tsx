@@ -66,12 +66,12 @@ export function LoginPage() {
           }
         />
 
-        <Button type="submit" size="lg" className="mt-1" disabled={viewModel.submitting}>
+        <Button type="submit" className="mt-1" disabled={viewModel.submitting}>
           {viewModel.submitting ? "Signing in…" : "Sign in"}
         </Button>
 
         {viewModel.canResendVerification && (
-          <Button variant="outline" size="lg" disabled={viewModel.resending} onClick={viewModel.resendVerification}>
+          <Button variant="outline" disabled={viewModel.resending} onClick={viewModel.resendVerification}>
             {viewModel.resending ? "Sending…" : "Resend verification email"}
           </Button>
         )}

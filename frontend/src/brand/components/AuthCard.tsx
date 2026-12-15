@@ -16,7 +16,7 @@ function AuthCard({ title, description, footer, children, className, ...props }:
     <div
       data-slot="auth-card"
       className={cn(
-        "flex min-h-svh w-full flex-col items-center bg-card px-5 pt-18 pb-10 md:bg-background md:pt-24 md:pb-12",
+        "flex min-h-svh w-full flex-col items-center bg-card px-5 pt-18 pb-10 md:justify-center md:bg-background md:py-12",
         className,
       )}
       {...props}
@@ -24,7 +24,7 @@ function AuthCard({ title, description, footer, children, className, ...props }:
       <div className="flex w-full max-w-95 flex-col gap-6">
         <BrandMark size="sm" className="md:self-center" />
         <Card className="gap-4 max-md:rounded-none max-md:bg-transparent max-md:shadow-none max-md:[--card-spacing:0] md:[--card-spacing:--spacing(7)]">
-          <CardHeader className="gap-1">
+          <CardHeader className="gap-1 md:text-center">
             <PageTitle size="compact">{title}</PageTitle>
             {description && <CardDescription className="text-sm">{description}</CardDescription>}
           </CardHeader>

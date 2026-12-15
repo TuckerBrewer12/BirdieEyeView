@@ -60,7 +60,7 @@ export function VerifyPendingPage() {
           />
         </Field>
 
-        <Button type="submit" size="lg" disabled={viewModel.resending}>
+        <Button type="submit" disabled={viewModel.resending}>
           <RefreshCw data-icon="inline-start" className={cn(viewModel.resending && "animate-spin")} />
           {viewModel.resending ? "Sending…" : "Send another confirmation email"}
         </Button>
