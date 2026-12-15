@@ -11,13 +11,11 @@
     "Decision (unattended): reuse keyed only on course_id, correct because the repository always selects course_holes; the per-row fallback goes in #869, which touches neighbouring lines",
     "Decision (unattended): no speed box was free, so this run profiled the dashboard and added this box to #778; the fingerprint cost in summaries is left to #786"
   ],
-  "stillOpen": [
-    "CI still running on #873 when this report was first written"
-  ],
+  "stillOpen": [],
   "next": "#778 has no free speed box again. The rest of get_round_summaries_for_user is #786's fingerprints and 4,032 HoleScore models; next run measures after #786/#856/#868 and adds a box",
   "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
   "startedAt": "2026-12-15T09:17:38Z",
-  "finishedAt": "2026-12-15T09:25:23Z",
+  "finishedAt": "2026-12-15T09:32:31Z",
   "stages": [
     {
       "id": "followup",
@@ -46,8 +44,8 @@
     {
       "id": "fix",
       "label": "CI and bots",
-      "status": "running",
-      "detail": "CI running on #873"
+      "status": "ok",
+      "detail": "All CI checks pass on #873; Backend Rules, No Comments and Code Review bots found nothing; marked ready for review. Re-ran #868's timed-out Code Review Bot since the bot completed here"
     }
   ],
   "checks": [
