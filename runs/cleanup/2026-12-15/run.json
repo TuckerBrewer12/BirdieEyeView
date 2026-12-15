@@ -1,0 +1,34 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-15",
+  "branch": "agent/cleanup/user-tee-loading",
+  "pr": 874,
+  "title": "[cleanup] Load custom tees with their ratings in one place",
+  "summary": "Custom tees and their ratings are now turned into models by one function in the user-tee repository, which the round repository calls instead of keeping its own copy. Nothing a golfer sees changes; stacked on #857 beside #869.",
+  "reviewFirst": [
+    "database/repositories/user_tee_repo.py:user_tees_from_rows: _assemble_many moved out of the class unchanged; dropping the ratings fails the new round test and test_custom_tee_metadata_and_summary_invalidation",
+    "Decision (unattended): stacked on #857 because this box removes a duplicate #857 adds; beside #869, not on it, since they share no lines",
+    "Decision (unattended): a module function, like course_repo's helpers in #838/#839, over handing a UserTeeRepositoryDB to RoundRepositoryDB, which would change DatabaseManager's wiring"
+  ],
+  "stillOpen": [],
+  "next": "#778: no free box outside open PRs; the cleanup lane now has 8 open PRs (#788, #789, #824, #838, #839, #857, #869, #874) waiting on review, so the next run should explore files none of them touch",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-15T09:48:47Z",
+  "finishedAt": "2026-12-15T10:05:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "7 open cleanup PRs green and mergeable with no new comments; none merged, so no box to tick. Skills on main unchanged since the last run"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "Took 'Load custom tees in one place', the first free box; callers of _assemble_many traced with git grep"},
+    {"id": "build", "label": "Implement", "status": "ok", "detail": "Pinning integration test first (passes on #857); _assemble_many became user_tees_from_rows and round_repo._load_user_tees calls it"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#874 stacked on #857, labelled agent and lane:cleanup; box on #778 ends with #874; #857's Stack table updated; marked ready for review"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "All checks green on a8c23ec (one PR size run cancelled by a newer one that passed); Backend Rules, Code Review and No Comments bots found nothing"}
+  ],
+  "checks": [
+    {"name": "Net code lines (vs #857)", "status": "pass", "detail": "+20 / -21 = -1"},
+    {"name": "Net test lines", "status": "pass", "detail": "+21 (1 integration pinning test)"},
+    {"name": "Unit tests", "status": "pass", "detail": "#857 1135 passed; branch 1135 passed (1 skipped, 1 xfailed both)"},
+    {"name": "Integration tests", "status": "pass", "detail": "#857 225 passed; branch 226 passed"},
+    {"name": "Queries for a round's custom tees", "status": "pass", "detail": "unchanged: 2 (rows, ratings)"}
+  ],
+  "screenshots": []
+}
