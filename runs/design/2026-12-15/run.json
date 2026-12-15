@@ -1,0 +1,102 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-15",
+  "branch": "agent/design/auth-card-polish",
+  "pr": 875,
+  "title": "[design] Centre the sign-in and create-account cards and slim their buttons",
+  "summary": "On a computer, the sign-in and create-account cards sit in the middle of the page with a centred title, instead of hanging near the top. The green button on every auth screen is 40 px instead of 48 px, so it no longer dominates the card.",
+  "reviewFirst": [
+    "Decision (unattended): full-width but shorter button over an auto-width button",
+    "Decision (unattended): 40 px button on phones too (under the 44 px iOS guideline)",
+    "No subtitle copy added"
+  ],
+  "stillOpen": [
+    "CI running; auth screenshot baselines will change on purpose"
+  ],
+  "next": "Next design box on #780: 'The handicap on the website (not mobile) needs a card... to stand out and be seen as clickable'.",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-15T10:49:24Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "No new comments, reviews or merges on 813, 840, 858, 870 since the last run"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took the auth card box"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "AuthCard centring + 5 auth pages' buttons to default size; lint and typecheck pass"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "Draft #875, labelled, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "running",
+      "detail": "Waiting on CI"
+    }
+  ],
+  "checks": [
+    {
+      "name": "lint + typecheck",
+      "status": "pass",
+      "detail": "local"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Sign in, desktop, light",
+      "before": "shots/login-desktop-light-before.png",
+      "after": "shots/login-desktop-light-after.png"
+    },
+    {
+      "name": "Sign in, desktop, dark",
+      "before": "shots/login-desktop-dark-before.png",
+      "after": "shots/login-desktop-dark-after.png"
+    },
+    {
+      "name": "Sign in, mobile, light",
+      "before": "shots/login-mobile-light-before.png",
+      "after": "shots/login-mobile-light-after.png"
+    },
+    {
+      "name": "Sign in, mobile, dark",
+      "before": "shots/login-mobile-dark-before.png",
+      "after": "shots/login-mobile-dark-after.png"
+    },
+    {
+      "name": "Create account, desktop, light",
+      "before": "shots/register-desktop-light-before.png",
+      "after": "shots/register-desktop-light-after.png"
+    },
+    {
+      "name": "Create account, desktop, dark",
+      "before": "shots/register-desktop-dark-before.png",
+      "after": "shots/register-desktop-dark-after.png"
+    },
+    {
+      "name": "Create account, mobile, light",
+      "before": "shots/register-mobile-light-before.png",
+      "after": "shots/register-mobile-light-after.png"
+    },
+    {
+      "name": "Create account, mobile, dark",
+      "before": "shots/register-mobile-dark-before.png",
+      "after": "shots/register-mobile-dark-after.png"
+    }
+  ]
+}
