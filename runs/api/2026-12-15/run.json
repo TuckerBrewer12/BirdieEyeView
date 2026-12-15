@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-15",
+  "branch": null,
+  "pr": null,
+  "title": "[api] No new PR: every #777 box waits on review",
+  "summary": "No new change tonight. Every box on #777 is waiting on ADR #785, the raw_scores answer, an open PR, or the schemas split. Nine api PRs are open, and none has changed since yesterday. I added one box for later: name the 4 repeated reply enums once each, so a Swift client gets 4 enum types instead of 17.",
+  "reviewFirst": [
+    "Decision (unattended): opened no PR, over a third exploratory PR, because 9 api PRs are already waiting on review and the one new box conflicts with the schemas stack #841-#845",
+    "Decision (unattended): the new enum box is ordered after the schemas split; a prototype confirmed a Python `type` alias over the Literal gives one named OpenAPI schema with an identical reply"
+  ],
+  "stillOpen": [
+    "Code Review Bot times out at 5 minutes on #792, #859 and #871 (all drafts)"
+  ],
+  "next": "Review ADR #785 and answer raw_scores on #777; merge or comment on the schemas stack #841-#845 so the enum box can start. The Code Review Bot timeout is what's keeping #792, #859 and #871 in draft.",
+  "session": "https://claude.ai/code/session_01EXYctBCLg9j6P3F8LxZLpS",
+  "startedAt": "2026-12-15T11:17:39Z",
+  "finishedAt": "2026-12-15T11:30:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "9 open api PRs; no new commits, comments or reviews since Dec 14; main unchanged (e5170f3)."
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "No workable box. Added 'Name the repeated reply enums once each' to #777, to start after #841-#845."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "skipped",
+      "detail": "No change this run."
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "skipped",
+      "detail": "No PR this run."
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "skipped",
+      "detail": "Nothing to fix; the open PRs are green apart from the Code Review Bot timeout."
+    }
+  ],
+  "checks": [
+    {
+      "name": "Inline reply enums",
+      "status": "info",
+      "detail": "17 inline enum uses across 4 repeated value sets (7, 5, 3, 2)"
+    }
+  ],
+  "screenshots": []
+}
