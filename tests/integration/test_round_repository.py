@@ -3,7 +3,7 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from models import FRONT_NINE, HoleScore, Round, Tee, TeeRating
+from models import FRONT_NINE, HoleScore, Round, Tee, TeeRating, UserTee
 from tests.integration.helpers import (
     create_course,
     create_round,
@@ -268,3 +268,24 @@ async def test_an_edited_round_reads_back_as_it_is_stored(database_manager):
     stored = await database_manager.rounds.get_round(saved.id, user_id=user.id)
     assert edited.model_dump_json() == stored.model_dump_json()
     assert (edited.notes, edited.calculate_total_score()) == ("Edited", 74)
+
+
+async def test_a_round_reads_its_custom_tee_ratings_alone_and_in_history(database_manager):
+    user = await create_user(database_manager, email="round-owner@example.com")
+    course = await create_course(database_manager)
+    rated = await database_manager.user_tees.create_user_tee(
+        UserTee(
+            user_id=user.id,
+            course_id=course.id,
+            name="Rated Combo",
+            ratings=[TeeRating(hole_numbers=FRONT_NINE, course_rating=35.9, slope_rating=121)],
+        )
+    )
+    saved = await database_manager.rounds.create_round(
+        Round(course=course, hole_scores=make_complete_scores()), user.id, user_tee_id=rated.id
+    )
+
+    single, bulk = await _rounds_read_one_at_a_time_and_in_bulk(database_manager, user)
+
+    assert [round_.id for round_ in bulk] == [saved.id]
+    assert [round_.user_tee.get_rating(FRONT_NINE).course_rating for round_ in single + bulk] == [35.9, 35.9]
