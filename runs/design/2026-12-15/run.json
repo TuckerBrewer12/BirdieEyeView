@@ -12,12 +12,12 @@
     "No subtitle copy added"
   ],
   "stillOpen": [
-    "CI running; auth screenshot baselines will change on purpose"
+    "PR 858 waits on a logo pick; PR 840 needs a human code review (Code Review Bot times out)"
   ],
   "next": "Next design box on #780: 'The handicap on the website (not mobile) needs a card... to stand out and be seen as clickable'.",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-15T10:49:24Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-15T11:13:00Z",
   "stages": [
     {
       "id": "followup",
@@ -46,8 +46,8 @@
     {
       "id": "fix",
       "label": "Fix",
-      "status": "running",
-      "detail": "Waiting on CI"
+      "status": "done",
+      "detail": "32 auth screenshots changed as intended; update-screenshots regenerated 44 baselines; CI and review bots green; PR 875 marked ready"
     }
   ],
   "checks": [
@@ -55,6 +55,21 @@
       "name": "lint + typecheck",
       "status": "pass",
       "detail": "local"
+    },
+    {
+      "name": "CI + screenshots",
+      "status": "pass",
+      "detail": "green on bd7c715"
+    },
+    {
+      "name": "Review bots",
+      "status": "pass",
+      "detail": "Code Review, MVVM, Brand Kit, UI Test Checker: nothing to flag"
+    },
+    {
+      "name": "Regenerated baselines",
+      "status": "pass",
+      "detail": "44 PNGs, auth screens and AuthCard preview only"
     }
   ],
   "screenshots": [
