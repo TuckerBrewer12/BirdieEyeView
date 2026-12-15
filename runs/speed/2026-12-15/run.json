@@ -1,0 +1,101 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-15",
+  "branch": "agent/speed/summary-course-once",
+  "pr": 873,
+  "title": "[speed] Build each course once per round list",
+  "summary": "The round list comes back about 20 ms sooner (80 → 59 ms median on a local database) and the dashboard about 22 ms sooner (191 → 169 ms). Rounds on the same course now share one course instead of each building its own with all 18 holes: 14 courses instead of 224 for the seeded golfer. Responses are byte-identical.",
+  "reviewFirst": [
+    "database/converters.py:round_from_summary_row: rounds on one course now share a Course object; the three summary callers only read it, and full-history rounds already share theirs",
+    "Decision (unattended): reuse keyed only on course_id, correct because the repository always selects course_holes; the per-row fallback goes in #869, which touches neighbouring lines",
+    "Decision (unattended): no speed box was free, so this run profiled the dashboard and added this box to #778; the fingerprint cost in summaries is left to #786"
+  ],
+  "stillOpen": [
+    "CI still running on #873 when this report was first written"
+  ],
+  "next": "#778 has no free speed box again. The rest of get_round_summaries_for_user is #786's fingerprints and 4,032 HoleScore models; next run measures after #786/#856/#868 and adds a box",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-15T09:17:38Z",
+  "finishedAt": "2026-12-15T09:25:23Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#868, #856, #837, #823, #786: no new comments, no conflicts; #868's Code Review Bot timeout already reported. Nothing merged, so no boxes to tick. Skills read from main"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "No free speed box. Profiled the dashboard: get_round_summaries_for_user 106 ms in-process (SQL 17.6 ms), with _summary_course building 224 courses for 14 distinct ones; added that box to #778, run issue #872"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "Shared course per course_id in round_from_summary_row and get_round_summaries_for_user; integration test mutation-checked"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#873 draft, labelled agent and lane:speed, closes #872; box in #778 ends with — #872"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "running",
+      "detail": "CI running on #873"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Round list, local DB (median of 41)",
+      "status": "pass",
+      "detail": "79.7 ms → 58.9 ms (second pass 77.7 → 67.5 ms)"
+    },
+    {
+      "name": "Round list, 10.6 ms DB round trip (median of 21)",
+      "status": "pass",
+      "detail": "140.9 ms → 132.8 ms"
+    },
+    {
+      "name": "Dashboard, local DB (median of 41)",
+      "status": "pass",
+      "detail": "190.7 ms → 168.7 ms"
+    },
+    {
+      "name": "Dashboard, 10.6 ms DB round trip (median of 21)",
+      "status": "pass",
+      "detail": "329.5 ms → 306.5 ms"
+    },
+    {
+      "name": "get_round_summaries_for_user in-process (median of 60)",
+      "status": "pass",
+      "detail": "77.9 ms → 57.7 ms"
+    },
+    {
+      "name": "Course objects built for 224 rounds",
+      "status": "pass",
+      "detail": "224 → 14"
+    },
+    {
+      "name": "Responses byte-identical (round list, dashboard, round detail)",
+      "status": "pass",
+      "detail": "155,171 / 19,273 / 6,931 bytes"
+    },
+    {
+      "name": "Unit tests",
+      "status": "pass",
+      "detail": "1,133 passed locally"
+    },
+    {
+      "name": "PostgreSQL integration",
+      "status": "pass",
+      "detail": "224 passed locally"
+    }
+  ],
+  "screenshots": []
+}
