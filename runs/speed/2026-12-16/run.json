@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-16",
+  "branch": "agent/speed/score-counts-once",
+  "pr": 877,
+  "title": "[speed] Count a round's score kinds once per score trend",
+  "summary": "The round comparison card on a round's page comes back about 59 ms sooner (149 → 90 ms median on a local database, −40%). score_trend now counts each round's score kinds once instead of once per kind (7 times). Responses are byte-identical.",
+  "reviewFirst": [
+    "analytics/scoring.py:score_trend: get_score_counts() is called once per round; it reads only the round's holes and course and nothing in the loop edits them",
+    "Decision (unattended): no speed box was free, so this run timed the remaining stats endpoints, profiled the round comparison and added this box to #778; course detail is the same problem as the ADR-blocked round-detail box",
+    "No overlap with #856/#868: they make each get_score_counts() call cheaper, this makes seven times fewer"
+  ],
+  "stillOpen": [],
+  "next": "#778 has no free speed box. Remaining cost in the stats endpoints is PlayerHistory.load (#786's fingerprints); next run measures after the open speed PRs land and adds a box",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-16T09:17:30Z",
+  "finishedAt": "2026-12-16T09:25:35Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#873, #868, #856, #837, #823, #786: no new review comments to answer; nothing merged, so no boxes to tick"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "No free speed box. Timed every stats endpoint on main; round comparison spent 87 ms in-process in score_trend calling get_score_counts 7 times a round. Added that box to #778, run issue #876"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "Hoisted get_score_counts() in score_trend; unit test mutation-checked against main"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#877 draft, labelled agent and lane:speed, closes #876; box in #778 ends with — #876"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "running",
+      "detail": "Waiting for CI"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Round comparison, local DB (median of 41)",
+      "status": "pass",
+      "detail": "148.7 ms → 89.9 ms"
+    },
+    {
+      "name": "Round comparison, 10.6 ms DB round trip (median of 21)",
+      "status": "pass",
+      "detail": "284.1 ms → 223.9 ms"
+    },
+    {
+      "name": "round_vs_average in-process (3 processes)",
+      "status": "pass",
+      "detail": "87.0 ms → 32.2 ms"
+    },
+    {
+      "name": "Dashboard / Analytics, local DB (median of 41)",
+      "status": "pass",
+      "detail": "181.4 → 174.3 ms / 190.2 → 179.1 ms, within noise"
+    },
+    {
+      "name": "Responses byte-identical (compare, dashboard, analytics)",
+      "status": "pass",
+      "detail": "1,645 / 19,273 / 92,604 bytes"
+    },
+    {
+      "name": "Unit tests",
+      "status": "pass",
+      "detail": "1,135 passed locally"
+    },
+    {
+      "name": "PostgreSQL integration",
+      "status": "pass",
+      "detail": "223 passed locally"
+    }
+  ],
+  "screenshots": []
+}
