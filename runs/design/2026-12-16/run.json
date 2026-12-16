@@ -11,12 +11,12 @@
     "Decision (unattended): 'this month' wording dropped on desktop to match the card"
   ],
   "stillOpen": [
-    "CI running; desktop dashboard baselines will change on purpose"
+    "PR 858 waits on a logo pick; PR 840 needs a human code review (Code Review Bot times out)"
   ],
   "next": "Next design box on #780: 'The handicap opening on web is a bit ugly. Use a filled in banner...'.",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-16T10:49:26Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-16T11:08:00Z",
   "stages": [
     {
       "id": "followup",
@@ -45,8 +45,8 @@
     {
       "id": "fix",
       "label": "Fix",
-      "status": "running",
-      "detail": "Waiting on CI"
+      "status": "done",
+      "detail": "4 desktop dashboard screenshots changed as intended; update-screenshots regenerated 6 baselines; CI and review bots green; PR 879 marked ready"
     }
   ],
   "checks": [
@@ -59,6 +59,21 @@
       "name": "Dashboard UI tests",
       "status": "pass",
       "detail": "12/12 local"
+    },
+    {
+      "name": "CI + screenshots",
+      "status": "pass",
+      "detail": "green on cc20762"
+    },
+    {
+      "name": "Review bots",
+      "status": "pass",
+      "detail": "Code Review, MVVM, Brand Kit, UI Test Checker: nothing to flag"
+    },
+    {
+      "name": "Regenerated baselines",
+      "status": "pass",
+      "detail": "6 PNGs, desktop dashboard and GreetingHeader preview only"
     }
   ],
   "screenshots": [
