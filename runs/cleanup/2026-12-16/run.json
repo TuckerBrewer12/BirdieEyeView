@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-16",
+  "branch": "agent/cleanup/hole-figures",
+  "pr": 878,
+  "title": "[cleanup] Group the per-hole figures by hole in one place",
+  "summary": "The six per-hole figures behind Course Analytics now share one grouping step instead of each building its own table of holes, and the course hole stats no longer work out the to-par averages twice. analytics/holes.py drops from 237 to 192 lines; nothing a golfer sees changes.",
+  "reviewFirst": [
+    "analytics/holes.py:average_score_relative_to_par_by_hole and score_type_distribution_by_hole: to par uses each visit's own par; using the hole's first par fails a pinning test",
+    "analytics/holes.py:gir_percentage_by_hole and average_putts_by_hole: unrecorded visits are filtered before grouping, as before",
+    "score_type_distribution_by_hole still overwrites the row's par with the share of pars (SCORE_TYPE_ORDER has 'par'); kept, may deserve its own box",
+    "Decision (unattended): new box worked from main instead of stacking more on the 8 unreviewed cleanup PRs; nothing open touches analytics/holes.py"
+  ],
+  "stillOpen": [],
+  "next": "#778: the 9 cleanup PRs (#788, #789, #824, #838, #839, #857, #869, #874, #878) wait on review; next run should again pick files none of them touch, or the score_type_distribution_by_hole 'par' key clash",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-16T09:48:41Z",
+  "finishedAt": "2026-12-16T10:12:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "8 open cleanup PRs green and mergeable with no new comments; none merged, so no box to tick. Skills on main unchanged"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "No free box; analytics/holes.py, untouched by open PRs and 100% unit-covered, had six copies of the group-by-hole loop; added it to #778"},
+    {"id": "build", "label": "Implement", "status": "ok", "detail": "Pinning tests first (mixed pars per hole, unrecorded greens and putts, a par-less hole; pass on main); shared _by_hole and _ranked_by_difficulty"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#878 on main, labelled agent and lane:cleanup; box on #778 ends with #878; marked ready for review"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "All checks green on bb2057d. Backend Rules Bot timed out at 5 min on the first run; one re-run passed with no findings (noted on the PR). Code Review and No Comments bots found nothing"}
+  ],
+  "checks": [
+    {"name": "Net code lines", "status": "pass", "detail": "+55 / -100 = -45"},
+    {"name": "Net test lines", "status": "pass", "detail": "+76 (4 pinning tests in tests/test_hole_figures.py)"},
+    {"name": "analytics/holes.py length", "status": "pass", "detail": "237 -> 192 lines"},
+    {"name": "Unit tests", "status": "pass", "detail": "main 1133 passed; branch 1137 passed (1 skipped, 1 xfailed both)"},
+    {"name": "Integration tests", "status": "pass", "detail": "223 passed on the branch"},
+    {"name": "Changed-line coverage (unit)", "status": "pass", "detail": "100% (gate 25%)"},
+    {"name": "course_hole_stats, 200 synthetic rounds", "status": "pass", "detail": "median 43.0 ms vs 49.6 ms on main, one local run; noted, not claimed"}
+  ],
+  "screenshots": []
+}
