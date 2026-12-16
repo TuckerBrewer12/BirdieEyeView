@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-16",
+  "branch": null,
+  "pr": null,
+  "title": "[api] No new PR: every #777 box waits on review",
+  "summary": "No change tonight, for the second night running. main and all 9 open api PRs are unchanged since Dec 14, and every #777 box waits on ADR #785, the raw_scores answer, or the schemas split #841-#845.",
+  "reviewFirst": [
+    "Decision (unattended): no new PR and no new box; yesterday's enum box already records the next workable step, and more exploratory PRs would only add to the review queue"
+  ],
+  "stillOpen": [
+    "Code Review Bot times out at 5 minutes on #792, #859 and #871 (all drafts)"
+  ],
+  "next": "Review ADR #785, answer raw_scores on #777, and merge or comment on the schemas stack #841-#845. Until one of those moves, this lane has nothing new to do.",
+  "session": "https://claude.ai/code/session_01EXYctBCLg9j6P3F8LxZLpS",
+  "startedAt": "2026-12-16T11:17:23Z",
+  "finishedAt": "2026-12-16T11:22:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "9 open api PRs; no commits, comments or reviews since Dec 14. main still e5170f3."
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "No workable box; nothing new to add."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "skipped",
+      "detail": "No change this run."
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "skipped",
+      "detail": "No PR this run."
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "skipped",
+      "detail": "Nothing to fix."
+    }
+  ],
+  "checks": [],
+  "screenshots": []
+}
