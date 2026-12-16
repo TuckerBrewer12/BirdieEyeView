@@ -1,0 +1,91 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-16",
+  "branch": "agent/design/dashboard-handicap-card",
+  "pr": 879,
+  "title": "[design] Show the dashboard handicap as a card on desktop too",
+  "summary": "On a computer, the dashboard handicap is now a clickable card beside the greeting (index, monthly move and sparkline), the same one phones already show, instead of a grey text line.",
+  "reviewFirst": [
+    "Decision (unattended): reuse the phone card as-is",
+    "Decision (unattended): 'this month' wording dropped on desktop to match the card"
+  ],
+  "stillOpen": [
+    "CI running; desktop dashboard baselines will change on purpose"
+  ],
+  "next": "Next design box on #780: 'The handicap opening on web is a bit ugly. Use a filled in banner...'.",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-16T10:49:26Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "No new comments, reviews or merges on 813, 840, 858, 870, 875"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took the desktop handicap card box"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "GreetingHeader shares one HandicapCard; lint, typecheck, dashboard UI tests 12/12 pass"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "Draft #879, labelled, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "running",
+      "detail": "Waiting on CI"
+    }
+  ],
+  "checks": [
+    {
+      "name": "lint + typecheck",
+      "status": "pass",
+      "detail": "local"
+    },
+    {
+      "name": "Dashboard UI tests",
+      "status": "pass",
+      "detail": "12/12 local"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Dashboard, desktop 1280, light",
+      "before": "shots/dashboard-desktop-light-before.png",
+      "after": "shots/dashboard-desktop-light-after.png"
+    },
+    {
+      "name": "Dashboard, desktop 1280, dark",
+      "before": "shots/dashboard-desktop-dark-before.png",
+      "after": "shots/dashboard-desktop-dark-after.png"
+    },
+    {
+      "name": "Dashboard, desktop 1600, light",
+      "before": "shots/dashboard-wide-light-before.png",
+      "after": "shots/dashboard-wide-light-after.png"
+    },
+    {
+      "name": "Dashboard, mobile, light",
+      "before": "shots/dashboard-mobile-light-before.png",
+      "after": "shots/dashboard-mobile-light-after.png"
+    },
+    {
+      "name": "Dashboard, mobile, dark",
+      "before": "shots/dashboard-mobile-dark-before.png",
+      "after": "shots/dashboard-mobile-dark-after.png"
+    }
+  ]
+}
