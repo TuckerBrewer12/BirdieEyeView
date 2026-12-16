@@ -15,7 +15,7 @@
   "next": "#778 has no free speed box. Remaining cost in the stats endpoints is PlayerHistory.load (#786's fingerprints); next run measures after the open speed PRs land and adds a box",
   "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
   "startedAt": "2026-12-16T09:17:30Z",
-  "finishedAt": "2026-12-16T09:25:35Z",
+  "finishedAt": "2026-12-16T09:28:02Z",
   "stages": [
     {
       "id": "followup",
@@ -44,8 +44,8 @@
     {
       "id": "fix",
       "label": "CI and bots",
-      "status": "running",
-      "detail": "Waiting for CI"
+      "status": "ok",
+      "detail": "CI green; Code Review, Backend Rules and No Comments bots passed; marked ready for review"
     }
   ],
   "checks": [
