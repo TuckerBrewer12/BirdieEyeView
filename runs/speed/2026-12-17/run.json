@@ -1,0 +1,93 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-17",
+  "branch": null,
+  "pr": null,
+  "title": "[speed] No new PR: checked the seven open speed PRs together",
+  "summary": "No new change tonight. The seven open speed PRs merge cleanly together, pass every test, and together cut the dashboard from 195 to 79 ms and Analytics from 187 to 92 ms, with byte-identical responses.",
+  "reviewFirst": [
+    "Decision (unattended): opened no PR because seven speed PRs wait on review; measured them combined and posted the results on #778 (issuecomment-7801384886)",
+    "Decision (unattended): added the next limiter as a box (dashboard loads the golfer's rounds twice) to wait for #786 and #873"
+  ],
+  "stillOpen": [],
+  "next": "Once #786 and #873 merge, take the new dashboard box: build the summary figures from the history if every round agrees",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-17T09:20:03Z",
+  "finishedAt": "2026-12-17T09:26:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#877, #873, #868, #856, #837, #823, #786: no new comments, no conflicts, nothing merged"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "Merged all seven onto main locally: no conflicts, 1,189 unit and 225 integration tests pass. Profiled the dashboard on the combination: 16 ms response building, 40 ms summaries and 35 ms history load. Added that as a box on #778"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "skipped",
+      "detail": "No new change on purpose: seven speed PRs wait on review, and the next one builds on #786 and #873"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "skipped",
+      "detail": "Combined evidence posted on #778 instead"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "skipped",
+      "detail": "No PR"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Dashboard, local DB (median of 31)",
+      "status": "pass",
+      "detail": "194.7 → 78.8 ms with all seven PRs"
+    },
+    {
+      "name": "Analytics, local DB (median of 31)",
+      "status": "pass",
+      "detail": "186.8 → 92.0 ms"
+    },
+    {
+      "name": "Round comparison, local DB (median of 31)",
+      "status": "pass",
+      "detail": "145.0 → 58.3 ms"
+    },
+    {
+      "name": "Round list / round detail / course detail (median of 31)",
+      "status": "pass",
+      "detail": "66.1 → 42.5 / 58.6 → 43.4 / 53.8 → 40.3 ms"
+    },
+    {
+      "name": "Dashboard / Analytics, 10.6 ms DB round trip (median of 21)",
+      "status": "pass",
+      "detail": "302.7 → 167.7 / 345.8 → 210.8 ms"
+    },
+    {
+      "name": "Responses byte-identical (6 endpoints)",
+      "status": "pass",
+      "detail": "all identical"
+    },
+    {
+      "name": "Unit tests on the combination",
+      "status": "pass",
+      "detail": "1,189 passed"
+    },
+    {
+      "name": "PostgreSQL integration on the combination",
+      "status": "pass",
+      "detail": "225 passed"
+    }
+  ],
+  "screenshots": []
+}
