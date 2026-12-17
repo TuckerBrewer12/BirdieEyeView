@@ -34,6 +34,7 @@ test("a scanned round waits through sign in, ready to save", async ({ landing })
   await landing.seesScanWaitingToSave();
   await landing.tapSaveRound();
   await landing.seesRoundSaved();
+  await landing.seesNoKeptScan();
 });
 
 test("scan another forgets the round it was keeping", async ({ landing }) => {
