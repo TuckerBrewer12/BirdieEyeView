@@ -63,12 +63,6 @@ export function HandicapBreakdownSheet({
     },
   ];
 
-  const index = (
-    <div className="flex items-baseline gap-2.5">
-      <StatValue size="hero">{formatHandicapIndex(handicapIndex)}</StatValue>
-      <MoveDelta change={handicapChange} verdict={handicapVerdict} className="text-body font-semibold" />
-    </div>
-  );
 
   return (
     <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
@@ -78,35 +72,67 @@ export function HandicapBreakdownSheet({
         className="h-sheet-tall gap-4 overflow-y-auto rounded-t-sheet px-5 pt-2.5 pb-8 md:h-full md:max-w-sheet md:gap-5 md:rounded-none md:border-l-0 md:p-6 md:shadow-card"
       >
         {wide ? (
-          <>
+          <div
+            data-slot="handicap-banner"
+            className="-mx-6 -mt-6 flex flex-col gap-5 bg-primary px-6 pt-5 pb-6 text-primary-foreground dark:bg-accent dark:text-foreground"
+          >
             <div className="flex items-center justify-between">
-              <SheetTitle className="text-body-lg font-semibold">Handicap index</SheetTitle>
-              <SheetClose render={<Button variant="ghost" size="icon" aria-label="Close" />}>
+              <SheetTitle className="text-body font-semibold">Handicap index</SheetTitle>
+              <SheetClose
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Close"
+                    className="text-current hover:bg-primary-foreground/tint hover:text-current dark:hover:bg-foreground/tint"
+                  />
+                }
+              >
                 <X />
               </SheetClose>
             </div>
-            {index}
-          </>
-        ) : (
-          <div className="flex items-end justify-between">
-            <div className="flex flex-col gap-1">
-              <SheetTitle className="text-body font-semibold text-foreground-secondary">Handicap index</SheetTitle>
-              {index}
+            <div className="flex items-center gap-3">
+              <StatValue size="hero" className="text-current">
+                {formatHandicapIndex(handicapIndex)}
+              </StatValue>
+              <MoveDelta change={handicapChange} verdict={handicapVerdict} pill />
             </div>
-            <SheetClose render={<Button variant="secondary" size="icon-sm" shape="pill" aria-label="Close" />}>
-              <X />
-            </SheetClose>
+            <div className="grid auto-cols-fr grid-flow-col">
+              {stats.map((stat) => (
+                <div
+                  key={stat.key}
+                  className="not-first:border-l not-first:border-primary-foreground/wash not-first:pl-4 dark:not-first:border-foreground/wash"
+                >
+                  <div className="text-lg font-semibold">{stat.value}</div>
+                  <div className="mt-0.5 text-label opacity-settled">{stat.label}</div>
+                </div>
+              ))}
+            </div>
           </div>
-        )}
-
-        <Card className="grid auto-cols-fr grid-flow-col gap-0 py-0">
-          {stats.map((stat) => (
-            <div key={stat.key} className="px-3.5 py-3 not-first:border-l not-first:border-border">
-              <div className="text-lg font-semibold text-foreground">{stat.value}</div>
-              <div className="mt-0.5 text-label text-muted-foreground">{stat.label}</div>
+        ) : (
+          <>
+            <div className="flex items-end justify-between">
+              <div className="flex flex-col gap-1">
+                <SheetTitle className="text-body font-semibold text-foreground-secondary">Handicap index</SheetTitle>
+                <div className="flex items-baseline gap-2.5">
+                  <StatValue size="hero">{formatHandicapIndex(handicapIndex)}</StatValue>
+                  <MoveDelta change={handicapChange} verdict={handicapVerdict} className="text-body font-semibold" />
+                </div>
+              </div>
+              <SheetClose render={<Button variant="secondary" size="icon-sm" shape="pill" aria-label="Close" />}>
+                <X />
+              </SheetClose>
             </div>
-          ))}
-        </Card>
+            <Card className="grid auto-cols-fr grid-flow-col gap-0 py-0">
+              {stats.map((stat) => (
+                <div key={stat.key} className="px-3.5 py-3 not-first:border-l not-first:border-border">
+                  <div className="text-lg font-semibold text-foreground">{stat.value}</div>
+                  <div className="mt-0.5 text-label text-muted-foreground">{stat.label}</div>
+                </div>
+              ))}
+            </Card>
+          </>
+        )}
 
         {!hasRatedRounds && (
           <Alert tone="info" variant="outline">
