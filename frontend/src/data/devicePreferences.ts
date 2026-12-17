@@ -30,6 +30,5 @@ export function forgetPreference(key: string): void {
   try {
     storage?.removeItem(key);
   } catch {
-    // Storage can be blocked; nothing was kept to forget.
   }
 }
