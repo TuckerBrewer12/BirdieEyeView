@@ -13,6 +13,8 @@ test("handicap sheet open", async ({ dashboard }) => {
   await dashboard.openHandicapSheet();
   await dashboard.seesHandicapSheet();
   await dashboard.capture("dashboard-handicap-sheet.png", { fullPage: false });
+  await dashboard.switchToDark();
+  await dashboard.capture("dashboard-handicap-sheet-dark.png", { fullPage: false });
 });
 
 test("a new golfer with no rounds", async ({ dashboard }) => {
