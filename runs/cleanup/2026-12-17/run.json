@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-17",
+  "branch": "agent/cleanup/comparison-verdict",
+  "pr": 882,
+  "title": "[cleanup] Judge ahead, even or behind in analytics/verdicts.py",
+  "summary": "The ahead / even / behind verdicts on the Analytics comparison now come from analytics/verdicts.py, the verdict owner, instead of two inline copies in benchmarks.py. Nothing a golfer sees changes.",
+  "reviewFirst": [
+    "analytics/benchmarks.py:par_type_comparison: still judged on the rounded gap (0.004 shows as 0.0 and stays even); pinned by test_par_types_are_judged_on_the_gap_as_shown",
+    "analytics/benchmarks.py:shape_verdicts: a == b / a > b became a - b == 0 / > 0, equal for finite floats; dropping higher_is_better fails the radar test",
+    "Decision (unattended): comparison_verdict maps change_verdict so one function decides which way is better, over a standalone third copy",
+    "Decision (unattended): new box from main; the 9 open cleanup PRs are unreviewed and hold every earlier box's files"
+  ],
+  "stillOpen": [],
+  "next": "#778: 10 cleanup PRs (#788, #789, #824, #838, #839, #857, #869, #874, #878, #882) wait on review; with main unchanged since Dec 13, further runs add review load faster than it clears",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-17T09:48:46Z",
+  "finishedAt": "2026-12-17T10:03:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "9 open cleanup PRs green and mergeable with no new comments; none merged, so no box to tick. Skills on main unchanged"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "No free box; analytics/benchmarks.py computed the comparison verdict inline twice beside analytics/verdicts.py; both files free of open PRs and fully unit-covered"},
+    {"id": "build", "label": "Implement", "status": "ok", "detail": "comparison_verdict added to verdicts.py on top of change_verdict; benchmarks.py calls it in both places; one unit test for the new function"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#882 on main, labelled agent and lane:cleanup; box on #778 ends with #882; marked ready for review"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "All checks green on f248c81 (one PR size run cancelled by a newer one that passed); Backend Rules, Code Review and No Comments bots found nothing"}
+  ],
+  "checks": [
+    {"name": "Net code lines", "status": "pass", "detail": "+17 / -13 = +4 (layering fix: verdict moved to its owner)"},
+    {"name": "Net test lines", "status": "pass", "detail": "+9 (1 unit test)"},
+    {"name": "Unit tests", "status": "pass", "detail": "main 1133 passed; branch 1134 passed (1 skipped, 1 xfailed both)"},
+    {"name": "Changed-line coverage (unit)", "status": "pass", "detail": "100% (gate 25%)"},
+    {"name": "Pyright 1.1.403 on changed files", "status": "pass", "detail": "0 errors"}
+  ],
+  "screenshots": []
+}
