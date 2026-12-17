@@ -1,0 +1,85 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-17",
+  "branch": "agent/design/handicap-sheet-banner",
+  "pr": 883,
+  "title": "[design] Filled banner on the desktop handicap breakdown",
+  "summary": "Desktop handicap breakdown sheet opens with a filled primary banner holding the index, its move and the window stats; phone sheet unchanged.",
+  "reviewFirst": [
+    "Split the box: banner here; clickable rounds + hole-colour previews added as a new #780 box",
+    "Desktop only; phone sheet pixel-identical",
+    "Move delta shown as a pill so good/bad colour reads on green"
+  ],
+  "stillOpen": [],
+  "next": "Clickable rounds panel box in #780 (split from this one)",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-17T10:49:00Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "No new comments, reviews or merges on 813, 840, 858, 870, 875, 879; main still e5170f3"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took the handicap-opening-on-web box; split it, banner first"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "HandicapBreakdownSheet banner + MoveDelta pill; lint, typecheck, dashboard UI tests 12/12"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#883 opened as draft, epic box claimed and split"
+    },
+    {
+      "id": "fix",
+      "label": "CI + bots",
+      "status": "running",
+      "detail": "Waiting on CI and screenshot baselines"
+    }
+  ],
+  "checks": [
+    {
+      "name": "lint + typecheck",
+      "status": "pass",
+      "detail": "local"
+    },
+    {
+      "name": "Dashboard UI tests",
+      "status": "pass",
+      "detail": "12/12 local"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Handicap sheet, desktop 1280, light",
+      "before": "shots/handicap-sheet-desktop-light-before.png",
+      "after": "shots/handicap-sheet-desktop-light-after.png"
+    },
+    {
+      "name": "Handicap sheet, desktop 1280, dark",
+      "before": "shots/handicap-sheet-desktop-dark-before.png",
+      "after": "shots/handicap-sheet-desktop-dark-after.png"
+    },
+    {
+      "name": "Handicap sheet, mobile 390, light",
+      "before": "shots/handicap-sheet-mobile-light-before.png",
+      "after": "shots/handicap-sheet-mobile-light-after.png"
+    },
+    {
+      "name": "Handicap sheet, mobile 390, dark",
+      "before": "shots/handicap-sheet-mobile-dark-before.png",
+      "after": "shots/handicap-sheet-mobile-dark-after.png"
+    }
+  ]
+}
