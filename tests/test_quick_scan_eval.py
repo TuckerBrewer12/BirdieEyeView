@@ -445,3 +445,37 @@ def test_failed_structured_export_warns_but_keeps_the_eval_exit_code(monkeypatch
     assert 'Quick scan evaluation' in captured.out
     assert 'Warning: structured results not exported: Invalid run.run_url' in captured.err
     assert not stale.exists()
+
+
+def add_cases(manifest_path, *cases):
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    payload["cases"].extend(cases)
+    manifest_path.write_text(json.dumps(payload), encoding="utf-8")
+
+
+def test_a_same_card_case_reuses_the_card_and_answer_key_with_its_own_hints(tmp_path):
+    manifest_path, scorecard_dir = write_manifest(tmp_path)
+    add_cases(manifest_path, {"id": "no_name", "same_card_as": "case", "user_context": "no putts recorded"})
+
+    original, variant = load_cases(manifest_path, scorecard_dir=scorecard_dir)
+
+    assert variant.case_id == "no_name"
+    assert variant.user_context == "no putts recorded"
+    assert (variant.image, variant.player_name, variant.expected) == (
+        original.image, original.player_name, original.expected,
+    )
+
+
+@pytest.mark.parametrize(
+    "variant, error",
+    [
+        ({"same_card_as": "later"}, "same_card_as must name an earlier case"),
+        ({"same_card_as": "case", "image": "card.png"}, "takes its card fields from case"),
+    ],
+)
+def test_a_same_card_case_must_point_at_an_earlier_case_and_not_override_it(tmp_path, variant, error):
+    manifest_path, scorecard_dir = write_manifest(tmp_path)
+    add_cases(manifest_path, {"id": "variant", "user_context": "no putts recorded", **variant})
+
+    with pytest.raises(EvalConfigurationError, match=error):
+        load_cases(manifest_path, scorecard_dir=scorecard_dir)

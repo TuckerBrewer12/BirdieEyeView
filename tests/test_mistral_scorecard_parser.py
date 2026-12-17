@@ -134,24 +134,60 @@ def test_split_tables_pair_unlabeled_back_row_by_player_ordinal() -> None:
     assert parsed.score_row == [4, 4, 4, 5, 6, 4, 7, 3, 4, 4, 4, 4, 4, 5, 6, 6, 5, 7]
 
 
-def test_incomplete_named_full_row_is_rejected() -> None:
+def test_a_named_row_with_only_the_front_nine_keeps_the_front_nine() -> None:
     parsed = parse_mistral_scorecard_rows(
         INCOMPLETE_FULL_ROW,
         user_context="my name is Tucker. no putts recorded",
     )
 
+    assert parsed.player_row_found is True
+    assert parsed.score_row == [4, 4, 4, 5, 6, 4, 7, 3, 4] + [None] * 9
+
+
+def test_a_named_row_with_blank_holes_keeps_the_holes_it_has() -> None:
+    blanks = EAGLE_VINES_WITH_INITIALS.replace("| Tucker | 1 | 1 | 0 |", "| Tucker | 1 |  | 0 |").replace(
+        "| 1 | 47 | 90 |", "|  | 47 | 90 |"
+    )
+    parsed = parse_mistral_scorecard_rows(blanks, user_context="my name is Tucker. no putts recorded")
+
+    assert parsed.player_row_found is True
+    assert parsed.score_row[1] is None and parsed.score_row[17] is None
+    assert sum(v is not None for v in parsed.score_row) == 16
+
+
+def test_a_named_row_with_too_few_holes_is_rejected() -> None:
+    three_holes = INCOMPLETE_FULL_ROW.splitlines()[0] + "\n| Tucker | 4 | 4 | 4 |"
+    parsed = parse_mistral_scorecard_rows(three_holes, user_context="my name is Tucker. no putts recorded")
+
     assert parsed.score_row == []
     assert "Named player row is incomplete" in parsed.warnings
 
 
-def test_misaligned_split_does_not_treat_hole_numbers_as_scores() -> None:
+def test_misaligned_split_keeps_the_front_nine_and_does_not_treat_hole_numbers_as_scores() -> None:
     parsed = parse_mistral_scorecard_rows(
         MISALIGNED_SPLIT,
         user_context="my name is Tucker. no putts recorded",
     )
 
+    assert parsed.score_row == [4, 4, 4, 5, 6, 4, 7, 3, 4] + [None] * 9
+    assert "Back nine scores could not be read" in parsed.warnings
+
+
+def test_a_single_player_card_labeled_with_another_name_is_used_and_flagged() -> None:
+    parsed = parse_mistral_scorecard_rows(
+        EAGLE_VINES_WITH_INITIALS, user_context="my name is Zed. no putts recorded. scores written to par"
+    )
+
+    assert parsed.player_row_found is False
+    assert sum(v is not None for v in parsed.score_row) == 18
+    assert any("one player block, labeled with another name" in line for line in parsed.diagnostics)
+
+
+def test_a_missing_name_on_a_card_with_several_named_players_is_refused() -> None:
+    parsed = parse_mistral_scorecard_rows(BLUE_ROCK_SPLIT, user_context="my name is Zed")
+
     assert parsed.score_row == []
-    assert "Player score row is incomplete across split tables" in parsed.warnings
+    assert parsed.player_row_found is False
 
 
 def test_layout_hints_map_rows_from_each_supported_name_position() -> None:
@@ -294,7 +330,7 @@ def test_missing_name_uses_the_only_unlabeled_player_block_and_says_so() -> None
     assert parsed.player_row_found is False
     assert parsed.score_row[:9] == [1] * 9
     assert parsed.shots_to_green_row[:9] == [3] * 9
-    assert any("missing-name fallback: used the only unlabeled player block" in line for line in parsed.diagnostics)
+    assert any("missing-name fallback: used player block" in line for line in parsed.diagnostics)
 
 
 def test_missing_name_with_two_unlabeled_blocks_is_refused() -> None:

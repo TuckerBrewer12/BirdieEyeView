@@ -31,11 +31,13 @@ The eval grades unknown-course scans only (`course_id=None`) and grades values, 
 | Check | Cost | Covers | Per-case baseline |
 |---|---|---|---|
 | Scan unit tests | free | single rules | none |
-| Capture replay (E2E) | free; needs `TEST_DATABASE_URL` | OCR clean-up, parser, assembly and router on committed Mistral captures (taken 2026-11-13) of all 26 cases; merge skipped | `FIXTURE_MINIMUMS`: matched cells per case, kept equal to the current scores |
-| Quick live eval | paid: 3 Mistral OCR + 3 Gemini calls, about 25 s | the whole pipeline; 4 cases, 3 cards, 144 cells | a recorded run on `eval-results`, or a new run |
-| Large live eval (`--suite large`) | paid: 14 Mistral OCR + 14 Gemini calls | 22 cases, 14 cards, 1,116 cells | the same |
+| Capture replay (E2E) | free; needs `TEST_DATABASE_URL` | OCR clean-up, parser, assembly and router on committed Mistral captures (taken 2026-11-13) of all 29 cases; merge skipped | `FIXTURE_MINIMUMS`: matched cells per case, kept equal to the current scores |
+| Quick live eval | paid: 3 Mistral OCR + 3 Gemini calls, about 25 s | the whole pipeline; 5 cases, 3 cards, 162 cells | a recorded run on `eval-results`, or a new run |
+| Large live eval (`--suite large`) | paid: 14 Mistral OCR + 14 Gemini calls | 24 cases, 14 cards, 1,224 cells | the same |
 
 - Grading is per cell: strokes, putts and shots to green for holes 1-18 against the manifest's answer key. A case scores matched/total cells; an operational error scores 0.
+- A case with `same_card_as` reuses an earlier case's photo and answer key with different hints (a name left blank, a name not on the card), so it adds no provider calls and no answer key to check.
+- `PARTIAL_CARD_MINIMUMS` in `tests/integration/test_api_e2e.py` replays the captures with the player's name, two holes or the back nine blanked, and checks each still scans or gets the specific name message.
 - `known_gap` marks a case the scanner can't read yet, with the reason (today `lake_chabot_g` and `lake_chabot_d`). `disabled_cases` in `scan_eval_cases.json` never run.
 - Live runs are not repeatable: Mistral re-reads the photo, `mistral-ocr-latest` moves, Gemini merges vary. They also differ from the replay, which skips the merge. Compare replay with replay and live with live, on the same suite and the same models (`run.models`).
 - A live run prints a text report. `--results-json` and `--summary-markdown` also write the structured run: commit, dirty flag, models, each case's `fingerprint` and `mismatches`, each image's merge diagnostics. Runs started by a PR label are also kept as Actions artifacts and on the `eval-results` branch (`index.json`, `runs/<date>-<suite>-<id>.json`).
@@ -80,7 +82,7 @@ Before and after the change, every time:
 .venv/bin/python -m pytest -q tests/test_mistral_ocr_service.py tests/test_mistral_scorecard_parser.py \
   tests/test_gemini_table_merger.py tests/test_scan_assembly.py tests/test_scan_normalization.py \
   tests/test_scan_router_helpers.py tests/test_quick_scan_eval.py tests/test_eval_results.py
-.venv/bin/python -m pytest -q tests/integration/test_api_e2e.py -k "eval_case or mistral_captures or missing_name"
+.venv/bin/python -m pytest -q tests/integration/test_api_e2e.py -k "eval_case or mistral_captures or missing_name or partial_cards"
 ```
 
 - The second command needs `TEST_DATABASE_URL` for a disposable database. If it is not set, report that the free per-card gate did not run. Do not put a paid run in its place without asking.

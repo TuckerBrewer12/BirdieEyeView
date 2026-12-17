@@ -87,15 +87,16 @@ UNREADABLE_IMAGE = "Invalid or unreadable image upload."
 FILE_TOO_LARGE = "File too large. Maximum size is 20 MB."
 UPLOAD_NOT_PROCESSED = "Uploaded file could not be processed"
 
-UNCLEAR_PLAYER_NAME = (
-    "Name is unclear in the scorecard image. Please upload a cleaner image with clearer handwriting and try again."
+PLAYER_NAME_NOT_FOUND = (
+    "Couldn't tell which row is yours: your name isn't on this card and more than one player row has scores. "
+    "Enter your name exactly as it's written on the card, then scan again."
 )
 UNREADABLE_SCORE_ROWS = (
     "Unable to clearly read the score rows from this image. Please upload a cleaner image with clearer handwriting "
     "and better lighting, then try again."
 )
 PLAYER_NAME_NOT_READ = (
-    "Your name could not be read on the card, so these scores come from the only unlabeled row. "
+    "Your name wasn't found on the card, so these scores come from the only player row that could be yours. "
     "Please check they are yours."
 )
 

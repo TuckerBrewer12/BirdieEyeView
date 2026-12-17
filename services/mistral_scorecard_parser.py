@@ -186,12 +186,16 @@ def _unlabeled_player_anchor(
 ) -> Optional[int]:
     blocks = _player_blocks(_candidate_rows(raw_lines, col_map, row_hints), raw_lines, row_hints)
     unlabeled = [b for b in blocks if not any(_label_has_name_text(cells, col_map) for _, cells in b)]
-    if len(unlabeled) != 1:
+    if len(unlabeled) == 1:
+        block = unlabeled[0]
+    elif len(blocks) == 1:
+        block = blocks[0]
+        diagnostics.append("missing-name fallback: the card has one player block, labeled with another name")
+    else:
         diagnostics.append(
             f"missing-name fallback refused: {len(unlabeled)} unlabeled player block(s) among {len(blocks)}"
         )
         return None
-    block = unlabeled[0]
     row_order = row_hints.get("row_order") or []
     name_on_row = row_hints.get("name_on_row")
     position = row_order.index(name_on_row) if name_on_row in row_order else 0
@@ -201,7 +205,7 @@ def _unlabeled_player_anchor(
         )
         return None
     diagnostics.append(
-        f"missing-name fallback: used the only unlabeled player block ({len(block)} rows) at line {block[position][0]}"
+        f"missing-name fallback: used player block ({len(block)} rows) at line {block[position][0]}"
     )
     return block[position][0]
 
@@ -310,10 +314,12 @@ def parse_mistral_scorecard_rows(
                         merged.player_row_found = front_in_back.player_row_found
                         return _finish(merged)
 
+        if player_name_2d and front_result is not None:
+            front_result.warnings.append("Back nine scores could not be read")
+            return _finish(front_result)
         if player_name_2d:
             return _finish(ParsedScorecardRows(
                 player_name=player_name_2d,
-                player_row_found=front_result is not None and front_result.player_row_found,
                 warnings=["Player score row is incomplete across split tables"],
             ))
 
@@ -1134,7 +1140,7 @@ def _extract_2d_from_raw_lines(
                         break
 
     score_count = sum(1 for v in parsed.score_row if v is not None)
-    required_scores = len(col_map) if require_name_match and player_name else min_scores
+    required_scores = min_scores
     if score_count < required_scores:
         diag.append(
             f"score row at line {anchor_raw_line_idx} has {score_count} of {required_scores} required hole values"

@@ -42,12 +42,13 @@ from api.messages import (
     ITEM_CONFLICT, ITEM_NOT_FOUND, NOT_AUTHENTICATED, VALUES_INVALID,
     FRIEND_REQUEST_ALREADY_SENT, FRIEND_REQUEST_AWAITING_YOU, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR,
     FRIEND_UNBLOCK_FIRST, USER_TEE_OUTSIDE_COURSE,
-    COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, PLAYER_NAME_NOT_READ, UNCLEAR_PLAYER_NAME,
+    COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, PLAYER_NAME_NOT_READ, PLAYER_NAME_NOT_FOUND,
     UNREADABLE_SCORE_ROWS,
 )
 from scripts.quick_scan_eval import SUITE_MANIFEST_PATHS, grade_case, load_cases
 from tests.scan_report_fixtures import pdf_card
-from tests.test_mistral_scorecard_parser import EAGLE_VINES_WITH_INITIALS, INCOMPLETE_FULL_ROW
+from services.mistral_scorecard_parser import _name_matches_tokens, _split_pipe_row
+from tests.test_mistral_scorecard_parser import BLUE_ROCK_SPLIT, EAGLE_VINES_WITH_INITIALS, INCOMPLETE_FULL_ROW
 
 pytestmark = pytest.mark.integration
 
@@ -786,6 +787,7 @@ FIXTURE_MINIMUMS = {
     "metropolitan_d": 54, "rancho_solano_d": 43, "rancho_solano_g": 54, "shadow_lakes_d": 54,
     "yocha_dehe_g": 49,
     "blue_rock_tucker": 18, "eagle_vines_tucker": 18, "half_moon_bay_g": 54, "half_moon_bay_t": 54,
+    "eagle_vines_no_name_entered": 18, "shadow_lakes_name_not_on_card": 54, "blackhawk_falls_name_not_on_card": 51,
 }
 
 
@@ -851,6 +853,69 @@ def test_missing_name_fallback_flags_the_round_for_review(api, mistral_capture):
     assert PLAYER_NAME_NOT_READ not in found.json()["fields_needing_review"]
 
 
+def blank_player_cells(ocr_text: str, name: str, cells) -> str:
+    lines = []
+    for line in ocr_text.splitlines():
+        row = _split_pipe_row(line)
+        if row and _name_matches_tokens(row[0], name):
+            parts = line.split("|")
+            for cell in cells:
+                if cell + 1 < len(parts) - 1:
+                    parts[cell + 1] = "  "
+            line = "|".join(parts)
+        lines.append(line)
+    return "\n".join(lines)
+
+
+PARTIAL_CARDS = {
+    "name_left_blank": lambda text, case: (blank_player_cells(text, case.player_name, [0]), case.user_context),
+    "name_not_on_card": lambda text, case: (
+        text, case.user_context.replace(f"my name is {case.player_name}", "my name is Zed"),
+    ),
+    "two_holes_blank": lambda text, case: (blank_player_cells(text, case.player_name, [3, 7]), case.user_context),
+    "back_nine_unplayed": lambda text, case: (
+        blank_player_cells(text, case.player_name, range(10, 40)), case.user_context,
+    ),
+}
+NAME_NOT_FOUND = None
+PARTIAL_CARD_MINIMUMS = {
+    ("half_moon_bay_g", "name_left_blank"): 54, ("half_moon_bay_g", "two_holes_blank"): 52,
+    ("half_moon_bay_g", "back_nine_unplayed"): 45, ("half_moon_bay_g", "name_not_on_card"): NAME_NOT_FOUND,
+    ("blue_rock_tucker", "name_left_blank"): 18, ("blue_rock_tucker", "two_holes_blank"): 16,
+    ("blue_rock_tucker", "name_not_on_card"): NAME_NOT_FOUND,
+    ("eagle_vines_tucker", "name_left_blank"): 18, ("eagle_vines_tucker", "two_holes_blank"): 16,
+    ("eagle_vines_tucker", "back_nine_unplayed"): 9,
+    ("360_ewa_beach_g", "two_holes_blank"): 16, ("360_ewa_beach_g", "back_nine_unplayed"): 9,
+    ("shadow_lakes_d", "name_not_on_card"): 54, ("blackhawk_falls_derek", "name_not_on_card"): 51,
+    ("blackhawk_falls_derek", "two_holes_blank"): 49, ("yocha_dehe_g", "name_left_blank"): NAME_NOT_FOUND,
+}
+
+
+@pytest.mark.parametrize("case_id,damage", sorted(PARTIAL_CARD_MINIMUMS))
+def test_partial_cards_keep_what_was_read_or_say_why_not(api, mistral_capture, case_id, damage):
+    case = EVAL_CASES[case_id]
+    mistral_capture["image"] = case.image.rsplit(".", 1)[0]
+    alice = api.user(f"{case_id}-{damage}@example.com".replace("_", "-"))
+    ocr = api.client.post("/api/scan/ocr", headers=alice["headers"], files=upload(case.image))
+    ocr_text, user_context = PARTIAL_CARDS[damage](ocr.json()["ocr_text"], case)
+    extract = api.client.post(
+        "/api/scan/extract", headers=alice["headers"], files=upload(case.image),
+        data={"ocr_text": ocr_text, "user_context": user_context},
+    )
+
+    minimum = PARTIAL_CARD_MINIMUMS[(case_id, damage)]
+    if minimum is NAME_NOT_FOUND:
+        assert extract.status_code == 422, extract.text
+        assert extract.json()["detail"] == PLAYER_NAME_NOT_FOUND
+        return
+    assert extract.status_code == 200, extract.text
+    body = extract.json()
+    graded = grade_case(case, body["round"]["hole_scores"])
+    assert graded.matched_cells >= minimum, graded.mismatches
+    if damage.startswith("name_"):
+        assert PLAYER_NAME_NOT_READ in body["fields_needing_review"]
+
+
 def test_scan_error_message_matches_what_was_detected(api, scan_providers):
     alice = api.user("alice@example.com")
 
@@ -860,11 +925,19 @@ def test_scan_error_message_matches_what_was_detected(api, scan_providers):
             data={"ocr_text": ocr_text, "user_context": f"my name is {name}. no putts recorded"},
         )
 
-    nobody = extract(EAGLE_VINES_WITH_INITIALS, "Zed")
+    nobody = extract(BLUE_ROCK_SPLIT, "Zed")
     assert nobody.status_code == 422, nobody.text
-    assert nobody.json() == {"detail": UNCLEAR_PLAYER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"}}
+    assert nobody.json() == {"detail": PLAYER_NAME_NOT_FOUND, "failure": {"category": "unreadable_scores", "stage": "parse"}}
 
-    unreadable = extract(INCOMPLETE_FULL_ROW, "Tucker")
+    someone_else = extract(EAGLE_VINES_WITH_INITIALS, "Zed")
+    assert someone_else.status_code == 200, someone_else.text
+    assert PLAYER_NAME_NOT_READ in someone_else.json()["fields_needing_review"]
+
+    front_nine = extract(INCOMPLETE_FULL_ROW, "Tucker")
+    assert front_nine.status_code == 200, front_nine.text
+    assert [h["strokes"] is not None for h in front_nine.json()["round"]["hole_scores"]] == [True] * 9 + [False] * 9
+
+    unreadable = extract(INCOMPLETE_FULL_ROW.replace("| 5 | 6 | 4 | 7 | 3 | 4 | 41 |", "|"), "Tucker")
     assert unreadable.status_code == 422, unreadable.text
     assert unreadable.json() == {
         "detail": UNREADABLE_SCORE_ROWS, "failure": {"category": "unreadable_scores", "stage": "parse"},
