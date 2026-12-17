@@ -3,6 +3,7 @@ import { Suspense, useEffect } from "react";
 import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/auth";
 import { ScanSessionProvider } from "./pages/scan/ScanSessionProvider";
+import { ResumePendingScan } from "./pages/scan/ResumePendingScan";
 import { AppLayout } from "./app/AppLayout";
 import {
   ForgotPasswordPage,
@@ -109,6 +110,7 @@ function AppRoutes() {
 
   return (
     <AppLayout>
+      <ResumePendingScan />
       <Suspense fallback={null}>
         <PreloadSignedInPages />
         <Routes>

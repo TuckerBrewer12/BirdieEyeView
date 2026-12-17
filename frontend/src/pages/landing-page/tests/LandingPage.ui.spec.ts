@@ -24,6 +24,29 @@ test("Sign up free under the scanned round goes to register", async ({ landing }
   await landing.goesTo("/register");
 });
 
+test("a scanned round waits through sign in, ready to save", async ({ landing }) => {
+  await landing.open();
+  await landing.chooseScorecard();
+  await landing.tapScan();
+  await landing.seesScannedCard();
+  await landing.tapSignIn();
+  await landing.signIn();
+  await landing.seesScanWaitingToSave();
+  await landing.tapSaveRound();
+  await landing.seesRoundSaved();
+});
+
+test("scan another forgets the round it was keeping", async ({ landing }) => {
+  await landing.open();
+  await landing.chooseScorecard();
+  await landing.tapScan();
+  await landing.seesScannedCard();
+  await landing.tapScanAnother();
+  await landing.tapSignUp("Sign up");
+  await landing.goesTo("/register");
+  await landing.seesNoKeptScan();
+});
+
 test("a failed scan keeps the photo and says why", async ({ landing }) => {
   await landing.open({ scanFails: true });
   await landing.chooseScorecard();
