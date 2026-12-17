@@ -77,7 +77,7 @@ export function HandicapBreakdownSheet({
             className="-mx-6 -mt-6 flex flex-col gap-5 bg-primary px-6 pt-5 pb-6 text-primary-foreground dark:bg-accent dark:text-foreground"
           >
             <div className="flex items-center justify-between">
-              <SheetTitle className="text-body font-semibold">Handicap index</SheetTitle>
+              <SheetTitle className="text-body font-semibold text-current">Handicap index</SheetTitle>
               <SheetClose
                 render={
                   <Button
