@@ -11,11 +11,13 @@
     "Desktop only; phone sheet pixel-identical",
     "Move delta shown as a pill so good/bad colour reads on green"
   ],
-  "stillOpen": [],
+  "stillOpen": [
+    "Brand Kit Bot timed out 3 times (5-minute limit); PR back to draft"
+  ],
   "next": "Clickable rounds panel box in #780 (split from this one)",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-17T10:49:00Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-17T11:29:51Z",
   "stages": [
     {
       "id": "followup",
@@ -44,8 +46,8 @@
     {
       "id": "fix",
       "label": "CI + bots",
-      "status": "running",
-      "detail": "Waiting on CI and screenshot baselines"
+      "status": "done",
+      "detail": "Fixed banner title colour (Code Review Bot) and added dark capture (UI Test Checker); baselines regenerated twice; Brand Kit Bot timed out"
     }
   ],
   "checks": [
@@ -58,6 +60,21 @@
       "name": "Dashboard UI tests",
       "status": "pass",
       "detail": "12/12 local"
+    },
+    {
+      "name": "CI + screenshots",
+      "status": "pass",
+      "detail": "green on b633261"
+    },
+    {
+      "name": "Regenerated baselines",
+      "status": "pass",
+      "detail": "desktop sheet + new dark desktop/mobile only"
+    },
+    {
+      "name": "Review bots",
+      "status": "fail",
+      "detail": "Code Review, MVVM, UI Test Checker pass; Brand Kit Bot timed out x3"
     }
   ],
   "screenshots": [
