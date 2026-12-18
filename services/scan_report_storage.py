@@ -1,5 +1,4 @@
 import logging
-import os
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
@@ -10,6 +9,7 @@ from botocore.config import Config
 from botocore.exceptions import ClientError
 from starlette.concurrency import run_in_threadpool
 
+from config import env_str
 from services.scan_report_crypto import MAX_ENVELOPE_BYTES, ReportCipher, StoredScanReport, decode_key
 from services.scan_report_sanitizer import sanitize_scorecard
 from services.scan_report_service import AnonymousScanReport
@@ -63,13 +63,13 @@ class ScanReportStorageConfig:
     @classmethod
     def from_environment(cls, *, encryption_key: bytes | None = None):
         config = cls(
-            endpoint=os.environ.get("SCAN_REPORT_S3_ENDPOINT", "").strip(),
-            bucket=os.environ.get("SCAN_REPORT_S3_BUCKET", "").strip(),
-            region=os.environ.get("SCAN_REPORT_S3_REGION", "").strip(),
-            access_key_id=os.environ.get("SCAN_REPORT_S3_ACCESS_KEY_ID", "").strip(),
-            secret_access_key=os.environ.get("SCAN_REPORT_S3_SECRET_ACCESS_KEY", "").strip(),
-            encryption_key=encryption_key if encryption_key is not None else decode_key(os.environ.get("SCAN_REPORT_ENCRYPTION_KEY", "")),
-            addressing_style=os.environ.get("SCAN_REPORT_S3_ADDRESSING_STYLE", "virtual").strip(),
+            endpoint=env_str("SCAN_REPORT_S3_ENDPOINT", "").strip(),
+            bucket=env_str("SCAN_REPORT_S3_BUCKET", "").strip(),
+            region=env_str("SCAN_REPORT_S3_REGION", "").strip(),
+            access_key_id=env_str("SCAN_REPORT_S3_ACCESS_KEY_ID", "").strip(),
+            secret_access_key=env_str("SCAN_REPORT_S3_SECRET_ACCESS_KEY", "").strip(),
+            encryption_key=encryption_key if encryption_key is not None else decode_key(env_str("SCAN_REPORT_ENCRYPTION_KEY")),
+            addressing_style=env_str("SCAN_REPORT_S3_ADDRESSING_STYLE", "virtual").strip(),
         )
         endpoint = urlsplit(config.endpoint)
         if (endpoint.scheme != "https" or not endpoint.hostname or endpoint.username or endpoint.password
@@ -91,7 +91,7 @@ class ScanReportStorageConfig:
 
 
 def configured_scan_report_store():
-    if os.environ.get("SCAN_REPORT_STORAGE_ENABLED", "false").strip().lower() != "true":
+    if env_str("SCAN_REPORT_STORAGE_ENABLED", "false").strip().lower() != "true":
         return None
     try:
         return ScanReportStorageConfig.from_environment().create_store()

@@ -5,7 +5,7 @@ import { cn } from "@/brand/cn";
 import { formatOneDecimal, goalTargetLabel, type ScoreMix } from "@/domain";
 import { hasScoreMix, type BestRound, type ChangeVerdict, type GoalProgress } from "../model";
 import { MoveDelta } from "./MoveDelta";
-import { bestLabel, bestWhere, goalSeasonLine, goalStatusLabel } from "../present";
+import { bestLabel, bestWhere } from "../present";
 
 const CARD = { wide: "gap-1.5 px-5", phone: "gap-1 px-4" } as const;
 
@@ -93,12 +93,11 @@ export function ScoreMixCard({ mix, compact = false, className }: ScoreMixCardPr
 
 interface GoalCardProps {
   goal: GoalProgress | null;
-  seasonRounds: number;
   compact?: boolean;
   className?: string;
 }
 
-export function GoalCard({ goal, seasonRounds, compact = false, className }: GoalCardProps) {
+export function GoalCard({ goal, compact = false, className }: GoalCardProps) {
   const target = goal ? goalTargetLabel(goal.target) : "Set a scoring goal";
   return (
     <Card
@@ -116,17 +115,7 @@ export function GoalCard({ goal, seasonRounds, compact = false, className }: Goa
       <div className={cn("flex min-w-0 flex-col", compact ? "flex-1 gap-0.5" : "gap-1")}>
         {!compact && <div className="text-body text-muted-foreground">Goal</div>}
         <div className={compact ? "text-subhead" : "text-xl font-semibold"}>{target}</div>
-        {goal ? (
-          compact ? (
-            <div className="text-body text-foreground-secondary">{goalSeasonLine(goal.onTrack, seasonRounds)}</div>
-          ) : (
-            <div className={cn("text-body font-semibold", goal.onTrack ? "text-primary" : "text-muted-foreground")}>
-              {goalStatusLabel(goal.onTrack)}
-            </div>
-          )
-        ) : (
-          <div className="text-body text-foreground-secondary">Pick a score to break in Analytics</div>
-        )}
+        {!goal && <div className="text-body text-foreground-secondary">Pick a score to break in Analytics</div>}
       </div>
       {compact && <ChevronRight aria-hidden className="size-icon-md text-muted-foreground" />}
     </Card>

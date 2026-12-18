@@ -3,7 +3,6 @@
 import type { AnalyticsDto, NotableAchievementsDto } from "../../types/api";
 import type { FakeBackendSeed } from "../fakes/FakeBackend";
 
-/** The golfer the landing page's demo tour is captured with. */
 export const sampleGolfer = {
   "analytics": {
     "gir_trend": [
@@ -2324,7 +2323,6 @@ export const sampleGolfer = {
       "total_putts": 32,
       "total_score": 75,
       "user_tee": null,
-      "weather_conditions": null,
       "worst_stretch": {"first_hole": 1, "last_hole": 4, "to_par": 2},
       "yards": 6686
     }
@@ -2432,10 +2430,6 @@ export const sampleGolfer = {
 } satisfies FakeBackendSeed;
 
 
-/**
- * The same golfer's records and milestones on 2027-04-01: the server's last year then starts
- * after their March rounds.
- */
 export const achievementsAYearOn = {
   "best_performance_streaks": {
     "lifetime": {"longest_2_putt_or_less_streak": 30, "longest_birdie_streak": 1, "longest_par_streak": 7, "most_gir_in_a_row": 5},
@@ -2632,7 +2626,6 @@ export const achievementsAYearOn = {
 } satisfies NotableAchievementsDto;
 
 
-/** The same golfer's handicap trend on 2027-04-01, each round marked in or out of the last year. */
 export const handicapTrendAYearOn = [
   {"differential": 8.7, "differential_status": "out", "handicap_index": null, "hi_threshold": 9.5, "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919", "round_index": 1, "used_in_hi": false},
   {"differential": 14.6, "differential_status": "out", "handicap_index": null, "hi_threshold": 9.5, "in_window": false, "round_id": "01601fb8-2bc9-5594-bde0-7ebc6fe33243", "round_index": 2, "used_in_hi": false},

@@ -10,13 +10,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi.encoders import jsonable_encoder
 
-from analytics.stats import best_round
+from analytics.best_rounds import best_round
 from api.analytics_responses import analytics_response
-from api.player_handicap import player_handicap_index
+from analytics.player_history import PlayerHistory
 from api.round_responses import round_detail
 from analytics import dashboard as dashboard_module
 from api.routers import stats
-from api.schemas import UserResponse
+from api.user_schemas import UserResponse
 from models import Course, Hole, HoleScore, Round, Tee, User
 
 OUT = Path(__file__).resolve().parent.parent / "frontend" / "src" / "testing" / "fixtures" / "sampleGolfer.ts"
@@ -169,7 +169,8 @@ def _database(rounds: list[Round]):
 
 
 def _a_year_on(rounds: list[Round]):
-    response = analytics_response(rounds, rounds, home_course_id=USER.home_course_id, today=A_YEAR_ON, user=USER)
+    history = PlayerHistory(USER, sorted(rounds, key=lambda r: r.date, reverse=True))
+    response = analytics_response(history, history.window(), today=A_YEAR_ON)
     return response.notable_achievements, response.handicap_trend
 
 
@@ -203,7 +204,7 @@ async def _responses() -> tuple[dict, dict]:
         "playedCourses": played_courses,
         "goalReport": goal_report,
         "benchmarks": benchmarks,
-        "detailRounds": [round_detail(best, await player_handicap_index(db, USER))],
+        "detailRounds": [round_detail(best, (await PlayerHistory.load(db.rounds, USER)).handicap_index)],
     })
     achievements, handicap_trend = _a_year_on(rounds)
     return seed, (jsonable_encoder(achievements), jsonable_encoder(handicap_trend))
@@ -215,20 +216,14 @@ HEADER = """\
 import type { AnalyticsDto, NotableAchievementsDto } from "../../types/api";
 import type { FakeBackendSeed } from "../fakes/FakeBackend";
 
-/** The golfer the landing page's demo tour is captured with. */
 export const sampleGolfer = """
 
 A_YEAR_ON_HEADER = """
 
-/**
- * The same golfer's records and milestones on 2027-04-01: the server's last year then starts
- * after their March rounds.
- */
 export const achievementsAYearOn = """
 
 HANDICAP_A_YEAR_ON_HEADER = """
 
-/** The same golfer's handicap trend on 2027-04-01, each round marked in or out of the last year. */
 export const handicapTrendAYearOn = """
 
 

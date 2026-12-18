@@ -19,7 +19,6 @@ export type UpdateRoundBody = {
   }[];
   tee_box?: string | null;
   notes?: string;
-  weather_conditions?: string;
   course_name_played?: string | null;
 };
 

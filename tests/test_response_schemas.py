@@ -3,7 +3,9 @@ from datetime import datetime, timezone
 import pytest
 
 from api.routers import courses, rounds, users
-from api.schemas import CourseResponse, RoundResponse, UserResponse, UserTeeResponse
+from api.course_schemas import CourseResponse
+from api.round_schemas import RoundResponse
+from api.user_schemas import UserResponse, UserTeeResponse
 from models import Course, Hole, HoleScore, Round, Tee, User, UserTee
 from models.hole_layout import FRONT_NINE
 from models.tee import TeeRating
@@ -61,7 +63,6 @@ def full_round() -> Round:
             for n in FRONT_NINE
         ],
         intended_holes=FRONT_NINE,
-        weather_conditions="Windy",
         notes="Reviewed",
         course_name_played="Pebble Beach",
         user_tee=full_user_tee(),
@@ -97,7 +98,6 @@ def full_user() -> User:
     ids=["course", "round", "user", "user-tee"],
 )
 def test_response_schema_returns_the_domain_json_unchanged(domain, schema, left_out):
-    # FastAPI validates the returned domain object itself into the response model.
     frozen = schema.model_validate(domain).model_dump(mode="json")
     assert not left_out & set(frozen)
 

@@ -9,7 +9,7 @@ from pydantic import ValidationError
 
 from models import Course, Hole, Tee, TeeRating, HoleScore, Round, User, UserTee
 from models.hole_layout import FRONT_NINE
-from database.exceptions import IntegrityError
+from database.exceptions import DatabaseFaultError, IntegrityError
 
 Row: TypeAlias = Mapping[str, Any] | Record
 
@@ -117,7 +117,6 @@ def round_from_rows(
         tee_box=tee_color,
         date=round_row["round_date"],
         hole_scores=hole_scores,
-        weather_conditions=round_row["weather_conditions"],
         notes=round_row["notes"],
         course_name_played=round_row["course_name_played"],
         user_tee=user_tee,
@@ -220,7 +219,6 @@ def round_to_row(
         "intended_holes": round_.intended_holes,
         "supplied_total_putts": supplied_total("putts", round_.get_total_putts),
         "supplied_total_gir": supplied_total("green_in_regulation", round_.get_total_gir),
-        "weather_conditions": round_.weather_conditions,
         "notes": round_.notes,
         "course_name_played": round_.course_name_played,
         "tee_box_played": round_.tee_box,
@@ -257,7 +255,7 @@ def user_tee_from_row(row: Row, rating_rows: Optional[Sequence[Row]] = None) -> 
             created_at=row["created_at"],
         )
     except (ValidationError, ValueError, TypeError) as error:
-        raise IntegrityError("Invalid stored user tee data") from error
+        raise DatabaseFaultError("Invalid stored user tee data") from error
 
 
 def user_tee_to_row(ut: UserTee) -> dict[str, Any]:

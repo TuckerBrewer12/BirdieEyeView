@@ -6,7 +6,6 @@ CREATE SCHEMA IF NOT EXISTS users;
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
--- Exact model coverage, not an inference from entry counts.
 CREATE OR REPLACE FUNCTION courses.valid_hole_coverage(numbers INTEGER[])
 RETURNS BOOLEAN LANGUAGE sql IMMUTABLE AS $$
     SELECT numbers IS NULL
@@ -39,9 +38,6 @@ BEGIN
 END;
 $$;
 
--- =============
--- Auto-update updated_at on row modification
--- =============
 CREATE OR REPLACE FUNCTION update_updated_at()
 RETURNS TRIGGER AS $$
 BEGIN
@@ -205,14 +201,11 @@ CREATE TABLE IF NOT EXISTS users.rounds (
     tee_id UUID REFERENCES courses.tees(id) ON DELETE RESTRICT,
     round_date DATE,
     total_score INTEGER CHECK (total_score BETWEEN 1 AND 270),
-    adjusted_gross_score INTEGER CHECK (adjusted_gross_score BETWEEN 1 AND 270),
     intended_holes INTEGER[] CHECK (courses.valid_hole_coverage(intended_holes)),
     supplied_total_putts INTEGER CHECK (supplied_total_putts BETWEEN 0 AND 10 * COALESCE(cardinality(intended_holes), 18)),
     supplied_total_gir INTEGER CHECK (supplied_total_gir BETWEEN 0 AND COALESCE(cardinality(intended_holes), 18)),
-    score_differential NUMERIC(4,1),
     is_complete BOOLEAN DEFAULT FALSE,
     holes_played INTEGER CHECK (holes_played BETWEEN 1 AND 18),
-    weather_conditions VARCHAR(255),
     notes TEXT,
     course_name_played VARCHAR(255),
     tee_box_played VARCHAR(100),
@@ -224,8 +217,6 @@ CREATE INDEX IF NOT EXISTS idx_rounds_user_id ON users.rounds (user_id);
 CREATE INDEX IF NOT EXISTS idx_rounds_course_id ON users.rounds (course_id);
 CREATE INDEX IF NOT EXISTS idx_rounds_date ON users.rounds (round_date);
 CREATE INDEX IF NOT EXISTS idx_rounds_user_date ON users.rounds (user_id, round_date DESC);
-CREATE INDEX IF NOT EXISTS idx_rounds_differential ON users.rounds (score_differential)
-    WHERE score_differential IS NOT NULL;
 
 CREATE TRIGGER trg_rounds_updated_at
     BEFORE UPDATE ON users.rounds
@@ -279,7 +270,6 @@ ALTER TABLE users.rounds
     ADD COLUMN IF NOT EXISTS user_tee_id UUID REFERENCES users.user_tees(id);
 CREATE INDEX IF NOT EXISTS idx_rounds_user_tee_id ON users.rounds (user_tee_id);
 
--- Published range-specific ratings retain explicit hole identity.
 CREATE TABLE IF NOT EXISTS courses.tee_ratings (
     tee_id UUID NOT NULL REFERENCES courses.tees(id) ON DELETE CASCADE,
     hole_numbers INTEGER[] NOT NULL CHECK (courses.valid_hole_coverage(hole_numbers)),
@@ -305,21 +295,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_normalized ON users.users (LOW
 CREATE INDEX IF NOT EXISTS idx_rounds_stable_history
     ON users.rounds (user_id, round_date DESC NULLS LAST, created_at DESC NULLS LAST, id DESC);
 
--- =============
--- users.scorecard_scans (raw LLM output)
--- =============
-CREATE TABLE IF NOT EXISTS users.scorecard_scans (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    round_id UUID REFERENCES users.rounds(id) ON DELETE SET NULL,
-    image_path TEXT,
-    llm_model TEXT,
-    llm_raw_json JSONB,
-    created_at TIMESTAMP DEFAULT NOW()
-);
-
--- Add user_id FK to courses.courses
--- (Must come after users.users is defined to avoid circular dependency)
--- =============
+-- courses.user_id FK comes after users.users (circular dependency)
 DO $$
 BEGIN
     IF NOT EXISTS (

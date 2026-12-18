@@ -9,7 +9,7 @@ import asyncpg
 from models import User
 from database.connection import write_transaction
 from database.converters import user_from_row, user_to_row
-from database.exceptions import DuplicateError, IntegrityError, NotFoundError
+from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityError, NotFoundError
 
 
 class UserRepositoryDB:
@@ -62,7 +62,7 @@ class UserRepositoryDB:
                     normalized,
                 )
             except asyncpg.UndefinedColumnError as error:
-                raise IntegrityError("Authentication schema is unavailable; apply required migrations") from error
+                raise DatabaseFaultError("Authentication schema is unavailable; apply required migrations") from error
             if not row:
                 return None
             return {
@@ -118,7 +118,7 @@ class UserRepositoryDB:
                     raise DuplicateError("Conflicting user identity") from e
                 except asyncpg.IntegrityConstraintViolationError as error:
                     raise IntegrityError("Invalid user data or course reference") from error
-            raise DuplicateError("Could not allocate a unique friend code")
+            raise DatabaseFaultError("Could not allocate a unique friend code")
 
     async def update_user(self, user_id: str, **fields) -> Optional[User]:
         allowed = {
@@ -162,17 +162,6 @@ class UserRepositoryDB:
         except asyncpg.IntegrityConstraintViolationError as error:
             raise IntegrityError("Invalid user data or course reference") from error
 
-    async def update_handicap(self, user_id: str, handicap: float) -> None:
-        async with self._pool.acquire() as conn:
-            result = await conn.execute(
-                """UPDATE users.users
-                   SET handicap_index = $2, last_handicap_update = NOW()
-                   WHERE id = $1""",
-                UUID(user_id),
-                handicap,
-            )
-            if result == "UPDATE 0":
-                raise NotFoundError(f"User {user_id} not found")
 
     async def set_password_hash(self, user_id: str, password_hash: str, *, connection=None) -> None:
         async with write_transaction(self._pool, connection) as conn:

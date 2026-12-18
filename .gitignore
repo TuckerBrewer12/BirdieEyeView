@@ -12,7 +12,6 @@ __pycache__/
 secrets/
 credentials/
 
-# Frontend
 frontend/node_modules/
 frontend/dist/
 frontend/test-results/
@@ -21,11 +20,22 @@ frontend/coverage/
 frontend/blob-report/
 frontend/playwright/.cache/
 
-# Session notes
 sessions/
 .codex/change-artifacts/
 
-# Claude Code agent worktrees
 .claude/worktrees/
 
+# Local working notes
+/handoff.md
+/1. Fix backend consistency issues*.md
+/outputs/
+
+# macOS
+.DS_Store
+
+# Generated coverage data
+.coverage
+.coverage.*
+
+# Hypothesis test database
 .hypothesis/

@@ -18,7 +18,6 @@ export interface StoredRound {
   date: string | null;
   hole_scores: StoredHole[];
   notes: string | null;
-  weather_conditions: string | null;
   course_name_played: string | null;
   user_tee: UserTeeDto | null;
 }
@@ -276,7 +275,6 @@ export function storedFromRound(round: RoundDto): StoredRound {
     date: round.date,
     hole_scores: storedHoles(round.hole_scores),
     notes: round.notes,
-    weather_conditions: round.weather_conditions,
     course_name_played: round.course_name_played,
     user_tee: round.user_tee,
   };

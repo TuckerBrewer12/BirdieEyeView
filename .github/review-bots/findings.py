@@ -80,7 +80,6 @@ def normalize_suggestion(raw: object) -> str | None:
 
 
 def suggestion_fence(text: str) -> str:
-    """GitHub's commit-suggestion block. Accepting it replaces the commented lines."""
     return f"```suggestion\n{text.rstrip()}\n```"
 
 

@@ -1,8 +1,9 @@
 import hashlib
 import logging
-import os
 
 import httpx
+
+from config import env_float, env_str
 
 logger = logging.getLogger(__name__)
 
@@ -13,10 +14,10 @@ def _email_fingerprint(email: str) -> str:
 
 
 async def _send_email(to_email: str, subject: str, text_body: str) -> None:
-    resend_api_key = os.environ.get("RESEND_API_KEY")
-    from_email = os.environ.get("AUTH_FROM_EMAIL", "no-reply@scanscorecards.local")
-    resend_api_url = os.environ.get("RESEND_API_URL", "https://api.resend.com/emails")
-    request_timeout_seconds = float(os.environ.get("RESEND_TIMEOUT_SECONDS", "10"))
+    resend_api_key = env_str("RESEND_API_KEY")
+    from_email = env_str("AUTH_FROM_EMAIL", "no-reply@scanscorecards.local")
+    resend_api_url = env_str("RESEND_API_URL", "https://api.resend.com/emails")
+    request_timeout_seconds = env_float("RESEND_TIMEOUT_SECONDS", 10.0)
 
     if not resend_api_key:
         logger.info(

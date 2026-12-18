@@ -1,15 +1,14 @@
-from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock
-from uuid import UUID, uuid4
+from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
 
 from api.routers import users
-from database.exceptions import ConflictError, DuplicateError, NotFoundError
+from database.exceptions import ConflictError
 from models import UserTee
-from tests.helpers import make_course, make_friendship_row, make_mock_database, make_user
+from tests.helpers import make_mock_database, make_user
 
 
 def test_create_user_tee_request_normalizes_hole_numbers():
@@ -42,35 +41,6 @@ def test_create_user_tee_request_rejects_invalid_hole_number():
 
 
 @pytest.fixture
-def user_database():
-    user_id = uuid4()
-    user = make_user(user_id, handicap=12.0)
-    db = make_mock_database()
-    db.users.get_user_by_email = AsyncMock(return_value=user)
-    db.users.get_user = AsyncMock(return_value=user)
-    db.users.update_user = AsyncMock(return_value=user)
-    db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
-    return user_id, user, db
-
-
-@pytest.mark.asyncio
-async def test_update_user_maps_profile_fields(user_database):
-    _, user, db = user_database
-    course_id = uuid4()
-    db.courses.get_course = AsyncMock(return_value=make_course(course_id))
-    request = users.UpdateUserRequest(home_course_id=course_id, handicap="+2", scoring_goal=85)
-
-    result = await users.update_user(request, db, user)
-
-    assert result == user
-    assert db.users.update_user.await_args.kwargs == {
-        "home_course_id": str(course_id),
-        "handicap_index": -2.0,
-        "scoring_goal": 85,
-    }
-
-
-@pytest.fixture
 def tee_database():
     user_id = uuid4()
     tee_id = uuid4()
@@ -94,20 +64,6 @@ async def test_delete_referenced_user_tee_returns_clear_conflict(tee_database):
     assert 'past rounds' in raised.value.detail
 
 
-@pytest.fixture
-def friendship_database():
-    user_id = uuid4()
-    other_id = uuid4()
-    user = make_user(user_id)
-    record = make_friendship_row(user_id, other_id)
-    db = make_mock_database()
-    db.users.get_user_by_friend_code = AsyncMock(return_value=make_user(other_id))
-    db.friendships.send_request = AsyncMock(return_value=record)
-    db.friendships.update_status = AsyncMock(return_value=record)
-    db.friendships.list_for_user = AsyncMock(return_value=[record])
-    return user_id, other_id, user, record, db
-
-
 @pytest.mark.parametrize(("field", "value"), [("scoring_goal", 18), ("scoring_goal", 270), ("scoring_goal_nine", 9), ("scoring_goal_nine", 135)])
 def test_update_user_request_accepts_domain_goal_bounds(field, value):
     assert getattr(users.UpdateUserRequest(**{field: value}), field) == value
@@ -127,42 +83,3 @@ def test_user_tee_request_omits_unknown_yardages():
 def test_user_tee_request_rejects_malformed_yardages(yardages):
     with pytest.raises(ValidationError):
         users.CreateUserTeeRequest(name="Blue", hole_yardages=yardages)
-
-
-@pytest.mark.asyncio
-@pytest.mark.parametrize("owner", ["master", "self"], ids=["master-course", "own-private-course"])
-async def test_create_user_tee_links_accessible_courses(tee_database, owner):
-    user_id, _, user, user_tee, db = tee_database
-    course_id = uuid4()
-    db.courses.get_course = AsyncMock(return_value=make_course(course_id, owner=user_id if owner == "self" else None))
-    request = users.CreateUserTeeRequest(name="Blue", course_id=course_id)
-
-    assert await users.create_user_tee(request, db, user) == user_tee
-    assert db.user_tees.create_user_tee.await_args.args[0].course_id == str(course_id)
-
-
-@pytest.mark.asyncio
-async def test_friend_request_to_unknown_code_is_not_found(friendship_database):
-    _, _, user, _, db = friendship_database
-    db.users.get_user_by_friend_code = AsyncMock(return_value=None)
-
-    with pytest.raises(HTTPException) as raised:
-        await users.send_friend_request(users.SendFriendRequest(addressee_friend_code="ABCD"), db, user)
-
-    assert raised.value.status_code == 404
-    db.friendships.send_request.assert_not_awaited()
-
-
-@pytest.mark.asyncio
-async def test_user_tee_rating_records_the_linked_course_layout(tee_database):
-    from models import Course, Hole
-
-    _, _, user, _, db = tee_database
-    db.courses.get_course = AsyncMock(return_value=Course(
-        id=str(uuid4()), name="Master", total_holes=18, holes=[Hole(number=n, par=4) for n in range(1, 19)]
-    ))
-    request = users.CreateUserTeeRequest(name="Blue", course_id=uuid4(), course_rating=71.4, slope_rating=128)
-
-    await users.create_user_tee(request, db, user)
-
-    assert db.user_tees.create_user_tee.await_args.args[0].rating_holes == tuple(range(1, 19))

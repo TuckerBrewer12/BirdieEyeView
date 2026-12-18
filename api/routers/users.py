@@ -24,7 +24,7 @@ from api.request_models import (
     UpdateUserRequest,
     UpdateUserTeeRequest,
 )
-from api.schemas import FriendshipResponse, UserResponse, UserTeeResponse
+from api.user_schemas import FriendshipResponse, UserResponse, UserTeeResponse
 from models import User
 from services import user_tee_service
 from services.user_tee_service import TeeOutsideCourseLayout

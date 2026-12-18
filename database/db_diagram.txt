@@ -49,13 +49,10 @@
   │  │ home_course_id ──────│────┘ │ │ user_tee_id (FK) ────────│──│──┐         │
   │  │   (→ courses.courses)│      │ │ round_date               │  │  │         │
   │  │ created_at           │      │ │ total_score              │  │  │         │
-  │  │ updated_at           │      │ │ adjusted_gross_score     │  │  │         │
-  │  │ last_handicap_update │      │ │ score_differential       │  │  │         │
-  │  │ preferences          │      │ │ is_complete              │  │  │         │
-  │  └──────────────────────┘      │ │ holes_played             │  │  │         │
-  │                                │ │ weather_conditions       │  │  │         │
-  │                                │ │ notes                    │  │  │         │
-  │                                │ │ course_name_played       │  │  │         │
+  │  │ updated_at           │      │ │ is_complete              │  │  │         │
+  │  │ last_handicap_update │      │ │ holes_played             │  │  │         │
+  │  │ preferences          │      │ │ notes                    │  │  │         │
+  │  └──────────────────────┘      │ │ course_name_played       │  │  │         │
   │                                │ │   (when course_id NULL)  │  │  │         │
   │                                │ │ created_at               │  │  │         │
   │                                │ │ updated_at               │  │  │         │
@@ -81,18 +78,18 @@
   │                                    │ created_at             │      │         │
   │                                    └───────────────────────┘      │         │
   │                                                                    │         │
-  │  ┌──────────────────────────────────┐  ┌──────────────────────┐   │         │
-  │  │      users.user_tees             │  │ users.scorecard_scans│   │         │
-  │  ├──────────────────────────────────┤  ├──────────────────────┤   │         │
-  │  │ id (PK)                          │◄─┘ id (PK)              │   │         │
-  │  │ user_id (FK) ────────────────────│──► users.users          │   │         │
-  │  │ course_id (FK, nullable) ────────│──► courses.courses      │   │         │
-  │  │ name                             │  │ round_id (FK)        │◄── users.rounds │
-  │  │ slope_rating                     │  │ image_path           │   │         │
-  │  │ course_rating                    │  │ llm_model            │   │         │
-  │  │ hole_yardages (JSONB)            │  │ llm_raw_json         │   │         │
-  │  │ created_at                       │  │ created_at           │   │         │
-  │  └──────────────────────────────────┘  └──────────────────────┘   │         │
+  │  ┌──────────────────────────────────┐                             │         │
+  │  │      users.user_tees             │                             │         │
+  │  ├──────────────────────────────────┤                             │         │
+  │  │ id (PK)                          │                             │         │
+  │  │ user_id (FK) ────────────────────│──► users.users              │         │
+  │  │ course_id (FK, nullable) ────────│──► courses.courses          │         │
+  │  │ name                             │                             │         │
+  │  │ slope_rating                     │                             │         │
+  │  │ course_rating                    │                             │         │
+  │  │ hole_yardages (JSONB)            │                             │         │
+  │  │ created_at                       │                             │         │
+  │  └──────────────────────────────────┘                             │         │
   │                                                                              │
   └──────────────────────────────────────────────────────────────────────────────┘
 
@@ -128,4 +125,3 @@
   users.hole_scores.hole_id       ──► courses.holes.id            (RESTRICT, NULLABLE)
   users.user_tees.user_id         ──► users.users.id              (CASCADE)
   users.user_tees.course_id       ──► courses.courses.id          (CASCADE, nullable)
-  users.scorecard_scans.round_id  ──► users.rounds.id             (SET NULL)

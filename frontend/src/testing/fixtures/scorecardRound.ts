@@ -30,7 +30,6 @@ export const fullCardRound: RoundDto = roundResponse({
   tee_box: "Blue",
   date: "2026-06-15T18:00:00.000Z",
   notes: null,
-  weather_conditions: null,
   course_name_played: null,
   user_tee: null,
   hole_scores: PAR.map((par, i) => ({

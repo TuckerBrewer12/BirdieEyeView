@@ -117,7 +117,11 @@ class Course(BaseGolfModel):
         return True
 
     def tees_by_length(self) -> List[Tee]:
-        return sorted(self.tees, key=lambda t: (-(t.get_total_yardage() or 0), (t.color or "").lower()))
+        def longest_first(tee: Tee) -> tuple:
+            yards = tee.get_total_yardage()
+            return (0 if yards is None else -yards, (tee.color or "").lower())
+
+        return sorted(self.tees, key=longest_first)
 
 
 class CourseSummary(BaseGolfModel):

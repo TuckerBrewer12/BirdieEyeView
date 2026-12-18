@@ -9,6 +9,18 @@ INVALID_RESET_TOKEN = "Invalid or expired reset token"
 EMAIL_ALREADY_REGISTERED = "An account with this email already exists"
 EXTERNAL_LOOKUP_REQUIRES_AUTH = "Authentication required for external course lookup"
 
+VALUES_INVALID = "Some of the values sent aren't valid. Check them and try again."
+ITEM_NOT_FOUND = "That item no longer exists."
+ITEM_CONFLICT = "That conflicts with something already saved."
+CHANGES_INVALID = "Those changes aren't valid."
+
+ERROR_CODES = {
+    EMAIL_NOT_VERIFIED: "EMAIL_NOT_VERIFIED",
+    NOT_AUTHENTICATED: "NOT_AUTHENTICATED",
+    INVALID_OR_EXPIRED_TOKEN: "INVALID_OR_EXPIRED_TOKEN",
+    FORBIDDEN: "FORBIDDEN",
+}
+
 ACCOUNT_CREATED = "Account created. Check your email to verify your account before signing in."
 EMAIL_VERIFIED = "Email verified. You can now sign in."
 VERIFICATION_SENT_IF_ACCOUNT_EXISTS = "If this account exists, a verification email has been sent."
@@ -22,8 +34,6 @@ TOO_MANY_REPORTS = "Too many reports. Please try again later."
 SCAN_LIMIT_REACHED = "Scorecard scan limit reached. Please try again later."
 ENDPOINT_RATE_EXCEEDED = "Request rate exceeded for this endpoint."
 AUTOMATED_TRAFFIC_LIMIT = "Automated traffic limit reached."
-TOO_MANY_AI_REQUESTS = "Too many AI insight requests. Please try again later."
-TOO_MANY_AI_REQUESTS_FOR_ACCOUNT = "Too many AI insight requests for this account. Please try again later."
 TOO_MANY_SIGNUPS = "Too many account creation attempts. Please try again later."
 TOO_MANY_SIGNUPS_FOR_EMAIL = "Too many account creation attempts for this email. Please try again later."
 TOO_MANY_VERIFICATION_RESENDS = "Too many verification resend attempts. Please try again later."

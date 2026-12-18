@@ -18,7 +18,7 @@ from database.converters import (
     user_tee_to_row,
     user_to_row,
 )
-from database.exceptions import IntegrityError
+from database.exceptions import DatabaseFaultError
 from models import HoleScore, Tee, TeeRating, User, UserTee
 
 COURSE_ID = UUID("00000000-0000-0000-0000-0000000000c1")
@@ -151,7 +151,7 @@ def test_user_tee_from_row_without_course_ratings_or_yardages():
 
 @pytest.mark.parametrize("yardages", ["not json", "[1]", json.dumps({"x": 1})], ids=["bad-json", "list", "bad-key"])
 def test_user_tee_from_row_reports_bad_stored_data(yardages):
-    with pytest.raises(IntegrityError, match="Invalid stored user tee data") as raised:
+    with pytest.raises(DatabaseFaultError, match="Invalid stored user tee data") as raised:
         user_tee_from_row(_user_tee_row(hole_yardages=yardages))
     assert raised.value.__cause__ is not None
 

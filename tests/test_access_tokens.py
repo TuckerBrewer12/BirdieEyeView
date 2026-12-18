@@ -6,8 +6,8 @@ from datetime import datetime, timedelta, timezone
 import jwt
 import pytest
 
-from api import auth_utils
-from api.auth_utils import create_access_token, decode_access_token
+from services import auth_tokens
+from services.auth_tokens import create_access_token, decode_access_token
 
 SECRET = "access-token-test-secret-long-enough-for-hs512-" + "x" * 20
 ISSUER = "scanscorecards-api"
@@ -110,7 +110,7 @@ def test_a_token_for_another_audience_or_issuer_is_refused(claim, value):
     assert decode_access_token(sign(claims(**{claim: value}))) is None
 
 
-@pytest.mark.parametrize("claim", auth_utils.REQUIRED_CLAIMS)
+@pytest.mark.parametrize("claim", auth_tokens.REQUIRED_CLAIMS)
 def test_a_token_missing_a_required_claim_is_refused(claim):
     assert decode_access_token(sign(claims(**{claim: None}))) is None
 

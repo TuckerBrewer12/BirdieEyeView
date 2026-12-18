@@ -1,3 +1,5 @@
+import pytest
+
 from api.dependencies import client_ip
 from tests.helpers import make_http_request
 
@@ -28,3 +30,21 @@ def test_client_ip_ignores_forwarded_header_from_untrusted_peer(monkeypatch):
     monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "10.0.0.0/8")
     request = _request_with_client(peer_host="198.51.100.9", x_forwarded_for="203.0.113.10")
     assert client_ip(request) == "198.51.100.9"
+
+
+@pytest.mark.parametrize(
+    ("forwarded_for", "expected"),
+    [
+        ("1.2.3.4, 203.0.113.9", "203.0.113.9"),
+        ("9.9.9.9, 1.2.3.4, 203.0.113.9", "203.0.113.9"),
+        ("198.51.100.7, 10.0.0.5, 10.1.2.3", "198.51.100.7"),
+        ("10.0.0.5, 10.1.2.3", "10.0.0.5"),
+        ("203.0.113.9, not-an-ip", "10.1.2.3"),
+        ("2001:db8::1, 10.1.2.3", "2001:db8::1"),
+    ],
+)
+def test_client_ip_reads_the_forwarded_chain_from_the_right(monkeypatch, forwarded_for, expected):
+    monkeypatch.setenv("TRUST_PROXY_HEADERS", "true")
+    monkeypatch.setenv("TRUSTED_PROXY_CIDRS", "10.0.0.0/8")
+    request = _request_with_client(peer_host="10.1.2.3", x_forwarded_for=forwarded_for)
+    assert client_ip(request) == expected

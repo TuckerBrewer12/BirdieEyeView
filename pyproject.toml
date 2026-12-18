@@ -20,6 +20,7 @@ select = [
     "RET",
     "ARG",
     "BLE001",
+    "S110",
     "DTZ",
     "ASYNC",
     "TID251",
@@ -56,8 +57,6 @@ ignore = [
 "tests/**" = ["F401", "F811", "ARG", "SLF001", "T20", "TID251"]
 "scripts/**" = ["T20", "TID251"]
 ".github/**" = ["T20", "TID251"]
-"analytics/demo.py" = ["T20"]
-"analytics/visualize*.py" = ["T20"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -71,9 +70,6 @@ markers = [
 source = ["api", "services", "database", "analytics", "models"]
 omit = [
     "*/__init__.py",
-    "analytics/demo.py",
-    "analytics/visualize_player_from_db.py",
-    "analytics/visualizations.py",
 ]
 
 [tool.coverage.report]
