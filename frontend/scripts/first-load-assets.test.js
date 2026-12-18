@@ -7,7 +7,7 @@ const builtToday = `<!doctype html>
   <head>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans&display=swap" rel="stylesheet">
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <script>
       (function () { document.documentElement.classList.toggle("dark", false); })();
     </script>
