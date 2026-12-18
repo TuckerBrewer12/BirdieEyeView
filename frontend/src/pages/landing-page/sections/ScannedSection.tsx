@@ -34,7 +34,15 @@ export function ScannedSection({ viewModel }: { viewModel: TryItYourselfViewMode
 
       <Card>
         <CardContent className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <p className="text-body-lg font-semibold text-foreground">Save it and track every round.</p>
+          <div className="flex flex-col gap-1">
+            <p className="text-body-lg font-semibold text-foreground">Save it and track every round.</p>
+            <p className="text-body text-muted-foreground">
+              This round waits for you after you sign up.{" "}
+              <Button variant="link" size="inline" className="font-semibold" render={<Link to="/login" />}>
+                Have an account? Sign in
+              </Button>
+            </p>
+          </div>
           <Button render={<Link to="/register" />}>Sign up free</Button>
         </CardContent>
       </Card>
