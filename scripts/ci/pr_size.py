@@ -18,6 +18,7 @@ GENERATED = [
     "frontend/src/types/api.gen.ts",
     "frontend/src/brand/theme/tokens.gen.css",
     "frontend/src/testing/fixtures/sampleGolfer.ts",
+    "frontend/src/pages/landing-page/demoGolfer.ts",
     "package-lock.json",
     "frontend/package-lock.json",
     "*.png",

@@ -1,80 +1,113 @@
 import { type Locator, type Page } from "@playwright/test";
 import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
-import { sampleGolfer } from "../../../testing/fixtures/sampleGolfer";
-import { HANDICAP_TAP, TOUR_LAYOUTS, type TourLayout } from "../components/demoTour";
-import { fontsLoaded } from "../../../testing/fontsLoaded";
+import { switchToDark } from "../../../testing/theme";
+import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
+import type { TourScreen } from "../components/demoTour";
 
-const FROZEN_NOW = "2026-06-02T18:00:00.000Z";
+const FROZEN_NOW = new Date("2026-06-02T18:00:00.000Z");
 
-const TAP_TOLERANCE = 0.02;
+const UNTIL: Record<TourScreen | "handicapTap", number> = {
+  dashboard: 10_500,
+  handicapTap: 13_000,
+  handicap: 14_000,
+  analytics: 17_000,
+  profile: 20_000,
+};
+
+const SETTLE_MS = 500;
+
+const TICK_MS = 250;
+
+const TAP_TOLERANCE_PX = 4;
 
 export class DemoTourRobot {
   private readonly page: Page;
+  private elapsed = 0;
 
   constructor(page: Page) {
     this.page = page;
   }
 
-  private handicap(): Locator {
-    return this.page.getByRole("button", { name: /Handicap/ }).locator("visible=true").first();
+  private screen(): Locator {
+    return this.page.locator("[data-slot=demo-tour-screen]").locator("visible=true").last();
   }
 
-  async prepare(): Promise<this> {
-    await this.page.emulateMedia({ reducedMotion: "reduce" });
-    await this.page.clock.setFixedTime(new Date(FROZEN_NOW));
-    await FakeSession.install(this.page, sampleGolfer);
-    return this;
-  }
-
-  async openDashboard(): Promise<this> {
+  async open(): Promise<this> {
+    await this.page.clock.install({ time: FROZEN_NOW });
+    await FakeSession.install(this.page, { signedOut: true });
     await this.page.goto("/");
-    await expect(this.handicap()).toBeVisible();
+    await expect(this.page.getByRole("heading", { level: 1 })).toBeVisible();
     return this;
   }
 
-  async seesHandicapTap(layout: TourLayout): Promise<this> {
-    const { width, height } = TOUR_LAYOUTS[layout];
-    const box = await this.handicap().boundingBox();
-    expect(box).not.toBeNull();
-    const centre = { x: (box!.x + box!.width / 2) / width, y: (box!.y + box!.height / 2) / height };
-    expect(Math.abs(centre.x - HANDICAP_TAP[layout].x), "HANDICAP_TAP x").toBeLessThan(TAP_TOLERANCE);
-    expect(Math.abs(centre.y - HANDICAP_TAP[layout].y), "HANDICAP_TAP y").toBeLessThan(TAP_TOLERANCE);
+  async switchToDark(): Promise<this> {
+    await switchToDark(this.page);
     return this;
   }
 
-  async openHandicap(): Promise<this> {
-    await this.handicap().click();
-    await expect(this.page.getByRole("heading", { name: "Handicap Index" })).toBeVisible();
+  async waitsFor(step: keyof typeof UNTIL): Promise<this> {
+    const target = UNTIL[step] + SETTLE_MS;
+    while (this.elapsed < target) {
+      await this.page.clock.runFor(TICK_MS);
+      this.elapsed += TICK_MS;
+    }
     return this;
   }
 
-  async openAnalytics(): Promise<this> {
-    await this.page.goto("/analytics");
-    await expect(this.page.getByText("Analytics", { exact: true }).locator("visible=true").first()).toBeVisible();
+  async seesDashboard(): Promise<this> {
+    await expect(this.screen()).toHaveAttribute("data-screen", "dashboard");
+    await expect(this.screen().getByText("Presidio Golf Course").first()).toBeVisible();
+    return this;
+  }
+
+  async seesTapOnHandicap(): Promise<this> {
+    const tap = await this.page.locator("[data-slot=demo-tap]").boundingBox();
+    const handicap = await this.screen()
+      .locator("button")
+      .filter({ hasText: /^Handicap/ })
+      .locator("visible=true")
+      .first()
+      .boundingBox();
+    expect(tap, "the tap").not.toBeNull();
+    expect(handicap, "the handicap button").not.toBeNull();
+    const centre = (box: { x: number; y: number; width: number; height: number }) => ({
+      x: box.x + box.width / 2,
+      y: box.y + box.height / 2,
+    });
+    expect(Math.abs(centre(tap!).x - centre(handicap!).x)).toBeLessThan(TAP_TOLERANCE_PX);
+    expect(Math.abs(centre(tap!).y - centre(handicap!).y)).toBeLessThan(TAP_TOLERANCE_PX);
+    return this;
+  }
+
+  async seesHandicapSheet(): Promise<this> {
+    await expect(this.screen()).toHaveAttribute("data-screen", "handicap");
+    await expect(this.screen().locator("[data-slot=sheet-content]")).toContainText("Handicap index");
     return this;
   }
 
   async seesAnalytics(): Promise<this> {
-    await expect(this.page.getByText(/^24 rounds$/).locator("visible=true").first()).toBeVisible();
-    return this;
-  }
-
-  async openProfile(): Promise<this> {
-    await this.page.goto("/analytics?tab=profile");
-    await expect(this.page.getByRole("tab", { name: "Profile", selected: true }).locator("visible=true")).toBeVisible();
+    await expect(this.screen()).toHaveAttribute("data-screen", "analytics");
+    await expect(this.screen().getByText(/^24 rounds$/).locator("visible=true").first()).toBeVisible();
     return this;
   }
 
   async seesProfile(): Promise<this> {
-    await expect(this.page.locator("[data-slot=shape-card]").locator("visible=true").first()).toBeVisible();
+    await expect(this.screen()).toHaveAttribute("data-screen", "profile");
+    await expect(this.screen().locator("[data-slot=shape-card]").first()).toBeAttached();
+    return this;
+  }
+
+  async seesPageStillScrolls(): Promise<this> {
+    await this.page.mouse.move(200, 400);
+    await this.page.mouse.wheel(0, 400);
+    await expect.poll(() => this.page.evaluate(() => window.scrollY)).toBeGreaterThan(0);
     return this;
   }
 
   async capture(name: string): Promise<this> {
-    await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
-    await fontsLoaded(this.page);
-    await expect(this.page).toHaveScreenshot(name, { scale: "device" });
+    await readyForCapture(this.page, false);
+    await expect(this.page).toHaveScreenshot(name, captureOptions(false));
     return this;
   }
 }

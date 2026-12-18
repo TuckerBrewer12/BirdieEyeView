@@ -35,6 +35,7 @@ interface HandicapBreakdownSheetProps {
   handicapChange: number | null;
   handicapVerdict: ChangeVerdict | null;
   whs: WhsBreakdown;
+  contained?: boolean;
 }
 
 export function HandicapBreakdownSheet({
@@ -44,6 +45,7 @@ export function HandicapBreakdownSheet({
   handicapChange,
   handicapVerdict,
   whs,
+  contained = false,
 }: HandicapBreakdownSheetProps) {
   const wide = useFromBreakpoint("md");
   const { rows, windowSize, countUsed, adjustment, diffAvg, hasRatedRounds } = whs;
@@ -71,8 +73,11 @@ export function HandicapBreakdownSheet({
   );
 
   return (
-    <Sheet open={open} onOpenChange={(next) => { if (!next) onClose(); }}>
+    <Sheet open={open} modal={!contained} onOpenChange={(next) => { if (!next) onClose(); }}>
       <SheetContent
+        contained={contained}
+        initialFocus={!contained}
+        finalFocus={!contained}
         side={wide ? "right" : "bottom"}
         showCloseButton={false}
         className="h-sheet-tall gap-4 overflow-y-auto rounded-t-sheet px-5 pt-2.5 pb-8 md:h-full md:max-w-sheet md:gap-5 md:rounded-none md:border-l-0 md:p-6 md:shadow-card"

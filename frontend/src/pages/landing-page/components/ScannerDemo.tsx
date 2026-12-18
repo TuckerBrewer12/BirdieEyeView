@@ -1,14 +1,16 @@
-import type { CSSProperties } from "react";
+import { lazy, Suspense } from "react";
 import { ScanLine, Type } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Card, CardContent, CardFactsForm, RoundPreview } from "@/brand";
 import { tokens } from "@/brand/theme";
 import type { CardFacts } from "@/domain/scan";
 import { SAMPLE_ROUND } from "../sampleRound";
-import { HANDICAP_TAP, TOUR_SCREENS, WIDE_FRAME_MEDIA, tourImage, type TourScreen } from "./demoTour";
+import { TOUR_SCREENS, type TourScreen } from "./demoTour";
 import { useScannerDemoViewModel } from "./useScannerDemoViewModel";
 
 const DEMO_MOTION = tokens.motion.demo;
+
+const DemoTourScreen = lazy(() => import("./DemoTourScreen"));
 
 const DEMO_FACTS: CardFacts = {
   name: "T",
@@ -57,43 +59,6 @@ function ReadRound() {
   );
 }
 
-function TourPicture({ screen }: { screen: TourScreen }) {
-  return (
-    <picture>
-      <source media={WIDE_FRAME_MEDIA} srcSet={tourImage(screen, "wide")} />
-      <img src={tourImage(screen, "narrow")} alt="" className="block w-full" />
-    </picture>
-  );
-}
-
-const percent = (share: number) => `${share * 100}%`;
-
-const TAP_POSITION = {
-  "--tap-x": percent(HANDICAP_TAP.narrow.x),
-  "--tap-y": percent(HANDICAP_TAP.narrow.y),
-  "--tap-x-wide": percent(HANDICAP_TAP.wide.x),
-  "--tap-y-wide": percent(HANDICAP_TAP.wide.y),
-} as CSSProperties;
-
-function HandicapTap() {
-  return (
-    <div
-      style={TAP_POSITION}
-      className="absolute top-(--tap-y) left-(--tap-x) -translate-x-1/2 -translate-y-1/2 sm:top-(--tap-y-wide) sm:left-(--tap-x-wide)"
-    >
-      <motion.div
-        initial={{ scale: DEMO_MOTION.tap.reachScale, opacity: 0 }}
-        animate={{
-          scale: [DEMO_MOTION.tap.reachScale, DEMO_MOTION.tap.pressScale, 1],
-          opacity: [0, 1, 0.9],
-        }}
-        transition={{ duration: DEMO_MOTION.tap.duration, ease: "easeOut" }}
-        className="size-12 rounded-full border-2 border-primary bg-primary/wash shadow-card"
-      />
-    </div>
-  );
-}
-
 function AppScreen({ screen, tapping }: { screen: TourScreen; tapping: boolean }) {
   return (
     <motion.div
@@ -105,15 +70,16 @@ function AppScreen({ screen, tapping }: { screen: TourScreen; tapping: boolean }
     >
       <AnimatePresence initial={false}>
         <motion.div
-          key={screen}
+          key={screen === "handicap" ? "dashboard" : screen}
           initial={{ opacity: 0, scale: DEMO_MOTION.screenEnterScale }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: DEMO_MOTION.screenChange, ease: "easeOut" }}
-          className="absolute inset-x-0 top-0 aspect-3/4 sm:aspect-square"
+          className="absolute inset-0"
         >
-          <TourPicture screen={screen} />
-          {tapping && <HandicapTap />}
+          <Suspense fallback={null}>
+            <DemoTourScreen screen={screen} tapping={tapping} />
+          </Suspense>
         </motion.div>
       </AnimatePresence>
     </motion.div>
@@ -156,9 +122,11 @@ export function ScannerDemo() {
 
       {tourPrimed && (
         <div hidden>
-          {TOUR_SCREENS.map((tourScreen) => (
-            <TourPicture key={tourScreen} screen={tourScreen} />
-          ))}
+          <Suspense fallback={null}>
+            {TOUR_SCREENS.map((tourScreen) => (
+              <DemoTourScreen key={tourScreen} screen={tourScreen} />
+            ))}
+          </Suspense>
         </div>
       )}
 
