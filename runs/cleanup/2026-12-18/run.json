@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-18",
+  "branch": null,
+  "pr": null,
+  "title": "[cleanup] No new PR: 10 cleanup PRs wait on review",
+  "summary": "No new change tonight. Main is unchanged since Dec 13 and all ten open cleanup PRs are green, mergeable and unreviewed, so another PR would only add review load.",
+  "reviewFirst": [
+    "Decision (unattended): opened no PR and added no box. Every open box on #778 is held by an open PR or waits on something else (API ADR #785, the speed PRs, or a parser-eval that needs a paid go-ahead). The remaining large modules outside api/ are held by open PRs (round_repo, course_repo, achievements, the parser) or sit in the scan pipeline"
+  ],
+  "stillOpen": [],
+  "next": "#778: review or merge any of #788, #789, #824, #838, #839, #857 (then #869, #874), #878, #882; the next run resumes once one merges or gets review comments",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-18T09:48:48Z",
+  "finishedAt": "2026-12-18T09:58:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "10 open cleanup PRs green and mergeable with no new review comments; #882's Code Review Bot found no bugs; none merged, so no box to tick"},
+    {"id": "context", "label": "Pick and recon", "status": "skipped", "detail": "No free box, and the review queue is the bottleneck rather than new work"}
+  ],
+  "checks": [],
+  "screenshots": []
+}
