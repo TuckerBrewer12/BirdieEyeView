@@ -226,7 +226,7 @@ def goal_report(
         savers.sort(key=lambda s: s["strokes_saved"], reverse=True)
     scores = [r.calculate_total_score() for r in eighteen]
     report["lowest_score"] = report.pop("best_score")
-    report.update(progress_pct=_progress_pct(scores[0], report["scoring_average"], scoring_goal, report["on_track"]) if scores and scoring_goal is not None else None,
+    report.update(progress_pct=_progress_pct(scores, report["scoring_average"], scoring_goal, report["on_track"]) if scores and scoring_goal is not None else None,
                   rounds_meeting_goal=sum(score <= scoring_goal for score in scores) if scoring_goal is not None else 0,
                   peak_gap=peak_gap(eighteen, scoring_goal) if scores and scoring_goal is not None else None,
                   peak_meets_goal=peak_meets_goal(eighteen, scoring_goal) if scores and scoring_goal is not None else None,
@@ -247,7 +247,8 @@ def goal_attempts(rounds: List[Round], scoring_goal: int) -> List[Dict[str, Any]
     return attempts
 
 
-def _progress_pct(start: int, average: float, goal: int, on_track: bool) -> float:
-    if on_track or start <= goal:
+def _progress_pct(scores: List[int], average: float, goal: int, on_track: bool) -> float:
+    if on_track:
         return 100.0
+    start = scores[0] if scores[0] > goal else max(scores)
     return min(100.0, max(0.0, (start - average) / (start - goal) * 100))
