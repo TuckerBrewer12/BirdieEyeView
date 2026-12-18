@@ -4,7 +4,6 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from analytics import eligibility as el
-from analytics.best_rounds import worst_round
 from analytics.greens import overall_gir_percentage, overall_scrambling
 from analytics.putting import three_putts_per_round
 from analytics.scoring import score_type_distribution_per_round, scoring_by_par, scoring_by_yardage_buckets
@@ -227,7 +226,7 @@ def goal_report(
         savers.sort(key=lambda s: s["strokes_saved"], reverse=True)
     scores = [r.calculate_total_score() for r in eighteen]
     report["lowest_score"] = report.pop("best_score")
-    report.update(progress_pct=_progress_pct(eighteen, report["scoring_average"], scoring_goal, report["on_track"]) if scores and scoring_goal is not None else None,
+    report.update(progress_pct=_progress_pct(scores[0], report["lowest_score"], report["scoring_average"], scoring_goal, report["on_track"]) if scores and scoring_goal is not None else None,
                   rounds_meeting_goal=sum(score <= scoring_goal for score in scores) if scoring_goal is not None else 0,
                   peak_gap=peak_gap(eighteen, scoring_goal) if scores and scoring_goal is not None else None,
                   peak_meets_goal=peak_meets_goal(eighteen, scoring_goal) if scores and scoring_goal is not None else None,
@@ -248,10 +247,7 @@ def goal_attempts(rounds: List[Round], scoring_goal: int) -> List[Dict[str, Any]
     return attempts
 
 
-def _progress_pct(rounds: List[Round], average: float, goal: int, on_track: bool) -> float:
-    if on_track:
+def _progress_pct(start: int, lowest: int, average: float, goal: int, on_track: bool) -> float:
+    if on_track or lowest <= goal:
         return 100.0
-    start = rounds[0].calculate_total_score()
-    if start <= goal:
-        start = worst_round(rounds).calculate_total_score()
     return min(100.0, max(0.0, (start - average) / (start - goal) * 100))

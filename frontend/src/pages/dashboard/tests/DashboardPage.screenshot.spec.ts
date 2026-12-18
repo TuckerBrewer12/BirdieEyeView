@@ -17,7 +17,7 @@ test("handicap sheet open", async ({ dashboard }) => {
 
 test("a goal still ahead fills part of its ring, light and dark", async ({ dashboard }) => {
   await dashboard.openWithGoalStillAhead();
-  await dashboard.seesGoalProgress("53%");
+  await dashboard.seesGoalProgress("39%");
   await dashboard.capture("dashboard-goal-still-ahead.png");
   await dashboard.switchToDark();
   await dashboard.capture("dashboard-goal-still-ahead-dark.png");

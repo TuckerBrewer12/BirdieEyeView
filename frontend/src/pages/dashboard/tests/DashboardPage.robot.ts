@@ -7,6 +7,7 @@ import {
   dashboardUser,
   emptyDashboard,
   goalStillAhead,
+  userChasingBreak65,
   newGolfer,
   populatedDashboard,
 } from "../../../testing/fixtures/dashboard";
@@ -103,12 +104,12 @@ export class DashboardRobot {
   }
 
   async openWithGoalStillAhead(): Promise<this> {
-    return this.open({ goalReport: goalStillAhead });
+    return this.open({ goalReport: goalStillAhead, profile: userChasingBreak65 });
   }
 
   async seesGoalProgress(percent: string): Promise<this> {
     await expect(
-      this.page.locator("[data-slot=goal-card]").locator("visible=true").getByRole("img", { name: `Progress to break 80: ${percent}` }),
+      this.page.locator("[data-slot=goal-card]").locator("visible=true").getByRole("img", { name: `Progress to break 65: ${percent}` }),
     ).toBeVisible();
     return this;
   }

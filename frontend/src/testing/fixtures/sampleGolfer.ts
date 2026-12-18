@@ -2356,7 +2356,7 @@ export const sampleGolfer = {
     "on_track": false,
     "peak_gap": -2.3,
     "peak_meets_goal": true,
-    "progress_pct": 70.00000000000003,
+    "progress_pct": 100.0,
     "rounds_meeting_goal": 4,
     "savers": [
       {

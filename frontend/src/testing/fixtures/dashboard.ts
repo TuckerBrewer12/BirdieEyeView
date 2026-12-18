@@ -140,17 +140,14 @@ export const dashboardGoalReport: GoalReportDto = {
 
 export const goalStillAhead: GoalReportDto = {
   ...dashboardGoalReport,
-  scoring_average: 88,
-  lowest_score: 78,
-  gap: 9,
+  scoring_goal: 64,
+  gap: 12.8,
   on_track: false,
-  progress_pct: 52.6,
-  rounds_meeting_goal: 1,
-  peak_gap: 2,
+  progress_pct: 39,
+  rounds_meeting_goal: 0,
+  peak_gap: 4,
   peak_meets_goal: false,
-  attempts: [
-    { round_id: "round-1", score: 78, met_goal: true },
-    { round_id: "round-2", score: 98, met_goal: false },
-    { round_id: "round-3", score: 88, met_goal: false },
-  ],
+  attempts: dashboardGoalReport.attempts.map((attempt) => ({ ...attempt, met_goal: false })),
 };
+
+export const userChasingBreak65: UserDto = { ...dashboardUser, scoring_goal: 64 };

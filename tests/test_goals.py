@@ -141,13 +141,13 @@ def test_progress_runs_from_the_first_round_toward_the_goal():
     assert goals.goal_report(rounds, 79)["progress_pct"] == pytest.approx((95 - 89) / (95 - 79) * 100, abs=0.1)
 
 
-def test_a_first_round_already_under_a_new_goal_does_not_fill_the_ring():
-    rounds = [par_round(over=6, round_id="first"), par_round(over=26, round_id="a"), par_round(over=16, round_id="b")]
+def test_a_goal_met_by_any_round_fills_the_ring():
+    rounds = [par_round(over=23, round_id="first"), par_round(over=-3, round_id="best"), par_round(over=16, round_id="b")]
 
     report = goals.goal_report(rounds, 79)
 
     assert report["on_track"] is False
-    assert report["progress_pct"] == pytest.approx((98 - 88) / (98 - 79) * 100, abs=0.1)
+    assert report["progress_pct"] == 100.0
 
 
 def test_an_average_at_the_goal_fills_the_ring():
