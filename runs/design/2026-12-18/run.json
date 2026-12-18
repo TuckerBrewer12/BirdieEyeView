@@ -15,7 +15,7 @@
   "next": "Mobile handicap card glitch, once Tucker answers on #780",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-18T10:49:16Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-18T11:06:56Z",
   "stages": [
     {
       "id": "followup",
@@ -44,8 +44,8 @@
     {
       "id": "fix",
       "label": "CI + bots",
-      "status": "running",
-      "detail": "Waiting on CI"
+      "status": "done",
+      "detail": "Backend Rules Bot: fallback now uses analytics.best_rounds.worst_round (5d15dd0); CI green, all bots pass"
     }
   ],
   "checks": [
@@ -63,6 +63,16 @@
       "name": "Mutation check",
       "status": "pass",
       "detail": "new test fails with goals.py reverted"
+    },
+    {
+      "name": "CI",
+      "status": "pass",
+      "detail": "green on 5d15dd0"
+    },
+    {
+      "name": "Review bots",
+      "status": "pass",
+      "detail": "Code Review, Backend Rules (finding fixed): nothing open"
     }
   ],
   "screenshots": [
