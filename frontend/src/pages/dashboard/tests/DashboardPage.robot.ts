@@ -6,6 +6,7 @@ import {
   dashboardGoalReport,
   dashboardUser,
   emptyDashboard,
+  goalStillAhead,
   newGolfer,
   populatedDashboard,
 } from "../../../testing/fixtures/dashboard";
@@ -98,6 +99,17 @@ export class DashboardRobot {
   async seesGreeting(): Promise<this> {
     await expect(this.page.getByRole("heading", { name: /Test$/ }).locator("visible=true")).toBeVisible();
     await expect(this.page.getByText(/^Good evening/).locator("visible=true").first()).toBeVisible();
+    return this;
+  }
+
+  async openWithGoalStillAhead(): Promise<this> {
+    return this.open({ goalReport: goalStillAhead });
+  }
+
+  async seesGoalProgress(percent: string): Promise<this> {
+    await expect(
+      this.page.locator("[data-slot=goal-card]").locator("visible=true").getByRole("img", { name: `Progress to break 80: ${percent}` }),
+    ).toBeVisible();
     return this;
   }
 
