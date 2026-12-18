@@ -13,7 +13,7 @@ Apply, from `.claude/vendor/pstack/skills/`: `principle-migrate-callers-then-del
 
 - Epic: the issue labelled `epic` and `lane:api`. Take its first open box, in order. The phases depend on each other: phase 0 lays the groundwork every move reuses, and phase 5 boxes need the owner's go-ahead.
 - The target is the API map in #777: v1 routes under `/api/v1`, identity from the session, and the rules at the top of the epic. There is no ADR to wait for; the epic's rules are the conventions.
-- A box that says it waits on the owner's answer (scan photo retention, guest scans) stops until that answer is on the epic.
+- A box that says it waits on the owner's answer stops until that answer is on the epic.
 - With no box left, measure every endpoint's response size and add a box for each one that sends more than its screens use.
 
 ## Doing it
