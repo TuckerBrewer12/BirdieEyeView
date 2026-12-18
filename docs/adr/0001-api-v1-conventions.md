@@ -4,11 +4,11 @@ status: proposed
 
 # API v1 conventions
 
-The API has 42 routes across 8 routers and no shared rules: the caller's identity comes from the path on 15 routes (`/stats/dashboard/{user_id}`, `/users/{user_id}/tees`) and from the session on others (`/users/me/friends`); three partial edits use `PUT` and two use `PATCH`; lists return bare arrays; and a validation error's `detail` is a list where every other error's is a string. `/api/v1` will be the contract old app builds and a `swift-openapi-generator` client depend on, so each router moves onto these six rules when it moves to `/api/v1`. Each section lists the options considered and the recommendation; a reviewer accepting this ADR accepts the recommendations unless a section says otherwise.
+The API has 41 routes across 7 routers and no shared rules: the caller's identity comes from the path on 14 routes (`/stats/dashboard/{user_id}`, `/users/{user_id}/tees`) and from the session on others (`/users/me/friends`); three partial edits use `PUT` and two use `PATCH`; lists return bare arrays; and only four error messages carry a machine-readable `code`. `/api/v1` will be the contract old app builds and a `swift-openapi-generator` client depend on, so each router moves onto these six rules when it moves to `/api/v1`. Each section lists the options considered and the recommendation; a reviewer accepting this ADR accepts the recommendations unless a section says otherwise.
 
 ## 1. The caller is `/me`
 
-Today 15 routes take `{user_id}` in the path, and 14 of them return 403 unless it is the caller (`get_self`, or the same check inline). Only one route reads another golfer's data: analytics, which accepted friends may view.
+Today 14 routes take `{user_id}` in the path, and 13 of them return 403 unless it is the caller (`get_self`, or the same check inline). Only one route reads another golfer's data: analytics, which accepted friends may view.
 
 - **A. `/me` for the caller's own data; `/users/{user_id}` only where another golfer's data is readable.** (recommended)
 - B. Keep `{user_id}` in every path. Every call needs the id before it can be made, and every route carries a 403 branch that only fires on a client bug.
@@ -32,7 +32,7 @@ Rounds and courses already have a pair: `RoundSummaryResponse` and `RoundRespons
 - B. Sparse fieldsets (`?fields=`). Every field becomes optional in the OpenAPI schema, so the Swift and TypeScript types lose what they can rely on.
 - C. One shape everywhere. Lists pay for holes and tees they don't draw.
 
-A write returns the shape its item `GET` returns, typed by a `response_model`, so the client can put the reply straight into its cache. Today `POST /courses`, `PUT /courses/{course_id}` and `POST /courses/{course_id}/clone` return an untyped course summary, and `POST /rounds/{round_id}/link-course` returns a round summary. A summary carries no nested collections.
+A write returns the shape its item `GET` returns, typed by a `response_model`, so the client can put the reply straight into its cache. Today `POST /courses`, `PUT /courses/{course_id}` and `POST /courses/{course_id}/clone` return `CourseSummaryResponse`, and `POST /rounds/{round_id}/link-course` returns `RoundSummaryResponse`, so each moves to the detail shape when its router moves. A summary carries no nested collections.
 
 ## 4. Pagination
 
@@ -47,13 +47,13 @@ With B, the cursor can encode today's offset at first and become a keyset later 
 
 ## 5. Error envelope
 
-Today an error is `{"detail": "<sentence>"}`, a scan failure adds `"failure"`, and FastAPI's own validation error is `{"detail": [ {...}, ... ]}`, which `getUserFacingError` in `frontend/src/lib/userFacingErrors.ts` can't read, so the golfer sees the generic fallback.
+Today an error is `{"detail": "<sentence>", "code"?: "<CODE>"}` (`ErrorResponse` in `api/schemas.py`). `code` is sent only for the four messages in `ERROR_CODES` in `api/messages.py` (`EMAIL_NOT_VERIFIED`, `NOT_AUTHENTICATED`, `INVALID_OR_EXPIRED_TOKEN`, `FORBIDDEN`). Validation errors are already one sentence (`_validation_message` in `api/main.py`, #774), and `ErrorResponse` is documented on every 422. A scan failure adds `"failure"`.
 
-- A. Keep `{"detail": "<sentence>"}` and only turn validation lists into a sentence.
+- A. Keep today's `{"detail", "code"?}` and give every message a `code`.
 - **B. RFC 9457 problem details (`application/problem+json`): `status`, `title`, `detail` (the user-facing sentence, as today), a stable `code`, and `errors: [{"field", "message"}]` on validation failures.** (recommended)
 - C. A custom `{"error": {"code", "message"}}`. Every client error parser changes.
 
-B keeps `detail` a string, so the current frontend parser keeps working. `code` is the `api/messages.py` constant in lower case (`round_not_found`), so the Swift client can switch on it without matching English text. A scan failure keeps `failure` as an extension member, and 429 replies keep `Retry-After`. Every route declares the shared `Problem` schema for its 4xx and 5xx replies, so generated clients get typed errors. 5xx replies stay generic (`api/error_responses.py`).
+B keeps `detail` a string, so the current frontend parser keeps working. `code` is the `api/messages.py` constant name in upper snake case, the format installed builds already receive (`EMAIL_NOT_VERIFIED`), and every message gets one, so the Swift client can switch on it without matching English text. `errors` names the field that failed, which today's single sentence can't. A scan failure keeps `failure` as an extension member, and 429 replies keep `Retry-After`. Every route declares the shared `Problem` schema for its 4xx and 5xx replies, so generated clients get typed errors. 5xx replies stay generic (`api/error_responses.py`).
 
 ## 6. `PATCH` for edits
 
@@ -76,7 +76,6 @@ Each router moves in its own PR: the `/api/v1` routes follow these rules beside 
 | `GET /stats/{user_id}/goal-report`, `/benchmark`, `/played-courses` | `GET /me/goal-report`, `/me/benchmark`, `/me/played-courses` |
 | `GET /stats/compare/{user_id}/{round_id}` | `GET /me/rounds/{round_id}/comparison` |
 | `GET /stats/course-analytics/{user_id}/{course_id}` | `GET /me/course-analytics/{course_id}` |
-| `GET /ai-insights/{user_id}` | `GET /me/insights` |
 | `GET /rounds/user/{user_id}` | `GET /me/rounds` (paged envelope) |
 | `GET`, `PUT`, `DELETE /rounds/{round_id}` | `GET`, `PATCH`, `DELETE /me/rounds/{round_id}` |
 | `POST /rounds/{round_id}/link-course` | `POST /me/rounds/{round_id}/link-course` |
