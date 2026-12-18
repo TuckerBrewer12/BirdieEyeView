@@ -1,16 +1,37 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, Iterable, List, Optional
+from collections import Counter
+from dataclasses import dataclass, field
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from analytics import eligibility as el
 from analytics.score_types import SCORE_KINDS, SCORE_TYPE_ORDER, score_type_from_to_par
 from analytics.verdicts import putts_verdict
 from models.hole import HOLES_PER_ROUND
 from models.hole_layout import BACK_NINE, FRONT_NINE
+from models.hole_score import HoleScore
 from models.round import Round
 
 MIN_CONSISTENCY_OBSERVATIONS = 3
+
+
+@dataclass
+class _HoleVisits:
+    number: int
+    par: Optional[int]
+    visits: List[Tuple[HoleScore, Optional[int]]] = field(default_factory=list)
+
+    @property
+    def strokes(self) -> List[int]:
+        return [score.strokes for score, _ in self.visits]
+
+
+def _by_hole(observations) -> List[_HoleVisits]:
+    by_number: Dict[int, _HoleVisits] = {}
+    for _, score, par in observations:
+        by_number.setdefault(score.hole_number, _HoleVisits(score.hole_number, par)).visits.append((score, par))
+    return [by_number[number] for number in sorted(by_number)]
 
 
 def _scored_holes_any_par(rounds: Iterable[Round]):
@@ -20,27 +41,16 @@ def _scored_holes_any_par(rounds: Iterable[Round]):
 
 
 def score_variance_by_hole(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
-    by_hole: Dict[int, Dict[str, Any]] = {}
-
-    for _, hole_score, par in el.observed_holes(rounds):
-        entry = by_hole.setdefault(
-            hole_score.hole_number,
-            {"hole_number": hole_score.hole_number, "par": par, "strokes": []},
-        )
-        entry["strokes"].append(hole_score.strokes)
-
     rows: List[Dict[str, Any]] = []
-    for hole_number in sorted(by_hole):
-        entry = by_hole[hole_number]
-        strokes: List[int] = entry["strokes"]
-        sample_size = len(strokes)
-        mean_score = sum(strokes) / sample_size
-        variance = sum((score - mean_score) ** 2 for score in strokes) / sample_size
+    for hole in _by_hole(el.observed_holes(rounds)):
+        strokes = hole.strokes
+        mean_score = sum(strokes) / len(strokes)
+        variance = sum((score - mean_score) ** 2 for score in strokes) / len(strokes)
         rows.append(
             {
-                "hole_number": hole_number,
-                "par": entry["par"],
-                "sample_size": sample_size,
+                "hole_number": hole.number,
+                "par": hole.par,
+                "sample_size": len(strokes),
                 "average_score": mean_score,
                 "score_variance": variance,
                 "score_std_dev": math.sqrt(variance),
@@ -58,137 +68,82 @@ def score_variance_by_hole(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
 
 
 def average_score_relative_to_par_by_hole(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
-    by_hole: Dict[int, Dict[str, Any]] = {}
-
-    for _, hole_score, par in el.observed_holes(rounds):
-        entry = by_hole.setdefault(
-            hole_score.hole_number,
-            {"hole_number": hole_score.hole_number, "par": par, "strokes": [], "to_par": []},
-        )
-        entry["strokes"].append(hole_score.strokes)
-        entry["to_par"].append(hole_score.strokes - par)
-
     results: List[Dict[str, Any]] = []
-    for hole_number in sorted(by_hole):
-        entry = by_hole[hole_number]
-        strokes: List[int] = entry["strokes"]
-        to_par: List[int] = entry["to_par"]
+    for hole in _by_hole(el.observed_holes(rounds)):
+        strokes = hole.strokes
+        to_par = [score.strokes - par for score, par in hole.visits]
         results.append(
             {
-                "hole_number": hole_number,
-                "par": entry["par"],
+                "hole_number": hole.number,
+                "par": hole.par,
                 "average_score": sum(strokes) / len(strokes),
                 "average_to_par": sum(to_par) / len(to_par),
                 "sample_size": len(strokes),
             }
         )
-
     return results
 
 
 def course_difficulty_profile_by_hole(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
-    rows = average_score_relative_to_par_by_hole(rounds)
-    rows.sort(key=lambda row: (-row["average_to_par"], row["hole_number"]))
+    return _ranked_by_difficulty(average_score_relative_to_par_by_hole(rounds))
+
+
+def _ranked_by_difficulty(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    rows = sorted(rows, key=lambda row: (-row["average_to_par"], row["hole_number"]))
     for index, row in enumerate(rows, start=1):
         row["difficulty_rank"] = index
     return rows
 
 
 def gir_percentage_by_hole(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
-    by_hole: Dict[int, Dict[str, Any]] = {}
-
-    for _, hole_score, par in _scored_holes_any_par(rounds):
-        if hole_score.green_in_regulation is None:
-            continue
-        entry = by_hole.setdefault(
-            hole_score.hole_number,
-            {"hole_number": hole_score.hole_number, "par": par, "gir_hits": 0, "sample_size": 0},
-        )
-        entry["sample_size"] += 1
-        if hole_score.green_in_regulation:
-            entry["gir_hits"] += 1
-
+    recorded = (visit for visit in _scored_holes_any_par(rounds) if visit[1].green_in_regulation is not None)
     results: List[Dict[str, Any]] = []
-    for hole_number in sorted(by_hole):
-        entry = by_hole[hole_number]
-        rate = el.Rate(entry["gir_hits"], entry["sample_size"])
+    for hole in _by_hole(recorded):
+        rate = el.Rate(sum(1 for score, _ in hole.visits if score.green_in_regulation), len(hole.visits))
         results.append(
             {
-                "hole_number": hole_number,
-                "par": entry["par"],
+                "hole_number": hole.number,
+                "par": hole.par,
                 "gir_hits": rate.successes,
                 "sample_size": rate.opportunities,
                 "gir_percentage": rate.percentage,
             }
         )
-
     return results
 
 
 def average_putts_by_hole(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
-    by_hole: Dict[int, Dict[str, Any]] = {}
-
-    for _, hole_score, par in _scored_holes_any_par(rounds):
-        if hole_score.putts is None:
-            continue
-        entry = by_hole.setdefault(
-            hole_score.hole_number,
-            {"hole_number": hole_score.hole_number, "par": par, "putts": []},
-        )
-        entry["putts"].append(hole_score.putts)
-
+    recorded = (visit for visit in _scored_holes_any_par(rounds) if visit[1].putts is not None)
     results: List[Dict[str, Any]] = []
-    for hole_number in sorted(by_hole):
-        entry = by_hole[hole_number]
-        putts: List[int] = entry["putts"]
+    for hole in _by_hole(recorded):
+        putts = [score.putts for score, _ in hole.visits]
         results.append(
             {
-                "hole_number": hole_number,
-                "par": entry["par"],
+                "hole_number": hole.number,
+                "par": hole.par,
                 "average_putts": sum(putts) / len(putts),
                 "sample_size": len(putts),
             }
         )
-
     return results
 
 
 def score_type_distribution_by_hole(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
-    by_hole: Dict[int, Dict[str, Any]] = {}
-
-    for _, hole_score, par in el.observed_holes(rounds):
-        entry = by_hole.setdefault(
-            hole_score.hole_number,
-            {
-                "hole_number": hole_score.hole_number,
-                "par": par,
-                "counts": {name: 0 for name in SCORE_TYPE_ORDER},
-                "sample_size": 0,
-            },
-        )
-        entry["counts"][score_type_from_to_par(hole_score.strokes - par)] += 1
-        entry["sample_size"] += 1
-
     results: List[Dict[str, Any]] = []
-    for hole_number in sorted(by_hole):
-        entry = by_hole[hole_number]
-        sample_size = entry["sample_size"]
-        row: Dict[str, Any] = {
-            "hole_number": hole_number,
-            "par": entry["par"],
-            "sample_size": sample_size,
-        }
+    for hole in _by_hole(el.observed_holes(rounds)):
+        counts = Counter(score_type_from_to_par(score.strokes - par) for score, par in hole.visits)
+        sample_size = len(hole.visits)
+        row: Dict[str, Any] = {"hole_number": hole.number, "par": hole.par, "sample_size": sample_size}
         for name in SCORE_TYPE_ORDER:
-            row[name] = (entry["counts"][name] / sample_size) * 100.0
+            row[name] = (counts[name] / sample_size) * 100.0
         results.append(row)
-
     return results
 
 
 def course_hole_stats(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
     rounds = list(rounds)
     to_par = {row["hole_number"]: row for row in average_score_relative_to_par_by_hole(rounds)}
-    rank = {row["hole_number"]: row["difficulty_rank"] for row in course_difficulty_profile_by_hole(rounds)}
+    rank = {row["hole_number"]: row["difficulty_rank"] for row in _ranked_by_difficulty(list(to_par.values()))}
     spread = {row["hole_number"]: row for row in score_variance_by_hole(rounds)}
     greens = {row["hole_number"]: row for row in gir_percentage_by_hole(rounds)}
     putts = {row["hole_number"]: row for row in average_putts_by_hole(rounds)}
