@@ -170,7 +170,7 @@ def _database(rounds: list[Round]):
 
 def _a_year_on(rounds: list[Round]):
     history = PlayerHistory(USER, sorted(rounds, key=lambda r: r.date, reverse=True))
-    response = analytics_response(history, history.window(), today=A_YEAR_ON)
+    response = analytics_response(history, history.window(), history.window(exclude_nines=True), today=A_YEAR_ON)
     return response.notable_achievements, response.handicap_trend
 
 

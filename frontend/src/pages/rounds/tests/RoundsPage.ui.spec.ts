@@ -1,7 +1,7 @@
 import { test } from "./RoundsPage.robot";
 import { searchableCourses } from "../../../testing/fixtures/courses";
 import type { StoredRound } from "../../../testing/fakes/roundResponses";
-import { nRounds, storedRounds } from "../../../testing/fixtures/rounds";
+import { nRounds, storedNines, storedRounds } from "../../../testing/fixtures/rounds";
 
 test("All is the scope by default", async ({ rounds }) => {
   await rounds.open(storedRounds);
@@ -39,16 +39,16 @@ test("the course menu filters to that course", async ({ rounds }) => {
   await rounds.seesRoundCount(1);
 });
 
-test("the Best scope lists the best round first", async ({ rounds }) => {
+test("Best score lists the best round first", async ({ rounds }) => {
   await rounds.open(storedRounds);
-  await rounds.tapScope("Best");
+  await rounds.sortBy("Best score");
   await rounds.seesRoundCount(4);
   await rounds.seesFirstRound("Blue Rock");
   await rounds.tapRound("Blue Rock");
   await rounds.isAtRound("round-3");
 });
 
-test("the Best scope ranks a full round ahead of a nine with a lower score", async ({ rounds }) => {
+test("Best score ranks a full round ahead of a nine with a lower score", async ({ rounds }) => {
   const [, , blueRock] = storedRounds;
   const nine: StoredRound = {
     ...blueRock,
@@ -58,8 +58,32 @@ test("the Best scope ranks a full round ahead of a nine with a lower score", asy
     hole_scores: blueRock.hole_scores.slice(0, 9),
   };
   await rounds.open([nine, ...storedRounds]);
-  await rounds.tapScope("Best");
+  await rounds.sortBy("Best score");
   await rounds.seesFirstRound("Blue Rock");
+});
+
+test("9 holes lists only the nines, best nine first under Best score", async ({ rounds }) => {
+  await rounds.open([...storedRounds, ...storedNines]);
+  await rounds.seesRoundCount(6);
+  await rounds.seesNineHolesTags(2);
+  await rounds.tapHoles("9 holes");
+  await rounds.seesRoundCount(2);
+  await rounds.doesNotSeeCourse("Half Moon Bay");
+  await rounds.sortBy("Best score");
+  await rounds.tapRound("Twilight Nine");
+  await rounds.isAtRound("round-nine-2");
+});
+
+test("18 holes leaves the nines out", async ({ rounds }) => {
+  await rounds.open([...storedRounds, ...storedNines]);
+  await rounds.tapHoles("18 holes");
+  await rounds.seesRoundCount(4);
+  await rounds.doesNotSeeCourse("Twilight Nine");
+});
+
+test("a golfer with no nines sees no holes switch", async ({ rounds }) => {
+  await rounds.open(storedRounds);
+  await rounds.seesNoHolesSwitch();
 });
 
 test("Worst score puts the worst round first", async ({ rounds }) => {
@@ -74,14 +98,6 @@ test("Oldest puts the first round played first", async ({ rounds }) => {
   await rounds.open(storedRounds);
   await rounds.sortBy("Oldest");
   await rounds.seesFirstRound("Scanned Scorecard");
-});
-
-test("picking a sort leaves the Best scope", async ({ rounds }) => {
-  await rounds.open(storedRounds);
-  await rounds.tapScope("Best");
-  await rounds.sortBy("Newest");
-  await rounds.seesScopePressed("All");
-  await rounds.seesFirstRound("Half Moon Bay");
 });
 
 test("tapping a round opens its detail page", async ({ rounds }) => {

@@ -75,15 +75,25 @@ export class RoundsRobot {
     return this;
   }
 
-  async tapScope(label: string): Promise<this> {
-    await this.page.getByRole("group", { name: "Scope" }).getByRole("button", { name: label, exact: true }).click();
-    return this;
-  }
-
   async seesScopePressed(label: string): Promise<this> {
     await expect(
       this.page.getByRole("group", { name: "Scope" }).getByRole("button", { name: label, exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async tapHoles(label: string): Promise<this> {
+    await this.page.getByRole("group", { name: "Holes" }).getByRole("button", { name: label, exact: true }).click();
+    return this;
+  }
+
+  async seesNoHolesSwitch(): Promise<this> {
+    await expect(this.page.getByRole("group", { name: "Holes" })).toHaveCount(0);
+    return this;
+  }
+
+  async seesNineHolesTags(n: number): Promise<this> {
+    await expect(this.page.locator("[data-slot=round-format-tag]")).toHaveCount(n);
     return this;
   }
 

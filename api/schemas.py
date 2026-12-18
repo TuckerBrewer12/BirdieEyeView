@@ -127,6 +127,7 @@ class RoundSummaryResponse(ResponseModel):
     course_name: Optional[str] = None
     tee_box: Optional[str] = None
     date: Optional[datetime] = None
+    holes: Optional[int] = None
     total_score: Optional[int] = None
     to_par: Optional[int] = None
     front_nine: Optional[int] = None

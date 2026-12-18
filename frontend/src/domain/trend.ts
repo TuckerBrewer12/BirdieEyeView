@@ -21,20 +21,36 @@ export interface ScoreAndHandicapTrends {
 
 export function trendPointsFrom(trends: ScoreAndHandicapTrends | null): RoundTrendPoint[] {
   if (!trends) return [];
-  return trends.score_trend.map((row, i) => {
-    const handicap = trends.handicap_trend[i];
-    return {
-      roundIndex: row.round_index,
-      score: row.total_score,
-      toPar: row.to_par,
-      par: row.par,
-      rollingAverage: row.rolling_average,
-      handicapIndex: handicap?.handicap_index ?? null,
-      courseName: row.course_name ?? null,
-      differentialStatus: handicap?.differential_status ?? "unrated",
-      inWindow: handicap?.in_window ?? false,
-    };
-  });
+  const handicapByRound = byRoundId(trends.handicap_trend);
+  return trends.score_trend.map((row) => pointFrom(row.round_index, row, handicapByRound.get(row.round_id)));
+}
+
+export function handicapPointsFrom(trends: ScoreAndHandicapTrends | null): RoundTrendPoint[] {
+  if (!trends) return [];
+  const scoreByRound = byRoundId(trends.score_trend);
+  return trends.handicap_trend.map((row) => pointFrom(row.round_index, scoreByRound.get(row.round_id), row));
+}
+
+function byRoundId<Row extends { round_id: string | null }>(rows: readonly Row[]): Map<string | null, Row> {
+  return new Map(rows.filter((row) => row.round_id != null).map((row) => [row.round_id, row]));
+}
+
+function pointFrom(
+  roundIndex: number,
+  score: ScoreTrendRowDto | undefined,
+  handicap: HandicapTrendRowDto | undefined,
+): RoundTrendPoint {
+  return {
+    roundIndex,
+    score: score?.total_score ?? null,
+    toPar: score?.to_par ?? null,
+    par: score?.par ?? null,
+    rollingAverage: score?.rolling_average ?? null,
+    handicapIndex: handicap?.handicap_index ?? null,
+    courseName: score?.course_name ?? null,
+    differentialStatus: handicap?.differential_status ?? "unrated",
+    inWindow: handicap?.in_window ?? false,
+  };
 }
 
 export interface AverageLine {

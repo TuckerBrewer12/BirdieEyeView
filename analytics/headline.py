@@ -38,15 +38,18 @@ def headline_figure(
     }
 
 
-def headline(rounds: List[Round], kpis: Dict[str, Optional[float]]) -> List[Dict[str, Any]]:
+def headline(
+    rounds: List[Round], kpis: Dict[str, Optional[float]], round_totals: Optional[List[Round]] = None
+) -> List[Dict[str, Any]]:
+    totals = rounds if round_totals is None else round_totals
     series: Dict[str, List[Optional[float]]] = {
-        "scoring_average": [r.calculate_total_score() for r in rounds],
+        "scoring_average": [r.calculate_total_score() for r in totals],
         "gir_percentage": [row["gir_percentage"] for row in greens.gir_per_round(rounds)],
-        "average_putts": [row["total_putts"] for row in putting.putts_per_round(rounds)],
+        "average_putts": [row["total_putts"] for row in putting.putts_per_round(totals)],
         "scrambling_percentage": [row["scrambling_percentage"] for row in greens.scrambling_per_round(rounds)],
         "three_putt_rate": [
             row["three_putt_percentage"] if row["holes_with_putt_data"] else None
-            for row in putting.three_putts_per_round(rounds)
+            for row in putting.three_putts_per_round(totals)
         ],
     }
     return [

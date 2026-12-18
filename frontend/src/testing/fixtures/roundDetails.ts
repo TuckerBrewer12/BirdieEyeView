@@ -1,7 +1,7 @@
 import type { CourseDto, CourseSummaryDto, RoundComparisonDto, RoundDto } from "../../types/api";
 import { courseResponse } from "../fakes/courseResponses";
 import { roundResponse } from "../fakes/roundResponses";
-import { storedRounds } from "./rounds";
+import { storedNines, storedRounds } from "./rounds";
 
 export function toCourseSummary(course: CourseDto): CourseSummaryDto {
   if (!course.id) throw new Error("Course needs an id to be a summary.");
@@ -77,6 +77,10 @@ const [hmbRound, , , scanned] = storedRounds;
 export const halfMoonBayRound: RoundDto = roundResponse({ ...hmbRound, course: halfMoonBayCourse });
 
 export const scannedRound: RoundDto = roundResponse(scanned);
+
+const [twilightNineRound] = storedNines;
+
+export const nineHoleRound: RoundDto = roundResponse(twilightNineRound);
 
 function withCourseHandicaps(course: CourseDto, handicaps: number[]): CourseDto {
   return { ...course, tees: course.tees.map((tee, i) => ({ ...tee, course_handicap: handicaps[i] ?? null })) };
