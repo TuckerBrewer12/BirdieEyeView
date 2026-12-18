@@ -136,6 +136,20 @@ def test_score_trend_totals_only_complete_rounds_and_marks_format():
     assert (rows[1]["total_score"], rows[1]["to_par"], rows[1]["holes"]) == (36, 0, 9)
 
 
+def test_score_trend_counts_each_round_once_and_fills_every_kind(monkeypatch):
+    rounds = [par_round(holes=FRONT_NINE, course_obj=course(9), round_id=str(n)) for n in range(3)]
+    counted = []
+    counts = type(rounds[0]).get_score_counts
+    monkeypatch.setattr(type(rounds[0]), "get_score_counts", lambda self: counted.append(self.id) or counts(self))
+
+    rows = scoring.score_trend(rounds)
+
+    assert counted == ["0", "1", "2"]
+    assert [row["score_counts"] for row in rows] == [
+        {"eagle": 0, "birdie": 0, "par": 9, "bogey": 0, "double": 0, "triple": 0, "quad": 0}
+    ] * 3
+
+
 def test_net_score_trend_follows_completeness_and_score_trend_to_par():
     rated = course(18, rating=72.0, slope=113)
     partial = par_round(holes=FRONT_NINE, course_obj=rated, tee_box="Blue", round_id="partial")
