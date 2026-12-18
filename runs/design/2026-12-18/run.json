@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-18",
+  "branch": "agent/design/goal-ring-fill",
+  "pr": 885,
+  "title": "[design] Goal ring no longer fills when the first round already beat the goal",
+  "summary": "progress_pct ran from the oldest round in the window and returned 100 whenever that round met the goal; now falls back to the window's highest score, so the ring only fills when the average meets the goal.",
+  "reviewFirst": [
+    "Fallback start is the window's highest score when the first round already met the goal",
+    "Backend fix in a design PR: the server owns golf figures",
+    "Skipped the clickable-rounds box (waits on #883) and the mobile handicap glitch box (no screenshot; asked on #780)"
+  ],
+  "stillOpen": [],
+  "next": "Mobile handicap card glitch, once Tucker answers on #780",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-18T10:49:16Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "No new comments, reviews or merges on 813, 840, 858, 870, 875, 879, 883; main still e5170f3"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Skipped two boxes (waits on #883; unreproducible glitch, asked on #780); took the goal ring box"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "analytics/goals.py _progress_pct fallback + 3 tests; pytest 1137 passed, ruff and CI checks clean"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#885 opened as draft, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "CI + bots",
+      "status": "running",
+      "detail": "Waiting on CI"
+    }
+  ],
+  "checks": [
+    {
+      "name": "pytest",
+      "status": "pass",
+      "detail": "1137 passed local"
+    },
+    {
+      "name": "ruff + check_*.py",
+      "status": "pass",
+      "detail": "local"
+    },
+    {
+      "name": "Mutation check",
+      "status": "pass",
+      "detail": "new test fails with goals.py reverted"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Goal card, desktop, light",
+      "before": "shots/goal-card-desktop-light-before.png",
+      "after": "shots/goal-card-desktop-light-after.png"
+    },
+    {
+      "name": "Goal card, desktop, dark",
+      "before": "shots/goal-card-desktop-dark-before.png",
+      "after": "shots/goal-card-desktop-dark-after.png"
+    },
+    {
+      "name": "Goal card, mobile, light",
+      "before": "shots/goal-card-mobile-light-before.png",
+      "after": "shots/goal-card-mobile-light-after.png"
+    },
+    {
+      "name": "Goal card, mobile, dark",
+      "before": "shots/goal-card-mobile-dark-before.png",
+      "after": "shots/goal-card-mobile-dark-after.png"
+    }
+  ]
+}
