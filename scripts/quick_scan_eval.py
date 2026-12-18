@@ -148,12 +148,17 @@ def load_cases(
 
     cases: list[EvalCase] = []
     seen_ids: set[str] = set()
+    raw_by_id: dict[str, dict] = {}
     base_dir = scorecard_dir.resolve()
 
     for index, raw in enumerate(raw_cases, start=1):
         label = f"case #{index}"
         if not isinstance(raw, dict):
             raise EvalConfigurationError(f"{label}: case must be an object")
+        if "same_card_as" in raw:
+            raw = _with_card_of(raw, raw_by_id, label)
+        if isinstance(raw.get("id"), str):
+            raw_by_id[raw["id"]] = raw
 
         case_id = _require_string(raw, "id", label)
         label = case_id
@@ -227,6 +232,18 @@ def load_cases(
         )
 
     return cases
+
+
+_CARD_FIELDS = ("image", "player_name", "source_score_format", "expected")
+
+
+def _with_card_of(raw: dict, raw_by_id: dict[str, dict], label: str) -> dict:
+    source = raw_by_id.get(raw["same_card_as"])
+    if source is None:
+        raise EvalConfigurationError(f"{label}: same_card_as must name an earlier case")
+    if any(field in raw for field in _CARD_FIELDS):
+        raise EvalConfigurationError(f"{label}: a same_card_as case takes its card fields from {raw['same_card_as']}")
+    return {**raw, **{field: source[field] for field in _CARD_FIELDS if field in source}}
 
 
 def grade_case(

@@ -1440,6 +1440,18 @@
           "18": 3
         }
       }
+    },
+    {
+      "id": "shadow_lakes_name_not_on_card",
+      "same_card_as": "shadow_lakes_d",
+      "user_context": "my name is Sam. scores written to par. name on shots to green row. row order: shots to green, putts, score.",
+      "notes": "The entered name is not on the card; the only player block should still be read and flagged for review."
+    },
+    {
+      "id": "blackhawk_falls_name_not_on_card",
+      "same_card_as": "blackhawk_falls_derek",
+      "user_context": "my name is Sam. scores written to par. name on shots to green row. row order: shots to green, putts, score.",
+      "notes": "The entered name is not on the card; the only player block should still be read and flagged for review."
     }
   ],
   "disabled_cases": [

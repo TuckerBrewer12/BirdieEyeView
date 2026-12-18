@@ -11,7 +11,7 @@ from database.exceptions import IntegrityError
 from api.messages import (
     COURSE_ID_MUST_BE_A_VALID_UUID, COURSE_ID_NOT_FOUND, FORBIDDEN, OCR_TEXT_INVALID, OCR_TEXT_TOO_LONG,
     PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES,
-    UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
+    PLAYER_NAME_NOT_FOUND, UNREADABLE_SCORE_ROWS, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
 )
 from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_optional_current_user, get_db
@@ -182,7 +182,7 @@ async def extract_scan(
                 _log_diagnostics("extract", diagnostics)
                 error = ScanExtractionError(
                     422,
-                    UNCLEAR_PLAYER_NAME if name_missing else UNREADABLE_SCORE_ROWS,
+                    PLAYER_NAME_NOT_FOUND if name_missing else UNREADABLE_SCORE_ROWS,
                     category="unreadable_scores", stage="parse",
                 )
                 error.diagnostics = diagnostics
