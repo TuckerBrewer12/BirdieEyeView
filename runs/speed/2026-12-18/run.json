@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-18",
+  "branch": null,
+  "pr": null,
+  "title": "[speed] No new PR: both speed boxes are blocked",
+  "summary": "No new change tonight. Main and the seven open speed PRs are unchanged since last night, and both unclaimed speed boxes wait on something that hasn't moved.",
+  "reviewFirst": [
+    "Decision (unattended): opened no PR. The round-detail box waits on API ADR #785 (open, untouched since Dec 4), and the dashboard box waits on #786 and #873. Seven speed PRs are still unreviewed, and the combined evidence is on #778 (issuecomment-7801384886)"
+  ],
+  "stillOpen": [],
+  "next": "When #786 and #873 merge, take the dashboard box; when #785 lands, take the round-detail box",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-18T09:20:05Z",
+  "finishedAt": "2026-12-18T09:20:47Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#877, #873, #868, #856, #837, #823, #786: no new comments or reviews, no conflicts, nothing merged; main still e5170f3"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "Unclaimed speed boxes: round detail (waits on ADR #785) and dashboard double load (waits on #786, #873). Not re-measured, because main and the PRs are unchanged since the Dec 17 measurements"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "skipped",
+      "detail": "No box free"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "skipped",
+      "detail": "No box free"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "skipped",
+      "detail": "No PR"
+    }
+  ],
+  "checks": [],
+  "screenshots": []
+}
