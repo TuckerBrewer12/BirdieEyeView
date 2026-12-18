@@ -3,7 +3,8 @@ from datetime import datetime, timezone
 import pytest
 
 from api.routers import courses, rounds, users
-from api.schemas import CourseResponse, RoundResponse
+from api.course_schemas import CourseResponse
+from api.round_schemas import RoundResponse
 from api.user_schemas import UserResponse, UserTeeResponse
 from models import Course, Hole, HoleScore, Round, Tee, User, UserTee
 from models.hole_layout import FRONT_NINE

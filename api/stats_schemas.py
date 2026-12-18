@@ -4,7 +4,8 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import Field
 
 from analytics.verdicts import ChangeVerdict
-from api.schemas import ResponseModel, RoundSummaryResponse, ScoreCounts
+from api.round_schemas import RoundSummaryResponse, ScoreCounts
+from api.schemas import ResponseModel
 
 
 class ScoreMix(ResponseModel):

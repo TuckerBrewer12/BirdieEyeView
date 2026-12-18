@@ -33,6 +33,8 @@ SCHEMA_MODULES = {
     "api/achievement_schemas.py",
     "api/analytics_schemas.py",
     "api/auth_schemas.py",
+    "api/course_schemas.py",
+    "api/round_schemas.py",
     "api/scan_report_schemas.py",
     "api/scan_schemas.py",
     "api/stats_schemas.py",
