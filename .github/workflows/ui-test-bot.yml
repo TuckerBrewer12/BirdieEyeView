@@ -8,6 +8,8 @@ on:
       - "frontend/src/testing/**"
       - "frontend/playwright.config.ts"
       - "frontend/vite.config.ts"
+      - "analytics/**"
+      - "api/*_responses.py"
 
 concurrency:
   group: ui-test-bot-${{ github.event.pull_request.number }}
@@ -26,7 +28,7 @@ jobs:
       contents: read
       pull-requests: write
     env:
-      BOT_PATHSPEC: "frontend/src/pages frontend/src/testing frontend/playwright.config.ts frontend/vite.config.ts"
+      BOT_PATHSPEC: "frontend/src/pages frontend/src/testing frontend/playwright.config.ts frontend/vite.config.ts analytics :(glob)api/*_responses.py"
     outputs:
       has_fixes: ${{ steps.review.outputs.has_fixes }}
       findings: ${{ steps.review.outputs.findings }}
