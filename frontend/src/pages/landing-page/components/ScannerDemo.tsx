@@ -1,61 +1,16 @@
-import type { CSSProperties } from "react";
+import { Suspense, type CSSProperties } from "react";
 import { ScanLine, Type } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Card, CardContent, CardFactsForm, RoundPreview } from "@/brand";
 import { tokens } from "@/brand/theme";
-import type { CardFacts } from "@/domain/scan";
-import { SAMPLE_ROUND } from "../sampleRound";
+import { lazyWithPreload, usePreloadAfterPageLoad } from "@/lib/lazyWithPreload";
 import { HANDICAP_TAP, TOUR_SCREENS, WIDE_FRAME_MEDIA, tourImage, type TourScreen } from "./demoTour";
 import { useScannerDemoViewModel } from "./useScannerDemoViewModel";
 
 const DEMO_MOTION = tokens.motion.demo;
 
-const DEMO_FACTS: CardFacts = {
-  name: "T",
-  writtenAs: "toPar",
-  putts: true,
-  shotsToGreen: true,
-  rowOrder: ["score", "shots", "putts"],
-  nameRow: "score",
-};
-
-const noop = () => {};
-
-function SetupPanel() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 15 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, scale: DEMO_MOTION.recedeScale }}
-      inert
-      className="pointer-events-none absolute inset-0 z-20 flex items-center justify-center px-4 pt-4 pb-16 sm:px-6"
-    >
-      <Card className="w-full max-w-md max-sm:scale-80">
-        <CardContent>
-          <CardFactsForm card={DEMO_FACTS} onChange={noop} idPrefix="demo" />
-        </CardContent>
-      </Card>
-    </motion.div>
-  );
-}
-
-function ReadRound() {
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0 }}
-      transition={{ duration: DEMO_MOTION.crossfade }}
-      className="pointer-events-none absolute inset-x-4 bottom-16 z-10 sm:inset-x-8"
-    >
-      <Card data-slot="sample-round">
-        <CardContent>
-          <RoundPreview variant="summary" holes="strip" frame="none" round={SAMPLE_ROUND} />
-        </CardContent>
-      </Card>
-    </motion.div>
-  );
-}
+const SetupPanel = lazyWithPreload(() => import("./DemoPanels").then((m) => m.SetupPanel));
+const ReadRound = lazyWithPreload(() => import("./DemoPanels").then((m) => m.ReadRound));
+const LATER_PANELS = [SetupPanel, ReadRound];
 
 function TourPicture({ screen }: { screen: TourScreen }) {
   return (
@@ -124,6 +79,7 @@ export function ScannerDemo() {
   const { phase, label, screen, tapping, tourPrimed } = useScannerDemoViewModel();
   const scanned = phase === "result" || screen !== null;
   const touring = screen !== null;
+  usePreloadAfterPageLoad(LATER_PANELS);
 
   return (
     <div
@@ -147,9 +103,19 @@ export function ScannerDemo() {
       </picture>
 
       <AnimatePresence>
-        {phase === "result" && <ReadRound />}
+        {phase === "result" && (
+          <Suspense key="result" fallback={null}>
+            <ReadRound />
+          </Suspense>
+        )}
       </AnimatePresence>
-      <AnimatePresence>{phase === "mapping" && <SetupPanel />}</AnimatePresence>
+      <AnimatePresence>
+        {phase === "mapping" && (
+          <Suspense key="mapping" fallback={null}>
+            <SetupPanel />
+          </Suspense>
+        )}
+      </AnimatePresence>
       <AnimatePresence>
         {screen && <AppScreen key="app" screen={screen} tapping={tapping} />}
       </AnimatePresence>
