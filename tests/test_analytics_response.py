@@ -16,7 +16,7 @@ from analytics import windows
 from api.analytics_responses import _handicap_trend, analytics_response
 from api.routers import stats
 from api.analytics_schemas import AnalyticsResponse
-from api.schemas import DashboardResponse, GoalReportResponse, ScoreMix
+from api.stats_schemas import DashboardResponse, GoalReportResponse, ScoreMix
 from models import Course, Hole, HoleScore, Round
 from tests.analytics_builders import history_of
 

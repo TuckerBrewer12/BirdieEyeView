@@ -4,7 +4,8 @@ from pydantic import Field
 
 from analytics.verdicts import ChangeVerdict
 from api.achievement_schemas import NotableAchievements
-from api.schemas import HandicapTrendRow, ParTypeComparison, ResponseModel, ScoreMix, ScoreTrendRow
+from api.schemas import ResponseModel
+from api.stats_schemas import HandicapTrendRow, ParTypeComparison, ScoreMix, ScoreTrendRow
 
 
 class AnalyticsKpis(ResponseModel):
