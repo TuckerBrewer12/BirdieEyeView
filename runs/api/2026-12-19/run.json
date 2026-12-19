@@ -1,0 +1,86 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-19",
+  "branch": "agent/api/v1-mount-app-version",
+  "pr": 889,
+  "title": "[api] Mount /api/v1 and send the app version on every request",
+  "summary": "The API now has an /api/v1 router beside /api, whose routes take their function name as operationId, and GET /api/v1/app-version reports the oldest supported app build (0.0.0 for now). The web app sends X-App-Version on every call. Nothing a golfer sees changes, and existing replies are byte-identical.",
+  "reviewFirst": [
+    "api/main.py: the per-router generate_unique_id_function keeps every old operationId unchanged",
+    "Decision (unattended): build version from VITE_APP_VERSION (default 0.0.0), over package.json or a commit SHA",
+    "Decision (unattended): {oldest_supported: string} defaulting to 0.0.0, not null, for a plain Swift String",
+    "Decision (unattended): withAuthHeaders renamed withApiHeaders (3 call sites)",
+    "Decision (unattended): closed ADR #785 as superseded by the API map in #777"
+  ],
+  "stillOpen": [],
+  "next": "Next #777 box: shared reply shapes (Page[T] with an opaque cursor, a code for every message, errors[] on 422). The enum-naming box after it builds on cleanup PR #882 if that merges first.",
+  "session": "https://claude.ai/code/session_01EXYctBCLg9j6P3F8LxZLpS",
+  "startedAt": "2026-12-19T11:21:28Z",
+  "finishedAt": "2026-12-19T12:05:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "#792, #841-#845, #859 and #871 merged Dec 18; #777 rewritten to the API map by #886. Closed #785 as superseded."
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took phase 0's first box and claimed it with #889."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "v1 router, app-version route and setting, X-App-Version header, tests and budget. 84 hand-written lines added, 11 removed."
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#889 against main, labels agent and lane:api, assigned to TuckerBrewer12."
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "done",
+      "detail": "CI green first time; Code Review, Backend Rules and No Comments bots found nothing."
+    }
+  ],
+  "checks": [
+    {
+      "name": "GET /api/v1/app-version",
+      "status": "pass",
+      "detail": "new: 28 B, p50 1.5 ms (21 runs)"
+    },
+    {
+      "name": "GET /api/stats/dashboard/{user_id}",
+      "status": "pass",
+      "detail": "19,273 B before and after; p50 234.5 -> 248.3 ms, same code path (spread)"
+    },
+    {
+      "name": "GET /api/rounds/{round_id}",
+      "status": "pass",
+      "detail": "6,931 B before and after; p50 73.4 -> 75.9 ms, same code path (spread)"
+    },
+    {
+      "name": "pytest",
+      "status": "pass",
+      "detail": "1,154 unit + 225 integration passed locally"
+    },
+    {
+      "name": "Vitest",
+      "status": "pass",
+      "detail": "1,172 passed"
+    },
+    {
+      "name": "API contract",
+      "status": "pass",
+      "detail": "0 breaking changes"
+    }
+  ],
+  "screenshots": []
+}
