@@ -5,7 +5,7 @@
   "branch": "agent/design/dashboard-less-dead-space",
   "pr": 888,
   "title": "[design] Less dead space on the dashboard: above the greeting and between cards",
-  "summary": "AppShell top padding 60->40 px phone, 44->32 px desktop; dashboard card gaps 16->12 px phone, 20->16 px desktop.",
+  "summary": "AppShell top padding 60->40 px phone, 44->32 px desktop on pages without a fixed page header (pages with it keep 60/44); dashboard card gaps 16->12 px phone, 20->16 px desktop.",
   "reviewFirst": [
     "Top padding changes on every page (shared AppShell) so tabs stay level; every full-page baseline shifts",
     "Card gaps now match each layout's inner grid"
@@ -14,7 +14,7 @@
   "next": "Recent rounds larger with faint dividers (next dashboard box)",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-19T10:49:16Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-19T11:27:34Z",
   "stages": [
     {
       "id": "followup",
@@ -43,8 +43,8 @@
     {
       "id": "fix",
       "label": "CI + bots",
-      "status": "running",
-      "detail": "Waiting on CI and screenshot baselines"
+      "status": "done",
+      "detail": "First push broke 5 Career/Social UI tests (fixed header covered controls); fixed in fab6bd7. 104 baselines regenerated, all header-less screens. CI green, PR ready, all 5 bots pass."
     }
   ],
   "checks": [
@@ -52,6 +52,16 @@
       "name": "lint + typecheck",
       "status": "pass",
       "detail": "local"
+    },
+    {
+      "name": "CI",
+      "status": "pass",
+      "detail": "all jobs green on 2486ab4"
+    },
+    {
+      "name": "review bots",
+      "status": "pass",
+      "detail": "Brand Kit, Code Review, UI Test Checker, MVVM, No Comments"
     }
   ],
   "screenshots": [
