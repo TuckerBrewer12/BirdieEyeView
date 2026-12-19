@@ -23,3 +23,13 @@ export function apiUrl(path: string): string {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   return apiBaseUrl ? `${apiBaseUrl}${normalizedPath}` : normalizedPath;
 }
+
+let appVersion = "0.0.0";
+
+export function configureAppVersion(raw: string | undefined): void {
+  appVersion = raw?.trim() || "0.0.0";
+}
+
+export function currentAppVersion(): string {
+  return appVersion;
+}
