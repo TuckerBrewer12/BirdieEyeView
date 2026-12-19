@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-19",
+  "branch": null,
+  "pr": null,
+  "title": "[cleanup] No new PR: 10 cleanup PRs still wait on review",
+  "summary": "No new change tonight. Main moved on Dec 18 (api schemas split, payload budgets, API contract check, two design PRs), but none of it touches database/, analytics/ or services/. All ten cleanup PRs still merge cleanly onto it, pass together (1165 unit, 242 integration tests), and have no review comments yet.",
+  "reviewFirst": [
+    "Decision (unattended): opened no PR and added no box, as on Dec 18. Every open box on #778 is held by an open PR or waits on something else, and the review queue is the bottleneck",
+    "#869 and #874 both stack on #857 and each appends a test to tests/integration/test_round_repository.py; whichever merges second needs a rebase that keeps both tests"
+  ],
+  "stillOpen": [],
+  "next": "#778: review or merge any of #788, #789, #824, #838, #839, #857 (then #869, #874), #878, #882",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-19T09:48:42Z",
+  "finishedAt": "2026-12-19T09:55:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "10 open cleanup PRs mergeable with no human review comments; none merged, so no box to tick. Verified against main 542038bd on Dec 19 01:10 UTC"},
+    {"id": "context", "label": "Pick and recon", "status": "skipped", "detail": "No free box, and the review queue is the bottleneck rather than new work"}
+  ],
+  "checks": [],
+  "screenshots": []
+}
