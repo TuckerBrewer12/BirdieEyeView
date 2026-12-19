@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-19",
+  "branch": "agent/design/dashboard-less-dead-space",
+  "pr": 888,
+  "title": "[design] Less dead space on the dashboard: above the greeting and between cards",
+  "summary": "AppShell top padding 60->40 px phone, 44->32 px desktop; dashboard card gaps 16->12 px phone, 20->16 px desktop.",
+  "reviewFirst": [
+    "Top padding changes on every page (shared AppShell) so tabs stay level; every full-page baseline shifts",
+    "Card gaps now match each layout's inner grid"
+  ],
+  "stillOpen": [],
+  "next": "Recent rounds larger with faint dividers (next dashboard box)",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-19T10:49:16Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "813 and 879 merged (boxes ticked); 840, 858, 870, 875, 883, 885 closed by Tucker and noted on #780; no open design PRs"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took the dashboard dead-space box; earlier boxes are skipped, waiting or rejected"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "AppShell top padding + dashboard gaps; lint and typecheck pass"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#888 opened as draft, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "CI + bots",
+      "status": "running",
+      "detail": "Waiting on CI and screenshot baselines"
+    }
+  ],
+  "checks": [
+    {
+      "name": "lint + typecheck",
+      "status": "pass",
+      "detail": "local"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Dashboard, desktop, light",
+      "before": "shots/dashboard-desktop-light-before.png",
+      "after": "shots/dashboard-desktop-light-after.png"
+    },
+    {
+      "name": "Dashboard, desktop, dark",
+      "before": "shots/dashboard-desktop-dark-before.png",
+      "after": "shots/dashboard-desktop-dark-after.png"
+    },
+    {
+      "name": "Dashboard, mobile, light",
+      "before": "shots/dashboard-mobile-light-before.png",
+      "after": "shots/dashboard-mobile-light-after.png"
+    },
+    {
+      "name": "Dashboard, mobile, dark",
+      "before": "shots/dashboard-mobile-dark-before.png",
+      "after": "shots/dashboard-mobile-dark-after.png"
+    }
+  ]
+}
