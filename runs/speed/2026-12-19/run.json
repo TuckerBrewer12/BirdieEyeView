@@ -1,0 +1,62 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-19",
+  "branch": null,
+  "pr": null,
+  "title": "[speed] No new PR: speed boxes wait on #786/#873 and the api lane",
+  "summary": "No new change tonight. Main took the api lane's merges on Dec 18; the seven open speed PRs still merge onto it and pass every unit test and check together. The round-detail box now waits on the api lane's v1 round route instead of the ADR.",
+  "reviewFirst": [
+    "Decision (unattended): opened no PR. The dashboard box waits on #786 and #873; the round-detail box now goes with #777's `GET /me/rounds/{round_id}` box, because the API map replaced ADR #785 on Dec 18. I reworded that box on #778"
+  ],
+  "stillOpen": [],
+  "next": "When #786 and #873 merge, take the dashboard box; when the api lane opens GET /me/rounds/{round_id}, keep the history load out of it",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-19T09:20:01Z",
+  "finishedAt": "2026-12-19T09:21:22Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#877, #873, #868, #856, #837, #823, #786: no comments or reviews. Main moved to 542038b; each PR alone and all seven together merge onto it with no conflicts"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "Both unclaimed speed boxes are blocked: the dashboard box on #786/#873, and the round-detail box now on #777's v1 round route. Updated the round-detail box text"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "skipped",
+      "detail": "No box free"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "skipped",
+      "detail": "No box free"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "skipped",
+      "detail": "No PR"
+    }
+  ],
+  "checks": [
+    {
+      "name": "All seven speed PRs on main 542038b: unit tests",
+      "status": "pass",
+      "detail": "1,206 passed"
+    },
+    {
+      "name": "All seven speed PRs on main 542038b: ruff and check_* scripts",
+      "status": "pass",
+      "detail": "all pass"
+    }
+  ],
+  "screenshots": []
+}
