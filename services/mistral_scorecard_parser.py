@@ -294,6 +294,22 @@ def _layout_fits(
     return all(n % size == at for n, at in expected.items())
 
 
+def _has_extra_stat_row(
+    rows: List[Tuple[int, List[str]]], col_map: Dict[int, int], row_hints: dict
+) -> bool:
+    row_order = row_hints.get("row_order") or []
+    wants_extra = any(kind in row_order for kind in ("putts", "shots"))
+    for _, cells in rows:
+        stat = _stat_of_row(cells, col_map)
+        if stat and stat in row_order and stat != "score":
+            return True
+        if wants_extra and _looks_like_shots_row(
+            list(_extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15)).values())
+        ):
+            return True
+    return False
+
+
 def _player_layout(
     rows: List[Tuple[int, List[str]]], col_map: Dict[int, int], row_hints: dict
 ) -> Optional[PlayerLayout]:
@@ -311,6 +327,10 @@ def _player_layout(
     size = len(row_order) or 1
     name_on_row = row_hints.get("name_on_row")
     name_at = row_order.index(name_on_row) if name_on_row in row_order else 0
+    if len(named) <= 1 and (
+        len(rows) == 1 or (size > 1 and not _has_extra_stat_row(rows, col_map, row_hints))
+    ):
+        return 1, 0
     if len(rows) <= size and len(named) <= 1:
         return len(rows), named[0] if named else min(name_at, len(rows) - 1)
     return (size, name_at) if _layout_fits(rows, col_map, row_hints, (size, name_at)) else None
