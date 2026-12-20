@@ -150,13 +150,20 @@ def _par_row_evidence(cells: List[str], col_map: Dict[int, int]) -> Optional[str
 
 
 def _is_candidate_row(
-    cells: List[str], col_map: Dict[int, int], *, to_par: bool, missing_allowed: int = 2
+    cells: List[str],
+    col_map: Dict[int, int],
+    *,
+    to_par: bool,
+    missing_allowed: int = 2,
+    ignore_handicap_values: bool = False,
 ) -> bool:
     if max(col_map.values()) >= len(cells):
         return False
     if _identify_row_label(cells, _first_data_col(col_map)) in {"separator", "hole", "par", "handicap", "tee"}:
         return False
-    if _looks_like_handicap_values(cells, col_map) or (to_par and _par_row_evidence(cells, col_map)):
+    if (
+        not ignore_handicap_values and _looks_like_handicap_values(cells, col_map)
+    ) or (to_par and _par_row_evidence(cells, col_map)):
         return False
     values = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=18))
     if all(values[hole] == hole for hole in col_map):
@@ -246,12 +253,23 @@ def _player_rows(
         cells = _split_pipe_row(line)
         if not cells:
             continue
-        if not _is_candidate_row(cells, col_map, to_par=to_par, missing_allowed=len(col_map) - 1):
+        keep_handicap_like_score_row = _labels_a_golfer(cells, col_map) or (
+            not _label_has_name_text(cells, col_map) and not _has_yardage_values(cells, col_map)
+        )
+        if not _is_candidate_row(
+            cells,
+            col_map,
+            to_par=to_par,
+            missing_allowed=len(col_map) - 1,
+            ignore_handicap_values=keep_handicap_like_score_row,
+        ):
             if _is_blank_golfer_row(cells, col_map):
                 too_sparse.append(idx)
             continue
         stat = _stat_of_row(cells, col_map)
-        if _looks_like_handicap_values(cells, col_map, complete=False) or (stat and stat not in row_order):
+        if (
+            not keep_handicap_like_score_row and _looks_like_handicap_values(cells, col_map, complete=False)
+        ) or (stat and stat not in row_order):
             continue
         values = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15))
         if 2 * sum(v is not None for v in values.values()) >= played:
