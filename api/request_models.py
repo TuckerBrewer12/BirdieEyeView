@@ -223,12 +223,11 @@ class SaveRoundRequest(BaseModel):
             tees = [(self.tee_box, self.tee_slope_rating, self.tee_course_rating, self.tee_yardages or {})]
         else:
             tees = []
-        rates_the_course = self.nine is None
         return [
             ScannedTee(
                 color=color,
-                slope_rating=slope if rates_the_course else None,
-                course_rating=rating if rates_the_course else None,
+                slope_rating=slope,
+                course_rating=rating,
                 hole_yardages={int(hole): int(yards) for hole, yards in yardages.items() if yards is not None},
             )
             for color, slope, rating, yardages in tees
