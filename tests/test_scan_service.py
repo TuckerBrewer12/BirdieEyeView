@@ -420,6 +420,35 @@ async def test_typed_name_creates_user_course_without_location_or_provider_call(
     provider.get_course_details.assert_not_awaited()
 
 
+def back_nine_save_request(**overrides) -> SaveRoundRequest:
+    return make_save_request(
+        nine="back",
+        hole_scores=[{"hole_number": n, "strokes": par + 1, "putts": 2} for n, par in enumerate(PARS, start=10)],
+        course_holes=[
+            {"hole_number": n, "par": par, "handicap": hcp}
+            for n, (par, hcp) in enumerate(zip(PARS, HANDICAPS), start=10)
+        ],
+        all_tees=[
+            {"color": "Blue", "hole_yardages": {str(n): yards for n, yards in enumerate(BLUE, start=10)}},
+            {"color": "White", "hole_yardages": {str(n): yards for n, yards in enumerate(WHITE, start=10)}},
+        ],
+        **overrides,
+    )
+
+
+@pytest.mark.asyncio
+async def test_back_nine_scan_creates_a_nine_hole_course_on_holes_1_to_9():
+    service, db, _ = make_service()
+
+    saved = await save(service, back_nine_save_request())
+
+    created = db.courses.create_course.await_args.args[0]
+    assert created.total_holes == 9
+    assert [hole.number for hole in created.holes] == list(range(1, 10))
+    assert [score.hole_number for score in saved.hole_scores] == list(range(1, 10))
+    assert saved.intended_holes == tuple(range(1, 10))
+
+
 @pytest.mark.asyncio
 async def test_typed_name_reuses_users_exact_name_course():
     service, db, _ = make_service()

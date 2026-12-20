@@ -8,7 +8,8 @@ from pydantic import ValidationError
 from database.db_manager import DatabaseManager
 from database.exceptions import DuplicateError
 from models import Course, Hole, HoleScore, Round, Tee
-from models.hole_layout import FRONT_NINE, FULL_ROUND, rated_coverage
+from models.hole import HOLES_PER_NINE
+from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND, rated_coverage
 from models.tee import best_yardage_match
 from services.golfcourse_api_service import (
     CourseProviderNotFound,
@@ -78,8 +79,11 @@ class ScanService:
         scanned = self._build_scanned_course(scan)
         plan = await self._plan_course(scan, scanned)
 
+        course = plan.verified_update or plan.course
+        if course.get_expected_holes() == FRONT_NINE:
+            scan = self._scan_on_front_nine(scan)
         tee_box = self._canonicalize_played_tee_box(plan.course, scan.tee_box, scan.tees)
-        par_by_hole, handicap_by_hole = self._build_par_lookup(scan, plan.verified_update or plan.course)
+        par_by_hole, handicap_by_hole = self._build_par_lookup(scan, course)
         hole_scores = self._build_hole_scores(scan, par_by_hole, handicap_by_hole)
         self._make_round(scan, plan.course, tee_box, hole_scores)
 
@@ -261,6 +265,7 @@ class ScanService:
             raise ScanSaveRejected(["Course data is incomplete.", *reasons])
 
     def _build_scanned_course(self, scan: ReviewedScan) -> Course:
+        scan = self._scan_on_front_nine(scan)
         holes = scan.course_holes
         numbers = tuple(sorted(h.number for h in holes))
         layout = 18 if numbers == FULL_ROUND else 9 if numbers == FRONT_NINE else None
@@ -285,6 +290,50 @@ class ScanService:
             )
         except ValidationError as exc:
             raise ScanSaveRejected(["Course data on the scorecard is invalid.", *_messages(exc)]) from exc
+
+    @staticmethod
+    def _is_back_nine_scan(scan: ReviewedScan) -> bool:
+        numbers = [hole.number for hole in scan.course_holes] or [
+            score.get("hole_number") for score in scan.hole_scores if score.get("hole_number") is not None
+        ]
+        return bool(numbers) and all(number in BACK_NINE for number in numbers)
+
+    @staticmethod
+    def _front_nine_hole(number: int) -> int:
+        return number - HOLES_PER_NINE if number in BACK_NINE else number
+
+    @classmethod
+    def _scan_on_front_nine(cls, scan: ReviewedScan) -> ReviewedScan:
+        if not cls._is_back_nine_scan(scan):
+            return scan
+        return ReviewedScan(
+            user_id=scan.user_id,
+            hole_scores=[
+                {**score, "hole_number": cls._front_nine_hole(score["hole_number"])}
+                if score.get("hole_number") is not None else dict(score)
+                for score in scan.hole_scores
+            ],
+            course=scan.course,
+            external_course_id=scan.external_course_id,
+            course_name=scan.course_name,
+            tee_box=scan.tee_box,
+            tees=[
+                ScannedTee(
+                    color=tee.color,
+                    slope_rating=tee.slope_rating,
+                    course_rating=tee.course_rating,
+                    hole_yardages={cls._front_nine_hole(hole): yards for hole, yards in tee.hole_yardages.items()},
+                )
+                for tee in scan.tees
+            ],
+            course_holes=[
+                ScannedHole(number=cls._front_nine_hole(hole.number), par=hole.par, handicap=hole.handicap)
+                for hole in scan.course_holes
+            ],
+            played_on=scan.played_on,
+            notes=scan.notes,
+            intended_holes=FRONT_NINE if scan.intended_holes == BACK_NINE else scan.intended_holes,
+        )
 
     def _build_par_lookup(
         self, scan: ReviewedScan, course: Optional[Course]
