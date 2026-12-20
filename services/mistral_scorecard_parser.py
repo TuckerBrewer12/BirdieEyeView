@@ -55,6 +55,7 @@ _NINE_HOLES_PLAYED_RE = re.compile(
     r"\b(?:(?:9|nine)[ -]holes? played|played (?:9|nine) holes?|(?:9|nine)[ -]hole round)\b", re.IGNORECASE
 )
 _CHOSEN_PLAYER_RE = re.compile(r"\bi am player (\d{1,2})\b", re.IGNORECASE)
+_STAT_ROW_LIMITS = {"putts": 6, "shots": 10}
 _STAT_ROW_WORDS = {
     "putt": "putts", "putts": "putts", "shot": "shots", "shots": "shots", "gir": "gir", "fir": "fairways",
     "fairway": "fairways", "fairways": "fairways", "fw": "fairways", "points": "points", "pts": "points",
@@ -150,13 +151,15 @@ def _par_row_evidence(cells: List[str], col_map: Dict[int, int]) -> Optional[str
 
 
 def _is_candidate_row(
-    cells: List[str], col_map: Dict[int, int], *, to_par: bool, missing_allowed: int = 2
+    cells: List[str], col_map: Dict[int, int], *, to_par: bool, missing_allowed: int = 2, needs_high_index: bool = False
 ) -> bool:
     if max(col_map.values()) >= len(cells):
         return False
     if _identify_row_label(cells, _first_data_col(col_map)) in {"separator", "hole", "par", "handicap", "tee"}:
         return False
-    if _looks_like_handicap_values(cells, col_map) or (to_par and _par_row_evidence(cells, col_map)):
+    if _looks_like_handicap_values(cells, col_map, needs_high_index=needs_high_index) or (
+        to_par and _par_row_evidence(cells, col_map)
+    ):
         return False
     values = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=18))
     if all(values[hole] == hole for hole in col_map):
@@ -246,12 +249,16 @@ def _player_rows(
         cells = _split_pipe_row(line)
         if not cells:
             continue
-        if not _is_candidate_row(cells, col_map, to_par=to_par, missing_allowed=len(col_map) - 1):
+        if not _is_candidate_row(
+            cells, col_map, to_par=to_par, missing_allowed=len(col_map) - 1, needs_high_index=True
+        ):
             if _is_blank_golfer_row(cells, col_map):
                 too_sparse.append(idx)
             continue
         stat = _stat_of_row(cells, col_map)
-        if _looks_like_handicap_values(cells, col_map, complete=False) or (stat and stat not in row_order):
+        if _looks_like_handicap_values(cells, col_map, complete=False, needs_high_index=True) or (
+            stat and stat not in row_order
+        ):
             continue
         values = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15))
         if 2 * sum(v is not None for v in values.values()) >= played:
@@ -294,6 +301,32 @@ def _layout_fits(
     return all(n % size == at for n, at in expected.items())
 
 
+def _reads_as_stat(cells: List[str], col_map: Dict[int, int], stat: str) -> bool:
+    numbers = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15))
+    in_range = _extract_values_by_col_map(
+        cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=_STAT_ROW_LIMITS[stat])
+    )
+    present = [hole for hole, value in numbers.items() if value is not None]
+    return 2 * sum(in_range[hole] is not None for hole in present) >= len(present)
+
+
+def _stat_rows_read(
+    rows: List[Tuple[int, List[str]]], col_map: Dict[int, int], row_hints: dict, layout: PlayerLayout
+) -> bool:
+    size, name_at = layout
+    row_order = row_hints.get("row_order") or []
+    name_on_row = row_hints.get("name_on_row")
+    name_pos = row_order.index(name_on_row) if name_on_row in row_order else 0
+    for start in range(0, len(rows), size):
+        for stat in _STAT_ROW_LIMITS:
+            if stat not in row_order:
+                continue
+            at = start + name_at + row_order.index(stat) - name_pos
+            if start <= at < min(start + size, len(rows)) and not _reads_as_stat(rows[at][1], col_map, stat):
+                return False
+    return True
+
+
 def _player_layout(
     rows: List[Tuple[int, List[str]]], col_map: Dict[int, int], row_hints: dict
 ) -> Optional[PlayerLayout]:
@@ -311,9 +344,17 @@ def _player_layout(
     size = len(row_order) or 1
     name_on_row = row_hints.get("name_on_row")
     name_at = row_order.index(name_on_row) if name_on_row in row_order else 0
-    if len(rows) <= size and len(named) <= 1:
-        return len(rows), named[0] if named else min(name_at, len(rows) - 1)
-    return (size, name_at) if _layout_fits(rows, col_map, row_hints, (size, name_at)) else None
+    layout = (
+        (len(rows), named[0] if named else min(name_at, len(rows) - 1))
+        if len(rows) <= size and len(named) <= 1
+        else (size, name_at)
+    )
+    if not _layout_fits(rows, col_map, row_hints, layout):
+        return None
+    if _stat_rows_read(rows, col_map, row_hints, layout):
+        return layout
+    one_row_each = (1, 0)
+    return one_row_each if _layout_fits(rows, col_map, row_hints, one_row_each) else None
 
 
 def _card_players(
@@ -325,7 +366,9 @@ def _card_players(
         rows = _player_rows(lines, col_map, row_hints, diagnostics)
         if rows is None:
             return None
-        if rows and layout and not _layout_fits(rows, col_map, row_hints, layout):
+        if rows and layout and not (
+            _layout_fits(rows, col_map, row_hints, layout) and _stat_rows_read(rows, col_map, row_hints, layout)
+        ):
             diagnostics.append("players not numbered: the tables lay out their players' rows differently")
             return None
         layout = layout or (_player_layout(rows, col_map, row_hints) if rows else None)
@@ -816,7 +859,9 @@ def _split_pipe_blocks(raw_lines: List[str]) -> List[List[str]]:
     return blocks
 
 
-def _looks_like_handicap_values(cells: List[str], col_map: Dict[int, int], *, complete: bool = True) -> bool:
+def _looks_like_handicap_values(
+    cells: List[str], col_map: Dict[int, int], *, complete: bool = True, needs_high_index: bool = False
+) -> bool:
     values = _extract_values_by_col_map(cells, col_map, parse_fn=_parse_int_cell)
     nums = [value for value in values.values() if value is not None]
     return (
@@ -824,7 +869,7 @@ def _looks_like_handicap_values(cells: List[str], col_map: Dict[int, int], *, co
         and (len(nums) == len(col_map) or not complete)
         and len(set(nums)) == len(nums)
         and all(1 <= value <= 18 for value in nums)
-        and any(value > 9 for value in nums)
+        and any(value > (15 if needs_high_index else 9) for value in nums)
     )
 
 
@@ -1316,7 +1361,9 @@ def _extract_2d_from_raw_lines(
             putts_cells = _classified_at_offset(putts_offset)
             logger.debug("2D extract: putts_offset=%d", putts_offset)
             if putts_cells is not None:
-                d = _extract_values_by_col_map(putts_cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=6))
+                d = _extract_values_by_col_map(
+                    putts_cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=_STAT_ROW_LIMITS["putts"])
+                )
                 parsed.putts_row = _col_map_to_18_list(d)
                 logger.debug("2D extract: putts_values_detected=%d", sum(v is not None for v in parsed.putts_row))
 
@@ -1324,7 +1371,9 @@ def _extract_2d_from_raw_lines(
             shots_cells = _classified_at_offset(shots_offset)
             logger.debug("2D extract: shots_offset=%d", shots_offset)
             if shots_cells is not None:
-                d = _extract_values_by_col_map(shots_cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=10))
+                d = _extract_values_by_col_map(
+                    shots_cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=_STAT_ROW_LIMITS["shots"])
+                )
                 parsed.shots_to_green_row = _col_map_to_18_list(d)
                 logger.debug("2D extract: shots_values_detected=%d", sum(v is not None for v in parsed.shots_to_green_row))
 
@@ -1342,7 +1391,9 @@ def _extract_2d_from_raw_lines(
             for label, cells, _ in classified[anchor_classified_idx + 1:anchor_classified_idx + 6]:
                 if label in ("separator", "hole", "par", "handicap", "tee"):
                     continue
-                d = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=6))
+                d = _extract_values_by_col_map(
+                    cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=_STAT_ROW_LIMITS["putts"])
+                )
                 vals = _col_map_to_18_list(d)
                 if sum(1 for v in vals if v is not None) >= min_scores // 2:
                     if not found_putts:

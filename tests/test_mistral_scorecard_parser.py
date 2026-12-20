@@ -546,7 +546,7 @@ SPLIT_CARD_PUTTS_ABOVE_IN_THE_BACK = "\n".join([
     _card_row("Putts", [2] * 9 + [18]),
     _card_row("Sam", [5] * 9 + [45]),
     _card_row("Putts", [1] * 9 + [9]),
-    _card_row("Tucker", [7] * 9 + [63]),
+    _card_row("Tucker", [6] * 9 + [54]),
 ])
 SCORE_THEN_PUTTS = "name on score row. row order: score, putts"
 
@@ -556,6 +556,66 @@ def test_a_split_card_whose_tables_lay_out_their_rows_differently_is_not_numbere
     second = parse_mistral_scorecard_rows(
         SPLIT_CARD_PUTTS_ABOVE_IN_THE_BACK, user_context=as_chosen_player(SCORE_THEN_PUTTS, 2)
     )
+
+    assert (nameless.player_choices, nameless.several_players) == (0, True)
+    assert second.score_row == []
+
+
+@pytest.mark.parametrize("label", ["Pat", ""])
+def test_a_golfers_row_of_all_different_strokes_is_still_a_player(label) -> None:
+    card = _nine_hole_card(("Sam", [5] * 9), (label, [4, 5, 6, 3, 7, 8, 2, 10, 9]), ("Tucker", [7] * 9))
+
+    nameless = parse_mistral_scorecard_rows(card, user_context="no putts recorded")
+    second = parse_mistral_scorecard_rows(card, user_context=as_chosen_player("no putts recorded", 2))
+
+    assert nameless.player_choices == 3
+    assert second.score_row[:9] == [4, 5, 6, 3, 7, 8, 2, 10, 9]
+
+
+@pytest.mark.parametrize("label", ["", "LANDICAP"])
+def test_a_stroke_index_row_above_the_players_is_not_a_player(label) -> None:
+    card = _nine_hole_card((label, [9, 3, 17, 5, 1, 11, 13, 15, 7]), ("", [5] * 9), ("", [7] * 9))
+
+    parsed = parse_mistral_scorecard_rows(card, user_context="no putts recorded")
+
+    assert parsed.player_choices == 2
+
+
+SCORE_AND_PUTTS_NINE = "row order: score, putts. 9 holes played"
+
+
+def test_a_row_the_form_calls_putts_that_cannot_be_putts_is_another_player() -> None:
+    card = _nine_hole_card(("", [5] * 9), ("", [7] * 9))
+
+    nameless = parse_mistral_scorecard_rows(card, user_context=SCORE_AND_PUTTS_NINE)
+    second = parse_mistral_scorecard_rows(card, user_context=as_chosen_player(SCORE_AND_PUTTS_NINE, 2))
+
+    assert (nameless.score_row, nameless.player_choices) == ([], 2)
+    assert second.score_row[:9] == [7] * 9
+
+
+def test_one_golfers_score_and_putts_rows_stay_one_player() -> None:
+    card = _nine_hole_card(("", [5] * 9), ("", [2] * 9))
+
+    parsed = parse_mistral_scorecard_rows(card, user_context=SCORE_AND_PUTTS_NINE)
+
+    assert (parsed.score_row[:9], parsed.putts_row[:9], parsed.player_choices) == ([5] * 9, [2] * 9, 0)
+
+
+def test_a_split_card_whose_back_table_has_no_putts_where_the_front_has_them_is_not_numbered() -> None:
+    context = "name on score row. row order: score, putts"
+    card = "\n".join([
+        _card_row("HOLE", [*range(1, 10), "OUT"]), _card_row("PAR", [4] * 9 + [36]),
+        _card_row("", [5] * 9 + [45]), _card_row("", [2] * 9 + [18]),
+        _card_row("", [6] * 9 + [54]), _card_row("", [1] * 9 + [9]),
+        "",
+        _card_row("HOLE", [*range(10, 19), "IN"]), _card_row("PAR", [4] * 9 + [36]),
+        _card_row("", [5] * 9 + [45]), _card_row("", [7] * 9 + [63]),
+        _card_row("", [6] * 9 + [54]), _card_row("", [8] * 9 + [72]),
+    ])
+
+    nameless = parse_mistral_scorecard_rows(card, user_context=context)
+    second = parse_mistral_scorecard_rows(card, user_context=as_chosen_player(context, 2))
 
     assert (nameless.player_choices, nameless.several_players) == (0, True)
     assert second.score_row == []

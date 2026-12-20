@@ -10,7 +10,7 @@ from database.db_manager import DatabaseManager
 from database.exceptions import IntegrityError
 from api.messages import (
     COURSE_ID_MUST_BE_A_VALID_UUID, COURSE_ID_NOT_FOUND, FORBIDDEN, OCR_TEXT_INVALID, OCR_TEXT_TOO_LONG,
-    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES, SEVERAL_PLAYERS_NO_NAME,
+    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES, SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME,
     UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
 )
 from api.course_access import load_linkable_course
@@ -186,8 +186,9 @@ async def extract_scan(
                 diagnostics.append("assembly: no strokes could be assembled")
                 _log_diagnostics("extract", diagnostics)
                 detail = (
-                    UNCLEAR_PLAYER_NAME if name_missing
-                    else SEVERAL_PLAYERS_NO_NAME if parsed_rows.several_players
+                    SEVERAL_PLAYERS_NO_NAME if parsed_rows.player_choices > 1
+                    else UNCLEAR_PLAYER_NAME if name_missing
+                    else SEVERAL_PLAYERS_ENTER_NAME if parsed_rows.several_players
                     else UNREADABLE_SCORE_ROWS
                 )
                 error = ScanExtractionError(422, detail, category="unreadable_scores", stage="parse")

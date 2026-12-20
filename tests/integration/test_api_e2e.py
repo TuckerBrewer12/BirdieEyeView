@@ -45,7 +45,7 @@ from api.messages import (
     FRIEND_REQUEST_ALREADY_SENT, FRIEND_REQUEST_AWAITING_YOU, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR,
     FRIEND_UNBLOCK_FIRST, USER_TEE_OUTSIDE_COURSE,
     COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES,
-    SEVERAL_PLAYERS_NO_NAME, UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS,
+    SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME, UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS,
 )
 from scripts.quick_scan_eval import SUITE_MANIFEST_PATHS, grade_case, load_cases
 from tests.scan_report_fixtures import pdf_card
@@ -1042,7 +1042,7 @@ def test_a_card_with_several_players_and_no_name_found_asks_which_player_you_are
 
     named = scan_ocr_text(api, alice, f"my name is G. {nine}")
     assert named.status_code == 422, named.text
-    assert named.json() == choice(UNCLEAR_PLAYER_NAME, FRONT_NINE_STROKES, FRONT_NINE_SECOND_PLAYER)
+    assert named.json() == choice(SEVERAL_PLAYERS_NO_NAME, FRONT_NINE_STROKES, FRONT_NINE_SECOND_PLAYER)
     nameless = scan_ocr_text(api, alice, nine)
     assert nameless.status_code == 422, nameless.text
     assert nameless.json() == choice(SEVERAL_PLAYERS_NO_NAME, FRONT_NINE_STROKES, FRONT_NINE_SECOND_PLAYER)
@@ -1184,7 +1184,7 @@ def test_a_card_whose_rows_cannot_be_split_into_players_is_refused_without_a_cho
 
     assert refused.status_code == 422, refused.text
     assert refused.json() == {
-        "detail": SEVERAL_PLAYERS_NO_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
+        "detail": SEVERAL_PLAYERS_ENTER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
     }
 
 
@@ -1213,7 +1213,7 @@ def test_a_named_golfer_with_no_scores_is_never_skipped_for_the_next_one(api):
 
     assert asked.status_code == 422, asked.text
     assert asked.json() == {
-        "detail": SEVERAL_PLAYERS_NO_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
+        "detail": SEVERAL_PLAYERS_ENTER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
     }
     assert second.status_code == 422, second.text
     assert second.json() == {
@@ -1239,12 +1239,59 @@ def test_a_split_card_whose_back_table_puts_putts_above_the_score_is_refused(api
 
     assert asked.status_code == 422, asked.text
     assert asked.json() == {
-        "detail": SEVERAL_PLAYERS_NO_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
+        "detail": SEVERAL_PLAYERS_ENTER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
     }
     assert second.status_code == 422, second.text
     assert second.json() == {
         "detail": UNREADABLE_SCORE_ROWS, "failure": {"category": "unreadable_scores", "stage": "parse"},
     }
+
+
+def test_a_card_with_its_golfers_names_and_no_name_typed_asks_which_player_you_are(api):
+    alice = api.user("alice@example.com")
+    card = nine_hole_card(("Sam", [5] * 9), ("Tucker", [7] * 9))
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    second = scan_ocr_text(api, alice, "no putts recorded. i am player 2", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert asked.json()["code"] == "choose_player"
+    assert offered_players(asked) == [(1, front_nine_only([5] * 9)), (2, front_nine_only([7] * 9))]
+    assert second.status_code == 200, second.text
+    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == front_nine_only([7] * 9)
+
+
+@pytest.mark.parametrize("label", ["Pat", ""])
+def test_a_golfer_whose_strokes_are_all_different_is_offered_in_their_place(api, label):
+    alice = api.user("alice@example.com")
+    pat = [4, 5, 6, 3, 7, 8, 2, 10, 9]
+    card = nine_hole_card(("Sam", [5] * 9), (label, pat), ("Tucker", [7] * 9))
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    second = scan_ocr_text(api, alice, "no putts recorded. i am player 2", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert [player for player, _ in offered_players(asked)] == [1, 2, 3]
+    assert second.status_code == 200, second.text
+    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == front_nine_only(pat)
+
+
+def test_a_second_golfer_the_form_reads_as_putts_is_offered_not_merged(api):
+    alice = api.user("alice@example.com")
+    two_golfers = nine_hole_card(("", [5] * 9), ("", [7] * 9))
+    one_golfer = nine_hole_card(("", [5] * 9), ("", [2] * 9))
+    context = "row order: score, putts. 9 holes played"
+
+    asked = scan_ocr_text(api, alice, context, card=two_golfers)
+    second = scan_ocr_text(api, alice, f"{context}. I am player 2", card=two_golfers)
+    alone = scan_ocr_text(api, alice, context, card=one_golfer)
+
+    assert asked.status_code == 422, asked.text
+    assert offered_players(asked) == [(1, dict.fromkeys(FRONT_NINE, 5)), (2, dict.fromkeys(FRONT_NINE, 7))]
+    assert second.status_code == 200, second.text
+    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == dict.fromkeys(FRONT_NINE, 7)
+    assert alone.status_code == 200, alone.text
+    assert [(h["strokes"], h["putts"]) for h in alone.json()["round"]["hole_scores"]] == [(5, 2)] * 9
 
 
 def test_a_chosen_players_back_nine_on_a_split_card_is_never_a_neighbours(api):
