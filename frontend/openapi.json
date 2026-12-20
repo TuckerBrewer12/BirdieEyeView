@@ -630,86 +630,6 @@
         "title": "BenchmarkVerdicts",
         "type": "object"
       },
-      "Body_extract_scan_api_scan_extract_post": {
-        "properties": {
-          "course_id": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Course Id"
-          },
-          "file": {
-            "contentMediaType": "application/octet-stream",
-            "title": "File",
-            "type": "string"
-          },
-          "ocr_text": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ocr Text"
-          },
-          "user_context": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "User Context"
-          }
-        },
-        "required": [
-          "file"
-        ],
-        "title": "Body_extract_scan_api_scan_extract_post",
-        "type": "object"
-      },
-      "Body_prefetch_ocr_api_scan_ocr_post": {
-        "properties": {
-          "file": {
-            "contentMediaType": "application/octet-stream",
-            "title": "File",
-            "type": "string"
-          }
-        },
-        "required": [
-          "file"
-        ],
-        "title": "Body_prefetch_ocr_api_scan_ocr_post",
-        "type": "object"
-      },
-      "Body_report_failed_scan_api_scan_reports_post": {
-        "properties": {
-          "file": {
-            "contentMediaType": "application/octet-stream",
-            "title": "File",
-            "type": "string"
-          },
-          "metadata": {
-            "title": "Metadata",
-            "type": "string"
-          }
-        },
-        "required": [
-          "file",
-          "metadata"
-        ],
-        "title": "Body_report_failed_scan_api_scan_reports_post",
-        "type": "object"
-      },
       "CareerTotals": {
         "properties": {
           "lifetime": {
@@ -5786,6 +5706,67 @@
         "title": "ScanConfidence",
         "type": "object"
       },
+      "ScanExtractRequest": {
+        "properties": {
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "ocr_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ocr Text"
+          },
+          "user_context": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Context"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "ScanExtractRequest",
+        "type": "object"
+      },
+      "ScanOcrRequest": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "ScanOcrRequest",
+        "type": "object"
+      },
       "ScanReportErrorResponse": {
         "properties": {
           "code": {
@@ -5812,6 +5793,25 @@
           "code"
         ],
         "title": "ScanReportErrorResponse",
+        "type": "object"
+      },
+      "ScanReportRequest": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "metadata": {
+            "title": "Metadata",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "metadata"
+        ],
+        "title": "ScanReportRequest",
         "type": "object"
       },
       "ScanReportResponse": {
@@ -8818,7 +8818,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_extract_scan_api_scan_extract_post"
+                "$ref": "#/components/schemas/ScanExtractRequest"
               }
             }
           },
@@ -8864,7 +8864,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_prefetch_ocr_api_scan_ocr_post"
+                "$ref": "#/components/schemas/ScanOcrRequest"
               }
             }
           },
@@ -8905,7 +8905,7 @@
           "content": {
             "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/Body_report_failed_scan_api_scan_reports_post"
+                "$ref": "#/components/schemas/ScanReportRequest"
               }
             }
           },
