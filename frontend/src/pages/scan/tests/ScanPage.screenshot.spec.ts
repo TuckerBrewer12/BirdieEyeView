@@ -114,6 +114,15 @@ test("the blank card hand entry opens", async ({ scan }) => {
   await scan.capture("scan-review-blank.png");
 });
 
+test("the blank nine-hole card hand entry opens", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseManualEntry();
+  await scan.chooseHoles(9);
+  await scan.startEntering();
+  await scan.seesBlankCard();
+  await scan.capture("scan-review-blank-nine.png");
+});
+
 test("a saved round, light and dark", async ({ scan }) => {
   await scan.open();
   await scan.chooseScorecard();
