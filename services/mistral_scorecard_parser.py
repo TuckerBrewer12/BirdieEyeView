@@ -870,6 +870,7 @@ def _looks_like_handicap_values(
         and len(set(nums)) == len(nums)
         and all(1 <= value <= 18 for value in nums)
         and any(value > (15 if needs_high_index else 9) for value in nums)
+        and (not needs_high_index or sum(value > 10 for value in nums) > 1)
     )
 
 
