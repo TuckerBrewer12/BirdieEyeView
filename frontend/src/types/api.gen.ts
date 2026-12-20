@@ -936,7 +936,7 @@ export interface components {
              * Code
              * @default null
              */
-            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN" | "choose_player") | null;
+            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN") | null;
             /** Detail */
             detail: string;
         };

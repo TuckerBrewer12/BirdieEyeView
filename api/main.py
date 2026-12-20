@@ -132,9 +132,12 @@ def _document_error_responses(schema: dict) -> dict:
     schemas = schema.setdefault("components", {}).setdefault("schemas", {})
     schemas["ErrorResponse"] = ErrorResponse.model_json_schema(ref_template="#/components/schemas/{model}")
     for operation in (op for path in schema.get("paths", {}).values() for op in path.values()):
-        invalid = operation.get("responses", {}).get("422", {}).get("content", {}).get("application/json")
-        if invalid and invalid["schema"] == {"$ref": "#/components/schemas/HTTPValidationError"}:
-            invalid["schema"] = {"$ref": "#/components/schemas/ErrorResponse"}
+        invalid = operation.get("responses", {}).get("422")
+        if invalid is None:
+            continue
+        declared = invalid.get("content", {}).get("application/json", {}).get("schema")
+        if not declared or "HTTPValidationError" in str(declared):
+            invalid["content"] = {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
     for unused in ("HTTPValidationError", "ValidationError"):
         schemas.pop(unused, None)
     return schema

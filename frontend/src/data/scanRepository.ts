@@ -24,28 +24,34 @@ export function scanPlayerFrom(dto: ScanPlayerOptionDto): ScanPlayer {
   };
 }
 
-export const scanRepository: ScanRepository = {
-  readText(photo) {
-    return api.readScanText(photo);
-  },
+export type ScanClient = Pick<typeof api, "readScanText" | "extractScan" | "saveScan">;
 
-  async extract({ photo, userContext, ocrText, courseId, signal }) {
-    const fields: Record<string, string | File> = { file: photo };
-    if (courseId) fields.course_id = courseId;
-    if (userContext.trim()) fields.user_context = userContext.trim();
-    if (ocrText) fields.ocr_text = ocrText;
-    try {
-      return await api.extractScan(fields, signal);
-    } catch (error) {
-      if (error instanceof ScanFailedError && error.players.length > 0) {
-        throw new PlayerChoiceNeeded(error.players.map(scanPlayerFrom));
+export function createScanRepository(client: ScanClient = api): ScanRepository {
+  return {
+    readText(photo) {
+      return client.readScanText(photo);
+    },
+
+    async extract({ photo, userContext, ocrText, courseId, signal }) {
+      const fields: Record<string, string | File> = { file: photo };
+      if (courseId) fields.course_id = courseId;
+      if (userContext.trim()) fields.user_context = userContext.trim();
+      if (ocrText) fields.ocr_text = ocrText;
+      try {
+        return await client.extractScan(fields, signal);
+      } catch (error) {
+        if (error instanceof ScanFailedError && error.players.length > 0) {
+          throw new PlayerChoiceNeeded(error.players.map(scanPlayerFrom));
+        }
+        throw error;
       }
-      throw error;
-    }
-  },
+    },
 
-  async save(request) {
-    const saved = await api.saveScan(request);
-    return saved.id;
-  },
-};
+    async save(request) {
+      const saved = await client.saveScan(request);
+      return saved.id;
+    },
+  };
+}
+
+export const scanRepository = createScanRepository();

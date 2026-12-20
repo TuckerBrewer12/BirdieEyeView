@@ -5,8 +5,7 @@ from pydantic import BaseModel, ConfigDict, model_validator
 from api.messages import ERROR_CODES
 
 
-CHOOSE_PLAYER = "choose_player"
-ErrorCode = Literal[(*ERROR_CODES.values(), CHOOSE_PLAYER)]
+ErrorCode = Literal[tuple(ERROR_CODES.values())]
 
 
 class ErrorResponse(BaseModel):
