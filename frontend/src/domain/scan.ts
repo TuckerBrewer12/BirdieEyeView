@@ -28,8 +28,10 @@ export interface CardFacts {
 
 export const NO_CARD_FACTS: CardFacts = { name: "", holes: 18, writtenAs: "strokes", putts: false, shotsToGreen: false };
 
-export function playedNineOf(holes: RoundFormat): PlayedNine | null {
-  return holes === 9 ? "front" : null;
+export function playedNineOf(holes: RoundFormat, scan?: ScanDto): PlayedNine | null {
+  if (holes !== 9) return null;
+  const first = scan?.round.hole_scores[0]?.hole_number;
+  return first != null && first >= 10 ? "back" : "front";
 }
 
 const ROW_WORDS: Record<CardRow, string> = { score: "score", putts: "putts", shots: "shots to green" };

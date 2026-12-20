@@ -188,7 +188,7 @@ export function useScanPageViewModel(
         if (read.signal.aborted) return;
         setSession((current) =>
           stillPicked(current)
-            ? { ...current, review: reviewFromScan(result, todayIso(), playedNineOf(card.holes)) }
+            ? { ...current, review: reviewFromScan(result, todayIso(), playedNineOf(card.holes, result)) }
             : current,
         );
         if (presetCourse) setReviewQuery(courseQueryFrom(result.round.course?.name));

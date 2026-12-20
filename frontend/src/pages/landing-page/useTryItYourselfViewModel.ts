@@ -105,7 +105,7 @@ export function useTryItYourselfViewModel(
   }, [resetExtraction]);
 
   const result = extraction.data;
-  const nine = playedNineOf(card.holes);
+  const nine = playedNineOf(card.holes, result);
   const round = useMemo(() => (result ? Round.fromScan(result.round, nine) : null), [result, nine]);
 
   return {

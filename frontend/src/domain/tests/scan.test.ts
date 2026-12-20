@@ -109,7 +109,20 @@ describe("cardContext", () => {
 describe("playedNineOf", () => {
   it("is the front nine for a nine, and no nine for eighteen", () => {
     expect(playedNineOf(9)).toBe("front");
+    expect(playedNineOf(9, scannedCard)).toBe("front");
     expect(playedNineOf(18)).toBeNull();
+  });
+
+  it("is the back nine when a nine's scanned holes start at 10", () => {
+    const backNine: ScanDto = {
+      ...scannedCard,
+      round: {
+        ...scannedCard.round,
+        hole_scores: scannedCard.round.hole_scores.slice(9),
+      },
+    };
+    expect(playedNineOf(9, backNine)).toBe("back");
+    expect(playedNineOf(18, backNine)).toBeNull();
   });
 });
 
