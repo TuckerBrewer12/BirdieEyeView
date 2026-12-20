@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-20",
+  "branch": "agent/design/score-mix-legend",
+  "pr": 915,
+  "title": "[design] Score mix legend no longer runs into itself on narrower desktop windows",
+  "summary": "ScoreMixDonut is a container: below 11rem the donut is 48 px and the legend one column; overflow 31/22 px at 1024/1100 -> 0. 1280 unchanged.",
+  "reviewFirst": [
+    "One-column legend makes the card row ~37 px taller at 1024-1180 px only",
+    "New containers token group (legend-pair = 11rem)",
+    "No phone shots: phones use ScoreMixBar"
+  ],
+  "stillOpen": [],
+  "next": "Recent rounds larger with faint dividers (box 22), after #888",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-20T10:49:20Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "#888 ready with CI and bots green; no new review comments on 860, 887, 888"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took box 69 (score mix legend overlap); box 22 waits on #888 (same layout files)"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "Container query + containers token + 1100 px screenshot test (fails on main)"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#915 opened as draft, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "CI + bots",
+      "status": "running",
+      "detail": "Waiting on CI and the new baseline"
+    }
+  ],
+  "checks": [
+    {
+      "name": "lint + typecheck + vitest",
+      "status": "pass",
+      "detail": "local"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Score mix card row, 1024 px, light",
+      "before": "shots/score-mix-1024-light-before.png",
+      "after": "shots/score-mix-1024-light-after.png"
+    },
+    {
+      "name": "Score mix card row, 1024 px, dark",
+      "before": "shots/score-mix-1024-dark-before.png",
+      "after": "shots/score-mix-1024-dark-after.png"
+    },
+    {
+      "name": "Score mix card row, 1100 px, light",
+      "before": "shots/score-mix-1100-light-before.png",
+      "after": "shots/score-mix-1100-light-after.png"
+    },
+    {
+      "name": "Score mix card row, 1100 px, dark",
+      "before": "shots/score-mix-1100-dark-before.png",
+      "after": "shots/score-mix-1100-dark-after.png"
+    },
+    {
+      "name": "Score mix card row, 1280 px, light",
+      "before": "shots/score-mix-1280-light-before.png",
+      "after": "shots/score-mix-1280-light-after.png"
+    },
+    {
+      "name": "Score mix card row, 1280 px, dark",
+      "before": "shots/score-mix-1280-dark-before.png",
+      "after": "shots/score-mix-1280-dark-after.png"
+    }
+  ]
+}
