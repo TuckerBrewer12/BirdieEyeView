@@ -162,9 +162,26 @@ def _candidate_rows(
     return out
 
 
+def _mapped_hole_values(cells: List[str], col_map: Dict[int, int]) -> List[Optional[int]]:
+    return _col_map_to_18_list(
+        _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15))
+    )
+
+
+def _default_row_kind(cells: List[str], col_map: Dict[int, int]) -> str:
+    values = _mapped_hole_values(cells, col_map)
+    nums = [v for v in values if v is not None]
+    if _looks_like_to_par_row(values):
+        return "to_par"
+    if nums and (any(v >= 5 for v in nums) or sum(nums) / len(nums) >= 3.5):
+        return "score"
+    return "stat"
+
+
 def _player_blocks(
     candidates: List[Tuple[int, List[str]]],
     raw_lines: List[str],
+    col_map: Dict[int, int],
     row_hints: dict,
 ) -> List[List[Tuple[int, List[str]]]]:
     pipe_indexes = [i for i, line in enumerate(raw_lines) if _split_pipe_row(line)]
@@ -175,13 +192,33 @@ def _player_blocks(
             runs[-1].append((idx, cells))
         else:
             runs.append([(idx, cells)])
-    size = len(row_hints.get("row_order") or []) or 1
+    row_order = row_hints.get("row_order") or []
     blocks: List[List[Tuple[int, List[str]]]] = []
+    if row_order or row_hints.get("single_score_row"):
+        size = len(row_order) or 1
+        for run in runs:
+            if len(run) > size:
+                blocks.extend(run[i:i + size] for i in range(0, len(run), size))
+            else:
+                blocks.append(run)
+        return blocks
     for run in runs:
-        if len(run) > size:
-            blocks.extend(run[i:i + size] for i in range(0, len(run), size))
-        else:
-            blocks.append(run)
+        current: List[Tuple[int, List[str]]] = []
+        started_as = ""
+        for item in run:
+            kind = _default_row_kind(item[1], col_map)
+            if current and (
+                len(current) >= 3
+                or kind == "score"
+                or (kind == "to_par" and started_as == "to_par")
+            ):
+                blocks.append(current)
+                current = []
+            if not current:
+                started_as = kind
+            current.append(item)
+        if current:
+            blocks.append(current)
     return blocks
 
 
@@ -284,7 +321,7 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
                 lines, col_map, player_name_2d, row_hints_2d, min_scores=min_scores,
                 forced_anchor_line_idx=anchor, exact_anchor=True, diagnostics=diag,
             )
-        blocks = _player_blocks(_candidate_rows(lines, col_map, row_hints_2d), lines, row_hints_2d)
+        blocks = _player_blocks(_candidate_rows(lines, col_map, row_hints_2d), lines, col_map, row_hints_2d)
         if chosen_player:
             chosen = _chosen_player_anchor(blocks, chosen_player, row_hints_2d, diag)
             if chosen is None:
