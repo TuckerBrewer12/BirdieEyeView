@@ -146,7 +146,7 @@ ERROR_CODES = {
     if name.isupper() and isinstance(text, str) and text not in NOTICES
 }
 _TEMPLATE_CODES = [
-    (re.compile(re.sub(r"\\\{\w+\\\}", ".+", re.escape(text)), re.DOTALL), code)
+    (re.compile(re.sub(r"\\\{\w+\\\}", ".*", re.escape(text)), re.DOTALL), code)
     for text, code in ERROR_CODES.items() if "{" in text
 ]
 
