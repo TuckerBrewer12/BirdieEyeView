@@ -3,7 +3,7 @@ from enum import StrEnum, auto
 from typing import Dict, List, Literal, Optional
 
 from models import Course
-from models.hole import HOLES_PER_NINE
+from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
 from services.mistral_scorecard_parser import ParsedScorecardRows
 
@@ -117,6 +117,46 @@ def score_breakdown_rows_are_trusted(hole_scores: List[Dict]) -> bool:
     )
 
 
+_POSITIONAL_HOLE_ROWS = (
+    "par_row",
+    "handicap_row",
+    "shots_to_green_row",
+    "score_row",
+    "putts_row",
+    "gir_row",
+    "raw_shots_to_green_row",
+    "raw_putts_row",
+)
+
+
+def _align_row_to_holes(values: List, holes: List[int]) -> List:
+    aligned = [None] * HOLES_PER_ROUND
+    for index, hole in enumerate(holes):
+        if index < len(values) and 1 <= hole <= HOLES_PER_ROUND:
+            aligned[hole - 1] = values[index]
+    return aligned
+
+
+def _align_positional_rows(parsed: ParsedScorecardRows) -> ParsedScorecardRows:
+    holes = parsed.hole_numbers
+    if parsed.extraction_mode != "positional" or not holes:
+        return parsed
+    if tuple(holes) in (FRONT_NINE, FULL_ROUND):
+        return parsed
+    aligned = parsed.model_copy()
+    for name in _POSITIONAL_HOLE_ROWS:
+        values = getattr(parsed, name)
+        if isinstance(values, list) and values:
+            setattr(aligned, name, _align_row_to_holes(values, holes))
+    aligned.tee_rows = [
+        tee.model_copy(update={"yardages": _align_row_to_holes(tee.yardages, holes)})
+        if tee.yardages
+        else tee
+        for tee in parsed.tee_rows
+    ]
+    return aligned
+
+
 def _played_nine(parsed: ParsedScorecardRows) -> tuple[int, ...]:
     scores = parsed.score_row
 
@@ -132,6 +172,8 @@ def assemble_scan(
     course: Course | None,
     to_par_scoring: Optional[bool],
 ) -> ScanAssembly:
+    parsed = _align_positional_rows(parsed)
+
     def _safe_list_attr(name: str):
         value = getattr(parsed, name, [])
         return value if isinstance(value, list) else []
