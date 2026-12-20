@@ -1204,6 +1204,20 @@ def test_a_golfer_who_left_holes_blank_is_offered_and_keeps_everyone_elses_numbe
     assert strokes_by_hole(third.json()["round"]["hole_scores"]) == front_nine_only([7] * 9)
 
 
+def test_a_partly_scored_golfer_at_the_top_is_never_skipped_for_the_next_one(api):
+    alice = api.user("alice@example.com")
+    card = nine_hole_card(("", [4, 5, 4, None, None, None, None, None, None]), ("", [5] * 9), ("", [7] * 9))
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    first = scan_ocr_text(api, alice, "no putts recorded. I am player 1", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert asked.json() == {
+        "detail": SEVERAL_PLAYERS_ENTER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
+    }
+    assert first.status_code == 422, first.text
+
+
 def test_a_named_golfer_with_no_scores_is_never_skipped_for_the_next_one(api):
     alice = api.user("alice@example.com")
     card = nine_hole_card(("Sam", [5] * 9), ("Pat", [None] * 9), ("Tucker", [7] * 9))

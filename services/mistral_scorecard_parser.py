@@ -245,10 +245,14 @@ def _player_rows(
     row_order = row_hints.get("row_order") or []
     counted: List[Tuple[int, List[str]]] = []
     too_sparse: List[int] = []
+    partly_scored: List[int] = []
+    hole_rows: List[int] = []
     for idx, line in enumerate(raw_lines):
         cells = _split_pipe_row(line)
         if not cells:
             continue
+        if _identify_row_label(cells, _first_data_col(col_map)) == "hole":
+            hole_rows.append(idx)
         if not _is_candidate_row(
             cells, col_map, to_par=to_par, missing_allowed=len(col_map) - 1, needs_high_index=True
         ):
@@ -265,7 +269,13 @@ def _player_rows(
             counted.append((idx, cells))
         elif not _has_yardage_values(cells, col_map):
             too_sparse.append(idx)
-    among_players = [idx for idx in too_sparse if counted and counted[0][0] < idx < counted[-1][0]]
+            partly_scored.append(idx)
+    first = counted[0][0] if counted else -1
+    header = max((idx for idx in hole_rows if idx < first), default=-1)
+    among_players = [
+        idx for idx in too_sparse
+        if counted and idx < counted[-1][0] and (idx > first or (idx in partly_scored and idx > header >= 0))
+    ]
     if among_players:
         diagnostics.append(f"players not numbered: the row at line {among_players[0]} is too sparse to count as one")
         return None

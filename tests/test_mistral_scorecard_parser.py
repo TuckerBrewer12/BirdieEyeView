@@ -515,6 +515,25 @@ def test_a_row_too_sparse_to_count_among_the_players_stops_the_numbering() -> No
     assert second.score_row == []
 
 
+def test_a_partly_scored_golfer_above_the_players_stops_the_numbering() -> None:
+    card = _nine_hole_card(("", [4, 5, 4, None, None, None, None, None, None]), ("", [5] * 9), ("", [7] * 9))
+
+    nameless = parse_mistral_scorecard_rows(card, user_context="no putts recorded")
+    first = parse_mistral_scorecard_rows(card, user_context=as_chosen_player("no putts recorded", 1))
+
+    assert (nameless.score_row, nameless.player_choices, nameless.several_players) == ([], 0, True)
+    assert first.score_row == []
+
+
+def test_card_text_above_the_hole_row_does_not_stop_the_numbering() -> None:
+    card = "\n".join([_card_row("Date:", ["Scorer:"]), _card_row("Tee recommendation", [0]), _nine_hole_card(("", [5] * 9), ("", [7] * 9))])
+
+    second = parse_mistral_scorecard_rows(card, user_context=as_chosen_player("no putts recorded", 2))
+
+    assert parse_mistral_scorecard_rows(card, user_context="no putts recorded").player_choices == 2
+    assert second.score_row[:9] == [7] * 9
+
+
 def test_a_named_golfer_with_no_scores_among_the_players_stops_the_numbering() -> None:
     card = _nine_hole_card(("Sam", [5] * 9), ("Pat", [None] * 9), ("Tucker", [7] * 9))
 
