@@ -26,3 +26,9 @@ test("handicap sheet with nines counted against an expected nine", async ({ dash
   await dashboard.seesHandicapSheet();
   await dashboard.capture("dashboard-handicap-nines.png", { fullPage: false });
 });
+
+test("handicap sheet with no completed differentials", async ({ dashboard }) => {
+  await dashboard.openWithoutDifferentials();
+  await dashboard.seesHandicapSheet();
+  await dashboard.capture("dashboard-handicap-no-differentials.png", { fullPage: false });
+});

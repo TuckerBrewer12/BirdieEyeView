@@ -5,6 +5,7 @@ import type { FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
 import {
   dashboardGoalReport,
   dashboardWithNines,
+  dashboardWithoutDifferentials,
   dashboardUser,
   emptyDashboard,
   newGolfer,
@@ -56,6 +57,11 @@ export class DashboardRobot {
 
   async openNineBreakdown(): Promise<void> {
     await this.open({ dashboard: dashboardWithNines });
+    await this.openHandicapSheet();
+  }
+
+  async openWithoutDifferentials(): Promise<void> {
+    await this.open({ dashboard: dashboardWithoutDifferentials });
     await this.openHandicapSheet();
   }
 
