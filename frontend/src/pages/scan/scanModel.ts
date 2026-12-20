@@ -68,10 +68,10 @@ export function reviewFromScan(result: ScanDto, today: string, nine: PlayedNine 
 }
 
 export function reviewFromSetup(setup: ManualSetup, course: CourseDto | null): ScanReviewDraft {
-  const nine = playedNineOf(setup.holes);
   const layout = course != null && course.holes.length > 0
     ? course.holes.map((hole, i) => ({ number: hole.number ?? i + 1, par: hole.par, handicap: hole.handicap }))
     : Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: null, handicap: null }));
+  const nine = playedNineOf(setup.holes) ?? (layout.length === 9 ? "front" : null);
   const holes = nine ? layout.filter((hole) => FRONT_HOLES.some((front) => front === hole.number)) : layout;
   const tees: ScannedTeeDto[] = (course?.tees ?? []).map((tee) => ({
     color: tee.color,
