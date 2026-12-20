@@ -1249,6 +1249,7 @@ def test_a_scanned_nine_on_an_18_hole_course_counts_as_a_nine_with_the_nines_cou
     )]))
     scanned = extract_front_nine(api, alice, nine_holes=True, course_id=course_id)["round"]
     assert [h["hole_number"] for h in scanned["hole_scores"]] == list(FRONT_NINE)
+    assert [(t["course_rating"], t["slope_rating"]) for t in scanned["course"]["tees"]] == [(36.0, 113.0)]
 
     def save(**extra):
         return api.client.post("/api/scan/save", headers=alice["headers"], json={
