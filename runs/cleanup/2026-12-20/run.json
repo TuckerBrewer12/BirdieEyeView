@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-20",
+  "branch": null,
+  "pr": null,
+  "title": "[cleanup] No new PR: 10 cleanup PRs still wait on review",
+  "summary": "No new change tonight. Main (542038bd) and all ten open cleanup PRs are unchanged since the Dec 19 check: mergeable, no review comments, none merged.",
+  "reviewFirst": [
+    "Decision (unattended): opened no PR and added no box, as on Dec 18 and 19. Every open box on #778 is held by an open PR or waits on something else, and the review queue is the bottleneck"
+  ],
+  "stillOpen": [],
+  "next": "#778: review or merge any of #788, #789, #824, #838, #839, #857 (then #869, #874), #878, #882",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-20T09:48:39Z",
+  "finishedAt": "2026-12-20T09:53:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "10 open cleanup PRs mergeable with no human review comments; none merged; main unchanged since Dec 18"},
+    {"id": "context", "label": "Pick and recon", "status": "skipped", "detail": "No free box, and the review queue is the bottleneck rather than new work"}
+  ],
+  "checks": [],
+  "screenshots": []
+}
