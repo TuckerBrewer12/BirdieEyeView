@@ -117,13 +117,16 @@ def score_breakdown_rows_are_trusted(hole_scores: List[Dict]) -> bool:
     )
 
 
-def _played_nine(parsed: ParsedScorecardRows) -> tuple[int, ...]:
+def _played_nine(parsed: ParsedScorecardRows) -> Optional[tuple[int, ...]]:
     scores = parsed.score_row
 
     def scored(nine: tuple[int, ...]) -> int:
         return sum(1 for n in nine if n <= len(scores) and scores[n - 1] is not None)
 
-    return BACK_NINE if scored(BACK_NINE) > scored(FRONT_NINE) else FRONT_NINE
+    front, back = scored(FRONT_NINE), scored(BACK_NINE)
+    if front == back:
+        return None
+    return BACK_NINE if back > front else FRONT_NINE
 
 
 def assemble_scan(
@@ -139,8 +142,9 @@ def assemble_scan(
     notes: List[ScanNote] = []
 
     known_course = course is not None
-    if parsed.nine_holes_played:
-        hole_numbers = _played_nine(parsed)
+    played_nine = _played_nine(parsed) if parsed.nine_holes_played else None
+    if played_nine is not None:
+        hole_numbers = played_nine
     else:
         hole_numbers = (course.get_expected_holes() or FULL_ROUND) if course is not None else FULL_ROUND
     hole_count = max(hole_numbers)
