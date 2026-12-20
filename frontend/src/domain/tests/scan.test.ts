@@ -111,6 +111,12 @@ describe("playedNineOf", () => {
     expect(playedNineOf(9)).toBe("front");
     expect(playedNineOf(18)).toBeNull();
   });
+
+  it("is the back nine when the scan's holes start at 10", () => {
+    expect(playedNineOf(9, [10, 11, 12, 13, 14, 15, 16, 17, 18])).toBe("back");
+    expect(playedNineOf(9, [1, 2, 3, 4, 5, 6, 7, 8, 9])).toBe("front");
+    expect(playedNineOf(18, [10, 11, 12, 13, 14, 15, 16, 17, 18])).toBeNull();
+  });
 });
 
 describe("cardRows", () => {
