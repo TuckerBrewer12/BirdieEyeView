@@ -20,3 +20,13 @@ test("a new golfer with no rounds", async ({ dashboard }) => {
   await dashboard.seesFirstRoundOffer();
   await dashboard.capture("dashboard-no-rounds.png");
 });
+
+test.describe("a narrow desktop window", () => {
+  test.use({ viewport: { width: 1100, height: 800 } });
+
+  test("score mix legend stacks inside its card", async ({ dashboard }) => {
+    await dashboard.open();
+    await dashboard.seesScoreMixLegendInsideItsCard();
+    await dashboard.capture("dashboard-narrow-desktop.png", { fullPage: false });
+  });
+});
