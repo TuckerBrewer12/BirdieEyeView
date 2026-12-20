@@ -452,6 +452,7 @@ export const breakpoints = {
 };
 
 export const containers = {
+  "legend-row": 6.75,
   "legend-pair": 11,
 };
 

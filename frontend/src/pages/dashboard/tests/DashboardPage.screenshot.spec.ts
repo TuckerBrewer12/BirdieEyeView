@@ -30,3 +30,13 @@ test.describe("a narrow desktop window", { tag: "@desktop" }, () => {
     await dashboard.capture("dashboard-narrow-desktop.png", { fullPage: false });
   });
 });
+
+test.describe("a tablet-width window", { tag: "@desktop" }, () => {
+  test.use({ viewport: { width: 900, height: 800 } });
+
+  test("score mix legend sits under its donut", async ({ dashboard }) => {
+    await dashboard.open();
+    await dashboard.seesScoreMixLegendInsideItsCard();
+    await dashboard.capture("dashboard-tablet-width.png", { fullPage: false });
+  });
+});
