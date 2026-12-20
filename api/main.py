@@ -21,8 +21,9 @@ logging.basicConfig(
 )
 
 from api.messages import (
-    AUTOMATED_TRAFFIC_LIMIT, CHANGES_INVALID, ENDPOINT_RATE_EXCEEDED, ERROR_CODES, ITEM_CONFLICT, ITEM_NOT_FOUND,
+    AUTOMATED_TRAFFIC_LIMIT, CHANGES_INVALID, ENDPOINT_RATE_EXCEEDED, ITEM_CONFLICT, ITEM_NOT_FOUND,
     SCAN_LIMIT_REACHED, TOO_MANY_REPORTS, TOO_MANY_REQUESTS, TOO_MANY_UNAUTHENTICATED_REQUESTS, VALUES_INVALID,
+    error_code,
 )
 from api.security import (
     SecurityTrafficMonitor,
@@ -124,13 +125,37 @@ def _carries_valid_token(request: Request) -> bool:
 def _validation_message(errors) -> str:
     first = errors[0] if errors else {}
     if first.get("type") == "value_error":
-        return str(first.get("msg", "")).removeprefix("Value error, ") or VALUES_INVALID
+        return _error_text(first) or VALUES_INVALID
     return VALUES_INVALID
+
+
+def _error_text(error) -> str:
+    return str(error.get("msg", "")).removeprefix("Value error, ")
+
+
+def _error_field(error) -> str | None:
+    if error.get("type") == "json_invalid":
+        return None
+    return ".".join(str(part) for part in error.get("loc", ())[1:]) or None
+
+
+def _field_errors(errors) -> list[dict]:
+    return [
+        {"field": _error_field(error), "message": _error_text(error)}
+        for error in errors
+    ]
+
+
+def _error_body(detail) -> dict:
+    code = error_code(detail)
+    return {"detail": detail, "code": code} if code else {"detail": detail}
 
 
 def _document_error_responses(schema: dict) -> dict:
     schemas = schema.setdefault("components", {}).setdefault("schemas", {})
-    schemas["ErrorResponse"] = ErrorResponse.model_json_schema(ref_template="#/components/schemas/{model}")
+    error_schema = ErrorResponse.model_json_schema(ref_template="#/components/schemas/{model}")
+    schemas.update(error_schema.pop("$defs", {}))
+    schemas["ErrorResponse"] = error_schema
     for operation in (op for path in schema.get("paths", {}).values() for op in path.values()):
         invalid = operation.get("responses", {}).get("422")
         if invalid:
@@ -146,7 +171,7 @@ def _database_error_response(status_code: int, detail: str):
             "Unmapped %s answered %s: method=%s path=%s", type(exc).__name__, status_code, request.method,
             request.url.path,
         )
-        return JSONResponse(status_code=status_code, content={"detail": detail})
+        return JSONResponse(status_code=status_code, content=_error_body(detail))
     return respond
 
 
@@ -244,7 +269,7 @@ def create_app() -> FastAPI:
                 )
                 return JSONResponse(
                     status_code=429,
-                    content={"detail": TOO_MANY_REQUESTS},
+                    content=_error_body(TOO_MANY_REQUESTS),
                     headers={"Retry-After": str(retry_after)},
                 )
 
@@ -264,7 +289,7 @@ def create_app() -> FastAPI:
                     )
                     return JSONResponse(
                         status_code=429,
-                        content={"detail": TOO_MANY_UNAUTHENTICATED_REQUESTS},
+                        content=_error_body(TOO_MANY_UNAUTHENTICATED_REQUESTS),
                         headers={"Retry-After": str(retry_after)},
                     )
 
@@ -275,7 +300,7 @@ def create_app() -> FastAPI:
                 if not allowed:
                     return JSONResponse(
                         status_code=429,
-                        content={"detail": TOO_MANY_REPORTS},
+                        content=_error_body(TOO_MANY_REPORTS),
                         headers={"Retry-After": str(retry_after), "Cache-Control": "no-store"},
                     )
 
@@ -295,7 +320,7 @@ def create_app() -> FastAPI:
                     )
                     return JSONResponse(
                         status_code=429,
-                        content={"detail": SCAN_LIMIT_REACHED},
+                        content=_error_body(SCAN_LIMIT_REACHED),
                         headers={"Retry-After": str(retry_after)},
                     )
 
@@ -315,7 +340,7 @@ def create_app() -> FastAPI:
                     )
                     return JSONResponse(
                         status_code=429,
-                        content={"detail": ENDPOINT_RATE_EXCEEDED},
+                        content=_error_body(ENDPOINT_RATE_EXCEEDED),
                         headers={"Retry-After": str(retry_after)},
                     )
 
@@ -335,7 +360,7 @@ def create_app() -> FastAPI:
                     )
                     return JSONResponse(
                         status_code=429,
-                        content={"detail": AUTOMATED_TRAFFIC_LIMIT},
+                        content=_error_body(AUTOMATED_TRAFFIC_LIMIT),
                         headers={"Retry-After": str(retry_after)},
                     )
 
@@ -378,16 +403,18 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error_response(request: Request, exc: StarletteHTTPException):
-        code = ERROR_CODES.get(exc.detail) if isinstance(exc.detail, str) else None
-        if code is None:
+        if error_code(exc.detail) is None:
             return await http_exception_handler(request, exc)
-        return JSONResponse(
-            status_code=exc.status_code, content={"detail": exc.detail, "code": code}, headers=exc.headers,
-        )
+        return JSONResponse(status_code=exc.status_code, content=_error_body(exc.detail), headers=exc.headers)
 
     @app.exception_handler(RequestValidationError)
     async def validation_error_response(_request: Request, exc: RequestValidationError):
-        return JSONResponse(status_code=422, content={"detail": _validation_message(exc.errors())})
+        errors = exc.errors()
+        detail = _validation_message(errors)
+        return JSONResponse(
+            status_code=422,
+            content={"detail": detail, "code": error_code(detail) or "VALUES_INVALID", "errors": _field_errors(errors)},
+        )
 
     for error, status_code, detail in (
         (NotFoundError, 404, ITEM_NOT_FOUND), (DuplicateError, 409, ITEM_CONFLICT), (IntegrityError, 422, CHANGES_INVALID),
@@ -399,7 +426,7 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(ScanExtractionError)
     async def scan_failure_response(_request: Request, exc: ScanExtractionError):
-        return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "failure": exc.failure})
+        return JSONResponse(status_code=exc.status_code, content={**_error_body(exc.detail), "failure": exc.failure})
 
     from api.routers import auth, courses, users, rounds, stats, scan, scan_reports
     from api.scan_report_logging import protect_report_access_logs
