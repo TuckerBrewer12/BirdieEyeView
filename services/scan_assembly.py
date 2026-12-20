@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from typing import Dict, List, Literal, Optional
 
+from analytics.handicap import tee_rating
 from models import Course
 from models.hole import HOLES_PER_NINE
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
@@ -168,14 +169,16 @@ def assemble_scan(
             course_holes.append({"number": i, "par": p})
             if hcp is not None:
                 course_holes[-1]["handicap"] = hcp
-        rates_the_holes = hole_numbers == (course.get_expected_holes() or FULL_ROUND)
+        layout = course.get_expected_holes()
         for tee in (course.tees or []):
             yardages = tee.hole_yardages or {}
+            rating = tee_rating(tee, layout, hole_numbers)
+            course_rating, slope_rating = rating if rating is not None else (None, None)
             course_tees.append(
                 {
                     "color": tee.color,
-                    "slope_rating": tee.slope_rating if rates_the_holes else None,
-                    "course_rating": tee.course_rating if rates_the_holes else None,
+                    "slope_rating": slope_rating,
+                    "course_rating": course_rating,
                     "hole_yardages": {str(k): v for k, v in yardages.items() if v is not None},
                 }
             )
