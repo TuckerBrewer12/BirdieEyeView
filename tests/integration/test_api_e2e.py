@@ -1253,6 +1253,7 @@ def test_a_scanned_nine_on_an_18_hole_course_counts_as_a_nine_with_the_nines_cou
         (36.0, 113.0, 7)
     ]
     assert scanned["course"]["par"] == 36
+    assert [sorted(map(int, t["hole_yardages"])) for t in scanned["course"]["tees"]] == [list(FRONT_NINE)]
 
     def save(**extra):
         return api.client.post("/api/scan/save", headers=alice["headers"], json={

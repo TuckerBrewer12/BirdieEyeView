@@ -182,7 +182,11 @@ def assemble_scan(
                     "color": tee.color,
                     "slope_rating": slope_rating,
                     "course_rating": course_rating,
-                    "hole_yardages": {str(k): v for k, v in yardages.items() if v is not None},
+                    "hole_yardages": {
+                        str(n): yardages[n]
+                        for n in hole_numbers
+                        if yardages.get(n) is not None
+                    },
                 }
             )
     else:
