@@ -5,17 +5,18 @@
   "branch": "agent/design/score-mix-legend",
   "pr": 915,
   "title": "[design] Score mix legend no longer runs into itself on narrower desktop windows",
-  "summary": "ScoreMixDonut is a container: below 11rem the donut is 48 px and the legend one column; overflow 31/22 px at 1024/1100 -> 0. 1280 unchanged.",
+  "summary": "ScoreMixDonut is a container with three layouts: 2-col legend beside 64 px donut from 11rem (unchanged), 1-col beside 48 px donut from 6.75rem, stacked below. Legend overflow 45/19/31/22 px at 768/900/1024/1100 -> 0 everywhere; 1280 unchanged.",
   "reviewFirst": [
-    "One-column legend makes the card row ~37 px taller at 1024-1180 px only",
-    "New containers token group (legend-pair = 11rem)",
-    "No phone shots: phones use ScoreMixBar"
+    "Card row ~37 px taller at 1000-1180 px; stacked at 768-950 px",
+    "New containers tokens legend-row 6.75rem, legend-pair 11rem",
+    "New @desktop tag kept out of the mobile screenshot project",
+    "Closed bot fix PR #918 in favour of the three-tier version"
   ],
   "stillOpen": [],
   "next": "Recent rounds larger with faint dividers (box 22), after #888",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-20T10:49:20Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-20T11:38:01Z",
   "stages": [
     {
       "id": "followup",
@@ -44,8 +45,8 @@
     {
       "id": "fix",
       "label": "CI + bots",
-      "status": "running",
-      "detail": "Waiting on CI and the new baseline"
+      "status": "done",
+      "detail": "UI Test Checker: narrow test desktop-only (1f213ff). Code Review Bot: 768-950 px still overflowed, stacked tier (68cf597). No Comments Bot hit a GitHub 503, rerun passed. 3 new baselines, no existing screenshot changed. CI green, ready, all 5 bots pass."
     }
   ],
   "checks": [
@@ -53,6 +54,16 @@
       "name": "lint + typecheck + vitest",
       "status": "pass",
       "detail": "local"
+    },
+    {
+      "name": "CI",
+      "status": "pass",
+      "detail": "all jobs green on 4184912"
+    },
+    {
+      "name": "review bots",
+      "status": "pass",
+      "detail": "Brand Kit, Code Review, UI Test Checker, MVVM, No Comments"
     }
   ],
   "screenshots": [
