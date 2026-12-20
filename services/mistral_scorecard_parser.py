@@ -265,7 +265,7 @@ def _player_rows(
             counted.append((idx, cells))
         elif not _has_yardage_values(cells, col_map):
             too_sparse.append(idx)
-    among_players = [idx for idx in too_sparse if counted and counted[0][0] < idx < counted[-1][0]]
+    among_players = [idx for idx in too_sparse if counted and idx < counted[-1][0]]
     if among_players:
         diagnostics.append(f"players not numbered: the row at line {among_players[0]} is too sparse to count as one")
         return None
