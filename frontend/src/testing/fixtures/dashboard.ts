@@ -178,3 +178,10 @@ export const dashboardWithNines: DashboardDto = {
     ],
   },
 };
+
+export const dashboardWithoutDifferentials: DashboardDto = {
+  ...populatedDashboard,
+  handicap_index: null,
+  handicap_change: { this_month: null, this_month_verdict: null },
+  whs: { rows: [], window_size: 0, count_used: 0, adjustment: 0, diff_avg: null, has_rated_rounds: false },
+};
