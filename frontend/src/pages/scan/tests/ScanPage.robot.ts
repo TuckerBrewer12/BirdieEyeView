@@ -483,7 +483,7 @@ export class ScanRobot {
     return this;
   }
 
-  async seesHoles(holes: number[]): Promise<this> {
+  async seesHoles(holes: readonly number[]): Promise<this> {
     await expect(this.page.getByRole("textbox", { name: /^Hole \d+ strokes/ })).toHaveCount(holes.length);
     for (const hole of holes) await expect(this.strokesCell(hole)).toBeVisible();
     return this;
