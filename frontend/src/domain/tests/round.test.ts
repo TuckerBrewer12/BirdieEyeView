@@ -184,6 +184,13 @@ describe("a nine-hole round", () => {
     expect(asEighteen.courseHandicap).toBeNull();
   });
 
+  it("shows a scanned nine's own course handicap before a course is linked", () => {
+    const scannedTee = { ...scannedTeeCard.course!.tees[0], course_handicap: 7 };
+    const scanned = { ...nineCard.round, tee_box: "Blue", course: { ...nineCard.round.course!, tees: [scannedTee] } };
+    expect(Round.fromScan(scanned, "front")).toMatchObject({ courseHandicap: 7, netScore: NINE_SCORE - 7 });
+    expect(Round.fromScan({ ...scanned, hole_scores: [] }, "back").courseHandicap).toBeNull();
+  });
+
   it("has no course handicap until every hole of the nine has a score", () => {
     const asRead = Round.fromScan({ ...nineCard.round, tee_box: "Blue" }, "front");
     expect(Round.previewEdits(asRead, { 4: { strokes: null } }, ninesRatedCourse, "Blue").courseHandicap).toBeNull();
