@@ -338,7 +338,16 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
                 merged = _merge_parsed_halves(front_result, back_result)
                 merged.player_row_found = front_result.player_row_found
                 return _finish(merged)
+            if row_hints_2d.get("nine_holes_played"):
+                diag.append("nine holes played: keeping the front nine alone")
+                return _finish(front_result)
             diag.append("back nine could not be paired with the front nine")
+
+        if front_result is None and row_hints_2d.get("nine_holes_played"):
+            back_only, _ = _extract_half(back_lines, back_map, min_scores=4)
+            if back_only is not None:
+                diag.append("nine holes played: the back nine alone")
+                return _finish(back_only)
 
         if player_name_2d and front_result is None:
             front_in_back, back_front_anchor = _extract_2d_from_raw_lines(

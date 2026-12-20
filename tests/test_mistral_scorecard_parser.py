@@ -111,6 +111,44 @@ def test_the_nine_holes_hint_is_read_from_the_card_context(user_context, nine) -
     assert parse_mistral_scorecard_rows("", user_context=user_context).nine_holes_played is nine
 
 
+def _split_card(sam_front, tucker_front, sam_back, tucker_back):
+    def row(label, values):
+        return "| " + " | ".join([label, *values]) + " |"
+    header = "|---|" + "---|" * 10
+    pars = ["4", "4", "3", "5", "4", "4", "3", "5", "4", "36"]
+    return "\n".join([
+        row("Hole", [*map(str, range(1, 10)), "Out"]), header, row("Par", pars),
+        row("Sam", sam_front), row("Tucker", tucker_front), "",
+        row("Hole", [*map(str, range(10, 19)), "In"]), header, row("Par", pars),
+        row("Sam", sam_back), row("Tucker", tucker_back),
+    ])
+
+
+TUCKER_NINE = ["4", "5", "3", "5", "4", "5", "3", "6", "4", "39"]
+SAM_NINE = ["5", "4", "4", "6", "5", "5", "4", "5", "4", "42"]
+NO_NINE = [""] * 10
+
+
+def test_a_named_golfers_front_nine_on_a_split_card_is_read_when_nine_holes_were_played():
+    card = _split_card(SAM_NINE, TUCKER_NINE, NO_NINE, NO_NINE)
+
+    nine = parse_mistral_scorecard_rows(card, user_context="my name is Tucker. no putts recorded. 9 holes played")
+    eighteen = parse_mistral_scorecard_rows(card, user_context="my name is Tucker. no putts recorded")
+
+    assert nine.score_row[:9] == [4, 5, 3, 5, 4, 5, 3, 6, 4]
+    assert all(score is None for score in nine.score_row[9:])
+    assert eighteen.score_row == []
+
+
+def test_a_named_golfers_back_nine_on_a_split_card_is_read_when_nine_holes_were_played():
+    card = _split_card(NO_NINE, NO_NINE, SAM_NINE, TUCKER_NINE)
+
+    nine = parse_mistral_scorecard_rows(card, user_context="my name is Tucker. no putts recorded. 9 holes played")
+
+    assert all(score is None for score in nine.score_row[:9])
+    assert nine.score_row[9:18] == [4, 5, 3, 5, 4, 5, 3, 6, 4]
+
+
 def test_single_letter_name_does_not_match_tot_substring_row() -> None:
     parsed = parse_mistral_scorecard_rows(
         SAMPLE_SHORT_NAME_AMBIGUOUS,
