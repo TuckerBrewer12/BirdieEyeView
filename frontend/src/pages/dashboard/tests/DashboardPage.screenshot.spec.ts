@@ -24,5 +24,6 @@ test("a new golfer with no rounds", async ({ dashboard }) => {
 test("handicap sheet with nines counted against an expected nine", async ({ dashboard }) => {
   await dashboard.openNineBreakdown();
   await dashboard.seesHandicapSheet();
+  await dashboard.seesNineDetails();
   await dashboard.capture("dashboard-handicap-nines.png", { fullPage: false });
 });
