@@ -151,15 +151,21 @@ def _par_row_evidence(cells: List[str], col_map: Dict[int, int]) -> Optional[str
 
 
 def _is_candidate_row(
-    cells: List[str], col_map: Dict[int, int], *, to_par: bool, missing_allowed: int = 2, needs_high_index: bool = False
+    cells: List[str],
+    col_map: Dict[int, int],
+    *,
+    to_par: bool,
+    missing_allowed: int = 2,
+    needs_high_index: bool = False,
+    allow_handicap_values: bool = False,
 ) -> bool:
     if max(col_map.values()) >= len(cells):
         return False
     if _identify_row_label(cells, _first_data_col(col_map)) in {"separator", "hole", "par", "handicap", "tee"}:
         return False
-    if _looks_like_handicap_values(cells, col_map, needs_high_index=needs_high_index) or (
-        to_par and _par_row_evidence(cells, col_map)
-    ):
+    if (
+        not allow_handicap_values and _looks_like_handicap_values(cells, col_map, needs_high_index=needs_high_index)
+    ) or (to_par and _par_row_evidence(cells, col_map)):
         return False
     values = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=18))
     if all(values[hole] == hole for hole in col_map):
@@ -244,6 +250,7 @@ def _player_rows(
     played = min(len(col_map), HOLES_PER_NINE) if row_hints.get("nine_holes_played") else len(col_map)
     row_order = row_hints.get("row_order") or []
     counted: List[Tuple[int, List[str]]] = []
+    handicap_like: List[Tuple[int, List[str]]] = []
     too_sparse: List[int] = []
     partly_scored: List[int] = []
     hole_rows: List[int] = []
@@ -254,22 +261,29 @@ def _player_rows(
         if _identify_row_label(cells, _first_data_col(col_map)) == "hole":
             hole_rows.append(idx)
         if not _is_candidate_row(
-            cells, col_map, to_par=to_par, missing_allowed=len(col_map) - 1, needs_high_index=True
+            cells, col_map, to_par=to_par, missing_allowed=len(col_map) - 1, needs_high_index=True,
+            allow_handicap_values=True,
         ):
             if _is_blank_golfer_row(cells, col_map):
                 too_sparse.append(idx)
             continue
         stat = _stat_of_row(cells, col_map)
-        if _looks_like_handicap_values(cells, col_map, complete=False, needs_high_index=True) or (
-            stat and stat not in row_order
-        ):
+        if stat and stat not in row_order:
             continue
         values = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15))
-        if 2 * sum(v is not None for v in values.values()) >= played:
+        dense = 2 * sum(v is not None for v in values.values()) >= played
+        if _looks_like_handicap_values(cells, col_map, complete=False, needs_high_index=True):
+            if dense:
+                handicap_like.append((idx, cells))
+            continue
+        if dense:
             counted.append((idx, cells))
         elif not _has_yardage_values(cells, col_map):
             too_sparse.append(idx)
             partly_scored.append(idx)
+    if counted:
+        counted.extend(row for row in handicap_like if counted[0][0] < row[0] < counted[-1][0])
+        counted.sort(key=lambda row: row[0])
     first = counted[0][0] if counted else -1
     header = max((idx for idx in hole_rows if idx < first), default=-1)
     among_players = [
