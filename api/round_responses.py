@@ -4,7 +4,7 @@ from analytics import eligibility as el
 from analytics.handicap import round_course_handicap, round_net_score
 from analytics.best_rounds import best_round_ranks, worst_round_ranks
 from api.course_responses import course_detail
-from api.schemas import (
+from api.round_schemas import (
     HoleScoreResponse,
     HoleSummaryResponse,
     NineFigures,

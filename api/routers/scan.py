@@ -1,8 +1,8 @@
 import logging
 import time
-from typing import Dict, List, Optional
+from typing import Annotated, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -17,15 +17,15 @@ from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_optional_current_user, get_db
 from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
-from api.request_models import SaveRoundRequest
+from api.request_models import SaveRoundRequest, ScanExtractRequest, ScanOcrRequest
 from analytics.player_history import PlayerHistory
 from analytics.handicap import tee_course_handicap
 from api.scan_errors import ScanExtractionError
 from api.scan_uploads import check_upload_name, prepared_upload
-from api.schemas import (
-    CHOOSE_PLAYER, ErrorResponse, OcrTextResponse, SaveScanResponse, ScanPlayerChoiceError, ScanPlayerHole,
-    ScanPlayerOption, ScanResponse,
+from api.scan_schemas import (
+    OcrTextResponse, SaveScanResponse, ScanPlayerChoiceError, ScanPlayerHole, ScanPlayerOption, ScanResponse,
 )
+from api.schemas import CHOOSE_PLAYER, ErrorResponse
 from models import Course, User
 from services.mistral_scorecard_parser import as_chosen_player, parse_mistral_scorecard_rows
 from services.scan_assembly import assemble_scan, scan_confidence
@@ -73,7 +73,8 @@ def _log_diagnostics(stage: str, diagnostics: List[str]) -> None:
 
 
 @router.post("/ocr", response_model=OcrTextResponse)
-async def prefetch_ocr(file: UploadFile = File(...)):
+async def prefetch_ocr(form: Annotated[ScanOcrRequest, File()]):
+    file = form.file
     try:
         async with prepared_upload(file, for_ocr=True) as upload:
             diagnostics: List[str] = []
@@ -89,13 +90,11 @@ async def prefetch_ocr(file: UploadFile = File(...)):
     "/extract", response_model=ScanResponse, responses={422: {"model": ErrorResponse | ScanPlayerChoiceError}}
 )
 async def extract_scan(
-    file: UploadFile = File(...),
-    user_context: Optional[str] = Form(None),
-    course_id: Optional[str] = Form(None),
-    ocr_text: Optional[str] = Form(None),
+    form: Annotated[ScanExtractRequest, File()],
     db: DatabaseManager = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
+    file, user_context, course_id, ocr_text = form.file, form.user_context, form.course_id, form.ocr_text
     request_t0 = time.perf_counter()
     logger.info(
         "Scan extract request received: filename=%s course_id=%s user_id=%s",

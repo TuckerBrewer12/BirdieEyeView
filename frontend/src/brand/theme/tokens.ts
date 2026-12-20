@@ -465,7 +465,7 @@ export const motion = {
   scanStep: { upload: 0.3, processing: 0.25, review: 0.35 },
   demo: {
     crossfade: 0.8,
-    sweep: 1.5,
+    sweep: 2.5,
     screenChange: 0.5,
     screenEnterScale: 1.02,
     recedeScale: 0.95,

@@ -2,7 +2,7 @@ from typing import Optional
 
 from fastapi import HTTPException
 
-from api.schemas import ScanPlayerChoiceError
+from api.scan_schemas import ScanPlayerChoiceError
 from services.scan_report_service import FailureCategory, FailureStage
 
 

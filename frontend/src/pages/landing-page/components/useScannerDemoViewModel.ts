@@ -20,9 +20,9 @@ interface ScannerStep {
 }
 
 const STEPS: ScannerStep[] = [
-  { phase: "photo", label: "1. Snap a photo", holdMs: 1000 },
-  { phase: "mapping", label: "2. Say what's on the card", holdMs: 4000 },
-  { phase: "scanning", label: "3. Read every hole", holdMs: 1500 },
+  { phase: "photo", label: "1. Snap a photo", holdMs: 2500 },
+  { phase: "mapping", label: "2. Say what's on the card", holdMs: 5000 },
+  { phase: "scanning", label: "3. Read every hole", holdMs: 2500 },
   { phase: "result", label: "4. Your round", holdMs: 4000 },
   { phase: "dashboard", label: "5. Your dashboard", holdMs: 2500 },
   { phase: "handicapTap", label: "5. Your dashboard", holdMs: 1000 },
