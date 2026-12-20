@@ -21,7 +21,7 @@ test("a new golfer with no rounds", async ({ dashboard }) => {
   await dashboard.capture("dashboard-no-rounds.png");
 });
 
-test.describe("a narrow desktop window", () => {
+test.describe("a narrow desktop window", { tag: "@desktop" }, () => {
   test.use({ viewport: { width: 1100, height: 800 } });
 
   test("score mix legend stacks inside its card", async ({ dashboard }) => {
