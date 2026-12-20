@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-20",
+  "branch": "agent/api/error-codes",
+  "pr": 919,
+  "title": "[api] Give every error message a code and list field errors on 422",
+  "summary": "Every error reply whose text is in api/messages.py now carries a code named after its constant (87 codes, up from 4), and 422 validation replies add errors: [{field, message}] beside the readable detail. Fields are only added, so nothing breaks for the web app; success replies are byte-identical.",
+  "reviewFirst": [
+    "Decision (unattended): codes come from constant names, so a few are clumsy (Q_MUST_BE_PLAIN_TEXT_OF_AT_MOST_120_CHARACTERS); rename before v1 locks",
+    "Decision (unattended): NOTICES lists the 7 success texts; a new notice must be added there",
+    "Decision (unattended): api/error_responses.py texts (500, ROUND_SAVE_FAILED, SCAN_FAILED) and inline validator texts get no code yet",
+    "Decision (unattended): Page[T] split into its own #777 box that lands with GET /me/rounds"
+  ],
+  "stillOpen": [],
+  "next": "Next #777 box: named enums (builds on cleanup #882 if it merges first), then GET /me and the /me rounds routes, which bring Page[T].",
+  "session": "https://claude.ai/code/session_01EXYctBCLg9j6P3F8LxZLpS",
+  "startedAt": "2026-12-20T11:21:00Z",
+  "finishedAt": "2026-12-20T12:25:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up", "status": "done", "detail": "#889 open and ready with all bots passing, waiting on Tucker."},
+    {"id": "context", "label": "Context", "status": "done", "detail": "Took the shared-shapes box, split Page[T] out, claimed the error half with #919."},
+    {"id": "build", "label": "Build", "status": "done", "detail": "error_code() in api/messages.py, _error_body and errors[] in api/main.py, FieldError schema, 16 integration expectations updated, new tests/test_error_codes.py."},
+    {"id": "pr", "label": "PR", "status": "done", "detail": "#919 against main, labels agent and lane:api, assigned to TuckerBrewer12."},
+    {"id": "fix", "label": "Fix", "status": "done", "detail": "Code Review Bot timed out once, then found that an empty placeholder lost its code; fixed with a test (bot fix PR #920 is now redundant). All bots pass."}
+  ],
+  "checks": [
+    {"name": "GET /api/stats/dashboard/{user_id}", "status": "pass", "detail": "19,273 B before and after; p50 226.0 -> 221.7 ms (21 runs)"},
+    {"name": "GET /api/rounds/{unknown id} 404", "status": "pass", "detail": "28 -> 53 B (code added); p50 2.7 -> 2.9 ms"},
+    {"name": "POST /api/auth/login 429", "status": "pass", "detail": "63 -> 96 B (code added); p50 1.4 -> 1.4 ms"},
+    {"name": "PATCH /api/users/{user_id} 422", "status": "pass", "detail": "76 -> 185 B (code and errors[] added); p50 3.3 -> 3.2 ms"},
+    {"name": "pytest", "status": "pass", "detail": "1,160 unit + 225 integration passed locally"},
+    {"name": "Vitest", "status": "pass", "detail": "1,144 passed"},
+    {"name": "API contract", "status": "pass", "detail": "0 breaking changes"}
+  ],
+  "screenshots": []
+}
