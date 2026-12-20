@@ -165,7 +165,8 @@ def test_a_scanned_card_gives_each_rated_tee_a_course_handicap():
                 {"color": "Blue", "slope_rating": 133, "course_rating": 73.4, "hole_yardages": {}},
                 {"color": "White", "slope_rating": None, "course_rating": None, "hole_yardages": {}},
             ],
-        }
+        },
+        "intended_holes": tuple(range(1, 19)),
     }
     _add_course_handicaps(payload, 10)
     assert [t.get("course_handicap") for t in payload["course"]["tees"]] == [13, None]

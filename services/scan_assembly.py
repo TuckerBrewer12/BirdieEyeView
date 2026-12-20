@@ -3,7 +3,7 @@ from enum import StrEnum, auto
 from typing import Dict, List, Literal, Optional
 
 from analytics.handicap import tee_rating
-from models import Course
+from models import Course, Round
 from models.hole import HOLES_PER_NINE
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
 from services.mistral_scorecard_parser import ParsedScorecardRows
@@ -369,6 +369,7 @@ def assemble_scan(
         "tee_box": None,
         "date": None,
         "hole_scores": hole_scores,
+        "intended_holes": Round(intended_holes=tuple(hole_numbers)).get_intended_holes(),
         "notes": None,
     }
     return ScanAssembly(round=round_payload, notes=notes, warnings=list(parsed.warnings))

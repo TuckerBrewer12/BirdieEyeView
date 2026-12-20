@@ -46,10 +46,15 @@ def _rated_tees(round_payload: Dict) -> List[Dict]:
 
 def _add_course_handicaps(round_payload: Dict, handicap_index: Optional[float]) -> None:
     par = (round_payload.get("course") or {}).get("par")
-    coverage = tuple(hole["hole_number"] for hole in round_payload.get("hole_scores") or [])
+    intended_holes = round_payload.get("intended_holes")
+    coverage = tuple(intended_holes) if intended_holes is not None else None
     for tee in _rated_tees(round_payload):
-        tee["course_handicap"] = coverage_course_handicap(
-            handicap_index, (tee["course_rating"], tee["slope_rating"]), par, coverage
+        tee["course_handicap"] = (
+            coverage_course_handicap(
+                handicap_index, (tee["course_rating"], tee["slope_rating"]), par, coverage
+            )
+            if coverage is not None
+            else None
         )
 
 
