@@ -581,14 +581,18 @@ def test_a_split_card_whose_tables_lay_out_their_rows_differently_is_not_numbere
 
 
 @pytest.mark.parametrize("label", ["Pat", ""])
-def test_a_golfers_row_of_all_different_strokes_is_still_a_player(label) -> None:
-    card = _nine_hole_card(("Sam", [5] * 9), (label, [4, 5, 6, 3, 7, 8, 2, 10, 9]), ("Tucker", [7] * 9))
+@pytest.mark.parametrize(("strokes", "read"), [
+    ([4, 5, 6, 3, 7, 8, 2, 10, 9], [4, 5, 6, 3, 7, 8, 2, 10, 9]),
+    ([4, 5, 6, 7, 8, 3, 9, 16, 2], [4, 5, 6, 7, 8, 3, 9, None, 2]),
+])
+def test_a_golfers_row_of_all_different_strokes_is_still_a_player(label, strokes, read) -> None:
+    card = _nine_hole_card(("Sam", [5] * 9), (label, strokes), ("Tucker", [7] * 9))
 
     nameless = parse_mistral_scorecard_rows(card, user_context="no putts recorded")
     second = parse_mistral_scorecard_rows(card, user_context=as_chosen_player("no putts recorded", 2))
 
     assert nameless.player_choices == 3
-    assert second.score_row[:9] == [4, 5, 6, 3, 7, 8, 2, 10, 9]
+    assert second.score_row[:9] == read
 
 
 @pytest.mark.parametrize("label", ["", "LANDICAP"])

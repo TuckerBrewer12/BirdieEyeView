@@ -1276,9 +1276,12 @@ def test_a_card_with_its_golfers_names_and_no_name_typed_asks_which_player_you_a
 
 
 @pytest.mark.parametrize("label", ["Pat", ""])
-def test_a_golfer_whose_strokes_are_all_different_is_offered_in_their_place(api, label):
+@pytest.mark.parametrize(("pat", "read"), [
+    ([4, 5, 6, 3, 7, 8, 2, 10, 9], [4, 5, 6, 3, 7, 8, 2, 10, 9]),
+    ([4, 5, 6, 7, 8, 3, 9, 16, 2], [4, 5, 6, 7, 8, 3, 9, None, 2]),
+])
+def test_a_golfer_whose_strokes_are_all_different_is_offered_in_their_place(api, label, pat, read):
     alice = api.user("alice@example.com")
-    pat = [4, 5, 6, 3, 7, 8, 2, 10, 9]
     card = nine_hole_card(("Sam", [5] * 9), (label, pat), ("Tucker", [7] * 9))
 
     asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
@@ -1287,7 +1290,7 @@ def test_a_golfer_whose_strokes_are_all_different_is_offered_in_their_place(api,
     assert asked.status_code == 422, asked.text
     assert [player for player, _ in offered_players(asked)] == [1, 2, 3]
     assert second.status_code == 200, second.text
-    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == front_nine_only(pat)
+    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == front_nine_only(read)
 
 
 def test_a_second_golfer_the_form_reads_as_putts_is_offered_not_merged(api):
