@@ -1,4 +1,5 @@
 import { test } from "./ScanPage.robot";
+import { FRONT_HOLES } from "../../../domain/course";
 import { SCAN_SLOW_AFTER_MS } from "../../../domain/scan";
 import { strokesToPar, toParLabel } from "../../../domain/score";
 import { pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
@@ -13,7 +14,6 @@ import {
 
 const CARD_SCORE = scannedCard.round.hole_scores.reduce((total, score) => total + (score.strokes ?? 0), 0);
 const CARD_PAR = scannedCard.round.course!.par!;
-const FRONT_NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
 test("a picked card is read, then comes back to check", async ({ scan }) => {
   await scan.open({ holdScan: true });
@@ -459,7 +459,7 @@ test("a card scanned as 9 holes tells the scan so, is checked as one nine, and s
   await scan.tapExtract();
   await scan.seesScanNote("no putts recorded. 9 holes played");
   await scan.seesReview(SCANNED_COURSE_NAME);
-  await scan.seesHoles(FRONT_NINE);
+  await scan.seesHoles(FRONT_HOLES);
   await scan.seesRoundScore(NINE_SCORE);
   await scan.tapSave();
   await scan.seesSaved();
@@ -488,7 +488,7 @@ test("9 holes entered by hand opens a card of nine and saves as the front nine",
   await scan.chooseHoles(9);
   await scan.startEntering();
   await scan.seesBlankCard();
-  await scan.seesHoles(FRONT_NINE);
+  await scan.seesHoles(FRONT_HOLES);
   await scan.typeStrokes(1, 5);
   await scan.tapSave();
   await scan.seesSaved();
