@@ -1157,6 +1157,41 @@ def test_saving_a_nine_on_your_own_18_hole_course_leaves_its_ratings_alone(api):
     assert tees() == before
 
 
+def test_a_named_golfers_nine_on_a_split_out_in_card_is_read(api, scan_providers):
+    alice = api.user("alice@example.com")
+
+    def split_card(tucker_front, tucker_back):
+        def row(label, values):
+            return "| " + " | ".join([label, *values]) + " |"
+        pars = ["4", "4", "3", "5", "4", "4", "3", "5", "4", "36"]
+        blank = [""] * 10
+        return "\n".join([
+            row("Hole", [*map(str, range(1, 10)), "Out"]), "|---|" + "---|" * 10, row("Par", pars),
+            row("Sam", blank), row("Tucker", tucker_front), "",
+            row("Hole", [*map(str, range(10, 19)), "In"]), "|---|" + "---|" * 10, row("Par", pars),
+            row("Sam", blank), row("Tucker", tucker_back),
+        ])
+
+    def extract(card: str, context: str):
+        return api.client.post("/api/scan/extract", headers=alice["headers"], files=upload(),
+                               data={"ocr_text": card, "user_context": context})
+
+    nine = ["4", "5", "3", "5", "4", "5", "3", "6", "4", "39"]
+    strokes = [4, 5, 3, 5, 4, 5, 3, 6, 4]
+    played = "my name is Tucker. no putts recorded. 9 holes played"
+
+    front = extract(split_card(nine, [""] * 10), played)
+    assert front.status_code == 200, front.text
+    assert [(h["hole_number"], h["strokes"]) for h in front.json()["round"]["hole_scores"]] == list(zip(range(1, 10), strokes))
+
+    back = extract(split_card([""] * 10, nine), played)
+    assert back.status_code == 200, back.text
+    assert [(h["hole_number"], h["strokes"]) for h in back.json()["round"]["hole_scores"]] == list(zip(range(10, 19), strokes))
+
+    eighteen = extract(split_card(nine, [""] * 10), "my name is Tucker. no putts recorded")
+    assert eighteen.status_code == 422, eighteen.text
+
+
 def test_scan_error_message_matches_what_was_detected(api, scan_providers):
     alice = api.user("alice@example.com")
 
