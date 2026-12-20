@@ -1,7 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { scannedCard, UNSURE_HOLES, unsureCard } from "@/testing/fixtures/scan";
 import type { ScanDto } from "@/types/api";
-import { NO_CARD_FACTS, SCAN_STEPS, cardContext, cardRows, nameRowOf, scanStepAt, strokesToCheck } from "../scan";
+import {
+  NO_CARD_FACTS,
+  SCAN_STEPS,
+  cardContext,
+  cardRows,
+  nameRowOf,
+  playedNineOf,
+  scanStepAt,
+  strokesToCheck,
+} from "../scan";
 
 describe("strokesToCheck", () => {
   it("is empty for a card the scan read cleanly", () => {
@@ -60,7 +69,7 @@ describe("cardContext", () => {
   });
 
   it("names the golfer's row, the scores to par, and the rows the card has", () => {
-    expect(cardContext({ name: " Tucker ", writtenAs: "toPar", putts: true, shotsToGreen: true })).toBe(
+    expect(cardContext({ ...NO_CARD_FACTS, name: " Tucker ", writtenAs: "toPar", putts: true, shotsToGreen: true })).toBe(
       "my name is Tucker. scores written to par. name on score row. row order: score, putts, shots to green",
     );
   });
@@ -75,10 +84,32 @@ describe("cardContext", () => {
     expect(cardContext(facts)).toBe("name on putts row. row order: putts, score");
   });
 
+  it("says a nine was played, in the words the scan reads", () => {
+    const frontNineCard = {
+      ...NO_CARD_FACTS,
+      holes: 9 as const,
+      writtenAs: "toPar" as const,
+      putts: true,
+      shotsToGreen: true,
+      rowOrder: ["shots", "putts", "score"] as const,
+      nameRow: "shots" as const,
+    };
+    expect(cardContext(frontNineCard)).toBe(
+      "scores written to par. 9 holes played. name on shots to green row. row order: shots to green, putts, score",
+    );
+  });
+
   it("puts the name on the score row when its row isn't on the card", () => {
     expect(cardContext({ ...NO_CARD_FACTS, putts: true, nameRow: "shots" })).toBe(
       "name on score row. row order: score, putts",
     );
+  });
+});
+
+describe("playedNineOf", () => {
+  it("is the front nine for a nine, and no nine for eighteen", () => {
+    expect(playedNineOf(9)).toBe("front");
+    expect(playedNineOf(18)).toBeNull();
   });
 });
 

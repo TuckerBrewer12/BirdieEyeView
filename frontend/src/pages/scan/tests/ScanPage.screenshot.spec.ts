@@ -2,6 +2,7 @@ import { test } from "./ScanPage.robot";
 import { pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
 import {
   SCANNED_COURSE_NAME,
+  nineCard,
   scannedCard,
   scannedTeeCard,
   UNSURE_HOLES,
@@ -64,6 +65,15 @@ test("the scanned card under review", async ({ scan }) => {
   await scan.tapExtract();
   await scan.seesReview(SCANNED_COURSE_NAME);
   await scan.capture("scan-review.png");
+});
+
+test("a card scanned as 9 holes, checked as one nine", async ({ scan }) => {
+  await scan.open({ scan: nineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.capture("scan-review-nine.png");
 });
 
 test("a card with scores the scan wasn't sure of, light and dark", async ({ scan }) => {

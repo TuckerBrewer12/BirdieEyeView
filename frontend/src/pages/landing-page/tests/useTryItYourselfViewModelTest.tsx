@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import type { ReactNode } from "react";
 import { FakeScanRepository, type FakeScanRepositorySeed } from "@/testing/fakes/FakeScanRepository";
 import { FakeScanReportRepository } from "@/testing/fakes/FakeScanReportRepository";
-import { SCANNED_COURSE_NAME, scannedCard } from "@/testing/fixtures/scan";
+import { SCANNED_COURSE_NAME, nineCard, scannedCard } from "@/testing/fixtures/scan";
 import { useTryItYourselfViewModel } from "../useTryItYourselfViewModel";
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -42,6 +42,19 @@ describe("useTryItYourselfViewModel", () => {
       userContext: "my name is Sam. name on score row. row order: score, putts",
       ocrText: "HOLE 1 2 3",
     });
+  });
+
+  it("tells the scan a nine was played and shows the nine as one", async () => {
+    const { result, repository } = renderVm({ result: nineCard });
+    await pick(result);
+    act(() => result.current.setCard({ holes: 9 }));
+
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(repository.extractRequests[0].userContext).toBe("no putts recorded. 9 holes played");
+    expect(result.current.round?.playedNine).toBe("front");
+    expect(result.current.round?.backNine.holes).toEqual([]);
   });
 
   it("scans without the text when none came back", async () => {
