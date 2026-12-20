@@ -1,0 +1,51 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-20",
+  "branch": null,
+  "pr": null,
+  "title": "[speed] No new PR: nothing changed since Dec 19",
+  "summary": "No new change tonight. Main is still 542038b, and the seven open speed PRs have no reviews. Both speed boxes still wait: the dashboard box on #786/#873, and the round-detail box on the api lane's GET /me/rounds/{round_id}.",
+  "reviewFirst": [
+    "Decision (unattended): opened no PR. Nothing has changed since the Dec 19 run"
+  ],
+  "stillOpen": [],
+  "next": "When #786 and #873 merge, take the dashboard box; when the api lane opens GET /me/rounds/{round_id}, keep the history load out of it",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-20T09:20:05Z",
+  "finishedAt": "2026-12-20T09:20:37Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#877, #873, #868, #856, #837, #823, #786: no comments, reviews or merges; main unchanged at 542038b"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "Both unclaimed speed boxes still blocked; no v1 round route PR open yet"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "skipped",
+      "detail": "No box free"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "skipped",
+      "detail": "No box free"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "skipped",
+      "detail": "No PR"
+    }
+  ],
+  "checks": [],
+  "screenshots": []
+}
