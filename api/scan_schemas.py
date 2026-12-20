@@ -1,6 +1,6 @@
-from typing import Dict, List, Optional
+from typing import Dict, List, Literal, Optional
 
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from api.schemas import ResponseModel
 from services.scan_assembly import ConfidenceLevel
@@ -74,6 +74,22 @@ class ScanResponse(ResponseModel):
     round: ScannedRound
     confidence: ScanConfidence
     fields_needing_review: List[str] = Field(default_factory=list)
+
+
+class ScanPlayerHole(BaseModel):
+    hole_number: int
+    strokes: Optional[int]
+
+
+class ScanPlayerOption(BaseModel):
+    player: int
+    hole_scores: List[ScanPlayerHole]
+
+
+class ScanPlayerChoiceError(BaseModel):
+    detail: str
+    code: Literal["choose_player"]
+    players: List[ScanPlayerOption]
 
 
 class OcrTextResponse(ResponseModel):

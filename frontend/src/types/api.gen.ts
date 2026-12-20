@@ -2008,6 +2008,32 @@ export interface components {
             /** File */
             file: string;
         };
+        /** ScanPlayerChoiceError */
+        ScanPlayerChoiceError: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "choose_player";
+            /** Detail */
+            detail: string;
+            /** Players */
+            players: components["schemas"]["ScanPlayerOption"][];
+        };
+        /** ScanPlayerHole */
+        ScanPlayerHole: {
+            /** Hole Number */
+            hole_number: number;
+            /** Strokes */
+            strokes: number | null;
+        };
+        /** ScanPlayerOption */
+        ScanPlayerOption: {
+            /** Hole Scores */
+            hole_scores: components["schemas"]["ScanPlayerHole"][];
+            /** Player */
+            player: number;
+        };
         /** ScanReportErrorResponse */
         ScanReportErrorResponse: {
             /**
@@ -3260,13 +3286,13 @@ export interface operations {
                     "application/json": components["schemas"]["ScanResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ScanPlayerChoiceError"];
                 };
             };
         };

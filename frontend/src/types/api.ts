@@ -66,5 +66,7 @@ export type OcrTextDto = Schemas["OcrTextResponse"];
 export type SaveScanDto = Schemas["SaveScanResponse"];
 export type ScanReportDto = Schemas["ScanReportResponse"];
 export type ScanReportErrorDto = Schemas["ScanReportErrorResponse"];
+export type ScanPlayerChoiceDto = Schemas["ScanPlayerChoiceError"];
+export type ScanPlayerOptionDto = Schemas["ScanPlayerOption"];
 
 export type SaveScanRequestDto = Schemas["SaveRoundRequest"];

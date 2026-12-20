@@ -6,7 +6,7 @@ from analytics.handicap import tee_rating
 from models import Course
 from models.hole import HOLES_PER_NINE
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
-from services.mistral_scorecard_parser import ParsedScorecardRows
+from services.mistral_scorecard_parser import ParsedScorecardRows, as_chosen_player, parse_mistral_scorecard_rows
 
 ConfidenceLevel = Literal["high", "medium", "low", "very_low"]
 MIN_SCORE_BREAKDOWN_EVIDENCE_HOLES = HOLES_PER_NINE
@@ -372,3 +372,20 @@ def assemble_scan(
         "notes": None,
     }
     return ScanAssembly(round=round_payload, notes=notes, warnings=list(parsed.warnings))
+
+
+@dataclass(frozen=True)
+class PlayerPreview:
+    player: int
+    strokes: Dict[int, Optional[int]]
+
+
+def player_previews(
+    markdown: str, user_context: Optional[str], course: Course | None, players: int
+) -> List[PlayerPreview]:
+    previews = []
+    for player in range(1, players + 1):
+        parsed = parse_mistral_scorecard_rows(markdown, user_context=as_chosen_player(user_context, player))
+        hole_scores = assemble_scan(parsed, course=course, to_par_scoring=None).round.get("hole_scores", [])
+        previews.append(PlayerPreview(player, {hole["hole_number"]: hole.get("strokes") for hole in hole_scores}))
+    return previews

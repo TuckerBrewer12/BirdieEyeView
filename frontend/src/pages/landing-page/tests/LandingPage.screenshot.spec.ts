@@ -16,6 +16,15 @@ test("a chosen card, ready to scan", async ({ landing }) => {
   await landing.capture("landing-card-chosen.png");
 });
 
+test("choosing which player you are", async ({ landing }) => {
+  await landing.open({ severalPlayers: true });
+  await landing.chooseScorecard();
+  await landing.tapScan();
+  await landing.seesPlayerChoice(2);
+  await landing.seesPlayerSelected(1);
+  await landing.capture("landing-choose-player.png");
+});
+
 test("a scanned card, with the way to keep it", async ({ landing }) => {
   await landing.open();
   await landing.chooseScorecard();

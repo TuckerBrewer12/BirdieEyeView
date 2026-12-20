@@ -101,6 +101,8 @@ export type { RoundFormatTagProps } from "./components/RoundFormatTag";
 export { RoundFormatPicker } from "./components/RoundFormatPicker";
 export type { RoundFormatPickerProps } from "./components/RoundFormatPicker";
 export { ScanProgress } from "./components/ScanProgress";
+export { PlayerPicker } from "./components/PlayerPicker";
+export type { PlayerPickerProps } from "./components/PlayerPicker";
 export { CardFactsForm } from "./components/CardFactsForm";
 export { CheckChip } from "./components/CheckChip";
 export { CardRowOrder } from "./components/CardRowOrder";
