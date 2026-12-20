@@ -27,7 +27,6 @@ import {
   ratingLabelForWhs,
   scoreAndRatingForWhs,
   whsContextNote,
-  windowFillLabel,
 } from "../present";
 
 interface HandicapBreakdownSheetProps {
@@ -51,7 +50,7 @@ export function HandicapBreakdownSheet({
   const { rows, windowSize, countUsed, adjustment, diffAvg, hasRatedRounds } = whs;
   const adjustmentText = adjustmentLabel(adjustment);
   const stats = [
-    { key: "rounds", value: windowFillLabel(windowSize), label: "Differentials" },
+    { key: "rounds", value: String(windowSize), label: "Recent rounds" },
     { key: "used", value: String(countUsed), label: "Best used" },
     {
       key: "differential",

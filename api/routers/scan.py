@@ -1,8 +1,8 @@
 import logging
 import time
-from typing import Dict, List, Optional
+from typing import Annotated, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -10,25 +10,25 @@ from database.db_manager import DatabaseManager
 from database.exceptions import IntegrityError
 from api.messages import (
     COURSE_ID_MUST_BE_A_VALID_UUID, COURSE_ID_NOT_FOUND, FORBIDDEN, OCR_TEXT_INVALID, OCR_TEXT_TOO_LONG,
-    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES, SEVERAL_PLAYERS_NO_NAME,
+    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES, SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME,
     UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
 )
 from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_optional_current_user, get_db
 from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
-from api.request_models import SaveRoundRequest
+from api.request_models import SaveRoundRequest, ScanExtractRequest, ScanOcrRequest
 from analytics.player_history import PlayerHistory
-from analytics.handicap import tee_course_handicap
+from analytics.handicap import coverage_course_handicap
 from api.scan_errors import ScanExtractionError
 from api.scan_uploads import check_upload_name, prepared_upload
-from api.schemas import (
-    CHOOSE_PLAYER, ErrorResponse, OcrTextResponse, SaveScanResponse, ScanPlayerChoiceError, ScanPlayerHole,
-    ScanPlayerOption, ScanResponse,
+from api.scan_schemas import (
+    OcrTextResponse, SaveScanResponse, ScanPlayerChoiceError, ScanPlayerHole, ScanPlayerOption, ScanResponse,
 )
-from models import Course, User
-from services.mistral_scorecard_parser import as_chosen_player, parse_mistral_scorecard_rows
-from services.scan_assembly import assemble_scan, scan_confidence
+from api.schemas import ErrorResponse
+from models import User
+from services.mistral_scorecard_parser import parse_mistral_scorecard_rows
+from services.scan_assembly import assemble_scan, player_previews, scan_confidence
 from services.scan_ocr import LOG_SENSITIVE_OCR_DEBUG, MAX_OCR_TEXT_CHARS, OcrTextTooLong, read_scorecard
 from services.scan_service import ScanSaveRejected, ScanService
 
@@ -49,23 +49,11 @@ def _rated_tees(round_payload: Dict) -> List[Dict]:
 
 def _add_course_handicaps(round_payload: Dict, handicap_index: Optional[float]) -> None:
     par = (round_payload.get("course") or {}).get("par")
+    coverage = tuple(hole["hole_number"] for hole in round_payload.get("hole_scores") or [])
     for tee in _rated_tees(round_payload):
-        tee["course_handicap"] = tee_course_handicap(
-            handicap_index, tee["slope_rating"], tee["course_rating"], par
+        tee["course_handicap"] = coverage_course_handicap(
+            handicap_index, (tee["course_rating"], tee["slope_rating"]), par, coverage
         )
-
-
-def _players_on_card(
-    markdown_text: str, user_context: Optional[str], course: Optional[Course], players: int
-) -> List[ScanPlayerOption]:
-    options = []
-    for player in range(1, players + 1):
-        parsed = parse_mistral_scorecard_rows(markdown_text, user_context=as_chosen_player(user_context, player))
-        hole_scores = assemble_scan(parsed, course=course, to_par_scoring=None).round.get("hole_scores", [])
-        options.append(ScanPlayerOption(player=player, hole_scores=[
-            ScanPlayerHole(hole_number=hole["hole_number"], strokes=hole.get("strokes")) for hole in hole_scores
-        ]))
-    return options
 
 
 def _log_diagnostics(stage: str, diagnostics: List[str]) -> None:
@@ -73,7 +61,8 @@ def _log_diagnostics(stage: str, diagnostics: List[str]) -> None:
 
 
 @router.post("/ocr", response_model=OcrTextResponse)
-async def prefetch_ocr(file: UploadFile = File(...)):
+async def prefetch_ocr(form: Annotated[ScanOcrRequest, File()]):
+    file = form.file
     try:
         async with prepared_upload(file, for_ocr=True) as upload:
             diagnostics: List[str] = []
@@ -89,13 +78,11 @@ async def prefetch_ocr(file: UploadFile = File(...)):
     "/extract", response_model=ScanResponse, responses={422: {"model": ErrorResponse | ScanPlayerChoiceError}}
 )
 async def extract_scan(
-    file: UploadFile = File(...),
-    user_context: Optional[str] = Form(None),
-    course_id: Optional[str] = Form(None),
-    ocr_text: Optional[str] = Form(None),
+    form: Annotated[ScanExtractRequest, File()],
     db: DatabaseManager = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
+    file, user_context, course_id, ocr_text = form.file, form.user_context, form.course_id, form.ocr_text
     request_t0 = time.perf_counter()
     logger.info(
         "Scan extract request received: filename=%s course_id=%s user_id=%s",
@@ -191,7 +178,6 @@ async def extract_scan(
                 SCAN_REVIEW_NOTES[note.kind].format(hole=note.hole) for note in assembly.notes
             ]
             name_missing = bool(parsed_rows.player_name) and not parsed_rows.player_row_found
-            choose_player = parsed_rows.player_choices > 1
 
             present_strokes = len(
                 [h for h in round_data.get("hole_scores", []) if h.get("strokes") is not None]
@@ -200,16 +186,22 @@ async def extract_scan(
                 diagnostics.append("assembly: no strokes could be assembled")
                 _log_diagnostics("extract", diagnostics)
                 detail = (
-                    UNCLEAR_PLAYER_NAME if name_missing
-                    else SEVERAL_PLAYERS_NO_NAME if choose_player
+                    SEVERAL_PLAYERS_NO_NAME if parsed_rows.player_choices > 1
+                    else UNCLEAR_PLAYER_NAME if name_missing
+                    else SEVERAL_PLAYERS_ENTER_NAME if parsed_rows.several_players
                     else UNREADABLE_SCORE_ROWS
                 )
                 error = ScanExtractionError(422, detail, category="unreadable_scores", stage="parse")
                 error.diagnostics = diagnostics
-                if choose_player:
-                    error.choice = ScanPlayerChoiceError(detail=detail, code=CHOOSE_PLAYER, players=_players_on_card(
-                        markdown_text, user_context, course_model, parsed_rows.player_choices,
-                    ))
+                if parsed_rows.player_choices > 1:
+                    error.choice = ScanPlayerChoiceError(detail=detail, code="choose_player", players=[
+                        ScanPlayerOption(player=preview.player, hole_scores=[
+                            ScanPlayerHole(hole_number=hole, strokes=strokes) for hole, strokes in preview.strokes.items()
+                        ])
+                        for preview in player_previews(
+                            markdown_text, user_context, course_model, parsed_rows.player_choices
+                        )
+                    ])
                 raise error
             name_notes = [PLAYER_NAME_NOT_READ] if name_missing else []
             fields_needing_review.extend(name_notes)

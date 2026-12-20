@@ -284,10 +284,7 @@ export class ScanRobot {
     return this;
   }
 
-  /**
-   * Shares the saved round. The test browser has no share sheet, so the image comes down as a
-   * file instead.
-   */
+  // The test browser has no share sheet, so the image comes down as a file.
   async tapShare(): Promise<this> {
     const download = this.page.waitForEvent("download");
     await this.page.getByRole("button", { name: "Share" }).click();
@@ -534,7 +531,7 @@ export class ScanRobot {
     return this;
   }
 
-  async seesHoles(holes: number[]): Promise<this> {
+  async seesHoles(holes: readonly number[]): Promise<this> {
     await expect(this.page.getByRole("textbox", { name: /^Hole \d+ strokes/ })).toHaveCount(holes.length);
     for (const hole of holes) await expect(this.strokesCell(hole)).toBeVisible();
     return this;

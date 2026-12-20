@@ -1,7 +1,6 @@
 import type { ScanDto, ScanPlayerChoiceDto } from "../../types/api";
 
-export const SEVERAL_PLAYERS =
-  "This card has more than one player. Enter your name as it is written on the card and scan again.";
+export const SEVERAL_PLAYERS = "This card has more than one player. Choose which one is you.";
 
 export function playerChoiceFor(scans: readonly ScanDto[]): ScanPlayerChoiceDto {
   return {

@@ -2,10 +2,11 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from typing import Dict, List, Literal, Optional
 
+from analytics.handicap import tee_rating
 from models import Course
 from models.hole import HOLES_PER_NINE
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
-from services.mistral_scorecard_parser import ParsedScorecardRows
+from services.mistral_scorecard_parser import ParsedScorecardRows, as_chosen_player, parse_mistral_scorecard_rows
 
 ConfidenceLevel = Literal["high", "medium", "low", "very_low"]
 MIN_SCORE_BREAKDOWN_EVIDENCE_HOLES = HOLES_PER_NINE
@@ -155,7 +156,11 @@ def assemble_scan(
     if known_course:
         course_name = course.name
         course_location = course.location
-        course_par = course.get_par()
+        layout = course.get_expected_holes()
+        if len(hole_numbers) == HOLES_PER_NINE and layout == FULL_ROUND:
+            course_par = course.front_nine_par if hole_numbers == FRONT_NINE else course.back_nine_par
+        else:
+            course_par = course.get_par()
         parsed_pars = _safe_list_attr("par_row")
         for i in hole_numbers:
             hole_obj = course.get_hole(i)
@@ -168,15 +173,20 @@ def assemble_scan(
             course_holes.append({"number": i, "par": p})
             if hcp is not None:
                 course_holes[-1]["handicap"] = hcp
-        rates_the_holes = hole_numbers == (course.get_expected_holes() or FULL_ROUND)
         for tee in (course.tees or []):
             yardages = tee.hole_yardages or {}
+            rating = tee_rating(tee, layout, hole_numbers)
+            course_rating, slope_rating = rating if rating is not None else (None, None)
             course_tees.append(
                 {
                     "color": tee.color,
-                    "slope_rating": tee.slope_rating if rates_the_holes else None,
-                    "course_rating": tee.course_rating if rates_the_holes else None,
-                    "hole_yardages": {str(k): v for k, v in yardages.items() if v is not None},
+                    "slope_rating": slope_rating,
+                    "course_rating": course_rating,
+                    "hole_yardages": {
+                        str(n): yardages[n]
+                        for n in hole_numbers
+                        if yardages.get(n) is not None
+                    },
                 }
             )
     else:
@@ -362,3 +372,20 @@ def assemble_scan(
         "notes": None,
     }
     return ScanAssembly(round=round_payload, notes=notes, warnings=list(parsed.warnings))
+
+
+@dataclass(frozen=True)
+class PlayerPreview:
+    player: int
+    strokes: Dict[int, Optional[int]]
+
+
+def player_previews(
+    markdown: str, user_context: Optional[str], course: Course | None, players: int
+) -> List[PlayerPreview]:
+    previews = []
+    for player in range(1, players + 1):
+        parsed = parse_mistral_scorecard_rows(markdown, user_context=as_chosen_player(user_context, player))
+        hole_scores = assemble_scan(parsed, course=course, to_par_scoring=None).round.get("hole_scores", [])
+        previews.append(PlayerPreview(player, {hole["hole_number"]: hole.get("strokes") for hole in hole_scores}))
+    return previews

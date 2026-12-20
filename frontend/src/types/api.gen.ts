@@ -678,29 +678,6 @@ export interface components {
             /** Scrambling Percentage */
             scrambling_percentage: ("ahead" | "even" | "behind") | null;
         };
-        /** Body_extract_scan_api_scan_extract_post */
-        Body_extract_scan_api_scan_extract_post: {
-            /** Course Id */
-            course_id?: string | null;
-            /** File */
-            file: string;
-            /** Ocr Text */
-            ocr_text?: string | null;
-            /** User Context */
-            user_context?: string | null;
-        };
-        /** Body_prefetch_ocr_api_scan_ocr_post */
-        Body_prefetch_ocr_api_scan_ocr_post: {
-            /** File */
-            file: string;
-        };
-        /** Body_report_failed_scan_api_scan_reports_post */
-        Body_report_failed_scan_api_scan_reports_post: {
-            /** File */
-            file: string;
-            /** Metadata */
-            metadata: string;
-        };
         /** CareerTotals */
         CareerTotals: {
             lifetime: components["schemas"]["LifetimeCareerTotals"];
@@ -959,7 +936,7 @@ export interface components {
              * Code
              * @default null
              */
-            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN" | "choose_player") | null;
+            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN") | null;
             /** Detail */
             detail: string;
         };
@@ -2043,6 +2020,22 @@ export interface components {
             /** Overall */
             overall: number;
         };
+        /** ScanExtractRequest */
+        ScanExtractRequest: {
+            /** Course Id */
+            course_id?: string | null;
+            /** File */
+            file: string;
+            /** Ocr Text */
+            ocr_text?: string | null;
+            /** User Context */
+            user_context?: string | null;
+        };
+        /** ScanOcrRequest */
+        ScanOcrRequest: {
+            /** File */
+            file: string;
+        };
         /** ScanPlayerChoiceError */
         ScanPlayerChoiceError: {
             /**
@@ -2078,6 +2071,13 @@ export interface components {
             code: "report_storage_unavailable" | "report_not_saved";
             /** Detail */
             detail?: string | null;
+        };
+        /** ScanReportRequest */
+        ScanReportRequest: {
+            /** File */
+            file: string;
+            /** Metadata */
+            metadata: string;
         };
         /** ScanReportResponse */
         ScanReportResponse: {
@@ -3302,7 +3302,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_extract_scan_api_scan_extract_post"];
+                "multipart/form-data": components["schemas"]["ScanExtractRequest"];
             };
         };
         responses: {
@@ -3335,7 +3335,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_prefetch_ocr_api_scan_ocr_post"];
+                "multipart/form-data": components["schemas"]["ScanOcrRequest"];
             };
         };
         responses: {
@@ -3368,7 +3368,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "multipart/form-data": components["schemas"]["Body_report_failed_scan_api_scan_reports_post"];
+                "multipart/form-data": components["schemas"]["ScanReportRequest"];
             };
         };
         responses: {

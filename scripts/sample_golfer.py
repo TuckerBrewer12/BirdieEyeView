@@ -16,7 +16,7 @@ from analytics.player_history import PlayerHistory
 from api.round_responses import round_detail
 from analytics import dashboard as dashboard_module
 from api.routers import stats
-from api.schemas import UserResponse
+from api.user_schemas import UserResponse
 from models import Course, Hole, HoleScore, Round, Tee, User
 
 OUT = Path(__file__).resolve().parent.parent / "frontend" / "src" / "testing" / "fixtures" / "sampleGolfer.ts"
@@ -216,20 +216,14 @@ HEADER = """\
 import type { AnalyticsDto, NotableAchievementsDto } from "../../types/api";
 import type { FakeBackendSeed } from "../fakes/FakeBackend";
 
-/** The golfer the landing page's demo tour is captured with. */
 export const sampleGolfer = """
 
 A_YEAR_ON_HEADER = """
 
-/**
- * The same golfer's records and milestones on 2027-04-01: the server's last year then starts
- * after their March rounds.
- */
 export const achievementsAYearOn = """
 
 HANDICAP_A_YEAR_ON_HEADER = """
 
-/** The same golfer's handicap trend on 2027-04-01, each round marked in or out of the last year. */
 export const handicapTrendAYearOn = """
 
 

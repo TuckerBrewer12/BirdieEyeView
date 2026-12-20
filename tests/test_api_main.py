@@ -150,3 +150,27 @@ def test_the_extract_route_documents_its_player_choice_and_other_routes_keep_the
     ]
     assert invalid("/api/scan/save") == {"$ref": "#/components/schemas/ErrorResponse"}
     assert "HTTPValidationError" not in schema["components"]["schemas"]
+
+
+def test_every_422_without_a_schema_of_its_own_documents_the_plain_error_reply():
+    def replies(*invalid: dict) -> dict:
+        return {"paths": {f"/route-{n}": {"post": {"responses": {"422": reply}}} for n, reply in enumerate(invalid)}}
+
+    def schema_of(ref: str) -> dict:
+        return {"description": "Invalid", "content": {"application/json": {"schema": {"$ref": ref}}}}
+
+    own = {"anyOf": [{"$ref": "#/components/schemas/ErrorResponse"}, {"$ref": "#/components/schemas/Choice"}]}
+    documented = api_main._document_error_responses(replies(
+        schema_of("#/components/schemas/HTTPValidationError"),
+        {"description": "Invalid"},
+        {"description": "Invalid", "content": {"application/json": {"schema": own}}},
+        {"description": "Invalid", "content": {"application/json": {"schema": {
+            "anyOf": [{"$ref": "#/components/schemas/HTTPValidationError"}, {"$ref": "#/components/schemas/Choice"}],
+        }}}},
+    ))
+
+    plain = schema_of("#/components/schemas/ErrorResponse")["content"]
+    assert [documented["paths"][f"/route-{n}"]["post"]["responses"]["422"].get("content") for n in range(4)] == [
+        plain, plain, {"application/json": {"schema": own}}, plain,
+    ]
+    assert "HTTPValidationError" not in str(documented)

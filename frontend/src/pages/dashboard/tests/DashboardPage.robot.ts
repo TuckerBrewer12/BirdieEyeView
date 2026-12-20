@@ -61,7 +61,7 @@ export class DashboardRobot {
 
   async seesNineDetails(): Promise<void> {
     const sheet = this.page.getByRole("dialog");
-    await expect(sheet.getByText("4 of 20")).toBeVisible();
+    await expect(sheet.getByText("Recent rounds", { exact: true }).locator("..")).toHaveText(/^4\s*Recent rounds$/);
     await expect(sheet.getByText("Rated Links · Jun 14 · Score 36 · 36 / 113 · Diff 0.00")).toBeVisible();
     await expect(sheet.getByText("Estimated diff 6.50 from index 10.0")).toBeVisible();
     await expect(sheet.getByText("+6.5", { exact: true })).toBeVisible();
@@ -149,7 +149,7 @@ export class DashboardRobot {
 
   async seesHandicapSheet(): Promise<this> {
     await expect(this.page.getByRole("heading", { name: "Handicap index" })).toBeVisible();
-    await expect(this.page.getByText("Differentials", { exact: true })).toBeVisible();
+    await expect(this.page.getByLabel("Handicap index").getByText("Recent rounds")).toBeVisible();
     await expect(this.page.locator("[data-slot=sheet-overlay]")).toBeVisible();
     return this;
   }

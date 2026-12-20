@@ -3,7 +3,6 @@ import {
   formatDayShort,
   formatSigned,
   formatWeekday,
-  pluralNoun,
   scoreKindNoun,
   type RoundSummary,
   type ScoreKind,
@@ -51,14 +50,6 @@ export function bestLabel(best: BestRound | null): string {
   return best?.course ? `Best · ${formatCourseName(best.course)}` : "Best";
 }
 
-export function goalStatusLabel(onTrack: boolean): string {
-  return onTrack ? "On track" : "Not yet";
-}
-
-export function goalSeasonLine(onTrack: boolean, seasonRounds: number): string {
-  return `${goalStatusLabel(onTrack)} · ${seasonRounds} ${pluralNoun(seasonRounds, "round")} this season`;
-}
-
 export function courseLabelForWhs(row: WhsRound): string {
   return row.courseName ? formatCourseName(row.courseName) : `Round ${row.roundIndex}`;
 }
@@ -73,10 +64,6 @@ export function scoreAndRatingForWhs(row: WhsRound): string {
 
 export function differentialLabel(value: number | null): string {
   return value != null ? formatSigned(value) : "—";
-}
-
-export function windowFillLabel(windowSize: number): string {
-  return `${windowSize} of 20`;
 }
 
 export function adjustmentLabel(adjustment: number): string | null {

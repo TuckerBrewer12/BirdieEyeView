@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { useState, type ReactNode } from "react";
+import { FRONT_HOLES } from "@/domain/course";
 import { FakeCoursesRepository } from "@/testing/fakes/FakeCoursesRepository";
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
@@ -126,7 +127,7 @@ describe("useScanSetupViewModel", () => {
     expect(result.current.holes).toBe(9);
     const review = session().review;
     expect(review?.nine).toBe("front");
-    expect(review?.scan.round.hole_scores.map((score) => score.hole_number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(review?.scan.round.hole_scores.map((score) => score.hole_number)).toEqual(FRONT_HOLES);
   });
 
   it("starts a card on the picked course's holes, linked to it", async () => {
