@@ -1,5 +1,5 @@
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -8,7 +8,8 @@ from pydantic import ValidationError
 from database.db_manager import DatabaseManager
 from database.exceptions import DuplicateError
 from models import Course, Hole, HoleScore, Round, Tee
-from models.hole_layout import FRONT_NINE, FULL_ROUND, rated_coverage
+from models.hole import HOLES_PER_NINE
+from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND, rated_coverage
 from models.tee import best_yardage_match
 from services.golfcourse_api_service import (
     CourseProviderNotFound,
@@ -76,7 +77,7 @@ class ScanService:
 
     async def save_reviewed_scan(self, scan: ReviewedScan) -> Round:
         scanned = self._build_scanned_course(scan)
-        plan = await self._plan_course(scan, scanned)
+        plan, scan = await self._plan_course(scan, scanned)
 
         tee_box = self._canonicalize_played_tee_box(plan.course, scan.tee_box, scan.tees)
         par_by_hole, handicap_by_hole = self._build_par_lookup(scan, plan.verified_update or plan.course)
@@ -90,21 +91,22 @@ class ScanService:
                 round_, scan.user_id, course_id=str(course.id), connection=conn
             )
 
-    async def _plan_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
+    async def _plan_course(self, scan: ReviewedScan, scanned: Course) -> Tuple[_CoursePlan, ReviewedScan]:
         if scan.course is not None:
-            return await self._plan_existing(scan.course, scan, scanned)
+            return await self._plan_existing(scan.course, scan, scanned), scan
 
         if scan.external_course_id:
             existing = await self._db.courses.find_course_by_external_id(
                 scan.external_course_id, user_id=scan.user_id
             )
             if existing:
-                return await self._plan_existing(existing, scan, scanned)
-            self._require_complete(scanned, scan.tee_box)
-            verified = await self._verify_with_provider(scan.external_course_id, scanned)
+                return await self._plan_existing(existing, scan, scanned), scan
+            new_scan, new_course = self._new_nine_hole_course(scan)
+            self._require_complete(new_course, new_scan.tee_box)
+            verified = await self._verify_with_provider(new_scan.external_course_id, new_course)
             if verified is not None:
-                master = verified.model_copy(update={"external_course_id": scan.external_course_id})
-                return _CoursePlan(course=master, create=True, create_owner_id=None)
+                master = verified.model_copy(update={"external_course_id": new_scan.external_course_id})
+                return _CoursePlan(course=master, create=True, create_owner_id=None), new_scan
             return await self._plan_user_course(scan, scanned)
 
         if scan.course_name:
@@ -112,14 +114,19 @@ class ScanService:
 
         raise ScanSaveRejected(["Select or enter the course for this round."])
 
-    async def _plan_user_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
+    async def _plan_user_course(self, scan: ReviewedScan, scanned: Course) -> Tuple[_CoursePlan, ReviewedScan]:
         if not scanned.name:
             raise ScanSaveRejected(["Enter the course name."])
         own = await self._db.courses.find_owned_course_by_exact_name(scanned.name, scan.user_id)
         if own:
-            return await self._plan_existing(own, scan, scanned)
+            return await self._plan_existing(own, scan, scanned), scan
+        scan, scanned = self._new_nine_hole_course(scan)
         self._require_complete(scanned, scan.tee_box)
-        return _CoursePlan(course=scanned, create=True, create_owner_id=scan.user_id)
+        return _CoursePlan(course=scanned, create=True, create_owner_id=scan.user_id), scan
+
+    def _new_nine_hole_course(self, scan: ReviewedScan) -> Tuple[ReviewedScan, Course]:
+        scan = _as_front_nine_course(scan)
+        return scan, self._build_scanned_course(scan)
 
     async def _plan_existing(self, course: Course, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
         if course.user_id is not None:
@@ -434,6 +441,31 @@ class ScanService:
                     return course_tee.color
 
         return tee_box
+
+
+def _as_front_nine_course(scan: ReviewedScan) -> ReviewedScan:
+    numbers = tuple(sorted(hole.number for hole in scan.course_holes))
+    if numbers != BACK_NINE:
+        return scan
+
+    def front(number: int) -> int:
+        return number - HOLES_PER_NINE if number in BACK_NINE else number
+
+    return replace(
+        scan,
+        hole_scores=[
+            {**score, "hole_number": front(score["hole_number"])}
+            if score.get("hole_number") is not None
+            else score
+            for score in scan.hole_scores
+        ],
+        course_holes=[replace(hole, number=front(hole.number)) for hole in scan.course_holes],
+        tees=[
+            replace(tee, hole_yardages={front(hole): yards for hole, yards in tee.hole_yardages.items()})
+            for tee in scan.tees
+        ],
+        intended_holes=FRONT_NINE if scan.intended_holes == BACK_NINE else scan.intended_holes,
+    )
 
 
 def _messages(error: ValidationError) -> List[str]:
