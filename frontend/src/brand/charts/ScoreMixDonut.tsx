@@ -24,7 +24,7 @@ export function ScoreMixDonut({ mix, className }: ScoreMixDonutProps) {
 
   return (
     <div data-slot="score-mix-donut" className={cn("@container", className)}>
-      <div className="flex items-center gap-3">
+      <div className="flex flex-col gap-3 @legend-pair:flex-row @legend-pair:items-center">
         <svg
           viewBox={VIEW_BOX}
           role="img"
