@@ -6,6 +6,7 @@ import { populatedRounds } from "@/testing/fixtures/rounds";
 import {
   dashboardGoalReport,
   dashboardUser,
+  dashboardWithNines,
   emptyDashboard,
   newGolfer,
   populatedDashboard,
@@ -13,7 +14,7 @@ import {
 import { FakeDashboardRepository } from "@/testing/fakes/FakeDashboardRepository";
 import { useDashboardPageViewModel } from "../useDashboardPageViewModel";
 import { bestRoundFrom } from "../model";
-import { greetingFor, lastRoundLabel, ninesAndTee } from "../present";
+import { greetingFor, lastRoundLabel, nineCountedLabel, nineScoreLabel, ninesAndTee } from "../present";
 import { Round } from "@/domain";
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -130,6 +131,22 @@ describe("useDashboardPageViewModel", () => {
     const used = result.current.whs.rows.filter((r) => r.used);
     expect(used).toHaveLength(1);
     expect(used[0]?.courseName).toBe("Blue Rock");
+  });
+
+  it("keeps a nine's score and rating on its nine details, beside the server's expected nine and index", async () => {
+    const { result } = renderVm({ dashboard: dashboardWithNines, user: dashboardUser, goalReport: dashboardGoalReport });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    const [rated, derived, unrated, eighteen] = result.current.whs.rows;
+
+    expect(rated).toMatchObject({ score: null, courseRating: null, slopeRating: null, differential: 15 });
+    expect(rated?.nineDetails).toEqual({
+      score: 41, par: 36, courseRating: 33.8, slopeRating: 125, nineDifferential: 6.5088, estimateIndex: 14, expected: 8.5,
+    });
+    expect([rated, derived, unrated].map((row) => nineScoreLabel(row!.nineDetails!))).toEqual([
+      "9 holes · Score 41 · 33.8 / 125", "9 holes · Score 40 · 35.1 / 113", "9 holes · Score 42 · par 36",
+    ]);
+    expect(nineCountedLabel(derived!.nineDetails!)).toBe("Nine diff 4.91 + expected 8.50 at index 14.0");
+    expect(eighteen).toMatchObject({ score: 88, courseRating: 72, nineDetails: null });
   });
 
   it("surfaces an error when the dashboard fetch fails", async () => {

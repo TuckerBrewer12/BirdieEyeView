@@ -138,43 +138,43 @@ export const dashboardGoalReport: GoalReportDto = {
   ],
 };
 
-const ratedNine = { course_rating: 36, slope_rating: 113, par: 36 };
+const nineRow = { course_rating: null, slope_rating: null, score: null };
 
 export const dashboardWithNines: DashboardDto = {
   ...populatedDashboard,
-  handicap_index: 5.5,
+  handicap_index: 12.4,
   whs: {
     ...populatedDashboard.whs,
-    diff_avg: 6.5,
+    diff_avg: 13.4,
     window_size: 4,
+    count_used: 1,
     adjustment: -1,
     rows: [
       {
-        round_index: 4, course_name: "Rated Links", course_rating: 36, slope_rating: 113,
-        score: 36, differential: 6.5, used: true,
+        ...nineRow, round_index: 4, course_name: "Rated Links", differential: 15, used: false,
         nine_details: {
-          estimate_index: 10, expected: 6.5,
-          played: [
-            { ...ratedNine, round_id: "a", date: "2026-06-14", course_name: "Rated Links", score: 36, differential: 0 },
-          ],
+          score: 41, par: 36, course_rating: 33.8, slope_rating: 125,
+          nine_differential: 6.5088, estimate_index: 14, expected: 8.5,
         },
       },
       {
-        round_index: 3, course_name: "Lake", course_rating: null, slope_rating: null,
-        score: 41, differential: 12, used: false,
+        ...nineRow, round_index: 3, course_name: "Split Links", differential: 13.4, used: true,
         nine_details: {
-          estimate_index: null, expected: null,
-          played: [
-            { ...ratedNine, round_id: "b", date: "2026-06-10", course_name: "Hills", score: 43, differential: 7 },
-            { round_id: "c", date: "2026-06-11", course_name: "Lake", score: 41, par: 36,
-              course_rating: null, slope_rating: null, differential: 5 },
-          ],
+          score: 40, par: 36, course_rating: 35.09090909090909, slope_rating: 113,
+          nine_differential: 4.909090909090907, estimate_index: 14, expected: 8.5,
         },
       },
-      ...[2, 1].map((round_index) => ({
-        round_index, course_name: "Muni", course_rating: 72, slope_rating: 113,
-        score: 85, differential: 13, used: false, nine_details: null,
-      })),
+      {
+        ...nineRow, round_index: 2, course_name: "Lake", differential: 14.5, used: false,
+        nine_details: {
+          score: 42, par: 36, course_rating: null, slope_rating: null,
+          nine_differential: 6, estimate_index: 14, expected: 8.5,
+        },
+      },
+      {
+        round_index: 1, course_name: "Muni", course_rating: 72, slope_rating: 113,
+        score: 88, differential: 16, used: false, nine_details: null,
+      },
     ],
   },
 };

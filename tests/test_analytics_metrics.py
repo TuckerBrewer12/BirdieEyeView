@@ -147,13 +147,13 @@ def test_net_score_trend_follows_completeness_and_score_trend_to_par():
     assert (rows[1]["course_handicap"], rows[1]["net_score"], rows[1]["to_par"]) == (10, 71, 9)
 
 
-def test_rating_without_coverage_covers_the_course_layout_only():
+def test_rating_without_coverage_covers_the_course_layout_and_halves_for_a_nine():
     rated = course(18, rating=72.0, slope=130)
     full = par_round(course_obj=rated, tee_box="Blue")
     front = par_round(holes=FRONT_NINE, course_obj=rated, tee_box="Blue", intended=FRONT_NINE)
 
     assert round_rating(full) == (72.0, 130)
-    assert round_rating(front) is None
+    assert round_rating(front) == (36.0, 130)
 
 
 def test_course_handicap_rounds_half_up_and_halves_the_index_for_nine_holes():

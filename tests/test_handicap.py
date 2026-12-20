@@ -94,7 +94,8 @@ def dated_rounds(monkeypatch):
 
 def eligible_values(rounds, **seed):
     options = {"seed_handicap": None, "transition_rounds": 10, "seed_set_at": None} | seed
-    return [d.value for d in handicap._eligible(handicap._differentials(rounds), **options)]
+    differentials = handicap._differentials(rounds, {"use_last_n": handicap.WHS_WINDOW, **options})
+    return [d.value for d in handicap._eligible(differentials, **options)]
 
 
 def test_seed_handicap_filters_transition_rounds(dated_rounds):

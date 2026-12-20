@@ -21,7 +21,7 @@ test("a new golfer with no rounds", async ({ dashboard }) => {
   await dashboard.capture("dashboard-no-rounds.png");
 });
 
-test("handicap sheet with estimated and paired nines", async ({ dashboard }) => {
+test("handicap sheet with nines counted against an expected nine", async ({ dashboard }) => {
   await dashboard.openNineBreakdown();
   await dashboard.seesHandicapSheet();
   await dashboard.capture("dashboard-handicap-nines.png", { fullPage: false });

@@ -1,7 +1,10 @@
 import {
   formatCourseName,
   formatDayShort,
+  formatHandicapIndex,
+  formatOneDecimal,
   formatSigned,
+  formatTwoDecimals,
   formatWeekday,
   scoreKindNoun,
   type RoundSummary,
@@ -9,7 +12,7 @@ import {
 } from "@/domain";
 import { teeRatingLabel } from "@/domain/course";
 import type { UserDto } from "@/types/api";
-import type { BestRound, PlayedNine, WhsRound } from "./model";
+import type { BestRound, NineDetails, WhsRound } from "./model";
 
 export const FIRST_ROUND = {
   title: "Scan your first round",
@@ -54,7 +57,7 @@ export function courseLabelForWhs(row: WhsRound): string {
   return row.courseName ? formatCourseName(row.courseName) : `Round ${row.roundIndex}`;
 }
 
-export function ratingLabelForWhs(row: WhsRound | PlayedNine): string | null {
+export function ratingLabelForWhs(row: WhsRound): string | null {
   return teeRatingLabel({ course_rating: row.courseRating, slope_rating: row.slopeRating });
 }
 
@@ -72,12 +75,17 @@ export function adjustmentLabel(adjustment: number): string | null {
 }
 
 export function whsContextNote(countUsed: number): string {
-  if (!countUsed) return "You need three completed differentials to establish an index.";
+  if (!countUsed) return "You need scores from 54 holes, in nines or eighteens, to establish an index.";
   return `We look at up to 20 of your most recent differentials and use the best ${countUsed} to calculate your index.`;
 }
 
-export function playedNineLabel(part: PlayedNine): string {
-  const rating = ratingLabelForWhs(part) ?? (part.par != null ? `par ${part.par}` : null);
-  return [part.courseName && formatCourseName(part.courseName), formatDayShort(part.date), `Score ${part.score}`, rating]
-    .filter(Boolean).join(" · ");
+export function nineScoreLabel(nine: NineDetails): string {
+  const rating = nine.courseRating != null && nine.slopeRating != null
+    ? `${formatOneDecimal(nine.courseRating)} / ${nine.slopeRating}`
+    : nine.par != null ? `par ${nine.par}` : null;
+  return ["9 holes", `Score ${nine.score}`, rating].filter(Boolean).join(" · ");
+}
+
+export function nineCountedLabel(nine: NineDetails): string {
+  return `Nine diff ${formatTwoDecimals(nine.nineDifferential)} + expected ${formatTwoDecimals(nine.expected)} at index ${formatHandicapIndex(nine.estimateIndex)}`;
 }

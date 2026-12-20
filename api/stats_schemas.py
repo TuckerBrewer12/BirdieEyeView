@@ -23,21 +23,14 @@ class HandicapChange(ResponseModel):
     this_month_verdict: Optional[ChangeVerdict] = None
 
 
-class PlayedNine(ResponseModel):
-    round_id: Optional[str] = None
-    date: Optional[str] = None
-    course_name: Optional[str] = None
+class NineDetails(ResponseModel):
     score: int
     par: Optional[int] = None
     course_rating: Optional[float] = None
     slope_rating: Optional[float] = None
-    differential: float
-
-
-class NineDetails(ResponseModel):
-    played: List[PlayedNine]
-    estimate_index: Optional[float] = None
-    expected: Optional[float] = None
+    nine_differential: float
+    estimate_index: float
+    expected: float
 
 
 class WhsRound(ResponseModel):

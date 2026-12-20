@@ -1505,12 +1505,20 @@ export interface components {
         };
         /** NineDetails */
         NineDetails: {
+            /** Course Rating */
+            course_rating: number | null;
             /** Estimate Index */
-            estimate_index: number | null;
+            estimate_index: number;
             /** Expected */
-            expected: number | null;
-            /** Played */
-            played: components["schemas"]["PlayedNine"][];
+            expected: number;
+            /** Nine Differential */
+            nine_differential: number;
+            /** Par */
+            par: number | null;
+            /** Score */
+            score: number;
+            /** Slope Rating */
+            slope_rating: number | null;
         };
         /** NineFigures */
         NineFigures: {
@@ -1764,25 +1772,6 @@ export interface components {
             location: string | null;
             /** Name */
             name: string | null;
-        };
-        /** PlayedNine */
-        PlayedNine: {
-            /** Course Name */
-            course_name: string | null;
-            /** Course Rating */
-            course_rating: number | null;
-            /** Date */
-            date: string | null;
-            /** Differential */
-            differential: number;
-            /** Par */
-            par: number | null;
-            /** Round Id */
-            round_id: string | null;
-            /** Score */
-            score: number;
-            /** Slope Rating */
-            slope_rating: number | null;
         };
         /** PuttingMilestoneEvent */
         PuttingMilestoneEvent: {
