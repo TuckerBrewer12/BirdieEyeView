@@ -19,7 +19,7 @@ from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILE
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
 from api.request_models import SaveRoundRequest, ScanExtractRequest, ScanOcrRequest
 from analytics.player_history import PlayerHistory
-from analytics.handicap import tee_course_handicap
+from analytics.handicap import coverage_course_handicap
 from api.scan_errors import ScanExtractionError
 from api.scan_uploads import check_upload_name, prepared_upload
 from api.scan_schemas import (
@@ -49,9 +49,10 @@ def _rated_tees(round_payload: Dict) -> List[Dict]:
 
 def _add_course_handicaps(round_payload: Dict, handicap_index: Optional[float]) -> None:
     par = (round_payload.get("course") or {}).get("par")
+    coverage = tuple(hole["hole_number"] for hole in round_payload.get("hole_scores") or [])
     for tee in _rated_tees(round_payload):
-        tee["course_handicap"] = tee_course_handicap(
-            handicap_index, tee["slope_rating"], tee["course_rating"], par
+        tee["course_handicap"] = coverage_course_handicap(
+            handicap_index, (tee["course_rating"], tee["slope_rating"]), par, coverage
         )
 
 

@@ -156,7 +156,11 @@ def assemble_scan(
     if known_course:
         course_name = course.name
         course_location = course.location
-        course_par = course.get_par()
+        layout = course.get_expected_holes()
+        if len(hole_numbers) == HOLES_PER_NINE and layout == FULL_ROUND:
+            course_par = course.front_nine_par if hole_numbers == FRONT_NINE else course.back_nine_par
+        else:
+            course_par = course.get_par()
         parsed_pars = _safe_list_attr("par_row")
         for i in hole_numbers:
             hole_obj = course.get_hole(i)
@@ -169,7 +173,6 @@ def assemble_scan(
             course_holes.append({"number": i, "par": p})
             if hcp is not None:
                 course_holes[-1]["handicap"] = hcp
-        layout = course.get_expected_holes()
         for tee in (course.tees or []):
             yardages = tee.hole_yardages or {}
             rating = tee_rating(tee, layout, hole_numbers)
