@@ -179,6 +179,11 @@ export const dashboardWithNines: DashboardDto = {
   },
 };
 
+export const dashboardWithUnratedRounds: DashboardDto = {
+  ...populatedDashboard,
+  whs: { ...populatedDashboard.whs, has_rated_rounds: false },
+};
+
 export const dashboardWithoutDifferentials: DashboardDto = {
   ...populatedDashboard,
   handicap_index: null,

@@ -6,6 +6,7 @@ import {
   dashboardGoalReport,
   dashboardWithNines,
   dashboardWithoutDifferentials,
+  dashboardWithUnratedRounds,
   dashboardUser,
   emptyDashboard,
   newGolfer,
@@ -58,6 +59,17 @@ export class DashboardRobot {
   async openNineBreakdown(): Promise<void> {
     await this.open({ dashboard: dashboardWithNines });
     await this.openHandicapSheet();
+  }
+
+  async openWithUnratedRounds(): Promise<void> {
+    await this.open({ dashboard: dashboardWithUnratedRounds });
+    await this.openHandicapSheet();
+  }
+
+  async seesUnratedRoundsNote(): Promise<void> {
+    await expect(this.page.getByRole("dialog").getByText(
+      "Without a course rating and slope, we use score minus par for the holes played.", { exact: true },
+    )).toBeVisible();
   }
 
   async openWithoutDifferentials(): Promise<void> {
