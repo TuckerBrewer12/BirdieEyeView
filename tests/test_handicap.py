@@ -36,7 +36,7 @@ def test_unrated_round_uses_par_fallback():
     assert handicap._get_differential_for_round(make_scoring_round(90)) == 18.0
 
 
-def test_nine_hole_rounds_are_not_used_yet():
+def test_an_isolated_nine_needs_history_to_complete_its_differential():
     assert handicap._get_differential_for_round(make_scoring_round(45, holes=9)) is None
 
 

@@ -67,11 +67,11 @@ export const populatedDashboard: DashboardDto = {
   recent_score_mix: { eagle: 0, birdie: 10, par: 40, bogey: 35, double: 10, triple: 5, quad: 0 },
   whs: {
     rows: [
-      { round_index: 5, course_name: "Muni", course_rating: 72.4, slope_rating: 130, score: 80, differential: 13, used: false },
-      { round_index: 4, course_name: "Half Moon Bay", course_rating: 72.4, slope_rating: 130, score: 78, differential: 11.5, used: false },
-      { round_index: 3, course_name: "Half Moon Bay", course_rating: 72.4, slope_rating: 130, score: 72, differential: 8, used: false },
-      { round_index: 2, course_name: "Blue Rock", course_rating: 72.4, slope_rating: 130, score: 69, differential: 4.1, used: true },
-      { round_index: 1, course_name: "Scanned Scorecard", course_rating: 72.4, slope_rating: 130, score: 85, differential: 18.2, used: false },
+      { nine_details: null, round_index: 5, course_name: "Muni", course_rating: 72.4, slope_rating: 130, score: 80, differential: 13, used: false },
+      { nine_details: null, round_index: 4, course_name: "Half Moon Bay", course_rating: 72.4, slope_rating: 130, score: 78, differential: 11.5, used: false },
+      { nine_details: null, round_index: 3, course_name: "Half Moon Bay", course_rating: 72.4, slope_rating: 130, score: 72, differential: 8, used: false },
+      { nine_details: null, round_index: 2, course_name: "Blue Rock", course_rating: 72.4, slope_rating: 130, score: 69, differential: 4.1, used: true },
+      { nine_details: null, round_index: 1, course_name: "Scanned Scorecard", course_rating: 72.4, slope_rating: 130, score: 85, differential: 18.2, used: false },
     ],
     window_size: 5,
     count_used: 1,
@@ -136,4 +136,45 @@ export const dashboardGoalReport: GoalReportDto = {
       data: {},
     },
   ],
+};
+
+const ratedNine = { course_rating: 36, slope_rating: 113, par: 36 };
+
+export const dashboardWithNines: DashboardDto = {
+  ...populatedDashboard,
+  handicap_index: 5.5,
+  whs: {
+    ...populatedDashboard.whs,
+    diff_avg: 6.5,
+    window_size: 4,
+    adjustment: -1,
+    rows: [
+      {
+        round_index: 4, course_name: "Rated Links", course_rating: 36, slope_rating: 113,
+        score: 36, differential: 6.5, used: true,
+        nine_details: {
+          estimate_index: 10, expected: 6.5,
+          played: [
+            { ...ratedNine, round_id: "a", date: "2026-06-14", course_name: "Rated Links", score: 36, differential: 0 },
+          ],
+        },
+      },
+      {
+        round_index: 3, course_name: "Lake", course_rating: null, slope_rating: null,
+        score: 41, differential: 12, used: false,
+        nine_details: {
+          estimate_index: null, expected: null,
+          played: [
+            { ...ratedNine, round_id: "b", date: "2026-06-10", course_name: "Hills", score: 43, differential: 7 },
+            { round_id: "c", date: "2026-06-11", course_name: "Lake", score: 41, par: 36,
+              course_rating: null, slope_rating: null, differential: 5 },
+          ],
+        },
+      },
+      ...[2, 1].map((round_index) => ({
+        round_index, course_name: "Muni", course_rating: 72, slope_rating: 113,
+        score: 85, differential: 13, used: false, nine_details: null,
+      })),
+    ],
+  },
 };

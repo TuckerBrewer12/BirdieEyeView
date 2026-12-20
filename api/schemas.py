@@ -178,7 +178,25 @@ class HandicapChange(ResponseModel):
     this_month_verdict: Optional[ChangeVerdict] = None
 
 
+class PlayedNine(ResponseModel):
+    round_id: Optional[str] = None
+    date: Optional[str] = None
+    course_name: Optional[str] = None
+    score: int
+    par: Optional[int] = None
+    course_rating: Optional[float] = None
+    slope_rating: Optional[float] = None
+    differential: float
+
+
+class NineDetails(ResponseModel):
+    played: List[PlayedNine]
+    estimate_index: Optional[float] = None
+    expected: Optional[float] = None
+
+
 class WhsRound(ResponseModel):
+    nine_details: Optional[NineDetails] = None
     round_index: int
     course_name: Optional[str] = None
     course_rating: Optional[float] = None

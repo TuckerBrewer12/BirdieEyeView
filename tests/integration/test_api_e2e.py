@@ -30,7 +30,7 @@ from database import DatabaseManager
 from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityError, NotFoundError
 from database.repositories.round_repo import RoundRepositoryDB
 from database.repositories.user_repo import UserRepositoryDB
-from models import Course, Hole, Tee
+from models import Course, Hole, HoleScore, Round, Tee
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
 from models.tee import TeeRating
 from tests.integration.conftest import SCHEMA_PATH, _get_test_database_url
@@ -480,8 +480,9 @@ def test_a_nine_moves_only_the_stats_that_count_nines_even_at_the_round_limit(ap
     saved_nine.raise_for_status()
     after, goal_after, dashboard_after = stats()
 
-    for field in ("score_trend", "net_score_trend", "putts_trend", "three_putts_trend", "scoring_by_handicap", "peak_game"):
+    for field in ("score_trend", "putts_trend", "three_putts_trend", "scoring_by_handicap", "peak_game"):
         assert after[field] == before[field], field
+    assert [row["round_id"] for row in after["net_score_trend"]] == [row["round_id"] for row in before["net_score_trend"]]
     for kpi in ("scoring_average", "average_putts", "three_putt_rate", "three_putts_per_round", "best_round"):
         assert after["kpis"][kpi] == before["kpis"][kpi], kpi
     def by_metric(reply):
@@ -499,6 +500,124 @@ def test_a_nine_moves_only_the_stats_that_count_nines_even_at_the_round_limit(ap
     assert after["scoring_by_par"] != before["scoring_by_par"]
     assert after["score_mix"] != before["score_mix"]
     assert by_metric(after)["gir_percentage"]["trend"] != by_metric(before)["gir_percentage"]["trend"]
+
+
+def test_a_nine_updates_the_handicap_and_net_scores_but_keeps_eighteen_hole_gross_figures(api, monkeypatch):
+    from analytics import dashboard as dashboard_metrics
+    monkeypatch.setattr(dashboard_metrics, "today", lambda: datetime(2026, 10, 7, tzinfo=timezone.utc).date())
+    alice = api.user("alice@example.com")
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Rated Links", total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", ratings=[
+            TeeRating(hole_numbers=FULL_ROUND, course_rating=72.0, slope_rating=113),
+            TeeRating(hole_numbers=FRONT_NINE, course_rating=36.0, slope_rating=113),
+        ])],
+    )]))
+    for day, over in enumerate(range(12, 18), start=1):
+        save_round(api, alice, course_id, over=over, date=f"2026-09-{day:02d}")
+    get = lambda path: api.client.get(path, headers=alice["headers"]).json()
+    analytics_url = f"/api/stats/analytics/{alice['id']}?limit=5"
+    before = get(analytics_url)
+    assert before["kpis"]["handicap_index"] == 11.5
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "nine": "front", "date": "2026-10-07",
+        "hole_scores": _card(NINE_PARS, [0], [2]),
+    })
+    assert saved.status_code == 200, saved.text
+    after = get(analytics_url)
+    assert after["kpis"]["handicap_index"] == 9.7
+    for field in ("score_trend", "putts_trend", "three_putts_trend", "scoring_by_handicap", "peak_game"):
+        assert after[field] == before[field], field
+    assert [row["net_score"] for row in after["net_score_trend"]] == [row["net_score"] + 2 for row in before["net_score_trend"]]
+    latest = after["handicap_trend"][-1]
+    assert (latest["round_id"], latest["differential"], latest["handicap_index"], latest["differential_status"]) == (saved.json()["id"], 7.3, 9.7, "counting")
+    dashboard = get(f"/api/stats/dashboard/{alice['id']}")
+    assert dashboard["handicap_index"] == dashboard["handicap_trend"][-1]["handicap_index"] == 9.7
+    assert dashboard["handicap_change"]["this_month"] == -1.8
+    assert dashboard["whs"]["window_size"] == 7
+    nine, *eighteens = dashboard["whs"]["rows"]
+    assert all(row["nine_details"] is None for row in eighteens)
+    assert nine["differential"] == 7.3
+    assert nine["nine_details"] == {
+        "estimate_index": 11.5, "expected": 7.25,
+        "played": [{"round_id": saved.json()["id"], "date": "2026-10-07", "course_name": "Rated Links",
+                    "score": 36, "par": 36, "course_rating": 36.0, "slope_rating": 113, "differential": 0}],
+    }
+    assert (dashboard["whs"]["count_used"], dashboard["whs"]["diff_avg"]) == (2, 9.65)
+    api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "date": "2026-10-08", "hole_scores": [{"hole_number": 1, "strokes": 4}],
+    }).raise_for_status()
+    with_partial = get(f"/api/stats/dashboard/{alice['id']}")
+    assert with_partial["handicap_trend"] == dashboard["handicap_trend"]
+    assert with_partial["score_trend"] == dashboard["score_trend"]
+
+
+def test_six_nines_establish_the_index_and_a_seventh_enters_the_dashboards_window(api):
+    alice = api.user("alice@example.com")
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Rated Nine", total_holes=9,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in NINE_PARS.items()],
+        tees=[Tee(color="Blue", course_rating=36.0, slope_rating=113)],
+    )]))
+    ids = []
+    for day in range(1, 8):
+        saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": course_id, "tee_box": "Blue", "date": f"2026-10-{day:02d}",
+            "hole_scores": _card(NINE_PARS, [1, 1, 0] if day < 7 else [0], [2]),
+        })
+        assert saved.status_code == 200, saved.text
+        ids.append(saved.json()["id"])
+        if day in (5, 6):
+            dashboard = api.client.get(f"/api/stats/dashboard/{alice['id']}", headers=alice["headers"]).json()
+            assert dashboard["handicap_index"] == (None if day == 5 else 10.0)
+    dashboard = api.client.get(f"/api/stats/dashboard/{alice['id']}", headers=alice["headers"]).json()
+    assert dashboard["handicap_index"] == 5.5
+    assert dashboard["score_trend"] == []
+    assert [row["round_id"] for row in dashboard["handicap_trend"]] == ids
+    assert [row["differential"] for row in dashboard["handicap_trend"]] == [None, 12.0, None, 12.0, None, 12.0, 6.5]
+    assert [row["handicap_index"] for row in dashboard["handicap_trend"]] == [None] * 5 + [10.0, 5.5]
+    assert (dashboard["whs"]["window_size"], dashboard["whs"]["count_used"], dashboard["whs"]["diff_avg"]) == (4, 1, 6.5)
+    latest, *pairs = dashboard["whs"]["rows"]
+    assert latest["nine_details"]["expected"] == 6.5
+    assert len(pairs) == 3
+    for i, pair in enumerate(reversed(pairs)):
+        details = pair["nine_details"]
+        assert details["estimate_index"] is details["expected"] is None
+        assert [p["round_id"] for p in details["played"]] == ids[2*i:2*i+2]
+        assert [(p["score"], p["differential"]) for p in details["played"]] == [(42, 6), (42, 6)]
+        assert pair["differential"] == 12
+
+
+def test_twenty_nines_this_month_do_not_remove_the_previous_months_handicap_baseline(api, monkeypatch):
+    from analytics import dashboard as dashboard_metrics
+    monkeypatch.setattr(dashboard_metrics, "today", lambda: datetime(2026, 10, 25, tzinfo=timezone.utc).date())
+    alice = api.user("alice@example.com")
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Rated Links", total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", ratings=[
+            TeeRating(hole_numbers=FULL_ROUND, course_rating=72.0, slope_rating=113),
+            TeeRating(hole_numbers=FRONT_NINE, course_rating=36.0, slope_rating=113),
+        ])],
+    )]))
+    for day, over in enumerate((10, 12, 14), start=1):
+        save_round(api, alice, course_id, over=over, date=f"2026-09-{day:02d}")
+    url = f"/api/stats/dashboard/{alice['id']}"
+    before = api.client.get(url, headers=alice["headers"]).json()
+    assert before["handicap_index"] == 8.0
+    for day in range(1, 21):
+        api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": course_id, "tee_box": "Blue", "nine": "front", "date": f"2026-10-{day:02d}",
+            "hole_scores": _card(NINE_PARS, [0], [2]),
+        }).raise_for_status()
+    after = api.client.get(url, headers=alice["headers"]).json()
+
+    assert after["handicap_index"] == 3.0
+    assert after["handicap_change"] == {"this_month": -5.0, "this_month_verdict": "good"}
+    assert len(after["handicap_trend"]) == 20
+    assert after["score_trend"] == before["score_trend"]
 
 
 def test_where_to_find_strokes_ignores_nines_on_a_nine_hole_home_course(api):
@@ -1232,6 +1351,34 @@ def test_a_scanned_nine_saves_on_a_new_course_as_a_nine_hole_round(api):
     assert (detail["intended_holes"], detail["course"]["total_holes"], detail["par"]) == (list(FRONT_NINE), 9, 36)
     listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
     assert [(row["id"], row["holes"], row["total_score"]) for row in listed] == [(saved.json()["id"], 9, 42)]
+
+
+def test_an_extracted_nine_saved_without_a_course_uses_its_played_par_for_the_handicap(api):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    scanned = extract_front_nine(api, alice, nine_holes=True)["round"]
+    pars = {h["number"]: h["par"] for h in scanned["course"]["holes"]}
+
+    async def persist_unlinked():
+        pool = await asyncpg.create_pool(api.url, min_size=1, max_size=1)
+        try:
+            return await DatabaseManager(pool).rounds.create_round(Round(
+                date=datetime.now(timezone.utc), intended_holes=FRONT_NINE, course_name_played="Unknown Links",
+                hole_scores=[HoleScore(**{**h, "par_played": pars[h["hole_number"]]}) for h in scanned["hole_scores"]],
+            ), alice["id"])
+        finally:
+            await pool.close()
+
+    saved = asyncio.run(persist_unlinked())
+    detail = api.client.get(f"/api/rounds/{saved.id}", headers=alice["headers"]).json()
+    assert (detail["course"], detail["tee_box"], detail["par"], detail["total_score"]) == (None, None, 36, 42)
+    analytics = api.client.get(f"/api/stats/analytics/{alice['id']}", headers=alice["headers"]).json()
+    assert analytics["handicap_trend"][0]["differential"] == 14.5
+    dashboard = api.client.get(f"/api/stats/dashboard/{alice['id']}", headers=alice["headers"]).json()
+    details = dashboard["whs"]["rows"][0]["nine_details"]
+    assert (details["estimate_index"], details["expected"]) == (14, 8.5)
+    part, = details["played"]
+    assert (part["course_rating"], part["par"], part["differential"]) == (None, 36, 6)
 
 
 def test_a_scanned_nine_on_an_18_hole_course_counts_as_a_nine_with_the_nines_course_handicap(api):
@@ -2068,9 +2215,10 @@ def test_stats_endpoints_answer_from_seeded_rounds(api):
         })
         assert response.status_code == 200, response.text
     dashboard = get(paths["dashboard"]).json()
-    assert dashboard["handicap_index"] == body["dashboard"]["handicap_index"]
+    assert dashboard["handicap_index"] == 3.0
     assert dashboard["scoring_average_l5"] == 82.0
-    assert sum(row["used"] for row in dashboard["whs"]["rows"]) == dashboard["whs"]["count_used"] == 1
+    assert dashboard["whs"]["window_size"] == 20
+    assert sum(row["used"] for row in dashboard["whs"]["rows"]) == dashboard["whs"]["count_used"] == 8
 
     edited = api.client.put(f"/api/rounds/{rounds[0]}", headers=alice["headers"],
                             json={"hole_scores": [{"hole_number": 1, "strokes": 5, "putts": 3}]})

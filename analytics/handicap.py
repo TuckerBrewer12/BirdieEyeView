@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_DOWN, ROUND_HALF_UP, Decimal
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from analytics import eligibility as el
@@ -76,29 +76,105 @@ def score_differential(score: int, course_rating: float, slope_rating: float) ->
     return (score - course_rating) * 113.0 / slope_rating
 
 
-def _get_differential_for_round(round_obj: Round) -> Optional[float]:
-    if el.round_format(round_obj) != el.EIGHTEEN or not round_obj.is_complete():
+def _raw_differential_for_round(round_obj: Round) -> Optional[float]:
+    if not round_obj.is_complete():
         return None
     total = round_obj.calculate_total_score()
     rating = round_rating(round_obj)
     if rating is not None:
-        return round_half_up(score_differential(total, *rating), 1)
+        return score_differential(total, *rating)
     par = round_obj.get_par()
     return float(total - par) if par is not None else None
+
+
+def _get_differential_for_round(round_obj: Round) -> Optional[float]:
+    if el.round_format(round_obj) != el.EIGHTEEN:
+        return None
+    value = _raw_differential_for_round(round_obj)
+    return round_half_up(value, 1) if value is not None else None
 
 
 @dataclass(frozen=True)
 class _Differential:
     round_obj: Round
     value: float
+    available_after: Optional[Round] = None
+    nines: Tuple[Tuple[Round, float], ...] = ()
+    estimate_index: Optional[float] = None
 
 
-def _differentials(rounds: List[Round]) -> List[_Differential]:
+def _nine_differential(round_obj: Round) -> Optional[float]:
+    if el.round_format(round_obj) != el.NINE:
+        return None
+    return _raw_differential_for_round(round_obj)
+
+
+def _combined_nine_differential(value: float) -> float:
+    rounding = ROUND_HALF_DOWN if value < 0 else ROUND_HALF_UP
+    return float(Decimal(str(round(value, FLOAT_NOISE_PLACES))).quantize(Decimal("0.1"), rounding=rounding))
+
+
+def _expected_nine_differential(index: float) -> float:
+    return index / 2 + 1.5
+
+
+def _with_estimate(played: Round, value: float, index: float, available_after: Optional[Round] = None) -> _Differential:
+    combined = _combined_nine_differential(value + _expected_nine_differential(index))
+    return _Differential(played, combined, available_after, ((played, value),), index)
+
+
+def _nine_details(entry: _Differential) -> Dict[str, Any]:
+    played = []
+    for round_obj, value in entry.nines:
+        rating = round_rating(round_obj)
+        played.append({
+            "round_id": round_obj.id,
+            "date": round_obj.date.date().isoformat() if round_obj.date else None,
+            "course_name": round_obj.course.name if round_obj.course else round_obj.course_name_played,
+            "score": round_obj.calculate_total_score(),
+            "par": round_obj.get_par(),
+            "course_rating": rating[0] if rating else None,
+            "slope_rating": rating[1] if rating else None,
+            "differential": value,
+        })
+    index = entry.estimate_index
+    return {"played": played, "estimate_index": index,
+            "expected": _expected_nine_differential(index) if index is not None else None}
+
+
+def _differentials(
+    rounds: List[Round],
+    *,
+    use_last_n: int = WHS_WINDOW,
+    seed_handicap: Optional[float] = None,
+    transition_rounds: int = 10,
+    seed_set_at: Optional[datetime] = None,
+) -> List[_Differential]:
     found = []
+    pending: Optional[Tuple[Round, float]] = None
+    options = {"use_last_n": use_last_n, "seed_handicap": seed_handicap,
+               "transition_rounds": transition_rounds, "seed_set_at": seed_set_at}
     for round_obj in rounds:
         value = _get_differential_for_round(round_obj)
         if value is not None:
             found.append(_Differential(round_obj, value))
+        elif (nine := _nine_differential(round_obj)) is not None:
+            index, _ = _index_from(found, **options)
+            if index is not None:
+                found.append(_with_estimate(round_obj, nine, index))
+            elif pending is None:
+                pending = (round_obj, nine)
+            else:
+                found.append(_Differential(
+                    round_obj, _combined_nine_differential(pending[1] + nine), nines=(pending, (round_obj, nine)),
+                ))
+                pending = None
+        if pending is not None:
+            index, _ = _index_from(found, **options)
+            if index is not None:
+                first, nine = pending
+                found.append(_with_estimate(first, nine, index, round_obj))
+                pending = None
     return found
 
 
@@ -183,7 +259,8 @@ def handicap_index(
 ) -> Optional[float]:
     _check_window(use_last_n)
     index, _ = _index_from(
-        _differentials(el.chronological(rounds)),
+        _differentials(el.chronological(rounds), use_last_n=use_last_n, seed_handicap=seed_handicap,
+                       transition_rounds=transition_rounds, seed_set_at=seed_set_at),
         use_last_n=use_last_n,
         seed_handicap=seed_handicap,
         transition_rounds=transition_rounds,
@@ -200,17 +277,19 @@ def handicap_trend(
     seed_set_at: Optional[datetime] = None,
 ) -> List[Dict[str, Any]]:
     ordered = el.chronological(rounds)
-    differentials = _differentials(ordered)
-    by_round = {id(d.round_obj): d for d in differentials}
     options = {"use_last_n": WHS_WINDOW, "seed_handicap": seed_handicap,
                "transition_rounds": transition_rounds, "seed_set_at": seed_set_at}
+    differentials = _differentials(ordered, **options)
+    by_round = {id(d.round_obj): d for d in differentials}
+    posted: Dict[int, List[_Differential]] = {}
+    for differential in differentials:
+        posted.setdefault(id(differential.available_after or differential.round_obj), []).append(differential)
 
     results: List[Dict[str, Any]] = []
     seen: List[_Differential] = []
     for i, round_obj in enumerate(ordered, start=1):
         this = by_round.get(id(round_obj))
-        if this is not None:
-            seen.append(this)
+        seen.extend(posted.get(id(round_obj), []))
         index, _ = _index_from(list(seen), **options)
         results.append(
             {
@@ -270,14 +349,15 @@ def index_window(rounds: Iterable[Round], use_last_n: int = WHS_WINDOW, *,
                  seed_set_at: Optional[datetime] = None) -> Dict[str, Any]:
     _check_window(use_last_n)
     ordered = el.chronological(rounds)
-    differentials = _differentials(ordered)
     options = {"seed_handicap": seed_handicap, "transition_rounds": transition_rounds, "seed_set_at": seed_set_at}
+    differentials = _differentials(ordered, use_last_n=use_last_n, **options)
     eligible = _eligible(differentials, **options)[-use_last_n:]
     index, used = _index_from(differentials, use_last_n=use_last_n, **options)
     used_ids = {id(d.round_obj) for d in used}
     eligible_ids = {id(d.round_obj) for d in eligible}
     count, adjustment = whs_window(len(eligible))
     return {"index": index, "counting": {i for i,r in enumerate(ordered) if id(r) in used_ids},
+                "nine_details": {id(d.round_obj): _nine_details(d) for d in eligible if d.nines},
                 "eligible": {i for i,r in enumerate(ordered) if id(r) in eligible_ids},
                 "threshold": max((d.value for d in used), default=None), "rated": len(eligible),
                 "count": count, "adjustment": adjustment}

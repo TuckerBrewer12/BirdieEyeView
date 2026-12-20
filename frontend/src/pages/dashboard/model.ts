@@ -54,7 +54,23 @@ export function hasScoreMix(mix: ScoreMix): boolean {
   return Object.values(mix).some((share) => share > 0);
 }
 
+export interface PlayedNine {
+  roundId: string | null;
+  date: string | null;
+  courseName: string | null;
+  score: number;
+  par: number | null;
+  courseRating: number | null;
+  slopeRating: number | null;
+  differential: number;
+}
+
 export interface WhsRound {
+  nineDetails: {
+    played: PlayedNine[];
+    estimateIndex: number | null;
+    expected: number | null;
+  } | null;
   roundIndex: number;
   courseName: string | null;
   courseRating: number | null;
@@ -76,6 +92,20 @@ export interface WhsBreakdown {
 export function whsFrom(dto: WhsBreakdownDto): WhsBreakdown {
   return {
     rows: dto.rows.map((row) => ({
+      nineDetails: row.nine_details ? {
+        estimateIndex: row.nine_details.estimate_index,
+        expected: row.nine_details.expected,
+        played: row.nine_details.played.map((part) => ({
+          roundId: part.round_id,
+          date: part.date,
+          courseName: part.course_name,
+          score: part.score,
+          par: part.par,
+          courseRating: part.course_rating,
+          slopeRating: part.slope_rating,
+          differential: part.differential,
+        })),
+      } : null,
       roundIndex: row.round_index,
       courseName: row.course_name,
       courseRating: row.course_rating,

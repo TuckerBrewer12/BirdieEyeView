@@ -10,7 +10,7 @@ import {
 } from "@/domain";
 import { teeRatingLabel } from "@/domain/course";
 import type { UserDto } from "@/types/api";
-import type { BestRound, WhsRound } from "./model";
+import type { BestRound, PlayedNine, WhsRound } from "./model";
 
 export const FIRST_ROUND = {
   title: "Scan your first round",
@@ -63,7 +63,7 @@ export function courseLabelForWhs(row: WhsRound): string {
   return row.courseName ? formatCourseName(row.courseName) : `Round ${row.roundIndex}`;
 }
 
-export function ratingLabelForWhs(row: WhsRound): string | null {
+export function ratingLabelForWhs(row: WhsRound | PlayedNine): string | null {
   return teeRatingLabel({ course_rating: row.courseRating, slope_rating: row.slopeRating });
 }
 
@@ -85,5 +85,12 @@ export function adjustmentLabel(adjustment: number): string | null {
 }
 
 export function whsContextNote(countUsed: number): string {
-  return `The World Handicap System uses your best ${countUsed || "N"} ${pluralNoun(countUsed || 2, "differential")} from the last 20 rounds. Differentials measure how well you played relative to the course difficulty.`;
+  if (!countUsed) return "You need three completed differentials to establish an index.";
+  return `We look at up to 20 of your most recent differentials and use the best ${countUsed} to calculate your index.`;
+}
+
+export function playedNineLabel(part: PlayedNine): string {
+  const rating = ratingLabelForWhs(part) ?? (part.par != null ? `par ${part.par}` : null);
+  return [part.courseName && formatCourseName(part.courseName), formatDayShort(part.date), `Score ${part.score}`, rating]
+    .filter(Boolean).join(" · ");
 }

@@ -68,6 +68,9 @@ class PlayerHistory:
     def last_full_rounds(self, count: int) -> List[Round]:
         return best_rounds.full_rounds(self.rounds)[-count:]
 
+    def last_complete_rounds(self, count: int) -> List[Round]:
+        return el.complete_rounds(self.rounds)[-count:]
+
     @property
     def handicap_index(self) -> Optional[float]:
         return self.index_window["index"]

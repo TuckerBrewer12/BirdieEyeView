@@ -3989,6 +3989,46 @@
         "title": "NetScoreTrendRow",
         "type": "object"
       },
+      "NineDetails": {
+        "properties": {
+          "estimate_index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimate Index"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected"
+          },
+          "played": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedNine"
+            },
+            "title": "Played",
+            "type": "array"
+          }
+        },
+        "required": [
+          "played",
+          "estimate_index",
+          "expected"
+        ],
+        "title": "NineDetails",
+        "type": "object"
+      },
       "NineFigures": {
         "properties": {
           "gir": {
@@ -4819,6 +4859,96 @@
           "location"
         ],
         "title": "PlayedCourseResponse",
+        "type": "object"
+      },
+      "PlayedNine": {
+        "properties": {
+          "course_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Name"
+          },
+          "course_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Rating"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "differential": {
+            "title": "Differential",
+            "type": "number"
+          },
+          "par": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Par"
+          },
+          "round_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Id"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "slope_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slope Rating"
+          }
+        },
+        "required": [
+          "round_id",
+          "date",
+          "course_name",
+          "score",
+          "par",
+          "course_rating",
+          "slope_rating",
+          "differential"
+        ],
+        "title": "PlayedNine",
         "type": "object"
       },
       "PuttingMilestoneEvent": {
@@ -7784,6 +7914,16 @@
             ],
             "title": "Differential"
           },
+          "nine_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NineDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "round_index": {
             "title": "Round Index",
             "type": "integer"
@@ -7817,6 +7957,7 @@
           }
         },
         "required": [
+          "nine_details",
           "round_index",
           "course_name",
           "course_rating",

@@ -1526,6 +1526,15 @@ export interface components {
             /** To Par */
             to_par: number | null;
         };
+        /** NineDetails */
+        NineDetails: {
+            /** Estimate Index */
+            estimate_index: number | null;
+            /** Expected */
+            expected: number | null;
+            /** Played */
+            played: components["schemas"]["PlayedNine"][];
+        };
         /** NineFigures */
         NineFigures: {
             /** Gir */
@@ -1778,6 +1787,25 @@ export interface components {
             location: string | null;
             /** Name */
             name: string | null;
+        };
+        /** PlayedNine */
+        PlayedNine: {
+            /** Course Name */
+            course_name: string | null;
+            /** Course Rating */
+            course_rating: number | null;
+            /** Date */
+            date: string | null;
+            /** Differential */
+            differential: number;
+            /** Par */
+            par: number | null;
+            /** Round Id */
+            round_id: string | null;
+            /** Score */
+            score: number;
+            /** Slope Rating */
+            slope_rating: number | null;
         };
         /** PuttingMilestoneEvent */
         PuttingMilestoneEvent: {
@@ -2582,6 +2610,7 @@ export interface components {
             course_rating: number | null;
             /** Differential */
             differential: number | null;
+            nine_details: components["schemas"]["NineDetails"] | null;
             /** Round Index */
             round_index: number;
             /** Score */

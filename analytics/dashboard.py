@@ -89,6 +89,7 @@ def whs_breakdown(
             "slope_rating": diff.get("slope_rating"),
             "score": diff.get("score") if diff.get("score") is not None else score_row.get("total_score"),
             "differential": trend.get("differential"),
+            "nine_details": index_window["nine_details"].get(id(rounds[i])),
             "used": trend.get("used_in_hi") is True,
         })
     rows.reverse()
@@ -99,7 +100,10 @@ def whs_breakdown(
         "count_used": index_window["count"],
         "adjustment": index_window["adjustment"],
         "diff_avg": sum(used) / len(used) if used else None,
-        "has_rated_rounds": any(d.get("course_rating") is not None for d in differentials),
+        "has_rated_rounds": any(d.get("course_rating") is not None for d in differentials) or any(
+            part["course_rating"] is not None
+            for details in index_window["nine_details"].values() for part in details["played"]
+        ),
     }
 
 

@@ -4,6 +4,7 @@ import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
 import {
   dashboardGoalReport,
+  dashboardWithNines,
   dashboardUser,
   emptyDashboard,
   newGolfer,
@@ -51,6 +52,26 @@ export class DashboardRobot {
     await this.seesGreeting();
     await expect(this.page.locator("[data-slot=last-round-card]").locator("visible=true")).toBeVisible();
     return this;
+  }
+
+  async openNineBreakdown(): Promise<void> {
+    await this.open({ dashboard: dashboardWithNines });
+    await this.openHandicapSheet();
+  }
+
+  async seesNineDetails(): Promise<void> {
+    const sheet = this.page.getByRole("dialog");
+    await expect(sheet.getByText("4 of 20")).toBeVisible();
+    await expect(sheet.getByText("Rated Links · Jun 14 · Score 36 · 36 / 113 · Diff 0.00")).toBeVisible();
+    await expect(sheet.getByText("Estimated diff 6.50 from index 10.0")).toBeVisible();
+    await expect(sheet.getByText("+6.5", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("Two 9-hole rounds")).toHaveCount(1);
+    await expect(sheet.getByText("Hills · Jun 10 · Score 43 · 36 / 113 · Diff 7.00")).toBeVisible();
+    await expect(sheet.getByText("Lake · Jun 11 · Score 41 · par 36 · Diff 5.00")).toBeVisible();
+    await expect(sheet.getByText("+12.0", { exact: true })).toBeVisible();
+    await sheet.getByRole("button", { name: "How it’s calculated" }).click();
+    await expect(sheet.getByText(/two nines count as one differential/)).toBeVisible();
+    await expect(sheet.getByText(/half your index plus 1.5/)).toBeVisible();
   }
 
   async openAsNewGolfer(): Promise<this> {
@@ -128,7 +149,7 @@ export class DashboardRobot {
 
   async seesHandicapSheet(): Promise<this> {
     await expect(this.page.getByRole("heading", { name: "Handicap index" })).toBeVisible();
-    await expect(this.page.getByText("Rounds so far")).toBeVisible();
+    await expect(this.page.getByText("Differentials", { exact: true })).toBeVisible();
     await expect(this.page.locator("[data-slot=sheet-overlay]")).toBeVisible();
     return this;
   }

@@ -82,3 +82,9 @@ test.describe("on a phone", () => {
     await dashboard.isAtScan();
   });
 });
+
+test("the breakdown explains estimated and paired nines as one differential each", async ({ dashboard }) => {
+  await dashboard.openNineBreakdown();
+  await dashboard.seesHandicapSheet();
+  await dashboard.seesNineDetails();
+});
