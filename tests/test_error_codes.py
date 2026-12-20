@@ -3,7 +3,9 @@ from fastapi.testclient import TestClient
 
 import api.messages as messages
 from api.main import create_app
-from api.messages import COURSE_ID_NOT_FOUND, ERROR_CODES, FORBIDDEN, LOGGED_OUT, NOTICES, error_code
+from api.messages import (
+    COURSE_ID_NOT_FOUND, ERROR_CODES, FORBIDDEN, LOGGED_OUT, NOTICES, UNSUPPORTED_FILE_TYPE, error_code,
+)
 
 
 def test_every_error_message_has_its_constant_name_as_code():
@@ -15,6 +17,10 @@ def test_every_error_message_has_its_constant_name_as_code():
 
 def test_a_filled_in_message_keeps_its_template_code():
     assert error_code(COURSE_ID_NOT_FOUND.format(course_id="c-1")) == "COURSE_ID_NOT_FOUND"
+
+
+def test_a_template_filled_with_an_empty_value_keeps_its_code():
+    assert error_code(UNSUPPORTED_FILE_TYPE.format(suffix="", allowed=".jpg")) == "UNSUPPORTED_FILE_TYPE"
 
 
 @pytest.mark.parametrize("detail", [LOGGED_OUT, "Not Found", None, ["a list"]])
