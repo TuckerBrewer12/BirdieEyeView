@@ -60,7 +60,7 @@ function Panel({ theme }: { theme: "Light" | "Dark" }) {
           <ChevronLeft data-icon="inline-start" />
           Rounds
         </Button>
-        <Button variant="outline" size="icon-lg" className="md:w-auto md:gap-1.5 md:px-5" aria-label="Share">
+        <Button variant="outline" size="icon-lg-label" aria-label="Share">
           <Share />
           <span aria-hidden className="hidden md:inline">
             Share
