@@ -591,6 +591,7 @@ export const chart = {
     countTicks: 3,
     panelGap: 28,
     countFloor: 4,
+    referenceLift: 6,
     windowMin: 5,
   },
   tooltipFlip: 0.65,

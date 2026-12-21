@@ -202,7 +202,7 @@ export function TrendAreaChart({
               strokeWidth={tokens.lineWidth.border}
               strokeDasharray={tokens.chart.guideDash}
             />
-            <ValueLabel x={W - PAD.right} y={y(reference.value) - 6} anchor="end" fill={tokens.color.chart.axis}>
+            <ValueLabel x={W - PAD.right} y={y(reference.value) - layout.referenceLift} anchor="end" fill={tokens.color.chart.axis}>
               {reference.label}
             </ValueLabel>
           </g>
