@@ -18,6 +18,7 @@ export interface CareerEvent {
 
 export type RecordKind =
   | "lowest-round"
+  | "lowest-nine"
   | "most-birdies"
   | "most-gir"
   | "fewest-putts"
@@ -48,19 +49,26 @@ export interface CareerTotal {
   value: number;
 }
 
-export type Milestone = (
-  | { kind: "score-break" | "putt-break" | "gir-break"; threshold: number }
-  | { kind: "under-par" | "first-eagle" | "hole-in-one" }
-) & { achieved: boolean; roundId: string | null };
+type ThresholdKind = "score-break" | "putt-break" | "gir-break" | "nine-gir-break";
+type FirstKind = "under-par" | "nine-under-par" | "first-eagle" | "hole-in-one";
 
-export interface CareerWindowFigures {
-  handicapTrend: RoundTrendPoint[];
+export type Milestone = ({ kind: ThresholdKind; threshold: number } | { kind: FirstKind }) & {
+  achieved: boolean;
+  roundId: string | null;
+};
+
+export interface RecordsAndMilestones {
   records: CareerRecord[];
-  totals: CareerTotal[];
   scoring: Milestone[];
   newRecords: number | null;
   putting: Milestone[];
   gir: Milestone[];
+}
+
+export interface CareerWindowFigures extends RecordsAndMilestones {
+  handicapTrend: RoundTrendPoint[];
+  totals: CareerTotal[];
+  nineHoles: RecordsAndMilestones;
 }
 
 export interface Career {
@@ -140,31 +148,9 @@ function totalsFrom(a: Achievements, timeWindow: CareerWindow): CareerTotal[] {
 }
 
 type ThresholdRow = Achievements["round_milestones"]["lifetime"]["score_breaks"][number];
+type FirstRow = readonly [FirstKind, MilestoneAchievementDto | null | undefined];
 
-function scoringMilestones(a: Achievements, timeWindow: CareerWindow): Milestone[] {
-  const m = a.round_milestones.lifetime;
-  const breaks = (rows: ThresholdRow[]): Milestone[] =>
-    rows.map((row) => ({
-      kind: "score-break",
-      threshold: row.threshold,
-      achieved: reached(row.achievement, timeWindow),
-      roundId: row.achievement?.round_id ?? null,
-    }));
-  const first = (
-    kind: "under-par" | "first-eagle" | "hole-in-one",
-    achievement: MilestoneAchievementDto | null | undefined,
-  ): Milestone => ({ kind, achieved: reached(achievement, timeWindow), roundId: achievement?.round_id ?? null });
-  const all = [
-    ...breaks(m.score_breaks.slice(0, m.under_par_position)),
-    first("under-par", m.first_round_under_par),
-    ...breaks(m.score_breaks.slice(m.under_par_position)),
-    first("first-eagle", m.first_eagle),
-    first("hole-in-one", m.first_hole_in_one),
-  ];
-  return timeWindow === "lifetime" ? all : all.filter((milestone) => milestone.achieved);
-}
-
-function thresholdMilestones(rows: ThresholdRow[], kind: "putt-break" | "gir-break", timeWindow: CareerWindow): Milestone[] {
+function thresholdMilestones(rows: ThresholdRow[], kind: ThresholdKind, timeWindow: CareerWindow): Milestone[] {
   return rows.map((row) => ({
     kind,
     threshold: row.threshold,
@@ -173,15 +159,76 @@ function thresholdMilestones(rows: ThresholdRow[], kind: "putt-break" | "gir-bre
   }));
 }
 
+function scoringMilestones(
+  breaks: ThresholdRow[],
+  underParPosition: number,
+  underPar: FirstRow,
+  firsts: FirstRow[],
+  timeWindow: CareerWindow,
+): Milestone[] {
+  const first = ([kind, achievement]: FirstRow): Milestone => ({
+    kind,
+    achieved: reached(achievement, timeWindow),
+    roundId: achievement?.round_id ?? null,
+  });
+  const all = [
+    ...thresholdMilestones(breaks.slice(0, underParPosition), "score-break", timeWindow),
+    first(underPar),
+    ...thresholdMilestones(breaks.slice(underParPosition), "score-break", timeWindow),
+    ...firsts.map(first),
+  ];
+  return timeWindow === "lifetime" ? all : all.filter((milestone) => milestone.achieved);
+}
+
+function nineHoleRecordsFrom(a: Achievements, timeWindow: CareerWindow): CareerRecord[] {
+  const records = a.nine_holes.records[timeWindow];
+  const events = a.nine_holes.records_events[timeWindow];
+  return [
+    { kind: "lowest-nine", value: records.lowest_nine ?? null, event: eventFrom(events.lowest_nine) },
+    { kind: "most-birdies", value: records.most_birdies_in_nine ?? null, event: eventFrom(events.most_birdies_in_nine) },
+    { kind: "most-gir", value: records.most_gir_in_nine ?? null, event: eventFrom(events.most_gir_in_nine) },
+    { kind: "fewest-putts", value: records.fewest_putts_in_nine ?? null, event: eventFrom(events.fewest_putts_in_nine) },
+  ];
+}
+
+function nineHolesFrom(a: Achievements, timeWindow: CareerWindow): RecordsAndMilestones {
+  const m = a.nine_holes.milestones.lifetime;
+  return {
+    records: nineHoleRecordsFrom(a, timeWindow),
+    scoring: scoringMilestones(
+      m.score_breaks,
+      m.under_par_position,
+      ["nine-under-par", m.first_nine_under_par],
+      [],
+      timeWindow,
+    ),
+    newRecords:
+      timeWindow === "lifetime" ? null : a.nine_holes.milestones.one_year.new_personal_records_achieved_count,
+    putting: thresholdMilestones(m.putt_breaks, "putt-break", timeWindow),
+    gir: thresholdMilestones(m.gir_breaks, "nine-gir-break", timeWindow),
+  };
+}
+
 function windowFrom(a: Achievements, trend: RoundTrendPoint[], timeWindow: CareerWindow): CareerWindowFigures {
+  const m = a.round_milestones.lifetime;
   return {
     handicapTrend: timeWindow === "lifetime" ? trend : trend.filter((point) => point.inWindow),
     records: recordsFrom(a, timeWindow),
     totals: totalsFrom(a, timeWindow),
-    scoring: scoringMilestones(a, timeWindow),
+    scoring: scoringMilestones(
+      m.score_breaks,
+      m.under_par_position,
+      ["under-par", m.first_round_under_par],
+      [
+        ["first-eagle", m.first_eagle],
+        ["hole-in-one", m.first_hole_in_one],
+      ],
+      timeWindow,
+    ),
     newRecords: timeWindow === "lifetime" ? null : a.round_milestones.one_year.new_personal_records_achieved_count,
     putting: thresholdMilestones(a.putting_milestones.lifetime.putt_breaks, "putt-break", timeWindow),
     gir: thresholdMilestones(a.gir_milestones.lifetime.gir_breaks, "gir-break", timeWindow),
+    nineHoles: nineHolesFrom(a, timeWindow),
   };
 }
 

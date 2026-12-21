@@ -1,12 +1,11 @@
 import { PageTitle } from "@/brand";
 import type { Career, CareerWindowFigures } from "../model";
-import { MILESTONE_GROUP_TITLE, NO_NEW_RECORDS, newRecordsNote, noRoundsInWindow, totalsTitle } from "../present";
+import { EIGHTEEN_HOLE_TITLES, NINE_HOLE_TITLES, noRoundsInWindow, totalsTitle } from "../present";
 import type { CareerPageViewModel } from "../useCareerPageViewModel";
 import { CareerWindowPicker } from "./CareerWindowPicker";
 import { HandicapTrendCard } from "./HandicapTrendCard";
-import { MilestonesCard } from "./MilestonesCard";
 import { PlayerProfileCard } from "./PlayerProfileCard";
-import { RecordsCard } from "./RecordsCard";
+import { RecordsAndMilestonesCards } from "./RecordsAndMilestonesCards";
 import { ScoreMixCard } from "./ScoreMixCard";
 import { TotalsCard } from "./TotalsCard";
 
@@ -37,16 +36,18 @@ export function CareerDesktopLayout({ vm, career, figures, onOpenRound }: Career
           <ScoreMixCard mix={career.scoreMix} holesPlayed={career.holesPlayed} />
           <TotalsCard className="flex-1" title={totalsTitle(vm.timeWindow)} totals={figures.totals} />
         </div>
-        <RecordsCard records={figures.records} onOpenRound={onOpenRound} />
-        <MilestonesCard
-          title={MILESTONE_GROUP_TITLE.scoring}
-          milestones={figures.scoring}
-          note={figures.newRecords != null ? newRecordsNote(figures.newRecords, career.windowDays) : null}
-          empty={NO_NEW_RECORDS}
+        <RecordsAndMilestonesCards
+          figures={figures}
+          titles={EIGHTEEN_HOLE_TITLES}
+          windowDays={career.windowDays}
           onOpenRound={onOpenRound}
         />
-        <MilestonesCard title={MILESTONE_GROUP_TITLE.putting} milestones={figures.putting} onOpenRound={onOpenRound} />
-        <MilestonesCard title={MILESTONE_GROUP_TITLE.gir} milestones={figures.gir} onOpenRound={onOpenRound} />
+        <RecordsAndMilestonesCards
+          figures={figures.nineHoles}
+          titles={NINE_HOLE_TITLES}
+          windowDays={career.windowDays}
+          onOpenRound={onOpenRound}
+        />
       </div>
     </div>
   );

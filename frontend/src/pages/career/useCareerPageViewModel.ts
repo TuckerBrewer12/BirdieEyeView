@@ -24,6 +24,8 @@ export interface CareerPageViewModel {
 
   milestoneGroup: MilestoneGroup;
   setMilestoneGroup: (group: MilestoneGroup) => void;
+  nineHoleMilestoneGroup: MilestoneGroup;
+  setNineHoleMilestoneGroup: (group: MilestoneGroup) => void;
 }
 
 export function useCareerPageViewModel(
@@ -32,6 +34,7 @@ export function useCareerPageViewModel(
 ): CareerPageViewModel {
   const [timeWindow, setTimeWindow] = useState<CareerWindow>("lifetime");
   const [milestoneGroup, setMilestoneGroup] = useState<MilestoneGroup>("scoring");
+  const [nineHoleMilestoneGroup, setNineHoleMilestoneGroup] = useState<MilestoneGroup>("scoring");
 
   const { data, isPending, isError, error, refetch } = useAnalytics(userId, CAREER_FILTERS, careerFrom, repository);
 
@@ -49,5 +52,7 @@ export function useCareerPageViewModel(
     figures: career?.windows[timeWindow] ?? null,
     milestoneGroup,
     setMilestoneGroup,
+    nineHoleMilestoneGroup,
+    setNineHoleMilestoneGroup,
   };
 }

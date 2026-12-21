@@ -200,6 +200,102 @@ export const sampleGolfer = {
           "lowest_score_on_home_course": {"course": "Presidio Golf Course", "date": "2026/5/25", "round_id": "8d412153-b640-567c-b361-5eb47ecb4efd"}
         }
       },
+      "nine_holes": {
+        "milestones": {
+          "lifetime": {
+            "first_nine_under_par": null,
+            "gir_breaks": [
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 3
+              },
+              {
+                "achievement": {"course": "Half Moon Bay Golf Links", "date": "2026/4/7", "in_window": true, "round_id": "8af5900e-a669-5d32-80f0-f8f1f0bc1a7d"},
+                "threshold": 5
+              },
+              {"achievement": null, "threshold": 7},
+              {"achievement": null, "threshold": 9}
+            ],
+            "putt_breaks": [
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 22
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 20
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 18
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 16
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/5", "in_window": true, "round_id": "01601fb8-2bc9-5594-bde0-7ebc6fe33243"},
+                "threshold": 14
+              },
+              {"achievement": null, "threshold": 12}
+            ],
+            "score_breaks": [
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 60
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 55
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 50
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 45
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 42
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                "threshold": 40
+              },
+              {
+                "achievement": {"course": "Presidio Golf Course", "date": "2026/5/8", "in_window": true, "round_id": "5ba4527d-c48a-549c-a054-9306305065af"},
+                "threshold": 38
+              },
+              {"achievement": null, "threshold": 35}
+            ],
+            "under_par_position": 7
+          },
+          "one_year": {
+            "new_personal_records_achieved": ["break_60", "break_55", "break_50", "break_45", "break_42", "break_40", "break_38"],
+            "new_personal_records_achieved_count": 7
+          }
+        },
+        "records": {
+          "lifetime": {"fewest_putts_in_nine": 13, "lowest_nine": 36, "most_birdies_in_nine": 3, "most_gir_in_nine": 6},
+          "one_year": {"fewest_putts_in_nine": 13, "lowest_nine": 36, "most_birdies_in_nine": 3, "most_gir_in_nine": 6}
+        },
+        "records_events": {
+          "lifetime": {
+            "fewest_putts_in_nine": {"course": "Presidio Golf Course", "date": "2026/3/5", "round_id": "01601fb8-2bc9-5594-bde0-7ebc6fe33243"},
+            "lowest_nine": {"course": "Presidio Golf Course", "date": "2026/5/8", "round_id": "5ba4527d-c48a-549c-a054-9306305065af"},
+            "most_birdies_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/13", "round_id": "024547fc-f399-501c-bb61-ea2dfe649c5d"},
+            "most_gir_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/21", "round_id": "9b10c525-e9f3-553c-b698-eb23d1e06bbd"}
+          },
+          "one_year": {
+            "fewest_putts_in_nine": {"course": "Presidio Golf Course", "date": "2026/3/5", "round_id": "01601fb8-2bc9-5594-bde0-7ebc6fe33243"},
+            "lowest_nine": {"course": "Presidio Golf Course", "date": "2026/5/8", "round_id": "5ba4527d-c48a-549c-a054-9306305065af"},
+            "most_birdies_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/13", "round_id": "024547fc-f399-501c-bb61-ea2dfe649c5d"},
+            "most_gir_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/21", "round_id": "9b10c525-e9f3-553c-b698-eb23d1e06bbd"}
+          }
+        }
+      },
       "putting_milestones": {
         "lifetime": {
           "fewest_putts_in_round": 29,
@@ -1345,6 +1441,102 @@ export const sampleGolfer = {
           },
           "one_year": {
             "lowest_score_on_home_course": {"course": "Presidio Golf Course", "date": "2026/5/25", "round_id": "8d412153-b640-567c-b361-5eb47ecb4efd"}
+          }
+        },
+        "nine_holes": {
+          "milestones": {
+            "lifetime": {
+              "first_nine_under_par": null,
+              "gir_breaks": [
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 3
+                },
+                {
+                  "achievement": {"course": "Half Moon Bay Golf Links", "date": "2026/4/7", "in_window": true, "round_id": "8af5900e-a669-5d32-80f0-f8f1f0bc1a7d"},
+                  "threshold": 5
+                },
+                {"achievement": null, "threshold": 7},
+                {"achievement": null, "threshold": 9}
+              ],
+              "putt_breaks": [
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 22
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 20
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 18
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 16
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/5", "in_window": true, "round_id": "01601fb8-2bc9-5594-bde0-7ebc6fe33243"},
+                  "threshold": 14
+                },
+                {"achievement": null, "threshold": 12}
+              ],
+              "score_breaks": [
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 60
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 55
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 50
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 45
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 42
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": true, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+                  "threshold": 40
+                },
+                {
+                  "achievement": {"course": "Presidio Golf Course", "date": "2026/5/8", "in_window": true, "round_id": "5ba4527d-c48a-549c-a054-9306305065af"},
+                  "threshold": 38
+                },
+                {"achievement": null, "threshold": 35}
+              ],
+              "under_par_position": 7
+            },
+            "one_year": {
+              "new_personal_records_achieved": ["break_60", "break_55", "break_50", "break_45", "break_42", "break_40", "break_38"],
+              "new_personal_records_achieved_count": 7
+            }
+          },
+          "records": {
+            "lifetime": {"fewest_putts_in_nine": 13, "lowest_nine": 36, "most_birdies_in_nine": 3, "most_gir_in_nine": 6},
+            "one_year": {"fewest_putts_in_nine": 13, "lowest_nine": 36, "most_birdies_in_nine": 3, "most_gir_in_nine": 6}
+          },
+          "records_events": {
+            "lifetime": {
+              "fewest_putts_in_nine": {"course": "Presidio Golf Course", "date": "2026/3/5", "round_id": "01601fb8-2bc9-5594-bde0-7ebc6fe33243"},
+              "lowest_nine": {"course": "Presidio Golf Course", "date": "2026/5/8", "round_id": "5ba4527d-c48a-549c-a054-9306305065af"},
+              "most_birdies_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/13", "round_id": "024547fc-f399-501c-bb61-ea2dfe649c5d"},
+              "most_gir_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/21", "round_id": "9b10c525-e9f3-553c-b698-eb23d1e06bbd"}
+            },
+            "one_year": {
+              "fewest_putts_in_nine": {"course": "Presidio Golf Course", "date": "2026/3/5", "round_id": "01601fb8-2bc9-5594-bde0-7ebc6fe33243"},
+              "lowest_nine": {"course": "Presidio Golf Course", "date": "2026/5/8", "round_id": "5ba4527d-c48a-549c-a054-9306305065af"},
+              "most_birdies_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/13", "round_id": "024547fc-f399-501c-bb61-ea2dfe649c5d"},
+              "most_gir_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/21", "round_id": "9b10c525-e9f3-553c-b698-eb23d1e06bbd"}
+            }
           }
         },
         "putting_milestones": {
@@ -2508,6 +2700,102 @@ export const achievementsAYearOn = {
     },
     "one_year": {
       "lowest_score_on_home_course": {"course": "Presidio Golf Course", "date": "2026/5/25", "round_id": "8d412153-b640-567c-b361-5eb47ecb4efd"}
+    }
+  },
+  "nine_holes": {
+    "milestones": {
+      "lifetime": {
+        "first_nine_under_par": null,
+        "gir_breaks": [
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 3
+          },
+          {
+            "achievement": {"course": "Half Moon Bay Golf Links", "date": "2026/4/7", "in_window": true, "round_id": "8af5900e-a669-5d32-80f0-f8f1f0bc1a7d"},
+            "threshold": 5
+          },
+          {"achievement": null, "threshold": 7},
+          {"achievement": null, "threshold": 9}
+        ],
+        "putt_breaks": [
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 22
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 20
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 18
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 16
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/5", "in_window": false, "round_id": "01601fb8-2bc9-5594-bde0-7ebc6fe33243"},
+            "threshold": 14
+          },
+          {"achievement": null, "threshold": 12}
+        ],
+        "score_breaks": [
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 60
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 55
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 50
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 45
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 42
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/3/1", "in_window": false, "round_id": "1af632aa-5dd9-56d4-af17-659bbad5a919"},
+            "threshold": 40
+          },
+          {
+            "achievement": {"course": "Presidio Golf Course", "date": "2026/5/8", "in_window": true, "round_id": "5ba4527d-c48a-549c-a054-9306305065af"},
+            "threshold": 38
+          },
+          {"achievement": null, "threshold": 35}
+        ],
+        "under_par_position": 7
+      },
+      "one_year": {
+        "new_personal_records_achieved": ["break_38"],
+        "new_personal_records_achieved_count": 1
+      }
+    },
+    "records": {
+      "lifetime": {"fewest_putts_in_nine": 13, "lowest_nine": 36, "most_birdies_in_nine": 3, "most_gir_in_nine": 6},
+      "one_year": {"fewest_putts_in_nine": 14, "lowest_nine": 36, "most_birdies_in_nine": 3, "most_gir_in_nine": 6}
+    },
+    "records_events": {
+      "lifetime": {
+        "fewest_putts_in_nine": {"course": "Presidio Golf Course", "date": "2026/3/5", "round_id": "01601fb8-2bc9-5594-bde0-7ebc6fe33243"},
+        "lowest_nine": {"course": "Presidio Golf Course", "date": "2026/5/8", "round_id": "5ba4527d-c48a-549c-a054-9306305065af"},
+        "most_birdies_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/13", "round_id": "024547fc-f399-501c-bb61-ea2dfe649c5d"},
+        "most_gir_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/21", "round_id": "9b10c525-e9f3-553c-b698-eb23d1e06bbd"}
+      },
+      "one_year": {
+        "fewest_putts_in_nine": {"course": "Half Moon Bay Golf Links", "date": "2026/4/7", "round_id": "8af5900e-a669-5d32-80f0-f8f1f0bc1a7d"},
+        "lowest_nine": {"course": "Presidio Golf Course", "date": "2026/5/8", "round_id": "5ba4527d-c48a-549c-a054-9306305065af"},
+        "most_birdies_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/13", "round_id": "024547fc-f399-501c-bb61-ea2dfe649c5d"},
+        "most_gir_in_nine": {"course": "Presidio Golf Course", "date": "2026/5/21", "round_id": "9b10c525-e9f3-553c-b698-eb23d1e06bbd"}
+      }
     }
   },
   "putting_milestones": {

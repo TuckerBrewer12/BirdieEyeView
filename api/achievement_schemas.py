@@ -236,6 +236,49 @@ class RoundMilestones(ResponseModel):
     one_year: OneYearRoundMilestones = Field(default_factory=OneYearRoundMilestones)
 
 
+class NineHoleRecords(ResponseModel):
+    lowest_nine: Optional[int] = None
+    fewest_putts_in_nine: Optional[int] = None
+    most_birdies_in_nine: Optional[int] = None
+    most_gir_in_nine: Optional[int] = None
+
+
+class WindowedNineHoleRecords(ResponseModel):
+    lifetime: NineHoleRecords = Field(default_factory=NineHoleRecords)
+    one_year: NineHoleRecords = Field(default_factory=NineHoleRecords)
+
+
+class NineHoleRecordEvents(ResponseModel):
+    lowest_nine: Optional[MilestoneEvent] = None
+    fewest_putts_in_nine: Optional[MilestoneEvent] = None
+    most_birdies_in_nine: Optional[MilestoneEvent] = None
+    most_gir_in_nine: Optional[MilestoneEvent] = None
+
+
+class WindowedNineHoleRecordEvents(ResponseModel):
+    lifetime: NineHoleRecordEvents = Field(default_factory=NineHoleRecordEvents)
+    one_year: NineHoleRecordEvents = Field(default_factory=NineHoleRecordEvents)
+
+
+class LifetimeNineHoleMilestones(ResponseModel):
+    score_breaks: List[ThresholdMilestone] = Field(default_factory=list)
+    under_par_position: int = 0
+    first_nine_under_par: Optional[UnderParEvent] = None
+    putt_breaks: List[ThresholdMilestone] = Field(default_factory=list)
+    gir_breaks: List[ThresholdMilestone] = Field(default_factory=list)
+
+
+class NineHoleMilestones(ResponseModel):
+    lifetime: LifetimeNineHoleMilestones = Field(default_factory=LifetimeNineHoleMilestones)
+    one_year: OneYearRoundMilestones = Field(default_factory=OneYearRoundMilestones)
+
+
+class NineHoleAchievements(ResponseModel):
+    records: WindowedNineHoleRecords = Field(default_factory=WindowedNineHoleRecords)
+    records_events: WindowedNineHoleRecordEvents = Field(default_factory=WindowedNineHoleRecordEvents)
+    milestones: NineHoleMilestones = Field(default_factory=NineHoleMilestones)
+
+
 class NotableAchievements(ResponseModel):
     scoring_records: ScoringRecords = Field(default_factory=ScoringRecords)
     scoring_records_events: ScoringRecordEvents = Field(default_factory=ScoringRecordEvents)
@@ -251,4 +294,5 @@ class NotableAchievements(ResponseModel):
     gir_milestones: GirMilestones = Field(default_factory=GirMilestones)
     gir_milestones_events: GirMilestoneEvents = Field(default_factory=GirMilestoneEvents)
     round_milestones: RoundMilestones = Field(default_factory=RoundMilestones)
+    nine_holes: NineHoleAchievements = Field(default_factory=NineHoleAchievements)
     window_days: int = 365

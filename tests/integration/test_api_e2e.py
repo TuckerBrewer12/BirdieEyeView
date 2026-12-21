@@ -502,6 +502,78 @@ def test_a_nine_moves_only_the_stats_that_count_nines_even_at_the_round_limit(ap
     assert by_metric(after)["gir_percentage"]["trend"] != by_metric(before)["gir_percentage"]["trend"]
 
 
+def test_an_eighteens_best_nine_sets_the_nine_hole_records_while_the_round_counts_once_as_an_eighteen(api):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    out_33_in_41 = {1: -1, 2: -1, 4: -1, 10: 1, 11: 1, 12: 1, 13: 1, 14: 1}
+    out_37_in_37 = {1: 1, 10: 1}
+
+    def save_74(golfer, offsets):
+        response = api.client.post("/api/scan/save", headers=golfer["headers"], json={
+            "course_id": custom_course(api, golfer), "tee_box": "Blue", "date": "2026-10-01",
+            "hole_scores": [{"hole_number": n, "strokes": par + offsets.get(n, 0), "putts": 2,
+                             "green_in_regulation": n % 2 == 1} for n, par in PARS.items()],
+        })
+        assert response.status_code == 200, response.text
+        return response.json()["id"]
+
+    def analytics(golfer):
+        return api.client.get(f"/api/stats/analytics/{golfer['id']}", headers=golfer["headers"]).json()
+
+    split_id = save_74(alice, out_33_in_41)
+    save_74(bob, out_37_in_37)
+    split, even = analytics(alice), analytics(bob)
+
+    nines = split["notable_achievements"]["nine_holes"]
+    assert nines["records"]["lifetime"]["lowest_nine"] == 33
+    assert nines["records_events"]["lifetime"]["lowest_nine"]["round_id"] == split_id
+    under_par = nines["milestones"]["lifetime"]["first_nine_under_par"]
+    assert (under_par["score"], under_par["round_id"], under_par["in_window"]) == (33, split_id, True)
+    assert "first_nine_under_par" in nines["milestones"]["one_year"]["new_personal_records_achieved"]
+    even_nines = even["notable_achievements"]["nine_holes"]
+    assert even_nines["records"]["lifetime"]["lowest_nine"] == 37
+    assert even_nines["milestones"]["lifetime"]["first_nine_under_par"] is None
+
+    assert (split["kpis"]["total_rounds"], split["kpis"]["scoring_average"], split["kpis"]["best_round"]) == (1, 74.0, 74)
+    for kpi in ("total_rounds", "scoring_average", "best_round", "average_putts", "gir_percentage", "putts_per_gir"):
+        assert split["kpis"][kpi] == even["kpis"][kpi], kpi
+    for trend, field in (("score_trend", "total_score"), ("putts_trend", "total_putts"), ("gir_trend", "total_gir")):
+        assert [row[field] for row in split[trend]] == [row[field] for row in even[trend]], trend
+    records = split["notable_achievements"]["scoring_records"]["lifetime"]
+    assert records["lowest_round"] == 74
+    assert split["notable_achievements"]["round_milestones"]["lifetime"]["first_round_under_par"] is None
+    assert split["notable_achievements"]["career_totals"]["lifetime"]["total_rounds_played"] == 1
+
+
+def test_a_saved_nine_with_only_round_totals_sets_the_nine_hole_putting_and_green_records(api):
+    alice = api.user("alice@example.com")
+    now = datetime.now(timezone.utc)
+
+    async def persist(holes, putts, gir, played):
+        pool = await asyncpg.create_pool(api.url, min_size=1, max_size=1)
+        try:
+            return (await DatabaseManager(pool).rounds.create_round(Round(
+                date=played, intended_holes=holes, course_name_played="Totals Links", total_putts=putts, total_gir=gir,
+                hole_scores=[HoleScore(hole_number=n, strokes=PARS[n] + 1, par_played=PARS[n]) for n in holes],
+            ), alice["id"])).id
+        finally:
+            await pool.close()
+
+    front = asyncio.run(persist(FRONT_NINE, 15, 7, now - timedelta(days=500)))
+    back = asyncio.run(persist(BACK_NINE, 13, 5, now - timedelta(days=10)))
+    nines = api.client.get(f"/api/stats/analytics/{alice['id']}",
+                           headers=alice["headers"]).json()["notable_achievements"]["nine_holes"]
+
+    life, year = nines["records"]["lifetime"], nines["records"]["one_year"]
+    assert (life["fewest_putts_in_nine"], life["most_gir_in_nine"]) == (13, 7)
+    assert (year["fewest_putts_in_nine"], year["most_gir_in_nine"]) == (13, 5)
+    assert nines["records_events"]["lifetime"]["most_gir_in_nine"]["round_id"] == str(front)
+    putt_breaks = {row["threshold"]: row["achievement"] for row in nines["milestones"]["lifetime"]["putt_breaks"]}
+    assert (putt_breaks[16]["round_id"], putt_breaks[16]["in_window"]) == (str(front), False)
+    assert (putt_breaks[14]["round_id"], putt_breaks[14]["in_window"]) == (str(back), True)
+    gir_breaks = {row["threshold"]: row["achievement"] for row in nines["milestones"]["lifetime"]["gir_breaks"]}
+    assert (gir_breaks[7]["round_id"], gir_breaks[9]) == (str(front), None)
+
+
 def test_a_nine_updates_the_handicap_and_net_scores_but_keeps_eighteen_hole_gross_figures(api, monkeypatch):
     from analytics import dashboard as dashboard_metrics
     monkeypatch.setattr(dashboard_metrics, "today", lambda: datetime(2026, 10, 7, tzinfo=timezone.utc).date())

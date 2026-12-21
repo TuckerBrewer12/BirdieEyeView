@@ -5,6 +5,7 @@ import type { CareerRecord, RecordKind } from "../model";
 import { RECORD_LABEL, eventDetail, recordValue } from "../present";
 
 interface RecordsCardProps {
+  title: string;
   records: CareerRecord[];
   onOpenRound: (roundId: string) => void;
   className?: string;
@@ -14,6 +15,7 @@ const ROW = "flex w-full items-center gap-3 py-2.5 text-left";
 
 const RECORD_MARK: Record<RecordKind, { icon: LucideIcon; tone: IconBadgeTone }> = {
   "lowest-round": { icon: Trophy, tone: "eagle" },
+  "lowest-nine": { icon: Trophy, tone: "eagle" },
   "most-birdies": { icon: Bird, tone: "birdie" },
   "most-gir": { icon: Target, tone: "primary" },
   "fewest-putts": { icon: Flag, tone: "info" },
@@ -21,11 +23,11 @@ const RECORD_MARK: Record<RecordKind, { icon: LucideIcon; tone: IconBadgeTone }>
   "par-streak": { icon: Medal, tone: "par" },
 };
 
-export function RecordsCard({ records, onOpenRound, className }: RecordsCardProps) {
+export function RecordsCard({ title, records, onOpenRound, className }: RecordsCardProps) {
   return (
     <Card data-slot="records-card" className={className}>
       <CardHeader>
-        <CardTitle>Round Records</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
         <Collection
