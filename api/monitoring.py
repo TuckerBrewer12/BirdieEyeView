@@ -96,7 +96,13 @@ def _redact_logentry(event) -> None:
         entry["formatted"] = formatted
 
 
+def is_plain_error_log(event) -> bool:
+    return event.get("logger") is not None and "logentry" in event and not event.get("exception")
+
+
 def scrubbed_event(event, hint):
+    if is_plain_error_log(event):
+        return None
     _redact_logentry(event)
     return without_url_secrets(event, hint)
 

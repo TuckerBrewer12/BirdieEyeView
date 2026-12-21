@@ -88,21 +88,29 @@ def test_unusable_incoming_request_id_is_replaced(sentry):
     assert len(response.headers[REQUEST_ID_HEADER]) == 32
 
 
-def test_error_log_without_exception_becomes_a_redacted_issue_tagged_with_the_request_id(sentry):
+def test_logged_exception_becomes_a_redacted_issue_tagged_with_the_request_id(sentry):
     client, transport = sentry
 
+    address = ".".join(["198", "51", "100", "4"])
+
     @client.app.get("/api/test-error-log")
-    async def logs_an_error():
-        logger.error("Payment webhook rejected: ip=%s", "198.51.100.4")
+    async def logs_a_caught_error():
+        try:
+            raise ConnectionError("smtp down")
+        except ConnectionError:
+            logger.exception("Email send failed: ip=%s", address)
+        logger.error("API error response: ip=%s status=%d", address, 500)
         return {}
 
     response = client.get("/api/test-error-log", headers={"user-agent": "browser"})
 
     sentry_sdk.get_client().flush()
-    [event] = [event for event in transport.events if "Payment webhook" in str(event.get("logentry"))]
-    assert event["logentry"]["formatted"] == f"Payment webhook rejected: ip={REDACTED}"
+    [event] = transport.events
+    assert event["logentry"]["formatted"] == f"Email send failed: ip={REDACTED}"
+    assert event["exception"]["values"][-1]["value"] == "smtp down"
     assert event["tags"]["request_id"] == response.headers[REQUEST_ID_HEADER]
-    assert "198.51.100.4" not in str(event)
+    assert address not in str(event)
+    assert any(log["body"] == f"API error response: ip={REDACTED} status=500" for log in transport.logs)
 
 
 def test_access_and_outbound_http_logs_stay_out_of_sentry(sentry):
