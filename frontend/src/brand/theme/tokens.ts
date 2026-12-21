@@ -505,7 +505,7 @@ export const chart = {
     dotLast: 4,
     dotHover: 6,
     stroke: 2,
-    lastLift: 8,
+    lastLift: 12,
   },
   running: {
     width: 380,

@@ -7,7 +7,7 @@ import { scoreMarkFill, tokens } from "@/brand/theme";
 import { pluralize } from "@/domain/format";
 import type { ScoreKind } from "@/domain/score";
 import { ChartTooltip } from "./ChartTooltip";
-import { AxisLabel, TooltipRow } from "./trendParts";
+import { AxisLabel, TooltipRow, ValueLabel } from "./trendParts";
 import { useChartWidth } from "./useChartWidth";
 import { usePointPick } from "./usePointPick";
 import { indexScale, knownValues, niceExtent, tickIndexes } from "./scales";
@@ -202,9 +202,9 @@ export function TrendAreaChart({
               strokeWidth={tokens.lineWidth.border}
               strokeDasharray={tokens.chart.guideDash}
             />
-            <AxisLabel x={W - PAD.right} y={y(reference.value) - 6} anchor="end">
+            <ValueLabel x={W - PAD.right} y={y(reference.value) - 6} anchor="end" fill={tokens.color.chart.axis}>
               {reference.label}
-            </AxisLabel>
+            </ValueLabel>
           </g>
         )}
 
