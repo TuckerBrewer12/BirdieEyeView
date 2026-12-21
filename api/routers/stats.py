@@ -77,11 +77,12 @@ async def get_analytics(
         except ValueError:
             raise HTTPException(422, COURSE_ID_MUST_BE_A_VALID_UUID) from None
 
-    since = timeframe_start(timeframe, dashboard.today())
+    today = dashboard.today()
+    since = timeframe_start(timeframe, today)
     history = await histories.load(user)
+    window = history.window(limit=limit, course_id=window_course_id, since=since)
     return await history.answer(
-        ("analytics", limit, window_course_id, since),
-        lambda: analytics_response(history, history.window(limit=limit, course_id=window_course_id, since=since)),
+        ("analytics", limit, window_course_id, since), lambda: analytics_response(history, window, today)
     )
 
 
