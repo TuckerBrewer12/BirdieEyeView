@@ -131,6 +131,7 @@ def test_course_detail_http_response_is_unchanged():
     app = FastAPI()
     app.include_router(courses.router, prefix="/api/courses")
     app.dependency_overrides[get_db] = lambda: SimpleNamespace(
+        rounds=SimpleNamespace(),
         courses=SimpleNamespace(get_course=AsyncMock(return_value=course))
     )
     app.dependency_overrides[get_optional_current_user] = lambda: None
