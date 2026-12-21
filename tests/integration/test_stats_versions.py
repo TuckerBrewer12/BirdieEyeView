@@ -175,10 +175,8 @@ def test_stats_pages_show_each_change_straight_after_it_is_made(api):
     ok(api.client.delete(f"/api/rounds/{second}", headers=h), 204)
     after_delete = read()
 
-    assert (before["dashboard"]["total_rounds"], after_save["dashboard"]["total_rounds"]) == (1, 2)
-    assert after_save["dashboard"]["best_round"] == 74
-    assert after_edit["dashboard"]["best_round"] == 72
-    assert after_save["analytics"]["kpis"]["total_rounds"] == 2
+    assert (before["dashboard"]["total_rounds"], after_save["dashboard"]["total_rounds"], after_save["dashboard"]["best_round"],
+            after_edit["dashboard"]["best_round"], after_save["analytics"]["kpis"]["total_rounds"]) == (1, 2, 74, 72, 2)
     assert all(after_edit[name] != after_save[name] for name in ("dashboard", "analytics", "course"))
     assert after_delete == before
 
