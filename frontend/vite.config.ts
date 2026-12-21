@@ -88,7 +88,7 @@ export default defineConfig({
     ...(uploadSourceMaps ? sentrySourceMaps() : []),
   ],
   build: {
-    sourcemap: collectCoverage,
+    sourcemap: collectCoverage || (uploadSourceMaps && 'hidden'),
     rollupOptions: { output: { experimentalMinChunkSize: 10_000 } },
   },
   resolve: {
