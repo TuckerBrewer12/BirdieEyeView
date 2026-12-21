@@ -1,7 +1,8 @@
 name: PR tags
 
+# GitHub blocks pull_request_target on public repos by default (startup failure).
 on:
-  pull_request_target:
+  pull_request:
     types: [opened]
   workflow_dispatch:
 
@@ -17,6 +18,7 @@ concurrency:
 jobs:
   tag:
     name: Tag pull requests
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

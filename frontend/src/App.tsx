@@ -1,5 +1,5 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from "react-router-dom";
-import { Suspense, useEffect } from "react";
+import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigate, useNavigationType } from "react-router-dom";
+import { Suspense, useCallback, useEffect, type ReactNode } from "react";
 import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/auth";
 import { ScanSessionProvider } from "./pages/scan/ScanSessionProvider";
@@ -58,13 +58,24 @@ function RootRoutes() {
 
   return (
     <AuthProvider>
-      <ScanSessionProvider>
+      <UserScanSession>
         <PrefetchSignedInPages />
         <Suspense fallback={null}>
           <AppRoutes />
         </Suspense>
-      </ScanSessionProvider>
+      </UserScanSession>
     </AuthProvider>
+  );
+}
+
+function UserScanSession({ children }: { children: ReactNode }) {
+  const { userId } = useAuth();
+  const navigate = useNavigate();
+  const openScan = useCallback(() => void navigate("/scan", { replace: true }), [navigate]);
+  return (
+    <ScanSessionProvider signedIn={userId != null} openScan={openScan}>
+      {children}
+    </ScanSessionProvider>
   );
 }
 
