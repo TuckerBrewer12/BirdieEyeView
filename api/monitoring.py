@@ -41,11 +41,13 @@ def without_url_secrets(event, _hint):
 
 
 def is_ip_address(value) -> bool:
+    if not isinstance(value, str):
+        return False
     try:
         ipaddress.ip_address(value)
     except ValueError:
         return False
-    return isinstance(value, str)
+    return True
 
 
 def masked_ip_message(template: str, params: list) -> tuple[list, str | None]:

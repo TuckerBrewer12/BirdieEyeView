@@ -55,6 +55,7 @@ def attribute(log, name):
         ("login failed: ip=%s user_id=%s", ["203.0.113.9", 7], ([MASKED_IP, 7], f"login failed: ip={MASKED_IP} user_id=7")),
         ("from %s took 100%% of %s", ["2001:db8::1", "quota"], ([MASKED_IP, "quota"], f"from {MASKED_IP} took 100% of quota")),
         ("version %s of %d", ["1.2.3", 4], (["1.2.3", 4], None)),
+        ("took %.1f ms over %s from %s", [1.5, [1, 2], None], ([1.5, [1, 2], None], None)),
     ],
 )
 def test_ip_address_parameters_are_masked(template, params, expected):
