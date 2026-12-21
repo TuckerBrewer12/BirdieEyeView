@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
+from api.etags import ETagMiddleware
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -158,7 +159,8 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Added first so it sits innermost: CORS answers preflights before it and stamps headers on the compressed response.
+    # Added first so they sit innermost: ETags hash the plain body, and CORS stamps headers on the compressed response.
+    app.add_middleware(ETagMiddleware, prefixes=("/api/stats/",))
     app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
 
     allowed_hosts = parse_allowed_hosts()

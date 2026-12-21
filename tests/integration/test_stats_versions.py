@@ -181,3 +181,29 @@ def test_stats_pages_show_each_change_straight_after_it_is_made(api):
     ok(api.client.patch(f"/api/users/{alice['id']}", headers=h, json={"scoring_goal": 75}))
     assert ok(api.client.get(f"/api/stats/{alice['id']}/goal-report", headers=h)).json()["scoring_goal"] == 75
     assert goal["scoring_goal"] == 85
+
+
+def test_a_write_works_the_pages_out_ahead_and_unchanged_pages_come_back_as_304(api, monkeypatch):
+    alice = api.user("alice@example.com")
+    h = alice["headers"]
+    course = custom_course(api, alice)
+    ok(api.client.patch(f"/api/users/{alice['id']}", headers=h, json={"scoring_goal": 80}))
+    reads = []
+    loads = RoundRepositoryDB.get_rounds_for_user
+
+    async def counted(self, user_id, **kwargs):
+        reads.append(user_id)
+        return await loads(self, user_id, **kwargs)
+
+    monkeypatch.setattr(RoundRepositoryDB, "get_rounds_for_user", counted)
+    save_round(api, alice, course)
+    warmed = len(reads)
+    pages = [f"/api/stats/dashboard/{alice['id']}", f"/api/stats/analytics/{alice['id']}?limit=50",
+             f"/api/stats/analytics/{alice['id']}?limit=500", f"/api/stats/{alice['id']}/goal-report?limit=50"]
+    first = [ok(api.client.get(url, headers=h)) for url in pages]
+    again = [api.client.get(url, headers={**h, "If-None-Match": r.headers["etag"]}) for url, r in zip(pages, first)]
+
+    assert (warmed, len(reads)) == (1, 1)
+    assert [r.status_code for r in again] == [304] * len(pages)
+    save_round(api, alice, course, date="2026-10-02")
+    assert ok(api.client.get(pages[0], headers={**h, "If-None-Match": first[0].headers["etag"]})).json()["total_rounds"] == 2

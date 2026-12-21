@@ -10,9 +10,7 @@ from api.dependencies import get_current_user, get_db, get_histories, get_self
 from api.input_validation import ensure_uuid_str
 from models import User
 from api.course_analytics_responses import course_analytics
-from api.analytics_responses import analytics_response
-from api.dashboard_responses import dashboard_response
-from api.goal_responses import goal_report_response
+from api import stats_answers as answers
 from api.analytics_schemas import AnalyticsResponse
 from api.stats_schemas import (
     BenchmarkComparisonResponse,
@@ -25,9 +23,8 @@ from api.stats_schemas import (
 from analytics import benchmarks
 from analytics import dashboard
 from analytics import round_comparison
-from analytics.goals import goal_report
 from analytics.history_cache import HistoryCache
-from analytics.player_history import HOME_COURSE, PlayerHistory, timeframe_start
+from analytics.player_history import HOME_COURSE, timeframe_start
 
 router = APIRouter()
 
@@ -40,13 +37,7 @@ async def get_dashboard(
     db: DatabaseManager = Depends(get_db),
     histories: HistoryCache = Depends(get_histories),
 ):
-    history = await histories.load(user)
-    return await history.answer(("dashboard",), lambda: _dashboard(db, user, history))
-
-
-async def _dashboard(db: DatabaseManager, user: User, history: PlayerHistory):
-    summaries = await db.rounds.get_round_summaries_for_user(str(user.id), limit=None, offset=0)
-    return dashboard_response(summaries, history, dashboard.today())
+    return await answers.dashboard(db, await histories.load(user), user)
 
 
 @router.get("/analytics/{user_id}", response_model=AnalyticsResponse)
@@ -78,11 +69,7 @@ async def get_analytics(
             raise HTTPException(422, COURSE_ID_MUST_BE_A_VALID_UUID) from None
 
     since = timeframe_start(timeframe, dashboard.today())
-    history = await histories.load(user)
-    return await history.answer(
-        ("analytics", limit, window_course_id, since),
-        lambda: analytics_response(history, history.window(limit=limit, course_id=window_course_id, since=since)),
-    )
+    return await answers.analytics(await histories.load(user), limit, window_course_id, since)
 
 
 @router.get("/{user_id}/played-courses", response_model=List[PlayedCourseResponse])
@@ -91,13 +78,7 @@ async def get_played_courses(
     db: DatabaseManager = Depends(get_db),
     histories: HistoryCache = Depends(get_histories),
 ):
-    history = await histories.load(user)
-    return await history.answer(("played-courses",), lambda: _played_courses(db, user))
-
-
-async def _played_courses(db: DatabaseManager, user: User) -> List[PlayedCourseResponse]:
-    courses = await db.rounds.get_played_courses_for_user(str(user.id))
-    return [PlayedCourseResponse(**course) for course in courses]
+    return await answers.played_courses(db, await histories.load(user), user)
 
 
 @router.get("/{user_id}/goal-report", response_model=GoalReportResponse)
@@ -109,15 +90,7 @@ async def get_goal_report(
     if user.scoring_goal is None and user.scoring_goal_nine is None:
         raise HTTPException(400, NO_SCORING_GOAL)
 
-    history = await histories.load(user)
-    return await history.answer(("goal", limit), lambda: _goal_report(history, user, limit))
-
-
-def _goal_report(history: PlayerHistory, user: User, limit: int) -> GoalReportResponse:
-    rounds = history.window(limit=limit).rounds
-    home_course_rounds = history.window(course_id=HOME_COURSE).rounds or None
-    report = goal_report(rounds, user.scoring_goal, home_course_rounds, scoring_goal_nine=user.scoring_goal_nine)
-    return goal_report_response(report)
+    return await answers.goal(await histories.load(user), user, limit)
 
 
 @router.get("/{user_id}/benchmark", response_model=BenchmarkComparisonResponse)
