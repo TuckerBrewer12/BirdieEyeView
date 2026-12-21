@@ -1,10 +1,10 @@
 import { useState, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/data/queryKeys";
 import { roundLine, type RoundSummary } from "@/domain";
 import { formatCourseName } from "@/domain/course";
 import { messageFrom } from "@/lib/userFacingErrors";
 import { roundsRepository, type RoundsRepository } from "./roundsRepository";
+import { roundsQuery } from "./roundsQueries";
 import {
   ALL_COURSES,
   ALL_COURSES_LABEL,
@@ -74,10 +74,7 @@ export function useRoundsPageViewModel(
   userId: string,
   repository: RoundsRepository = roundsRepository,
 ): RoundsPageViewModel {
-  const { data, isLoading: loading, isError, error, refetch } = useQuery({
-    queryKey: queryKeys.rounds(userId),
-    queryFn: () => repository.getRoundsForUser(userId, 100),
-  });
+  const { data, isLoading: loading, isError, error, refetch } = useQuery(roundsQuery(userId, repository));
   const rounds = useMemo(() => data ?? [], [data]);
 
   const [search, setSearch] = useState("");

@@ -50,7 +50,6 @@ def comment_actions(discuss_url: str, *, has_suggestion: bool = False) -> str:
         )
     else:
         extra = (
-            "A follow-up job will open a PR with this change and reply with the "
-            "link. Merge it into this branch if it looks right. Reply `/fix` to retry."
+            "Reply `/fix` if you want a PR with this change."
         )
     return f"[{DISCUSS_LABEL}]({discuss_url})\n\n{extra}"
