@@ -26,10 +26,11 @@ const HIGH = [
   /^frontend\/(assets|public)\/|^frontend\/(ios|android)\/|(^|\/)[^/]*(logo|favicon|brand-?mark)[^/]*$/i,
 ];
 const LOGIC = /\b(if|else|for|while|switch|case|return|function|await|async|try|catch|throw|new|import|export)\b|=>|\buse[A-Z]\w*\(|\.(map|filter|reduce|find)\(/;
-const VISUAL = /className=|style=|\b(px|rem|em)\b|#[0-9a-f]{3,8}\b/i;
 
 const labelNames = (pull) => (pull.labels || []).map((label) => (typeof label === "string" ? label : label.name));
 const isTest = (name) => TEST.test(name);
+const pathsOf = (file) => [file.filename, file.previous_filename].filter(Boolean);
+const touches = (file, pattern) => pathsOf(file).some((name) => pattern.test(name));
 
 function areasOf(names) {
   const areas = new Set();
@@ -87,18 +88,17 @@ function isGlance(code) {
   if (!code.every((file) => file.filename.startsWith("frontend/src/") && !file.filename.startsWith("frontend/src/brand/theme/"))) return false;
   if (code.reduce((sum, file) => sum + file.additions + file.deletions, 0) > GLANCE_LINES) return false;
   const { added, removed } = changedLines(code);
-  return [...added, ...removed].every((line) => VISUAL.test(line) || !LOGIC.test(line));
+  return [...added, ...removed].every((line) => !LOGIC.test(line));
 }
 
 function scanChanged(files) {
-  const scan = files.filter((file) => SCAN.test(file.filename));
+  const scan = files.filter((file) => touches(file, SCAN));
   return scan.length > 0 && movedShare(scan) < MOVED_SHARE;
 }
 
 function riskOf(files) {
   const code = files.filter((file) => !isTest(file.filename) && !DOCS.test(file.filename));
-  const names = files.map((file) => file.filename);
-  if (scanChanged(code) || names.some((name) => !isTest(name) && HIGH.some((pattern) => pattern.test(name)))) return "risk:high";
+  if (scanChanged(code) || files.some((file) => !isTest(file.filename) && HIGH.some((pattern) => touches(file, pattern)))) return "risk:high";
   if (!code.length) return "risk:low";
   const areas = areasOf(code.map((file) => file.filename));
   if (!areas.includes("api") && !areas.includes("user-facing") && movedShare(code) >= MOVED_SHARE) return "risk:low";
@@ -109,7 +109,7 @@ function riskOf(files) {
 function warningsOf(files) {
   const code = files.filter((file) => !isTest(file.filename));
   return [
-    code.some((file) => MIGRATION.test(file.filename)) && "warn:migration",
+    code.some((file) => touches(file, MIGRATION)) && "warn:migration",
     scanChanged(code) && "warn:scan-output",
   ].filter(Boolean);
 }

@@ -40,6 +40,7 @@ test("a small styling change only needs a glance", () => {
 
 test("new logic, theme tokens or a big visual change need a review", () => {
   assert.equal(riskOf([file("frontend/src/pages/home/Home.tsx", ["if (rounds.length) return null;"])]), "risk:review");
+  assert.equal(riskOf([file("frontend/src/pages/home/Home.tsx", ['if (loading) return <Spinner className="mt-2" />;'])]), "risk:review");
   assert.equal(riskOf([file("frontend/src/brand/theme/tokens.ts", ["  text: 14,"], ["  text: 16,"])]), "risk:review");
   assert.equal(riskOf([file("services/rounds.py", body)]), "risk:review");
 });
@@ -48,6 +49,12 @@ test("logo, sign-in, migrations, dependencies, config and scan changes are high 
   for (const name of ["frontend/public/favicon.svg", "services/auth_tokens.py", "database/migrations/042_add.sql", "frontend/package.json", ".env.example", "services/mistral_scorecard_parser.py"]) {
     assert.equal(riskOf([file(name, ["x = 1 + compute(y)"])]), "risk:high", name);
   }
+});
+
+test("a renamed file keeps the risk of its old path", () => {
+  const renamed = { ...file("database/old_schema.sql"), previous_filename: "database/schema.sql" };
+  assert.equal(riskOf([renamed]), "risk:high");
+  assert.deepEqual(warningsOf([renamed]), ["warn:migration"]);
 });
 
 test("warns about migrations and scan output, and leaves breaking-api to the API contract check", () => {
