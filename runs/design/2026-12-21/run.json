@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-21",
+  "branch": "agent/design/recent-rounds-larger",
+  "pr": 997,
+  "title": "[design] Recent rounds a size larger, with faint dividers between rounds",
+  "summary": "Compact round rows one type step larger (course 15->17, score 20->22 px, md hole strip, more padding); Recent rounds uses the divided list; compact rows lose rounding so dividers are straight.",
+  "reviewFirst": [
+    "One type step up per line, no new sizes",
+    "Standard border colour for dividers",
+    "Compact rows lose rounded-2xl (square hover)"
+  ],
+  "stillOpen": [],
+  "next": "Courses/rounds previews larger (boxes 38, 41)",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-21T10:49:22Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "#888, #915, #946 merged (boxes ticked); also fixed stale baselines on #947/#948 by merging main; no open design PRs"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took box 22 (recent rounds larger, faint dividers)"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "RoundCompact sizes + divided Collection; lint, typecheck, vitest, 59 UI tests pass"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#997 opened as draft, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "CI + bots",
+      "status": "running",
+      "detail": "Waiting on CI and the new baseline"
+    }
+  ],
+  "checks": [
+    {
+      "name": "lint + typecheck + vitest",
+      "status": "pass",
+      "detail": "local"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Recent rounds, desktop, light",
+      "before": "shots/recent-desktop-light-before.png",
+      "after": "shots/recent-desktop-light-after.png"
+    },
+    {
+      "name": "Recent rounds, desktop, dark",
+      "before": "shots/recent-desktop-dark-before.png",
+      "after": "shots/recent-desktop-dark-after.png"
+    },
+    {
+      "name": "Recent rounds, mobile, light",
+      "before": "shots/recent-mobile-light-before.png",
+      "after": "shots/recent-mobile-light-after.png"
+    },
+    {
+      "name": "Recent rounds, mobile, dark",
+      "before": "shots/recent-mobile-dark-before.png",
+      "after": "shots/recent-mobile-dark-after.png"
+    }
+  ]
+}
