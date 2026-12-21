@@ -1,0 +1,136 @@
+import asyncio
+from datetime import date, timedelta
+from uuid import uuid4
+
+import pytest
+
+from analytics.history_cache import HistoryCache
+from analytics.player_history import ANSWERS_KEPT, PlayerHistory
+from tests.analytics_builders import par_round
+from tests.helpers import make_user
+
+DAY = date(2026, 12, 21)
+
+
+class _Source:
+    def __init__(self, rounds_each=0):
+        self.version = 0
+        self.calls = []
+        self.release: asyncio.Event | None = None
+        self.rounds_each = rounds_each
+
+    async def get_stats_version(self, user_id):
+        self.calls.append(("version", user_id))
+        return self.version
+
+    async def get_rounds_for_user(self, user_id, *, limit):
+        self.calls.append(("rounds", user_id))
+        if self.release is not None:
+            await self.release.wait()
+        return [par_round(round_id=f"{user_id}-{n}") for n in range(self.rounds_each)]
+
+    def round_reads(self):
+        return [call for call in self.calls if call[0] == "rounds"]
+
+
+def _cache(source, today=lambda: DAY, rounds=2_000):
+    return HistoryCache(source, today=today, rounds=rounds)
+
+
+@pytest.mark.asyncio
+async def test_unchanged_rounds_are_read_once_after_the_version_and_the_same_history_comes_back():
+    source, user = _Source(), make_user(uuid4())
+    cache = _cache(source)
+
+    first, again = await cache.load(user), await cache.load(user)
+
+    assert again is first
+    assert source.calls == [("version", user.id), ("rounds", user.id), ("version", user.id)]
+
+
+@pytest.mark.asyncio
+async def test_a_new_version_a_new_day_or_a_new_goal_reads_the_rounds_again():
+    source, user = _Source(), make_user(uuid4())
+    days = iter([DAY, DAY, DAY + timedelta(days=1), DAY + timedelta(days=1), DAY + timedelta(days=1)])
+    cache = _cache(source, today=lambda: next(days))
+
+    first = await cache.load(user)
+    source.version = 1
+    second = await cache.load(user)
+    third = await cache.load(user)
+    renamed = await cache.load(user.model_copy(update={"name": "Renamed"}))
+    with_goal = await cache.load(user.model_copy(update={"scoring_goal": 80}))
+
+    assert len({id(first), id(second), id(third), id(with_goal)}) == 4
+    assert renamed is third
+    assert len(source.round_reads()) == 4
+
+
+@pytest.mark.asyncio
+async def test_requests_that_miss_together_read_the_rounds_once():
+    source, user = _Source(), make_user(uuid4())
+    source.release = asyncio.Event()
+    cache = _cache(source)
+
+    waiting = [asyncio.create_task(cache.load(user)) for _ in range(5)]
+    await asyncio.sleep(0)
+    source.release.set()
+    histories = await asyncio.gather(*waiting)
+
+    assert len({id(h) for h in histories}) == 1
+    assert len(source.round_reads()) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_least_recently_used_players_are_dropped_once_too_many_rounds_are_kept():
+    source = _Source(rounds_each=3)
+    alice, bob, carol = (make_user(uuid4()) for _ in range(3))
+    cache = _cache(source, rounds=6)
+
+    for user in (alice, bob, alice, carol, alice, bob):
+        await cache.load(user)
+
+    assert [user_id for _, user_id in source.round_reads()] == [alice.id, bob.id, carol.id, bob.id]
+
+
+@pytest.mark.asyncio
+async def test_a_player_with_more_rounds_than_the_limit_is_still_kept():
+    source, user = _Source(rounds_each=5), make_user(uuid4())
+
+    cache = _cache(source, rounds=2)
+    await cache.load(user)
+    await cache.load(user)
+
+    assert len(source.round_reads()) == 1
+
+
+@pytest.mark.asyncio
+async def test_a_history_works_each_answer_out_once():
+    history, worked = PlayerHistory(None, []), []
+
+    async def slow():
+        worked.append("slow")
+        return "slow answer"
+
+    answers = [
+        await history.answer(("a", 1), lambda: worked.append("a") or "a answer"),
+        await history.answer(("a", 1), lambda: worked.append("a") or "again"),
+        await history.answer(("slow",), slow),
+        await history.answer(("slow",), slow),
+    ]
+
+    assert answers == ["a answer", "a answer", "slow answer", "slow answer"]
+    assert worked == ["a", "slow"]
+
+
+@pytest.mark.asyncio
+async def test_a_history_keeps_only_its_most_recent_answers():
+    history = PlayerHistory(None, [])
+    for n in range(ANSWERS_KEPT + 1):
+        await history.answer(n, lambda n=n: n)
+
+    worked = []
+    await history.answer(0, lambda: worked.append(0) or 0)
+    await history.answer(ANSWERS_KEPT, lambda: worked.append(ANSWERS_KEPT))
+
+    assert worked == [0]

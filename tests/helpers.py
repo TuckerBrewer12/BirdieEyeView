@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 
 from starlette.requests import Request
 
+from analytics.history_cache import HistoryCache
 from models import Course, Hole, HoleScore, Round, Tee, User
 
 
@@ -82,6 +83,8 @@ def make_async_repo(**return_values):
 def make_mock_database(**repositories):
     defaults = {name: make_async_repo() for name in ("courses", "rounds", "users", "user_tees", "friendships")}
     defaults.update(repositories)
+    if not hasattr(defaults["rounds"], "get_stats_version"):
+        defaults["rounds"].get_stats_version = AsyncMock(return_value=0)
     db = SimpleNamespace(**defaults, connection=object())
 
     @asynccontextmanager
@@ -90,6 +93,12 @@ def make_mock_database(**repositories):
 
     db.transaction = transaction
     return db
+
+
+def histories_of(db) -> HistoryCache:
+    if not hasattr(db.rounds, "get_stats_version"):
+        db.rounds.get_stats_version = AsyncMock(return_value=0)
+    return HistoryCache(db.rounds)
 
 
 def make_asyncpg_pool():
