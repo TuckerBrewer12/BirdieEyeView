@@ -1,25 +1,32 @@
 import { messageFrom } from "@/lib/userFacingErrors";
-import type { AuthActions } from "../authActions";
+import type { AuthActions, SessionCheck } from "../authActions";
+import { isExpiredLink } from "../expiredLink";
 import { useVerifyEmail } from "../useVerifyEmail";
 
-export type VerifyEmailStatus = "missing" | "verifying" | "verified" | "failed";
+export type VerifyEmailStatus = "verifying" | "verified" | "expired" | "failed";
 
 export interface VerifyEmailViewModel {
   status: VerifyEmailStatus;
-  serverMessage: string | null;
+  error: string | null;
+  continueTo: string;
 }
 
 export function useVerifyEmailViewModel(
   auth: Pick<AuthActions, "verifyEmail">,
+  session: Pick<SessionCheck, "userId">,
   token: string,
 ): VerifyEmailViewModel {
   const trimmedToken = token.trim();
   const verification = useVerifyEmail(auth, trimmedToken);
+  const continueTo = session.userId ? "/" : "/login";
 
-  if (!trimmedToken) return { status: "missing", serverMessage: null };
-  if (verification.isSuccess) return { status: "verified", serverMessage: verification.data };
+  if (!trimmedToken) return { status: "expired", error: null, continueTo };
+  if (verification.isSuccess) return { status: "verified", error: null, continueTo };
   if (verification.isError) {
-    return { status: "failed", serverMessage: messageFrom(verification.error, "Could not verify email.") };
+    const error = messageFrom(verification.error, "Could not verify email.");
+    return isExpiredLink(error)
+      ? { status: "expired", error: null, continueTo }
+      : { status: "failed", error, continueTo };
   }
-  return { status: "verifying", serverMessage: null };
+  return { status: "verifying", error: null, continueTo };
 }

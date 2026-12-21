@@ -11,8 +11,15 @@ test("reset password, light and dark", async ({ reset }) => {
 
 test("link without a token", async ({ reset }) => {
   await reset.open(null);
-  await reset.seesError("Missing reset token");
+  await reset.seesHeading("Link expired");
   await reset.capture("reset-password-missing-token.png");
+});
+
+test("expired link", async ({ reset }) => {
+  await reset.open("expired-token");
+  await reset.choose("birdie123");
+  await reset.seesHeading("Link expired");
+  await reset.capture("reset-password-expired.png");
 });
 
 test("a short, mismatched password", async ({ reset }) => {

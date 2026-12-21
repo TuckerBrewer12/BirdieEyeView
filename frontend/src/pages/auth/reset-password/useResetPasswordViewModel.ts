@@ -2,6 +2,7 @@ import { useCallback, useState } from "react";
 import { messageFrom } from "@/lib/userFacingErrors";
 import type { AuthActions } from "../authActions";
 import { hasErrors, newPasswordErrors, type NewPasswordErrors } from "../authModel";
+import { isExpiredLink } from "../expiredLink";
 import { useResetPassword } from "../useResetPassword";
 
 const NO_ERRORS: NewPasswordErrors = { password: null, confirm: null };
@@ -14,7 +15,7 @@ export interface ResetPasswordViewModel {
   fieldErrors: NewPasswordErrors;
 
   notice: string | null;
-  tokenMissing: boolean;
+  linkExpired: boolean;
   error: string | null;
   canSubmit: boolean;
   submitting: boolean;
@@ -32,6 +33,8 @@ export function useResetPasswordViewModel(
   const reset = useResetPassword(auth);
   const { mutate: resetPassword } = reset;
   const trimmedToken = token.trim();
+  const error = reset.error ? messageFrom(reset.error, "Could not reset password.") : null;
+  const linkExpired = !trimmedToken || isExpiredLink(error);
 
   const submit = useCallback(() => {
     if (!trimmedToken) return;
@@ -57,8 +60,8 @@ export function useResetPasswordViewModel(
     },
     fieldErrors,
     notice: reset.data ?? null,
-    tokenMissing: !trimmedToken,
-    error: reset.error ? messageFrom(reset.error, "Could not reset password.") : null,
+    linkExpired,
+    error: linkExpired ? null : error,
     canSubmit: !!trimmedToken && !reset.isPending && !reset.isSuccess,
     submitting: reset.isPending,
     submit,

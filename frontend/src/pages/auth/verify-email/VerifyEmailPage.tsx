@@ -1,13 +1,39 @@
-import { useSearchParams } from "react-router-dom";
-import { AuthCard, LoadingState } from "@/brand";
+import { Link, useSearchParams } from "react-router-dom";
+import { AuthCard, Button, LoadingState } from "@/brand";
 import { useAuth } from "@/context/auth";
 import { AuthLink } from "../components/AuthLink";
 import { AuthNotice } from "../components/AuthNotice";
+import { LinkExpired } from "../components/LinkExpired";
 import { useVerifyEmailViewModel } from "./useVerifyEmailViewModel";
 
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
-  const viewModel = useVerifyEmailViewModel(useAuth(), searchParams.get("token") ?? "");
+  const auth = useAuth();
+  const viewModel = useVerifyEmailViewModel(auth, auth, searchParams.get("token") ?? "");
+
+  if (viewModel.status === "verified") {
+    return (
+      <AuthCard title="You’re all set" description="Email verified. Your account is ready.">
+        <Button size="lg" nativeButton={false} render={<Link to={viewModel.continueTo} replace />}>
+          Continue
+        </Button>
+      </AuthCard>
+    );
+  }
+
+  if (viewModel.status === "expired") {
+    return (
+      <LinkExpired
+        description="This verification link has expired or was already used. We can send you a new one."
+        newLinkTo="/verify-pending"
+        footer={
+          <p>
+            Already verified? <AuthLink to="/login">Go to sign in</AuthLink>
+          </p>
+        }
+      />
+    );
+  }
 
   return (
     <AuthCard
@@ -24,17 +50,10 @@ export function VerifyEmailPage() {
         </>
       }
     >
-      {viewModel.status === "verifying" && (
+      {viewModel.status === "verifying" ? (
         <LoadingState className="h-auto py-3">Verifying your email…</LoadingState>
-      )}
-      {viewModel.status === "missing" && (
-        <AuthNotice tone="error">Missing verification token. Use the link from your email.</AuthNotice>
-      )}
-      {viewModel.status === "verified" && (
-        <AuthNotice tone="success">{viewModel.serverMessage}</AuthNotice>
-      )}
-      {viewModel.status === "failed" && (
-        <AuthNotice tone="error">{viewModel.serverMessage}</AuthNotice>
+      ) : (
+        <AuthNotice tone="error">{viewModel.error}</AuthNotice>
       )}
     </AuthCard>
   );

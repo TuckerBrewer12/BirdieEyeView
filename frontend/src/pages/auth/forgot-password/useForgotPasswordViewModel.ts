@@ -10,10 +10,13 @@ export interface ForgotPasswordArrival {
 export interface ForgotPasswordViewModel {
   email: string;
   setEmail: (email: string) => void;
-  notice: string | null;
   error: string | null;
   submitting: boolean;
   submit: () => void;
+  sentTo: string | null;
+  sendAgain: () => void;
+  sendingAgain: boolean;
+  sentAgain: boolean;
 }
 
 export function useForgotPasswordViewModel(
@@ -21,17 +24,31 @@ export function useForgotPasswordViewModel(
   arrival: ForgotPasswordArrival = {},
 ): ForgotPasswordViewModel {
   const [email, setEmail] = useState(() => (arrival.email ?? "").trim());
+  const [sentTo, setSentTo] = useState<string | null>(null);
+  const [sentAgain, setSentAgain] = useState(false);
   const request = useRequestReset(auth);
   const { mutate: requestReset } = request;
 
-  const submit = useCallback(() => requestReset(email.trim()), [email, requestReset]);
+  const submit = useCallback(() => {
+    const address = email.trim();
+    requestReset(address, { onSuccess: () => setSentTo(address) });
+  }, [email, requestReset]);
+
+  const sendAgain = useCallback(() => {
+    if (!sentTo) return;
+    setSentAgain(false);
+    requestReset(sentTo, { onSuccess: () => setSentAgain(true) });
+  }, [sentTo, requestReset]);
 
   return {
     email,
     setEmail,
-    notice: request.data ?? null,
     error: request.error ? messageFrom(request.error, "Could not send reset email.") : null,
-    submitting: request.isPending,
+    submitting: !sentTo && request.isPending,
     submit,
+    sentTo,
+    sendAgain,
+    sendingAgain: !!sentTo && request.isPending,
+    sentAgain,
   };
 }

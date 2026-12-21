@@ -1,15 +1,18 @@
 import { expect } from "@playwright/test";
-import { AUTH_MESSAGES } from "../../../../testing/fakes/FakeAuth";
 import { test } from "./VerifyEmailPage.robot";
 
-test("the emailed link verifies the account and signs it in", async ({ verifyEmail }) => {
+test("the emailed link verifies the account and goes straight in", async ({ verifyEmail }) => {
   await verifyEmail.open();
-  await verifyEmail.seesNotice(AUTH_MESSAGES.verified);
-  await verifyEmail.isAt("/verify-email");
+  await verifyEmail.seesNoSignInFooter();
   expect(verifyEmail.backend?.signedOut).toBe(false);
+
+  await verifyEmail.continueIntoApp();
+  await verifyEmail.isAt("/");
 });
 
-test("a spent or expired link says so", async ({ verifyEmail }) => {
+test("a spent or expired link offers a new one", async ({ verifyEmail }) => {
   await verifyEmail.open("expired-token");
-  await verifyEmail.seesError(AUTH_MESSAGES.badVerifyToken);
+  await verifyEmail.askForNewLink();
+  await verifyEmail.isAt("/verify-pending");
+  await verifyEmail.seesHeading("Verify your email");
 });

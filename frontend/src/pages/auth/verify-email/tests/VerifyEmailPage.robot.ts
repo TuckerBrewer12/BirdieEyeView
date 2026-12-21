@@ -1,4 +1,4 @@
-import { test as base } from "../../../../testing/playwright";
+import { test as base, expect } from "../../../../testing/playwright";
 import { AuthScreenRobot, type AuthSeed } from "../../tests/AuthScreen.robot";
 
 export const VERIFY_TOKEN = "verify-token-from-email";
@@ -6,7 +6,23 @@ export const VERIFY_TOKEN = "verify-token-from-email";
 export class VerifyEmailRobot extends AuthScreenRobot {
   async open(token: string | null = VERIFY_TOKEN, seed: AuthSeed = {}): Promise<this> {
     const path = token == null ? "/verify-email" : `/verify-email?token=${token}`;
-    await this.visit(path, "Email verification", { verifyTokens: [VERIFY_TOKEN], ...seed });
+    const heading = token === VERIFY_TOKEN ? "You’re all set" : "Link expired";
+    await this.visit(path, heading, { verifyTokens: [VERIFY_TOKEN], ...seed });
+    return this;
+  }
+
+  async continueIntoApp(): Promise<this> {
+    await this.tap("Continue");
+    return this;
+  }
+
+  async askForNewLink(): Promise<this> {
+    await this.tap("Send a new link");
+    return this;
+  }
+
+  async seesNoSignInFooter(): Promise<this> {
+    await expect(this.page.locator("[data-slot=auth-card-footer]")).toHaveCount(0);
     return this;
   }
 }
