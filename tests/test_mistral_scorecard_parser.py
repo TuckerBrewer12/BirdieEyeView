@@ -2,6 +2,8 @@ import pytest
 
 from services.mistral_scorecard_parser import (
     ParsedScorecardRows,
+    _extract_2d_from_raw_lines,
+    _extract_row_hints,
     _merge_parsed_halves,
     parse_mistral_scorecard_rows,
 )
@@ -394,3 +396,48 @@ def test_without_hints_a_shots_row_followed_by_a_to_par_row_is_remapped():
     assert (parsed.shots_to_green_row, parsed.putts_row, parsed.score_row) == (SHOTS, PUTTS, TO_PAR)
     assert parsed.score_to_par_hint is True
     assert any("Row remap applied" in warning for warning in parsed.warnings)
+
+
+FORCED_ANCHOR_TABLE = """
+| HOLE | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+| PAR | 4 | 4 | 3 | 5 | 4 | 4 | 3 | 5 | 4 |
+| W/L | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |
+| Sam | 5 | 4 | 3 | 6 | 5 | 4 | 3 | 5 | - |
+| Pat | 2 | 2 | 2 |  |  |  |  |  |  |
+""".strip()
+
+
+def _hole_columns(text: str) -> tuple[list[str], dict[int, int]]:
+    lines = text.splitlines()
+    return lines, {hole: hole for hole in range(1, 10)}
+
+
+def test_a_forced_anchor_skips_rows_labelled_with_a_slash() -> None:
+    lines, col_map = _hole_columns(FORCED_ANCHOR_TABLE)
+
+    parsed, anchor = _extract_2d_from_raw_lines(
+        lines, col_map, None, _extract_row_hints(None), min_scores=8, forced_anchor_line_idx=2
+    )
+
+    assert anchor == 3
+    assert parsed is not None and parsed.score_row[:9] == [5, 4, 3, 6, 5, 4, 3, 5, None]
+
+
+def test_a_named_row_with_too_few_values_is_reported_and_refused_when_the_name_must_match() -> None:
+    lines, col_map = _hole_columns(FORCED_ANCHOR_TABLE)
+    diagnostics: list[str] = []
+
+    parsed, anchor = _extract_2d_from_raw_lines(
+        lines,
+        col_map,
+        "Pat",
+        _extract_row_hints("my name is Pat"),
+        require_name_match=True,
+        diagnostics=diagnostics,
+    )
+
+    assert (parsed, anchor) == (None, -1)
+    assert diagnostics == [
+        "row at line 4 matches the name but has only 3 hole values",
+        "no row labeled 'Pat' with hole values (1 label match(es)) among 5 table rows",
+    ]
