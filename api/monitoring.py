@@ -13,8 +13,6 @@ URL_HEADERS = {"referer"}
 QUERY_FIELDS = ("http.query", "http.fragment")
 SCAN_PATH_PREFIX = "/api/scan/"
 SCAN_OUTCOME_TAG = "scan.outcome"
-SCAN_FAILURE_CATEGORY_TAG = "scan.failure_category"
-SCAN_FAILURE_STAGE_TAG = "scan.failure_stage"
 RAW_URL_LOGGERS = ("uvicorn.access", "httpx", "httpcore")
 MASKED_IP = "[ip]"
 PARAMETER_PREFIX = "sentry.message.parameter."
@@ -89,11 +87,6 @@ def scrubbed_event(event, hint):
 
 def record_scan_outcome(outcome: Literal["passed", "failed"]) -> None:
     sentry_sdk.set_tag(SCAN_OUTCOME_TAG, outcome)
-
-
-def record_scan_failure(category: str, stage: str) -> None:
-    sentry_sdk.set_tag(SCAN_FAILURE_CATEGORY_TAG, category)
-    sentry_sdk.set_tag(SCAN_FAILURE_STAGE_TAG, stage)
 
 
 def scan_aware_sampler(default_rate: float):

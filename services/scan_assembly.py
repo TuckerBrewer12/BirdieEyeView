@@ -2,6 +2,8 @@ from dataclasses import dataclass
 from enum import StrEnum, auto
 from typing import Dict, List, Literal, Optional
 
+import sentry_sdk
+
 from models import Course
 from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 from models.hole_layout import FULL_ROUND
@@ -117,6 +119,7 @@ def score_breakdown_rows_are_trusted(hole_scores: List[Dict]) -> bool:
     )
 
 
+@sentry_sdk.trace(op="scan.step", name="scan.assembly")
 def assemble_scan(
     parsed: ParsedScorecardRows,
     *,
