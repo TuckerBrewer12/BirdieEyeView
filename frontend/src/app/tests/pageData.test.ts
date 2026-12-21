@@ -28,7 +28,7 @@ describe("prefetchPageData", () => {
     await prefetchPageData(client, "u1", "/analytics");
 
     expect(server.paths).toEqual(
-      expect.arrayContaining(["/api/stats/analytics/u1", "/api/stats/u1/played-courses", "/api/users/u1"]),
+      expect.arrayContaining(["/api/stats/analytics/u1", "/api/stats/u1/played-courses", "/api/v1/me"]),
     );
   });
 
