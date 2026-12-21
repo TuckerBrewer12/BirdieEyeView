@@ -104,6 +104,11 @@ class PlayedCourseResponse(ResponseModel):
     location: Optional[str] = None
 
 
+class MyCoursesResponse(ResponseModel):
+    items: List[PlayedCourseResponse]
+    next_cursor: Optional[str] = None
+
+
 class ComparisonFigure(ResponseModel):
     metric: Literal["score", "putts", "greens", "three_putts", "putts_per_gir", "scrambling"]
     value: Optional[float] = None

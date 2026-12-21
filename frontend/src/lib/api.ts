@@ -12,7 +12,7 @@ import type {
   FriendshipStatusRequestDto,
   GoalReportDto,
   OcrTextDto,
-  PlayedCourseDto,
+  MyCoursesDto,
   RoundChangesDto,
   RoundComparisonDto,
   RoundDto,
@@ -234,14 +234,12 @@ export const api = {
     return fetchJSON<BenchmarkComparisonDto>(withQuery(`/stats/${userId}/benchmark`, params));
   },
 
-  getPlayedCourses: (userId: string) =>
-    fetchJSON<PlayedCourseDto[]>(`/stats/${userId}/played-courses`),
+  getMyCourses: () => fetchJSON<MyCoursesDto>("/v1/me/courses"),
 
   getRoundComparison: (userId: string, roundId: string) =>
     fetchJSON<RoundComparisonDto>(`/stats/compare/${userId}/${roundId}`),
 
-  getCourseAnalytics: (userId: string, courseId: string) =>
-    fetchJSON<CourseAnalyticsDto>(`/stats/course-analytics/${userId}/${courseId}`),
+  getMyCourse: (courseId: string) => fetchJSON<CourseAnalyticsDto>(`/v1/me/courses/${courseId}`),
 
   getFriendships: (status?: FriendshipDto["status"]) => {
     const params = new URLSearchParams();

@@ -3824,6 +3824,34 @@
         "title": "MilestoneEvent",
         "type": "object"
       },
+      "MyCoursesResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PlayedCourseResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "MyCoursesResponse",
+        "type": "object"
+      },
       "NetScoreTrendRow": {
         "properties": {
           "course_handicap": {
@@ -10038,6 +10066,80 @@
         "summary": "App Version",
         "tags": [
           "app"
+        ]
+      }
+    },
+    "/api/v1/me/courses": {
+      "get": {
+        "operationId": "list_my_courses",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MyCoursesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List My Courses",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/courses/{course_id}": {
+      "get": {
+        "operationId": "get_my_course",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "course_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Course Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CourseAnalyticsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get My Course",
+        "tags": [
+          "me"
         ]
       }
     }

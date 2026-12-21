@@ -189,7 +189,7 @@ const CALLS: Call[] = [
     method: "GET",
     url: "/api/stats/u1/benchmark?against=friend&limit=5&friend_id=f1",
   },
-  { name: "getPlayedCourses", call: () => api.getPlayedCourses("u1"), method: "GET", url: "/api/stats/u1/played-courses" },
+  { name: "getMyCourses", call: () => api.getMyCourses(), method: "GET", url: "/api/v1/me/courses" },
   {
     name: "getRoundComparison",
     call: () => api.getRoundComparison("u1", "r1"),
@@ -197,10 +197,10 @@ const CALLS: Call[] = [
     url: "/api/stats/compare/u1/r1",
   },
   {
-    name: "getCourseAnalytics",
-    call: () => api.getCourseAnalytics("u1", "c1"),
+    name: "getMyCourse",
+    call: () => api.getMyCourse("c1"),
     method: "GET",
-    url: "/api/stats/course-analytics/u1/c1",
+    url: "/api/v1/me/courses/c1",
   },
   { name: "getFriendships", call: () => api.getFriendships(), method: "GET", url: "/api/users/me/friends" },
   {
