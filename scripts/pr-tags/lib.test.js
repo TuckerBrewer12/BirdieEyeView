@@ -18,6 +18,15 @@ test("moving code between files is low risk", () => {
   assert.equal(riskOf(files), "risk:low");
 });
 
+test("a scan change hidden among moved code still counts", () => {
+  const files = [file("tests/test_a.py", body), file("tests/test_b.py", [], body), file("services/scan_assembly.py", ["return merge(b, a)"], ["return merge(a, b)"])];
+  assert.equal(riskOf(files), "risk:high");
+  assert.deepEqual(warningsOf(files), ["warn:scan-output"]);
+  const moved = [file("services/scorecard_rows.py", body), file("services/mistral_scorecard_parser.py", [], body)];
+  assert.equal(riskOf(moved), "risk:low");
+  assert.deepEqual(warningsOf(moved), []);
+});
+
 test("tests and docs alone are low risk, design records are not", () => {
   assert.equal(riskOf([file("tests/test_rounds.py", ["assert True"]), file("docs/practices/x.md", ["text"])]), "risk:low");
   assert.equal(riskOf([file("docs/adr/0002-x.md", ["decision"])]), "risk:review");

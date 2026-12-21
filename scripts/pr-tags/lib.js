@@ -17,7 +17,7 @@ const MANAGED = new Set([...Object.keys(COLORS), "safe-to-merge", "needs-human-r
 const TEST = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[jt]sx?$|-snapshots\/|(^|\/)conftest\.py$/;
 const DOCS = /^(?!\.(claude|codex|github)\/|docs\/adr\/)(docs\/|.*\.md$)/;
 const MIGRATION = /^database\/(migrations\/|schema\.sql$)/;
-const SCAN = /^services\/(mistral_|gemini_|scan_)/;
+const SCAN = /^services\/(mistral_|gemini_|scorecard_|scan_(?!report_))/;
 const HIGH = [
   MIGRATION,
   /^(api\/(auth_[^/]*|routers\/auth)\.py|services\/auth_[^/]*\.py)$/,
@@ -90,11 +90,15 @@ function isGlance(code) {
   return [...added, ...removed].every((line) => VISUAL.test(line) || !LOGIC.test(line));
 }
 
+function scanChanged(files) {
+  const scan = files.filter((file) => SCAN.test(file.filename));
+  return scan.length > 0 && movedShare(scan) < MOVED_SHARE;
+}
+
 function riskOf(files) {
   const code = files.filter((file) => !isTest(file.filename) && !DOCS.test(file.filename));
   const names = files.map((file) => file.filename);
-  const scanChanged = code.some((file) => SCAN.test(file.filename)) && movedShare(code) < MOVED_SHARE;
-  if (scanChanged || names.some((name) => !isTest(name) && HIGH.some((pattern) => pattern.test(name)))) return "risk:high";
+  if (scanChanged(code) || names.some((name) => !isTest(name) && HIGH.some((pattern) => pattern.test(name)))) return "risk:high";
   if (!code.length) return "risk:low";
   const areas = areasOf(code.map((file) => file.filename));
   if (!areas.includes("api") && !areas.includes("user-facing") && movedShare(code) >= MOVED_SHARE) return "risk:low";
@@ -106,7 +110,7 @@ function warningsOf(files) {
   const code = files.filter((file) => !isTest(file.filename));
   return [
     code.some((file) => MIGRATION.test(file.filename)) && "warn:migration",
-    code.some((file) => SCAN.test(file.filename)) && movedShare(code.filter((file) => !DOCS.test(file.filename))) < MOVED_SHARE && "warn:scan-output",
+    scanChanged(code) && "warn:scan-output",
   ].filter(Boolean);
 }
 
