@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/data/queryKeys";
+import { courseAnalyticsQuery } from "./coursesQueries";
 import { coursesRepository, type CoursesRepository } from "./coursesRepository";
 
 export function useCourseAnalytics(
@@ -7,9 +7,5 @@ export function useCourseAnalytics(
   courseId: string | undefined,
   repository: CoursesRepository = coursesRepository,
 ) {
-  return useQuery({
-    queryKey: queryKeys.courseAnalytics(userId, courseId),
-    queryFn: () => repository.getCourseAnalytics(userId, courseId!),
-    enabled: !!courseId,
-  });
+  return useQuery(courseAnalyticsQuery(userId, courseId, repository));
 }

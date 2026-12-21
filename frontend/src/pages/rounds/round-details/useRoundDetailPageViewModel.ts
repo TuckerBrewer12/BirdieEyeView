@@ -1,11 +1,11 @@
 import { useState, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { messageFrom } from "@/lib/userFacingErrors";
-import { queryKeys } from "@/data/queryKeys";
 import { Round, roundLine } from "@/domain/round";
 import { formatTeeName, getTee, teeOptions, teeRatingLabel, type TeeChoice } from "@/domain/course";
 import { formatWeekday } from "@/domain/date";
 import { roundsRepository, type RoundsRepository } from "../roundsRepository";
+import { roundQuery } from "../roundsQueries";
 import { useDeleteRound } from "../useDeleteRound";
 import { useRoundEditorViewModel, type RoundEditorViewModel } from "./useRoundEditorViewModel";
 
@@ -49,12 +49,7 @@ export function useRoundDetailPageViewModel(
     isLoading,
     isError,
     error: roundError,
-  } = useQuery({
-    queryKey: queryKeys.round(roundId),
-    queryFn: () => repository.getRound(roundId!),
-    enabled: !!roundId,
-    staleTime: 5 * 60 * 1000,
-  });
+  } = useQuery(roundQuery(roundId, repository));
 
   const editor = useRoundEditorViewModel(userId, round, repository);
   const { start: startEditing } = editor;

@@ -73,16 +73,3 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
         run: bash .github/review-bots/run-bot.sh
-
-  fix:
-    name: Open fix PRs
-    needs: backend-rules
-    if: needs.backend-rules.outputs.has_fixes == 'true'
-    uses: ./.github/workflows/review-fix.yml
-    with:
-      pr_number: ${{ github.event.pull_request.number }}
-      head_ref: ${{ github.event.pull_request.head.ref }}
-      head_sha: ${{ github.event.pull_request.head.sha }}
-      findings_json: ${{ needs.backend-rules.outputs.findings }}
-      bot_name: "🏌️ Backend Rules Bot"
-    secrets: inherit
