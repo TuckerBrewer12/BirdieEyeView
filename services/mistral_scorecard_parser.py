@@ -492,7 +492,9 @@ def _classify_rows(raw_lines: List[str], first_data_col: int) -> List[_TableRow]
     return rows
 
 
-def _ints_by_column(cells: List[str], col_map: Dict[int, int], max_abs: Optional[int] = None) -> Dict[int, Optional[int]]:
+def _ints_by_column(
+    cells: List[str], col_map: Dict[int, int], max_abs: Optional[int] = None
+) -> Dict[int, Optional[int]]:
     return extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=max_abs))
 
 
@@ -600,9 +602,7 @@ def _first_score_row_below_handicap(rows: List[_TableRow], col_map: Dict[int, in
     )
 
 
-def _score_values(
-    cells: List[str], col_map: Dict[int, int], written_to_par: bool
-) -> Tuple[List[Optional[int]], bool]:
+def _score_values(cells: List[str], col_map: Dict[int, int], written_to_par: bool) -> Tuple[List[Optional[int]], bool]:
     if not written_to_par:
         strokes = _ints_by_column(cells, col_map, 15)
         if not any(v is not None and v <= 0 for v in strokes.values()):
