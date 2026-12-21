@@ -79,7 +79,7 @@ function SideNav({
         {onSignOut && (
           <Button
             variant="ghost"
-            size="icon-xs"
+            size="icon-sm"
             onClick={onSignOut}
             disabled={signingOut}
             aria-label={signingOut ? "Signing out…" : "Sign out"}

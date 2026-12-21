@@ -39,7 +39,6 @@ export function ScoringSection({ analytics, reading, onReadingChange, lines, onL
         title="Score trend"
         action={
           <ToggleGroup
-            size="sm"
             aria-label="Score type"
             value={[reading]}
             onValueChange={(values: string[]) => {

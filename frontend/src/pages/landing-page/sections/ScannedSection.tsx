@@ -38,7 +38,7 @@ export function ScannedSection({ viewModel }: { viewModel: TryItYourselfViewMode
             <p className="text-body-lg font-semibold text-foreground">Save it and track every round.</p>
             <p className="text-body text-muted-foreground">
               This round waits for you after you sign up.{" "}
-              <Button variant="link" size="inline" className="font-semibold" render={<Link to="/login" />}>
+              <Button variant="link" className="font-semibold" render={<Link to="/login" />}>
                 Have an account? Sign in
               </Button>
             </p>
