@@ -82,7 +82,7 @@ async def test_requests_that_miss_together_read_the_rounds_once():
 
 
 @pytest.mark.asyncio
-async def test_the_least_recently_used_players_are_dropped_once_too_many_rounds_are_kept():
+async def test_the_least_recently_used_players_are_dropped_once_too_many_rounds_are_kept_but_never_the_only_one():
     source = _Source(rounds_each=3)
     alice, bob, carol = (make_user(uuid4()) for _ in range(3))
     cache = _cache(source, rounds=6)
@@ -91,17 +91,10 @@ async def test_the_least_recently_used_players_are_dropped_once_too_many_rounds_
         await cache.load(user)
 
     assert [user_id for _, user_id in source.round_reads()] == [alice.id, bob.id, carol.id, bob.id]
-
-
-@pytest.mark.asyncio
-async def test_a_player_with_more_rounds_than_the_limit_is_still_kept():
-    source, user = _Source(rounds_each=5), make_user(uuid4())
-
-    cache = _cache(source, rounds=2)
-    await cache.load(user)
-    await cache.load(user)
-
-    assert len(source.round_reads()) == 1
+    alone = _Source(rounds_each=5)
+    too_big = _cache(alone, rounds=2)
+    assert await too_big.load(alice) is await too_big.load(alice)
+    assert len(alone.round_reads()) == 1
 
 
 @pytest.mark.asyncio
@@ -109,18 +102,11 @@ async def test_a_history_works_each_answer_out_once():
     history, worked = PlayerHistory(None, []), []
 
     async def slow():
-        worked.append("slow")
-        return "slow answer"
+        return worked.append("slow") or "slow answer"
 
-    answers = [
-        await history.answer(("a", 1), lambda: worked.append("a") or "a answer"),
-        await history.answer(("a", 1), lambda: worked.append("a") or "again"),
-        await history.answer(("slow",), slow),
-        await history.answer(("slow",), slow),
-    ]
+    answers = [await history.answer(q, work) for q, work in [("a", lambda: worked.append("a") or "a")] * 2 + [("slow", slow)] * 2]
 
-    assert answers == ["a answer", "a answer", "slow answer", "slow answer"]
-    assert worked == ["a", "slow"]
+    assert (answers, worked) == (["a", "a", "slow answer", "slow answer"], ["a", "slow"])
 
 
 @pytest.mark.asyncio
