@@ -151,6 +151,11 @@ def _database_error_response(status_code: int, detail: str):
     return respond
 
 
+def _add_innermost_body_middleware(app: FastAPI) -> None:
+    app.add_middleware(ETagMiddleware, prefixes=("/api/stats/",))
+    app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
+
+
 def create_app() -> FastAPI:
     init_monitoring()
     app = FastAPI(
@@ -159,8 +164,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    app.add_middleware(ETagMiddleware, prefixes=("/api/stats/",))
-    app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
+    _add_innermost_body_middleware(app)
 
     allowed_hosts = parse_allowed_hosts()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
