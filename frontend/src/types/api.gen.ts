@@ -665,24 +665,20 @@ export interface components {
         };
         /** BenchmarkVerdicts */
         BenchmarkVerdicts: {
-            /** Gir Percentage */
-            gir_percentage: ("ahead" | "even" | "behind") | null;
-            /** Par3 To Par */
-            par3_to_par: ("ahead" | "even" | "behind") | null;
-            /** Par4 To Par */
-            par4_to_par: ("ahead" | "even" | "behind") | null;
-            /** Par5 To Par */
-            par5_to_par: ("ahead" | "even" | "behind") | null;
-            /** Putts Per Gir */
-            putts_per_gir: ("ahead" | "even" | "behind") | null;
-            /** Scrambling Percentage */
-            scrambling_percentage: ("ahead" | "even" | "behind") | null;
+            gir_percentage: components["schemas"]["ComparisonVerdict"] | null;
+            par3_to_par: components["schemas"]["ComparisonVerdict"] | null;
+            par4_to_par: components["schemas"]["ComparisonVerdict"] | null;
+            par5_to_par: components["schemas"]["ComparisonVerdict"] | null;
+            putts_per_gir: components["schemas"]["ComparisonVerdict"] | null;
+            scrambling_percentage: components["schemas"]["ComparisonVerdict"] | null;
         };
         /** CareerTotals */
         CareerTotals: {
             lifetime: components["schemas"]["LifetimeCareerTotals"];
             one_year: components["schemas"]["OneYearCareerTotals"];
         };
+        /** @enum {string} */
+        ChangeVerdict: "good" | "bad" | "neutral";
         /** ComparisonFigure */
         ComparisonFigure: {
             /** Average */
@@ -696,9 +692,10 @@ export interface components {
             metric: "score" | "putts" | "greens" | "three_putts" | "putts_per_gir" | "scrambling";
             /** Value */
             value: number | null;
-            /** Verdict */
-            verdict: ("good" | "bad" | "neutral") | null;
+            verdict: components["schemas"]["ChangeVerdict"] | null;
         };
+        /** @enum {string} */
+        ComparisonVerdict: "ahead" | "even" | "behind";
         /** ComparisonWindowResponse */
         ComparisonWindowResponse: {
             /** Metrics */
@@ -711,6 +708,8 @@ export interface components {
              */
             window: "l5" | "l20" | "all";
         };
+        /** @enum {string} */
+        ConfidenceLevel: "high" | "medium" | "low" | "very_low";
         /** CourseAnalyticsResponse */
         CourseAnalyticsResponse: {
             /** Best Round Id */
@@ -771,8 +770,7 @@ export interface components {
             hole_number: number;
             /** Par */
             par: number;
-            /** Putts Verdict */
-            putts_verdict: ("good" | "bad" | "neutral") | null;
+            putts_verdict: components["schemas"]["ChangeVerdict"] | null;
             /** Sample Size */
             sample_size: number;
             score_mix: components["schemas"]["ScoreMix"];
@@ -921,8 +919,7 @@ export interface components {
             scoring_average_l5: number | null;
             /** Scoring Average Nine */
             scoring_average_nine: number | null;
-            /** Scoring Average Verdict */
-            scoring_average_verdict: ("good" | "bad" | "neutral") | null;
+            scoring_average_verdict: components["schemas"]["ChangeVerdict"] | null;
             /**
              * Total Rounds
              * @default 0
@@ -944,11 +941,7 @@ export interface components {
         FieldConfidence: {
             /** Final Confidence */
             final_confidence: number;
-            /**
-             * Level
-             * @enum {string}
-             */
-            level: "high" | "medium" | "low" | "very_low";
+            level: components["schemas"]["ConfidenceLevel"];
             /** Validation Flags */
             validation_flags: string[];
         };
@@ -1112,8 +1105,7 @@ export interface components {
         HandicapChange: {
             /** This Month */
             this_month: number | null;
-            /** This Month Verdict */
-            this_month_verdict: ("good" | "bad" | "neutral") | null;
+            this_month_verdict: components["schemas"]["ChangeVerdict"] | null;
         };
         /** HandicapTrendRow */
         HandicapTrendRow: {
@@ -1154,8 +1146,7 @@ export interface components {
             trend: number[];
             /** Value */
             value: number | null;
-            /** Verdict */
-            verdict: ("good" | "bad" | "neutral") | null;
+            verdict: components["schemas"]["ChangeVerdict"] | null;
         };
         /** Hole */
         Hole: {
@@ -1171,11 +1162,7 @@ export interface components {
             fields: components["schemas"]["HoleFieldConfidence"];
             /** Hole Number */
             hole_number: number;
-            /**
-             * Level
-             * @enum {string}
-             */
-            level: "high" | "medium" | "low" | "very_low";
+            level: components["schemas"]["ConfidenceLevel"];
             /** Overall */
             overall: number;
         };
@@ -1225,8 +1212,7 @@ export interface components {
             handicap_played: number | null;
             /** Hole Number */
             hole_number: number;
-            /** Kind */
-            kind: ("eagle" | "birdie" | "par" | "bogey" | "double" | "triple" | "quad") | null;
+            kind: components["schemas"]["ScoreKind"] | null;
             /** Net Score */
             net_score: number | null;
             /** Par */
@@ -1272,8 +1258,7 @@ export interface components {
         HoleSummaryResponse: {
             /** Hole Number */
             hole_number: number;
-            /** Kind */
-            kind: ("eagle" | "birdie" | "par" | "bogey" | "double" | "triple" | "quad") | null;
+            kind: components["schemas"]["ScoreKind"] | null;
             /** Running To Par */
             running_to_par: number | null;
             /** Strokes */
@@ -1682,8 +1667,7 @@ export interface components {
              * @enum {integer}
              */
             par: 3 | 4 | 5;
-            /** Verdict */
-            verdict: ("ahead" | "even" | "behind") | null;
+            verdict: components["schemas"]["ComparisonVerdict"] | null;
         };
         /** PeakGame */
         PeakGame: {
@@ -1980,11 +1964,7 @@ export interface components {
         ScanConfidence: {
             /** Hole Scores */
             hole_scores: components["schemas"]["HoleConfidence"][];
-            /**
-             * Level
-             * @enum {string}
-             */
-            level: "high" | "medium" | "low" | "very_low";
+            level: components["schemas"]["ConfidenceLevel"];
             /** Overall */
             overall: number;
         };
@@ -2138,6 +2118,8 @@ export interface components {
              */
             triple: number;
         };
+        /** @enum {string} */
+        ScoreKind: "eagle" | "birdie" | "par" | "bogey" | "double" | "triple" | "quad";
         /** ScoreMix */
         ScoreMix: {
             /**

@@ -1,4 +1,4 @@
-import type { HoleScoreDto, RoundDto, RoundSummaryDto, ScoreCountsDto, UserTeeDto } from "../../types/api";
+import type { HoleScoreDto, RoundDto, RoundSummaryDto, ScoreCountsDto, ScoreKindDto, UserTeeDto } from "../../types/api";
 import { coursePar, courseResponse, type StoredCourse } from "./courseResponses";
 
 export interface StoredHole {
@@ -21,8 +21,6 @@ export interface StoredRound {
   course_name_played: string | null;
   user_tee: UserTeeDto | null;
 }
-
-type ScoreKind = NonNullable<HoleScoreDto["kind"]>;
 
 function sum(values: number[]): number {
   return values.reduce((total, value) => total + value, 0);
@@ -56,7 +54,7 @@ function totalYardage(round: StoredRound): number | null {
   return yards.length > 0 ? sum(yards) : null;
 }
 
-function kindFor(toPar: number | null): ScoreKind | null {
+function kindFor(toPar: number | null): ScoreKindDto | null {
   if (toPar == null) return null;
   if (toPar <= -2) return "eagle";
   if (toPar >= 4) return "quad";

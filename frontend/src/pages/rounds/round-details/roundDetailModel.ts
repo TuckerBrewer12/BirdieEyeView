@@ -1,10 +1,10 @@
-import type { RoundComparisonDto } from "@/types/api";
+import type { ChangeVerdictDto, RoundComparisonDto } from "@/types/api";
 import { formatOneDecimal, formatSigned, formatTwoDecimals } from "@/domain/format";
 import type { Round } from "@/domain";
 
 export type ComparisonWindow = RoundComparisonDto["windows"][number]["window"];
 type ComparisonMetric = RoundComparisonDto["windows"][number]["metrics"][number]["metric"];
-type ComparisonVerdict = NonNullable<RoundComparisonDto["windows"][number]["metrics"][number]["verdict"]>;
+type ComparisonVerdict = ChangeVerdictDto;
 
 export const COMPARISON_WINDOWS: readonly { value: ComparisonWindow; label: string }[] = [
   { value: "l5", label: "L5" },

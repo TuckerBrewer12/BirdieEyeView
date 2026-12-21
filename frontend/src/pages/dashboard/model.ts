@@ -1,7 +1,7 @@
 import type { ScoreMix } from "@/domain/score";
-import type { DashboardDto, GoalReportDto, WhsBreakdownDto } from "@/types/api";
+import type { ChangeVerdictDto, DashboardDto, GoalReportDto, WhsBreakdownDto } from "@/types/api";
 
-export type ChangeVerdict = NonNullable<DashboardDto["scoring_average_verdict"]>;
+export type ChangeVerdict = ChangeVerdictDto;
 
 export interface BestRound {
   roundId: string | null;

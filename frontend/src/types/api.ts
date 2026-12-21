@@ -2,6 +2,11 @@ import type { components } from "./api.gen";
 
 type Schemas = components["schemas"];
 
+export type ChangeVerdictDto = Schemas["ChangeVerdict"];
+export type ComparisonVerdictDto = Schemas["ComparisonVerdict"];
+export type ScoreKindDto = Schemas["ScoreKind"];
+export type ConfidenceLevelDto = Schemas["ConfidenceLevel"];
+
 export type HoleDto = Schemas["Hole"];
 export type TeeDto = Schemas["TeeResponse"];
 export type CourseDto = Schemas["CourseResponse"];
