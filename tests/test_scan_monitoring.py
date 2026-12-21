@@ -6,7 +6,11 @@ from sentry_sdk.transport import Transport
 
 import api.main
 from api.dependencies import get_db, get_optional_current_user
-from api.monitoring import SCAN_OUTCOME_TAG, init_monitoring, scan_aware_sampler
+from api.monitoring import (
+    SCAN_FAILURE_CATEGORY_TAG, SCAN_FAILURE_STAGE_TAG, SCAN_OUTCOME_TAG, init_monitoring, scan_aware_sampler,
+)
+from services import scan_ocr
+from services.scan_tracing import SCAN_STEP_OP
 from tests.test_scan_assembly import _load_hmb_markdown
 from tests.test_scan_report_routes import client_for, image_bytes
 
@@ -89,3 +93,52 @@ def test_readable_scan_is_traced_with_passed_outcome(transactions):
     )
     assert response.status_code == 200
     assert scan_outcomes(transactions) == ["passed"]
+
+
+def scan_steps(events):
+    sentry_sdk.flush()
+    return [
+        span["description"]
+        for event in events
+        for span in event.get("spans") or []
+        if span.get("op") == SCAN_STEP_OP
+    ]
+
+
+def test_readable_scan_times_each_step(transactions):
+    response = extract(
+        scan_client(), _load_hmb_markdown(),
+        user_context="my name is G. scores written to par. no putts recorded. name on score row.",
+    )
+    assert response.status_code == 200
+    assert scan_steps(transactions) == ["scan.course_lookup", "scan.parse", "scan.assembly"]
+
+
+def test_photo_scan_times_ocr_and_table_merge(transactions, monkeypatch):
+    markdown = _load_hmb_markdown()
+
+    async def ocr_file(_self, _path):
+        return {"pages": [{"markdown": markdown}]}
+
+    async def merge_split_tables(text, diagnostics=None):
+        return text
+
+    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", ocr_file)
+    monkeypatch.setattr(scan_ocr, "merge_split_tables", merge_split_tables)
+    response = scan_client().post(
+        "/api/scan/extract",
+        data={"user_context": "my name is G. scores written to par. no putts recorded. name on score row."},
+        files={"file": ("card.png", image_bytes(), "image/png")},
+    )
+
+    assert response.status_code == 200
+    assert scan_steps(transactions)[:3] == ["scan.course_lookup", "scan.ocr", "scan.table_merge"]
+
+
+def test_failed_scan_is_tagged_with_its_category_and_stage(transactions):
+    response = extract(scan_client(), "No legible score rows")
+
+    assert response.status_code == 422
+    sentry_sdk.flush()
+    [tags] = [event["tags"] for event in transactions if SCAN_OUTCOME_TAG in (event.get("tags") or {})]
+    assert (tags[SCAN_FAILURE_CATEGORY_TAG], tags[SCAN_FAILURE_STAGE_TAG]) == ("unreadable_scores", "parse")

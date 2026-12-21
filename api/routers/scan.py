@@ -30,6 +30,7 @@ from services.mistral_scorecard_parser import parse_mistral_scorecard_rows
 from services.scan_assembly import assemble_scan, scan_confidence
 from services.scan_ocr import LOG_SENSITIVE_OCR_DEBUG, MAX_OCR_TEXT_CHARS, OcrTextTooLong, read_scorecard
 from services.scan_service import ScanSaveRejected, ScanService
+from services.scan_tracing import scan_step
 
 router = APIRouter()
 
@@ -129,12 +130,13 @@ async def extract_scan(
             failure_stage = "unknown"
             course_model = None
             t_course_lookup_start = time.perf_counter()
-            if course_id:
-                course_model = await db.courses.get_course(course_id)
-                if course_model is None:
-                    raise HTTPException(404, COURSE_ID_NOT_FOUND.format(course_id=course_id))
-                if course_model.user_id and (current_user is None or str(course_model.user_id) != str(current_user.id)):
-                    raise HTTPException(403, FORBIDDEN)
+            with scan_step("course_lookup"):
+                if course_id:
+                    course_model = await db.courses.get_course(course_id)
+                    if course_model is None:
+                        raise HTTPException(404, COURSE_ID_NOT_FOUND.format(course_id=course_id))
+                    if course_model.user_id and (current_user is None or str(course_model.user_id) != str(current_user.id)):
+                        raise HTTPException(403, FORBIDDEN)
             t_course_lookup_end = time.perf_counter()
             logger.info(
                 "Scan stage complete: stage=course_lookup has_course_id=%s found=%s lookup_ms=%.1f",
@@ -162,14 +164,16 @@ async def extract_scan(
 
             failure_stage = "parse"
             t_parse_start = time.perf_counter()
-            parsed_rows = parse_mistral_scorecard_rows(markdown_text, user_context=user_context)
+            with scan_step("parse"):
+                parsed_rows = parse_mistral_scorecard_rows(markdown_text, user_context=user_context)
             diagnostics.extend(parsed_rows.diagnostics)
             failure_stage = "assembly"
-            assembly = assemble_scan(
-                parsed_rows,
-                course=course_model,
-                to_par_scoring=to_par_scoring,
-            )
+            with scan_step("assembly"):
+                assembly = assemble_scan(
+                    parsed_rows,
+                    course=course_model,
+                    to_par_scoring=to_par_scoring,
+                )
             round_data = assembly.round
             fields_needing_review = assembly.warnings + [
                 SCAN_REVIEW_NOTES[note.kind].format(hole=note.hole) for note in assembly.notes
@@ -194,7 +198,8 @@ async def extract_scan(
             _log_diagnostics("extract", diagnostics)
 
             if _rated_tees(round_data):
-                _add_course_handicaps(round_data, (await PlayerHistory.load(db.rounds, current_user)).handicap_index)
+                with scan_step("course_handicaps"):
+                    _add_course_handicaps(round_data, (await PlayerHistory.load(db.rounds, current_user)).handicap_index)
             confidence_data = scan_confidence(
                 round_data.get("hole_scores", []), assembly.notes, round_notes=assembly.warnings + name_notes
             )
