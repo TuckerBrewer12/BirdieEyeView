@@ -251,7 +251,9 @@ def build_summary(
                 f"{len(suggested)} {noun_s} a commit suggestion — apply "
                 f"{'it' if len(suggested) == 1 else 'them'} on the comment."
             )
-        fix_prs = [item for item in staged if not item.get("suggestion")]
+        fix_prs = [
+            item for item in staged if item.get("inline") and not item.get("suggestion")
+        ]
         if fix_prs:
             parts.append(
                 f"{len(fix_prs)} {'has' if len(fix_prs) == 1 else 'have'} no suggestion. "

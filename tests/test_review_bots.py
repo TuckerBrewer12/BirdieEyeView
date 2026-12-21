@@ -559,6 +559,15 @@ def test_post_review_embeds_commit_suggestion(tmp_path, bot_env, monkeypatch):
     assert "1 has no suggestion" in review["body"]
 
 
+def test_summary_only_offers_fix_for_inline_findings():
+    orphan = {"path": "api/x.py", "line": 99, "body": "Off the diff.", "suggestion": None, "inline": False}
+    summary = post_review.build_summary(
+        staged=[orphan], inline=[], orphans=["- **`api/x.py:99`** — Off the diff."], previous=[], statuses={}
+    )
+    assert "/fix" not in summary
+    assert "could not be anchored" in summary
+
+
 def test_identical_suggestion_is_dropped():
     source = post_review.added_source(DIFF)
     valid = post_review.added_lines(DIFF)
