@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 from typing import Any, AsyncIterator
@@ -36,13 +37,18 @@ class IdempotentCreate:
         return body
 
 
+def _request_hash(signed: bytes) -> str:
+    return hashlib.sha256(signed).hexdigest()
+
+
 async def idempotent_create(
     request: Request,
     idempotency_key: str = Header(..., alias="Idempotency-Key", min_length=1, max_length=255),
     user: User = Depends(get_current_user),
     db: DatabaseManager = Depends(get_db),
 ) -> AsyncIterator[IdempotentCreate]:
-    digest = hashlib.sha256(f"{request.method} {request.url.path}\n".encode() + await request.body()).hexdigest()
+    signed = f"{request.method} {request.url.path}\n".encode() + await request.body()
+    digest = await asyncio.to_thread(_request_hash, signed)
     user_id = str(user.id)
     stored = await db.idempotency_keys.claim(user_id, idempotency_key, digest)
     if stored is not None:
