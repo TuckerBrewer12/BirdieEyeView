@@ -8,7 +8,28 @@ from pydantic import Field
 
 from models.base import BaseGolfModel
 from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
-from services.mistral_ocr_service import MistralOCRService, align_rows_to_header
+from services.scorecard_player_rows import (
+    name_matches_tokens,
+    paired_back_anchor,
+    row_matches_name,
+    unlabeled_player_anchor,
+)
+from services.scorecard_sections import (
+    find_hole_column_map,
+    find_unlabeled_section_col_map,
+    split_sections,
+)
+from services.scorecard_table import (
+    CIRCLED_TO_DIGIT,
+    HANDICAP_RE,
+    INT_RE,
+    extract_values_by_col_map,
+    first_data_column,
+    identify_row_label,
+    par_row_evidence,
+    parse_int_cell,
+    split_pipe_row,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -39,171 +60,11 @@ class ParsedScorecardRows(BaseGolfModel):
     extraction_mode: str = "positional"
 
 
-_INT_RE = re.compile(r"(?<!\d)-?\d{1,4}(?!\d)")
-_ROMAN_RE = re.compile(r"^(?:i|ii|iii|iv|v|vi|vii|viii|ix|x)$", re.IGNORECASE)
-_HANDICAP_RE = re.compile(r"\b(handicap|hdcp|hcp|h\.c\.p)\b", re.IGNORECASE)
 _NAME_RE = re.compile(r"\bmy name is\s+([a-z0-9][a-z0-9 '.\-]{0,40})\b", re.IGNORECASE)
 _ROW_NAME_RE = re.compile(r"\b(?:scan|read|use)\s+([a-z0-9][a-z0-9 '\-]{1,40})\s+row\b", re.IGNORECASE)
 _TO_PAR_TOKEN_RE = re.compile(r"[+\-−]?\d+|[①②③④⑤⑥⑦⑧⑨❶❷❸❹❺❻❼❽❾➀➁➂➃➄➅➆➇➈⓿⓪]|[eE]")
 _NAME_ON_ROW_RE = re.compile(r"name on (shots?(?: to green)?|putts?|score)\s+row", re.IGNORECASE)
 _SIMPLE_ROW_ORDER_RE = re.compile(r"row order:\s*([a-z ,]+?)(?:\.|$)", re.IGNORECASE)
-
-_CIRCLED_TO_DIGIT = {
-    "①": "1", "②": "2", "③": "3", "④": "4", "⑤": "5",
-    "⑥": "6", "⑦": "7", "⑧": "8", "⑨": "9",
-    "❶": "1", "❷": "2", "❸": "3", "❹": "4", "❺": "5",
-    "❻": "6", "❼": "7", "❽": "8", "❾": "9",
-    "➀": "1", "➁": "2", "➂": "3", "➃": "4", "➄": "5",
-    "➅": "6", "➆": "7", "➇": "8", "➈": "9",
-    "⓪": "0", "⓿": "0",
-}
-
-
-def _tokenize_nameish(value: str) -> List[str]:
-    return re.findall(r"[a-z0-9]+", (value or "").lower())
-
-
-def _name_matches_tokens(candidate_text: str, preferred_name: str) -> bool:
-    candidate_tokens = _tokenize_nameish(candidate_text)
-    preferred_tokens = _tokenize_nameish(preferred_name)
-    if not candidate_tokens or not preferred_tokens:
-        return False
-
-    # Single-letter names match an isolated token, or two chars when OCR reads the cell border as a stroke ("lD").
-    if len(preferred_tokens) == 1 and len(preferred_tokens[0]) == 1:
-        letter = preferred_tokens[0]
-        return any(
-            token == letter or (len(token) == 2 and token[0] in "il1" and token[1] == letter)
-            for token in candidate_tokens
-        )
-
-    width = len(preferred_tokens)
-    return any(
-        candidate_tokens[i:i + width] == preferred_tokens
-        for i in range(len(candidate_tokens) - width + 1)
-    )
-
-
-def _first_data_col(col_map: Dict[int, int]) -> int:
-    return min(col_map.values()) if col_map else 1
-
-
-def _label_cells(cells: List[str], col_map: Dict[int, int]) -> List[str]:
-    return cells[: _first_data_col(col_map)]
-
-
-def _row_matches_name(cells: List[str], col_map: Dict[int, int], name: str) -> bool:
-    return any(_name_matches_tokens(cell, name) for cell in _label_cells(cells, col_map))
-
-
-def _label_has_name_text(cells: List[str], col_map: Dict[int, int]) -> bool:
-    return any(any(ch.isalpha() for ch in cell) for cell in _label_cells(cells, col_map))
-
-
-def _par_row_evidence(cells: List[str], col_map: Dict[int, int]) -> Optional[str]:
-    values = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=10))
-    if len(values) < HOLES_PER_NINE or any(v is None or not 3 <= v <= 6 for v in values.values()):
-        return None
-    holes = sorted(values)
-    nines = [holes[i:i + 9] for i in range(0, len(holes), 9)]
-    if any(len(nine) != HOLES_PER_NINE for nine in nines):
-        return None
-    checked_subtotals = 0
-    for nine in nines:
-        total = sum(values[h] for h in nine)
-        if not 27 <= total <= 45:
-            return None
-        next_col = col_map[nine[-1]] + 1
-        if next_col < len(cells):
-            subtotal = _parse_int_cell(cells[next_col], max_abs=99)
-            if subtotal is not None:
-                if subtotal != total:
-                    return None
-                checked_subtotals += 1
-    if len(holes) == HOLES_PER_ROUND and not 60 <= sum(values.values()) <= 80:
-        return None
-    if checked_subtotals == 0:
-        return None
-    return f"values 3-6 with {checked_subtotals} matching subtotal(s)"
-
-
-def _is_candidate_row(
-    cells: List[str], col_map: Dict[int, int], *, to_par: bool, missing_allowed: int = 2
-) -> bool:
-    if max(col_map.values()) >= len(cells):
-        return False
-    if _identify_row_label(cells, _first_data_col(col_map)) in {"separator", "hole", "par", "handicap", "tee"}:
-        return False
-    if _looks_like_handicap_values(cells, col_map) or (to_par and _par_row_evidence(cells, col_map)):
-        return False
-    values = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=18))
-    if all(values[hole] == hole for hole in col_map):
-        return False
-    values = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15))
-    return sum(v is not None for v in values.values()) >= len(col_map) - missing_allowed
-
-
-def _candidate_rows(
-    raw_lines: List[str], col_map: Dict[int, int], row_hints: dict
-) -> List[Tuple[int, List[str]]]:
-    to_par = bool(row_hints.get("score_to_par"))
-    out: List[Tuple[int, List[str]]] = []
-    for idx, line in enumerate(raw_lines):
-        cells = _split_pipe_row(line)
-        if cells and _is_candidate_row(cells, col_map, to_par=to_par):
-            out.append((idx, cells))
-    return out
-
-
-def _player_blocks(
-    candidates: List[Tuple[int, List[str]]],
-    raw_lines: List[str],
-    row_hints: dict,
-) -> List[List[Tuple[int, List[str]]]]:
-    pipe_indexes = [i for i, line in enumerate(raw_lines) if _split_pipe_row(line)]
-    position = {idx: n for n, idx in enumerate(pipe_indexes)}
-    runs: List[List[Tuple[int, List[str]]]] = []
-    for idx, cells in candidates:
-        if runs and position[idx] == position[runs[-1][-1][0]] + 1:
-            runs[-1].append((idx, cells))
-        else:
-            runs.append([(idx, cells)])
-    size = len(row_hints.get("row_order") or []) or 1
-    blocks: List[List[Tuple[int, List[str]]]] = []
-    for run in runs:
-        if len(run) > size:
-            blocks.extend(run[i:i + size] for i in range(0, len(run), size))
-        else:
-            blocks.append(run)
-    return blocks
-
-
-def _unlabeled_player_anchor(
-    raw_lines: List[str],
-    col_map: Dict[int, int],
-    row_hints: dict,
-    diagnostics: List[str],
-) -> Optional[int]:
-    blocks = _player_blocks(_candidate_rows(raw_lines, col_map, row_hints), raw_lines, row_hints)
-    unlabeled = [b for b in blocks if not any(_label_has_name_text(cells, col_map) for _, cells in b)]
-    if len(unlabeled) != 1:
-        diagnostics.append(
-            f"missing-name fallback refused: {len(unlabeled)} unlabeled player block(s) among {len(blocks)}"
-        )
-        return None
-    block = unlabeled[0]
-    row_order = row_hints.get("row_order") or []
-    name_on_row = row_hints.get("name_on_row")
-    position = row_order.index(name_on_row) if name_on_row in row_order else 0
-    if position >= len(block):
-        diagnostics.append(
-            f"missing-name fallback refused: unlabeled block has {len(block)} row(s), layout needs {position + 1}"
-        )
-        return None
-    diagnostics.append(
-        f"missing-name fallback: used the only unlabeled player block ({len(block)} rows) at line {block[position][0]}"
-    )
-    return block[position][0]
 
 
 def parse_mistral_scorecard_rows(
@@ -250,7 +111,7 @@ def parse_mistral_scorecard_rows(
             require_name_match=bool(player_name_2d), diagnostics=diag,
         )
         if result is None and player_name_2d:
-            fallback = _unlabeled_player_anchor(lines, col_map, row_hints_2d, diag)
+            fallback = unlabeled_player_anchor(lines, col_map, row_hints_2d, diag)
             if fallback is not None:
                 result, anchor_idx = _extract_2d_from_raw_lines(
                     lines, col_map, player_name_2d, row_hints_2d, min_scores=min_scores,
@@ -260,7 +121,7 @@ def parse_mistral_scorecard_rows(
                     result.player_row_found = False
         return result, anchor_idx
 
-    sections = _split_sections(raw_lines)
+    sections = split_sections(raw_lines)
     if sections is not None:
         (front_lines, front_map, front_hdr_idx), (back_lines, back_map, back_hdr_idx) = sections
         diag.append(
@@ -271,7 +132,7 @@ def parse_mistral_scorecard_rows(
         if front_result is not None and front_anchor_idx >= 0:
             back_min = max(4, len(back_map) - 2)
             back_result: Optional[ParsedScorecardRows] = None
-            paired = _paired_back_anchor(
+            paired = paired_back_anchor(
                 front_lines, front_map, front_anchor_idx, back_lines, back_map, row_hints_2d, diag
             )
             if paired is not None:
@@ -295,7 +156,7 @@ def parse_mistral_scorecard_rows(
                 require_name_match=True, diagnostics=diag,
             )
             if front_in_back is not None and back_front_anchor >= 0:
-                unlabeled = _find_unlabeled_section_col_map(
+                unlabeled = find_unlabeled_section_col_map(
                     back_lines, start_after_idx=back_front_anchor + 2, start_hole=10
                 )
                 if unlabeled is not None:
@@ -317,14 +178,14 @@ def parse_mistral_scorecard_rows(
                 warnings=["Player score row is incomplete across split tables"],
             ))
 
-    col_map = _find_hole_column_map(raw_lines)
+    col_map = find_hole_column_map(raw_lines)
     if col_map is not None:
         result_2d, _ = _extract_half(raw_lines, col_map, min_scores=9)
         if result_2d is not None:
             return _finish(result_2d)
         if player_name_2d:
             named_row_present = any(
-                (cells := _split_pipe_row(line)) and _row_matches_name(cells, col_map, player_name_2d)
+                (cells := split_pipe_row(line)) and row_matches_name(cells, col_map, player_name_2d)
                 for line in raw_lines
             )
             return _finish(ParsedScorecardRows(
@@ -547,214 +408,6 @@ def _normalize_lines(text: str) -> List[str]:
     return out
 
 
-def _split_pipe_row(line: str) -> List[str]:
-    s = line.strip()
-    if "|" not in s:
-        return []
-    s = s.strip("|")
-    return [c.strip() for c in s.split("|")]
-
-
-def _find_col_map_in_lines(lines: List[str], *, min_holes: int = 9) -> Optional[Dict[int, int]]:
-    for line in lines:
-        cells = _split_pipe_row(line)
-        if len(cells) < min_holes + 1:
-            continue
-        col_map: Dict[int, int] = {}
-        for col_idx, cell in enumerate(cells):
-            try:
-                n = int(cell)
-            except ValueError:
-                continue
-            if 1 <= n <= 18:
-                col_map[n] = col_idx
-        if len(col_map) < min_holes:
-            continue
-        sorted_holes = sorted(col_map.keys())
-        if sorted_holes != list(range(sorted_holes[0], sorted_holes[0] + len(sorted_holes))):
-            continue
-        if any(col_map[sorted_holes[i + 1]] <= col_map[sorted_holes[i]] for i in range(len(sorted_holes) - 1)):
-            continue
-        return col_map
-    return None
-
-
-def _find_hole_column_map(raw_lines: List[str]) -> Optional[Dict[int, int]]:
-    col_map = _find_col_map_in_lines(raw_lines)
-    if col_map is None:
-        return None
-    if min(col_map.keys()) != 1:
-        return None
-    return col_map
-
-
-def _split_pipe_blocks(raw_lines: List[str]) -> List[List[str]]:
-    blocks: List[List[str]] = []
-    current: List[str] = []
-    for line in raw_lines:
-        if _split_pipe_row(line):
-            current.append(line)
-        elif current:
-            blocks.append(current)
-            current = []
-    if current:
-        blocks.append(current)
-    return blocks
-
-
-def _looks_like_handicap_values(cells: List[str], col_map: Dict[int, int]) -> bool:
-    values = _extract_values_by_col_map(cells, col_map, parse_fn=_parse_int_cell)
-    nums = [value for value in values.values() if value is not None]
-    return (
-        len(nums) == len(col_map)
-        and len(set(nums)) == len(nums)
-        and all(1 <= value <= 18 for value in nums)
-        and any(value > 9 for value in nums)
-    )
-
-
-def _split_sections(
-    raw_lines: List[str],
-) -> Optional[Tuple[Tuple[List[str], Dict[int, int], int], Tuple[List[str], Dict[int, int], int]]]:
-    blocks = _split_pipe_blocks(raw_lines)
-    front_at = back_at = None
-    front_map = back_map = None
-    for n, block in enumerate(blocks):
-        for m, line in enumerate(block):
-            col_map = _find_col_map_in_lines([line], min_holes=9)
-            if col_map is None:
-                continue
-            holes = sorted(col_map)
-            if holes[0] == 1 and holes[-1] <= 9 and front_at is None:
-                front_at, front_map = (n, m), col_map
-            elif holes[0] >= 10 and holes[-1] <= 18 and back_at is None:
-                back_at, back_map = (n, m), col_map
-    if front_at is None or back_at is None or front_map is None or back_map is None:
-        return None
-    if front_at[0] == back_at[0]:
-        block = blocks[front_at[0]]
-        cut = max(front_at[1], back_at[1])
-        first, second = block[:cut], block[cut:]
-        if front_at[1] < back_at[1]:
-            front_blocks, back_blocks = [first], [second]
-        else:
-            front_blocks, back_blocks = [second], [first]
-        rest = blocks[front_at[0] + 1:]
-        headed = front_at[0]
-    else:
-        front_blocks, back_blocks = [blocks[front_at[0]]], [blocks[back_at[0]]]
-        rest = [block for n, block in enumerate(blocks) if n not in (front_at[0], back_at[0])]
-        headed = min(front_at[0], back_at[0])
-    # Mistral splits rows into headerless blocks: IN+TOT subtotals vote back nine, OUT front, else the previous block.
-    current = "front" if front_at[0] <= back_at[0] else "back"
-    for n, block in enumerate(blocks):
-        if n < headed or block not in rest:
-            continue
-        vote = _half_vote(block)
-        if vote:
-            current = vote
-        (front_blocks if current == "front" else back_blocks).append(block)
-    front_header = _header_cells(front_blocks, front_map)
-    back_header = _header_cells(back_blocks, back_map)
-    front_blocks = [_align_block(block, front_header) for block in front_blocks]
-    back_blocks = [_align_block(block, back_header) for block in back_blocks]
-
-    def _section(section_blocks: List[List[str]], col_map: Dict[int, int]) -> Tuple[List[str], Dict[int, int], int]:
-        lines = [line for block in section_blocks for line in block]
-        header = next(i for i, line in enumerate(lines) if _find_col_map_in_lines([line], min_holes=9) == col_map)
-        return lines, col_map, header
-
-    return _section(front_blocks, front_map), _section(back_blocks, back_map)
-
-
-def _half_vote(block: List[str]) -> Optional[str]:
-    front = back = 0
-    for line in block:
-        cells = _split_pipe_row(line)
-        run = 0
-        trailing = 0
-        for cell in cells:
-            value = _parse_int_cell(cell)
-            if run < 9:
-                run = run + 1 if value is not None else 0
-            elif value is not None:
-                trailing += 1
-        if run >= 9:
-            if trailing >= 2:
-                back += 1
-            elif trailing == 1:
-                front += 1
-    if front == back:
-        return None
-    return "front" if front > back else "back"
-
-
-def _header_cells(blocks: List[List[str]], col_map: Dict[int, int]) -> Optional[List[str]]:
-    for block in blocks:
-        for line in block:
-            if _find_col_map_in_lines([line], min_holes=9) == col_map:
-                return _split_pipe_row(line)
-    return None
-
-
-def _align_block(block: List[str], header: Optional[List[str]]) -> List[str]:
-    if header is None or any(_split_pipe_row(line) == header for line in block):
-        return block
-    rows = [_split_pipe_row(line) for line in block]
-    aligned = align_rows_to_header(rows, header, None)
-    return MistralOCRService.rows_to_markdown(aligned).splitlines() if aligned else block
-
-
-def _paired_back_anchor(
-    front_lines: List[str],
-    front_map: Dict[int, int],
-    front_anchor: int,
-    back_lines: List[str],
-    back_map: Dict[int, int],
-    row_hints: dict,
-    diagnostics: List[str],
-) -> Optional[int]:
-    front_rows = _candidate_rows(front_lines, front_map, row_hints)
-    back_rows = _candidate_rows(back_lines, back_map, row_hints)
-    ordinal = next((n for n, (idx, _) in enumerate(front_rows) if idx == front_anchor), None)
-    if ordinal is None:
-        diagnostics.append("front score row is not a complete player row; ordinal pairing skipped")
-        return None
-    if len(front_rows) != len(back_rows):
-        diagnostics.append(
-            f"split halves have {len(front_rows)} vs {len(back_rows)} player rows; ordinal pairing refused"
-        )
-        return None
-    diagnostics.append(f"back nine row paired by ordinal {ordinal + 1} of {len(front_rows)}")
-    return back_rows[ordinal][0]
-
-
-def _find_unlabeled_section_col_map(
-    lines: List[str],
-    start_after_idx: int,
-    *,
-    start_hole: int = 10,
-) -> Optional[Tuple[Dict[int, int], int]]:
-    for i, line in enumerate(lines):
-        if i <= start_after_idx:
-            continue
-        cells = _split_pipe_row(line)
-        if len(cells) < HOLES_PER_NINE:
-            continue
-        try:
-            int(cells[0].strip())
-        except ValueError:
-            continue
-        try:
-            par_vals = [int(cells[j].strip()) for j in range(HOLES_PER_NINE)]
-        except (ValueError, IndexError):
-            continue
-        if all(3 <= v <= 6 for v in par_vals) and 25 <= sum(par_vals) <= 45:
-            col_map = {start_hole + j: j for j in range(HOLES_PER_NINE)}
-            return col_map, i
-    return None
-
-
 def _merge_parsed_halves(
     front: "ParsedScorecardRows",
     back: "ParsedScorecardRows",
@@ -799,25 +452,12 @@ def _merge_parsed_halves(
     return merged
 
 
-def _parse_int_cell(cell: str, *, max_abs: Optional[int] = None) -> Optional[int]:
-    normalized = cell.replace("−", "-")
-    for k, v in _CIRCLED_TO_DIGIT.items():
-        normalized = normalized.replace(k, v)
-    m = _INT_RE.search(normalized)
-    if m is None:
-        return None
-    n = int(m.group())
-    if max_abs is not None and abs(n) > max_abs:
-        return None
-    return n
-
-
 def _parse_to_par_cell(cell: str) -> Optional[int]:
     normalized = cell.replace("−", "-")
     tokens = _TO_PAR_TOKEN_RE.findall(normalized)
     for tok in tokens:
-        if tok in _CIRCLED_TO_DIGIT:
-            digit = int(_CIRCLED_TO_DIGIT[tok])
+        if tok in CIRCLED_TO_DIGIT:
+            digit = int(CIRCLED_TO_DIGIT[tok])
             return -digit if digit > 0 else 0
         if tok in {"E", "e"}:
             return 0
@@ -830,44 +470,12 @@ def _parse_to_par_cell(cell: str) -> Optional[int]:
     return None
 
 
-def _extract_values_by_col_map(
-    row_cells: List[str],
-    col_map: Dict[int, int],
-    *,
-    parse_fn: Callable[[str], Optional[int]],
-) -> Dict[int, Optional[int]]:
-    result: Dict[int, Optional[int]] = {}
-    for hole_num, col_idx in col_map.items():
-        if col_idx >= len(row_cells):
-            result[hole_num] = None
-        else:
-            result[hole_num] = parse_fn(row_cells[col_idx])
-    return result
-
-
 def _col_map_to_18_list(d: Dict[int, Optional[int]]) -> List[Optional[int]]:
     out: List[Optional[int]] = [None] * 18
     for hole_num, val in d.items():
         if 1 <= hole_num <= HOLES_PER_ROUND:
             out[hole_num - 1] = val
     return out
-
-
-def _identify_row_label(cells: List[str], first_data_col: int = 1) -> str:
-    if not cells:
-        return "unknown"
-    label = " ".join(cells[:max(1, first_data_col)]).lower().strip()
-    if label and set(label).issubset({"-", ":", " "}):
-        return "separator"
-    if "hole" in label:
-        return "hole"
-    if "par" in label:
-        return "par"
-    if _HANDICAP_RE.search(label):
-        return "handicap"
-    if _ROMAN_RE.match(label) or label in {"blue", "white", "gold", "red", "black", "green", "combo"}:
-        return "tee"
-    return "score_candidate"
 
 
 def _extract_2d_from_raw_lines(
@@ -885,19 +493,19 @@ def _extract_2d_from_raw_lines(
     parsed = ParsedScorecardRows(extraction_mode="2d_column", player_name=player_name)
     diag = diagnostics if diagnostics is not None else parsed.diagnostics
     preferred_name = (player_name or "").lower().strip()
-    first_data_col = _first_data_col(col_map)
+    first_data_col = first_data_column(col_map)
 
     classified: List[Tuple[str, List[str], int]] = []
     for i, line in enumerate(raw_lines):
-        cells = _split_pipe_row(line)
+        cells = split_pipe_row(line)
         if len(cells) < 2:
             continue
-        label = _identify_row_label(cells, first_data_col)
+        label = identify_row_label(cells, first_data_col)
         classified.append((label, cells, i))
 
     for label, cells, _ in classified:
         if label == "par":
-            d = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=10))
+            d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=10))
             vals = _col_map_to_18_list(d)
             valid = [v for v in vals if v is not None and 3 <= v <= 6]
             if len(valid) >= (min_scores // 2 + 1):
@@ -907,19 +515,19 @@ def _extract_2d_from_raw_lines(
         for label, cells, raw_idx in classified:
             if label in ("separator", "hole", "handicap", "tee"):
                 continue
-            if preferred_name and _row_matches_name(cells, col_map, preferred_name):
+            if preferred_name and row_matches_name(cells, col_map, preferred_name):
                 continue
-            evidence = _par_row_evidence(cells, col_map)
+            evidence = par_row_evidence(cells, col_map)
             if evidence:
                 parsed.par_row = _col_map_to_18_list(
-                    _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=10))
+                    extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=10))
                 )
                 diag.append(f"par row taken from line {raw_idx} by its values ({evidence}); label {cells[:first_data_col]!r}")
                 break
 
     for label, cells, _ in classified:
         if label == "handicap":
-            d = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=18))
+            d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=18))
             parsed.handicap_row = _col_map_to_18_list(d)
             break
 
@@ -929,7 +537,7 @@ def _extract_2d_from_raw_lines(
         tee_label = cells[0].upper().strip()
         if not tee_label:
             continue
-        d = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c))
+        d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c))
         yardages = _col_map_to_18_list(d)
         vals = [v for v in yardages if v is not None]
         if len(vals) < max(4, min_scores // 2):
@@ -961,7 +569,7 @@ def _extract_2d_from_raw_lines(
                 continue
             if "/" in cells[0]:
                 continue
-            d = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15))
+            d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
             cnt = sum(1 for v in d.values() if v is not None)
             if cnt > best_count:
                 best_count = cnt
@@ -984,11 +592,11 @@ def _extract_2d_from_raw_lines(
         if preferred_name:
             name_rows = 0
             for i, (_label, cells, raw_idx) in enumerate(classified):
-                if not _row_matches_name(cells, col_map, preferred_name):
+                if not row_matches_name(cells, col_map, preferred_name):
                     continue
                 name_rows += 1
-                d = _extract_values_by_col_map(
-                    cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15)
+                d = extract_values_by_col_map(
+                    cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15)
                 )
                 found = sum(1 for v in d.values() if v is not None)
                 if found >= max(2, min_scores // 2):
@@ -1012,7 +620,7 @@ def _extract_2d_from_raw_lines(
                     continue
                 if label != "score_candidate":
                     continue
-                d = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15))
+                d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
                 if sum(1 for v in d.values() if v is not None) >= min_scores:
                     anchor_classified_idx = i
                     anchor_cells = cells
@@ -1034,13 +642,13 @@ def _extract_2d_from_raw_lines(
         score_parse_fn: Callable[[str], Optional[int]] = _parse_to_par_cell
         parsed.score_to_par_hint = True
     else:
-        score_parse_fn = lambda c: _parse_int_cell(c, max_abs=15)
+        score_parse_fn = lambda c: parse_int_cell(c, max_abs=15)
 
-    score_dict = _extract_values_by_col_map(anchor_cells, col_map, parse_fn=score_parse_fn)
+    score_dict = extract_values_by_col_map(anchor_cells, col_map, parse_fn=score_parse_fn)
 
     raw_score_vals = list(score_dict.values())
     if not row_hints.get("score_to_par") and any(v is not None and v <= 0 for v in raw_score_vals):
-        score_dict = _extract_values_by_col_map(anchor_cells, col_map, parse_fn=_parse_to_par_cell)
+        score_dict = extract_values_by_col_map(anchor_cells, col_map, parse_fn=_parse_to_par_cell)
         parsed.score_to_par_hint = True
 
     parsed.score_row = _col_map_to_18_list(score_dict)
@@ -1081,12 +689,12 @@ def _extract_2d_from_raw_lines(
             logger.debug("2D extract: score_offset=%d", score_offset)
             if score_cells is not None:
                 if row_hints.get("score_to_par"):
-                    sd = _extract_values_by_col_map(score_cells, col_map, parse_fn=_parse_to_par_cell)
+                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=_parse_to_par_cell)
                 else:
-                    sd = _extract_values_by_col_map(score_cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=15))
+                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
                 raw_sd = list(sd.values())
                 if not row_hints.get("score_to_par") and any(v is not None and v <= 0 for v in raw_sd):
-                    sd = _extract_values_by_col_map(score_cells, col_map, parse_fn=_parse_to_par_cell)
+                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=_parse_to_par_cell)
                     parsed.score_to_par_hint = True
                 parsed.score_row = _col_map_to_18_list(sd)
 
@@ -1094,7 +702,7 @@ def _extract_2d_from_raw_lines(
             putts_cells = _classified_at_offset(putts_offset)
             logger.debug("2D extract: putts_offset=%d", putts_offset)
             if putts_cells is not None:
-                d = _extract_values_by_col_map(putts_cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=6))
+                d = extract_values_by_col_map(putts_cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=6))
                 parsed.putts_row = _col_map_to_18_list(d)
                 logger.debug("2D extract: putts_values_detected=%d", sum(v is not None for v in parsed.putts_row))
 
@@ -1102,7 +710,7 @@ def _extract_2d_from_raw_lines(
             shots_cells = _classified_at_offset(shots_offset)
             logger.debug("2D extract: shots_offset=%d", shots_offset)
             if shots_cells is not None:
-                d = _extract_values_by_col_map(shots_cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=10))
+                d = extract_values_by_col_map(shots_cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=10))
                 parsed.shots_to_green_row = _col_map_to_18_list(d)
                 logger.debug("2D extract: shots_values_detected=%d", sum(v is not None for v in parsed.shots_to_green_row))
 
@@ -1120,7 +728,7 @@ def _extract_2d_from_raw_lines(
             for label, cells, _ in classified[anchor_classified_idx + 1:anchor_classified_idx + 6]:
                 if label in ("separator", "hole", "par", "handicap", "tee"):
                     continue
-                d = _extract_values_by_col_map(cells, col_map, parse_fn=lambda c: _parse_int_cell(c, max_abs=6))
+                d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=6))
                 vals = _col_map_to_18_list(d)
                 if sum(1 for v in vals if v is not None) >= min_scores // 2:
                     if not found_putts:
@@ -1252,9 +860,9 @@ def _apply_field_suppression(parsed: ParsedScorecardRows, row_hints: dict) -> No
 
 def _line_ints(line: str, *, max_abs: Optional[int] = None) -> List[int]:
     replaced = line.replace("−", "-")
-    for k, v in _CIRCLED_TO_DIGIT.items():
+    for k, v in CIRCLED_TO_DIGIT.items():
         replaced = replaced.replace(k, v)
-    nums = [int(x) for x in _INT_RE.findall(replaced)]
+    nums = [int(x) for x in INT_RE.findall(replaced)]
     if max_abs is not None:
         nums = [n for n in nums if abs(n) <= max_abs]
     return nums
@@ -1293,7 +901,7 @@ def _extract_par_row(lines: List[str]) -> List[int]:
 
 def _extract_handicap_row(lines: List[str]) -> Tuple[Optional[int], List[int]]:
     for i, line in enumerate(lines):
-        if _HANDICAP_RE.search(line):
+        if HANDICAP_RE.search(line):
             nums = [n for n in _line_ints(line, max_abs=18) if 1 <= n <= 18]
             return i, nums
     return None, []
@@ -1303,7 +911,7 @@ def _extract_tee_rows(lines: List[str]) -> List[Tuple[str, List[int]]]:
     rows: List[Tuple[str, List[int]]] = []
     for line in lines:
         lower = line.lower()
-        if _HANDICAP_RE.search(lower) or "hole" in lower or "par" in lower:
+        if HANDICAP_RE.search(lower) or "hole" in lower or "par" in lower:
             continue
         parts = line.split()
         if not parts:
@@ -1335,7 +943,7 @@ def _extract_score_row(
 
     if preferred_name:
         for i in range(len(lines)):
-            if not _name_matches_tokens(lines[i], preferred_name):
+            if not name_matches_tokens(lines[i], preferred_name):
                 continue
             for delta in (0, 1, -1, 2, -2):
                 j = i + delta
@@ -1385,7 +993,7 @@ def _extract_next_gir_like_row(lines: List[str], start_idx: int) -> List[Optiona
     for i in range(max(0, start_idx), min(len(lines), start_idx + 8)):
         line = lines[i]
         normalized = line
-        for k, v in _CIRCLED_TO_DIGIT.items():
+        for k, v in CIRCLED_TO_DIGIT.items():
             normalized = normalized.replace(k, v)
         tokens = re.findall(r"(?<!\d)[01](?!\d)", normalized)
         if len(tokens) >= HOLES_PER_NINE:
@@ -1417,8 +1025,8 @@ def _line_to_par_values(line: str) -> List[int]:
     tokens = _TO_PAR_TOKEN_RE.findall(raw)
     vals: List[int] = []
     for tok in tokens:
-        if tok in _CIRCLED_TO_DIGIT:
-            digit = int(_CIRCLED_TO_DIGIT[tok])
+        if tok in CIRCLED_TO_DIGIT:
+            digit = int(CIRCLED_TO_DIGIT[tok])
             vals.append(-digit if digit > 0 else 0)
             continue
         try:

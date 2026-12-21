@@ -451,6 +451,11 @@ export const breakpoints = {
   md: 48,
 };
 
+export const containers = {
+  "legend-row": 6.75,
+  "legend-pair": 11,
+};
+
 type Ease = [number, number, number, number];
 
 export const motion = {

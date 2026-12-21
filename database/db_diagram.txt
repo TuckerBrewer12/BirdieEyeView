@@ -110,6 +110,12 @@
   user_tees — user-owned tee configs (slope/rating/yardages) linked to a master course;
               allows custom tee data without cloning the full course.
 
+  STATS VERSIONS  (migration 018)
+  ───────────────────────────────
+  users.stats_versions (user_id PK, version) goes up, by trigger, on any write to a player's
+  rounds, hole scores, goal, home course or handicap fields, user tees, or a course (holes,
+  tees, yardages, ratings) they have a round on. Cached stats are valid while it is unchanged.
+
   RELATIONSHIPS
   ─────────────
   courses.courses.user_id         ──► users.users.id              (CASCADE)
@@ -125,3 +131,4 @@
   users.hole_scores.hole_id       ──► courses.holes.id            (RESTRICT, NULLABLE)
   users.user_tees.user_id         ──► users.users.id              (CASCADE)
   users.user_tees.course_id       ──► courses.courses.id          (CASCADE, nullable)
+  users.stats_versions.user_id    ──► users.users.id              (CASCADE)
