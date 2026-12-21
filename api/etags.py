@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 from typing import Iterable, List, Tuple
 
@@ -50,7 +51,7 @@ class ETagMiddleware:
             await send(start)
             await send({"type": "http.response.body", "body": body})
             return
-        tag = body_tag(body)
+        tag = await asyncio.to_thread(body_tag, body)
         headers += [(b"etag", tag), REVALIDATE]
         if if_none_match and _matches(if_none_match, tag):
             kept = [(name, value) for name, value in headers if name.lower() not in DROPPED_ON_304]
