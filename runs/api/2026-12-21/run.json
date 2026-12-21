@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-21",
+  "branch": null,
+  "pr": null,
+  "title": "Idle: every workable #777 box is already in an open PR",
+  "summary": "No new PR on purpose. Tonight's four parallel v1 threads opened #957, #963, #965, #967, #970 and #989-#993 on top of #889, so 12 api PRs now wait on review. The boxes still unclaimed (course catalog, per-section stats reads, friend stats, scans, auth, cutover) each build on one of those unmerged stacks.",
+  "reviewFirst": [
+    "Decision (unattended): no new stack tonight; adding a 13th api PR onto unmerged stacks would only grow the review queue",
+    "Merge order that unblocks the most: #889, then #965 and #967 (they set the merge-patch helper and Page[T]), then the rest of their stacks"
+  ],
+  "stillOpen": [],
+  "next": "Course catalog (GET /courses?q=&cursor=, POST /courses with Idempotency-Key) once #993 merges; per-section stats reads once #963/#989/#991 merge.",
+  "session": "https://claude.ai/code/session_01EXYctBCLg9j6P3F8LxZLpS",
+  "startedAt": "2026-12-21T11:21:23Z",
+  "finishedAt": "2026-12-21T11:30:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up", "status": "done", "detail": "#889 and #919 are clean, green and ready, with all bots passing; nothing open on them."},
+    {"id": "context", "label": "Context", "status": "done", "detail": "Every phase 0-2 box that is workable today is claimed by an open PR."},
+    {"id": "build", "label": "Build", "status": "skipped", "detail": "No box fits without stacking on unmerged work."},
+    {"id": "pr", "label": "PR", "status": "skipped", "detail": "None opened on purpose."},
+    {"id": "fix", "label": "Fix", "status": "skipped", "detail": ""}
+  ],
+  "checks": [],
+  "screenshots": []
+}
