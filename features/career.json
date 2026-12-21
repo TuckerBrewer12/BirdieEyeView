@@ -4,12 +4,21 @@
     {"id": "career.last-year", "test": "CareerPage › the last 365 days shows the year's totals and records, and Lifetime brings the career back", "web": "done", "ios": "todo"},
     {"id": "career.handicap-window", "test": "CareerPage › the handicap trend follows the window: every round, then only the last year's", "web": "done", "ios": "todo"},
     {"id": "career.milestone-drops", "test": "CareerPage › a year on, a putting milestone first reached before the last year drops out of it", "web": "done", "ios": "todo"},
-    {"id": "career.failed-retry", "test": "CareerPage › a failed load offers a retry that brings the career in", "web": "done", "ios": "todo"}
+    {"id": "career.failed-retry", "test": "CareerPage › a failed load offers a retry that brings the career in", "web": "done", "ios": "todo"},
+    {"id": "career.no-rounds-yet", "says": "With no rounds, Career says to play some to start a record", "web": "todo", "ios": "todo"},
+    {"id": "career.window-no-rounds", "says": "With no rounds in the last 365 days, the handicap trend says so", "web": "todo", "ios": "todo"},
+    {"id": "career.window-named-by-server", "says": "The second window is named from the server's span", "web": "todo", "ios": "todo"}
   ]},
   {"id": "career.records", "says": "Records, milestones and totals lead back to their rounds", "api": [], "behaviour": [
     {"id": "career.record-opens-round", "test": "CareerPage › a record opens the round it was set in", "web": "done", "ios": "todo"},
     {"id": "career.milestone-opens-round", "test": "CareerPage › a milestone opens the round it was first reached in", "web": "done", "ios": "todo"},
     {"id": "career.totals-coloured", "test": "CareerPage › each score total is named in its colour", "web": "done", "ios": "todo"},
-    {"id": "career.phone-milestone-tabs", "test": "CareerPage › on a phone › the milestone tabs show one list at a time, and re-tapping the open one keeps it", "web": "done", "ios": "todo"}
+    {"id": "career.phone-milestone-tabs", "test": "CareerPage › on a phone › the milestone tabs show one list at a time, and re-tapping the open one keeps it", "web": "done", "ios": "todo"},
+    {"id": "career.no-new-records", "says": "A year with no new milestones says there are no new records yet", "web": "todo", "ios": "todo"},
+    {"id": "career.record-unset", "says": "A record no round has set shows a dash and opens nothing", "web": "todo", "ios": "todo"},
+    {"id": "career.milestone-unreached", "says": "A milestone not yet reached is dimmed and opens nothing", "web": "todo", "ios": "todo"},
+    {"id": "career.profile-empty", "says": "Too few rounds for a profile says to play a few more", "web": "todo", "ios": "todo"},
+    {"id": "career.score-mix-empty", "says": "Rounds with no hole scores show that none are scored yet in the score mix", "web": "todo", "ios": "todo"},
+    {"id": "career.index-dash-plus", "says": "The index shows a dash when there is none, and a plus for a plus handicap", "web": "todo", "ios": "todo"}
   ]}
 ]}

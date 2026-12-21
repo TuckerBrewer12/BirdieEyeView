@@ -32,7 +32,18 @@
     {"id": "scan.camera-cancelled", "says": "Cancelling the document camera goes back to the upload", "web": "n/a", "ios": "todo"},
     {"id": "scan.consent", "says": "A consent sheet comes before the first card is sent for AI reading", "web": "n/a", "ios": "todo"},
     {"id": "scan.offline", "says": "A card picked with no network is sent once the network is back", "web": "n/a", "ios": "todo"},
-    {"id": "scan.share-sheet", "says": "The saved round image opens the share sheet", "web": "n/a", "ios": "todo"}
+    {"id": "scan.share-sheet", "says": "The saved round image opens the share sheet", "web": "n/a", "ios": "todo"},
+    {"id": "scan.score-refused-names-hole", "says": "A score the server refuses (no strokes, over 15, putts over strokes) names the hole and why", "web": "todo", "ios": "todo"},
+    {"id": "scan.letters-ignored", "says": "Letters typed into a score or putts box are ignored, and emptying a box clears that hole", "web": "todo", "ios": "todo"},
+    {"id": "scan.green-toggle", "says": "Tapping a hole's green cycles hit, missed and not recorded, and the saved round keeps it", "web": "todo", "ios": "todo"},
+    {"id": "scan.date-from-card", "says": "The review opens on the card's date or today, takes no later day, and saves the date shown", "web": "todo", "ios": "todo"},
+    {"id": "scan.one-tee-picked", "says": "A card with a single tee opens with that tee picked", "web": "todo", "ios": "todo"},
+    {"id": "scan.found-course-linked", "says": "The review's course search finds courses not yet in the app, and linking one saves the round against it", "web": "todo", "ios": "todo"},
+    {"id": "scan.found-course-no-id", "says": "A found course with no provider id is refused, with a note to pick another or type a name", "web": "todo", "ios": "todo"},
+    {"id": "scan.picked-course-on-review", "says": "A course picked before the scan isn't linked on the review, whose search opens on the card's name", "web": "todo", "ios": "todo"},
+    {"id": "scan.save-once", "says": "Save round is locked while it saves, so a card can't be saved twice", "web": "todo", "ios": "todo"},
+    {"id": "scan.phone-photo-view", "says": "On a phone, View on the review shows the card photo above the scores", "web": "todo", "ios": "todo"},
+    {"id": "scan.share-fails", "says": "A share that fails or is cancelled ends with no message", "web": "todo", "ios": "todo"}
   ]},
   {"id": "scan.failed-read", "says": "A read that fails can be tried again, typed in, or reported", "api": ["extract_scan_api_scan_extract_post", "report_failed_scan_api_scan_reports_post"], "behaviour": [
     {"id": "scan.failed-keeps-photo", "test": "ScanPage › a failed scan keeps the photo and says why", "web": "done", "ios": "todo"},
@@ -42,7 +53,10 @@
     {"id": "scan.report-says-why", "test": "ScanPage › a failed scan can be reported, and the report says why it failed", "web": "done", "ios": "todo"},
     {"id": "scan.report-stays-sent", "test": "ScanPage › a sent report still shows as sent after leaving the page", "web": "done", "ios": "todo"},
     {"id": "scan.report-not-stored", "test": "ScanPage › a report that can't be stored says so, and can be sent again", "web": "done", "ios": "todo"},
-    {"id": "scan.new-photo-clears-report", "test": "ScanPage › a new photo clears the report with the failed read", "web": "done", "ios": "todo"}
+    {"id": "scan.new-photo-clears-report", "test": "ScanPage › a new photo clears the report with the failed read", "web": "done", "ios": "todo"},
+    {"id": "scan.read-refused-says-why", "says": "A card the server refuses shows the server's own reason", "web": "todo", "ios": "todo"},
+    {"id": "scan.read-offline", "says": "A read that can't reach the server keeps the photo and says to try again", "web": "todo", "ios": "todo"},
+    {"id": "scan.too-many-reports", "says": "Sending too many reports says to try again later", "web": "todo", "ios": "todo"}
   ]},
   {"id": "scan.waiting", "says": "A read can be cancelled, outlasts leaving the page, and says when it is slow", "api": ["extract_scan_api_scan_extract_post"], "behaviour": [
     {"id": "scan.cancel-read", "test": "ScanPage › a read can be cancelled, back to the same photo with nothing wrong", "web": "done", "ios": "todo"},
@@ -57,6 +71,9 @@
     {"id": "scan.hand-score-saved", "test": "ScanPage › a score typed by hand is the one that gets saved", "web": "done", "ios": "todo"},
     {"id": "scan.hand-course-tee-saved", "test": "ScanPage › a course and a tee chosen before entering scores by hand are the ones saved", "web": "done", "ios": "todo"},
     {"id": "scan.hand-typed-name-kept", "test": "ScanPage › a typed course name and tee are kept when the search finds nothing", "web": "done", "ios": "todo"},
-    {"id": "scan.hand-name-editable", "test": "ScanPage › a typed course name can be edited, and a picked course changed", "web": "done", "ios": "todo"}
+    {"id": "scan.hand-name-editable", "test": "ScanPage › a typed course name can be edited, and a picked course changed", "web": "done", "ios": "todo"},
+    {"id": "scan.hand-date-saved", "says": "The date picked before typing scores by hand is the one saved", "web": "todo", "ios": "todo"},
+    {"id": "scan.hand-nine-holes", "says": "Typing scores by hand on a nine-hole course opens nine holes, and with no course eighteen", "web": "todo", "ios": "todo"},
+    {"id": "scan.hand-tees-loading", "says": "The tee field is locked and says so while a picked course's tees load", "web": "todo", "ios": "todo"}
   ]}
 ]}

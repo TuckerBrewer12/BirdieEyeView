@@ -7,13 +7,20 @@
     {"id": "landing.scan-another", "test": "LandingPage › scan another forgets the round it was keeping", "web": "done", "ios": "n/a"},
     {"id": "landing.phone-scan-another", "test": "LandingPage › on a phone › scan another is in reach on the scanned card and starts over", "web": "done", "ios": "n/a"},
     {"id": "landing.failed-keeps-photo", "test": "LandingPage › a failed scan keeps the photo and says why", "web": "done", "ios": "n/a"},
-    {"id": "landing.failed-reported", "test": "LandingPage › a failed scan can be reported without an account", "web": "done", "ios": "n/a"}
+    {"id": "landing.failed-reported", "test": "LandingPage › a failed scan can be reported without an account", "web": "done", "ios": "n/a"},
+    {"id": "landing.scan-waits-through-register", "says": "A guest scan waits through creating and verifying an account, then opens Scan", "web": "todo", "ios": "n/a"},
+    {"id": "landing.no-scores", "says": "A scan that finds no holes says no scores were found", "web": "todo", "ios": "n/a"},
+    {"id": "landing.scan-kept-one-day", "says": "A guest scan kept for sign in is dropped after a day", "web": "todo", "ios": "n/a"},
+    {"id": "landing.card-facts-sent", "says": "What the visitor says about the card is sent with the scan", "web": "todo", "ios": "n/a"},
+    {"id": "landing.clear-photo", "says": "Clearing the chosen photo goes back to the hero photo", "web": "todo", "ios": "n/a"},
+    {"id": "landing.reduced-motion", "says": "With reduced motion, the demo holds on its first frame", "web": "todo", "ios": "n/a"}
   ]},
   {"id": "landing.sign-up", "says": "Get from the landing page to an account", "api": [], "behaviour": [
     {"id": "landing.sign-up-under-round", "test": "LandingPage › Sign up free under the scanned round goes to register", "web": "done", "ios": "n/a"},
     {"id": "landing.sign-up-beside-try", "test": "LandingPage › Sign up free beside Try it goes to register", "web": "done", "ios": "n/a"},
     {"id": "landing.nav-sign-up", "test": "LandingPage › the nav's sign up goes to register", "web": "done", "ios": "n/a"},
     {"id": "landing.phone-sign-up", "test": "LandingPage › on a phone › or sign up free, under Try it, goes to register", "web": "done", "ios": "n/a"},
-    {"id": "landing.theme-toggle", "test": "LandingPage › the theme toggle switches the page, and the choice survives a reload", "web": "done", "ios": "n/a"}
+    {"id": "landing.theme-toggle", "test": "LandingPage › the theme toggle switches the page, and the choice survives a reload", "web": "done", "ios": "n/a"},
+    {"id": "landing.nav-sign-in", "says": "The nav's Sign in goes to sign in", "web": "todo", "ios": "n/a"}
   ]}
 ]}

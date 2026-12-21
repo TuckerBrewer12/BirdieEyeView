@@ -7,7 +7,12 @@
     {"id": "analytics.no-rounds", "test": "AnalyticsPage › a course with no rounds says so, and picking every course brings the figures back", "web": "done", "ios": "todo"},
     {"id": "analytics.failed-retry", "test": "AnalyticsPage › a failed load can be retried", "web": "done", "ios": "todo"},
     {"id": "analytics.phone-course-sheet", "test": "AnalyticsPage › on a phone › picking a course from the sheet loads that course", "web": "done", "ios": "todo"},
-    {"id": "analytics.phone-count-sheet", "test": "AnalyticsPage › on a phone › picking a round count from the sheet loads it", "web": "done", "ios": "todo"}
+    {"id": "analytics.phone-count-sheet", "test": "AnalyticsPage › on a phone › picking a round count from the sheet loads it", "web": "done", "ios": "todo"},
+    {"id": "analytics.no-rounds-yet", "says": "With no rounds, the page says to play some and shows no tabs", "web": "todo", "ios": "todo"},
+    {"id": "analytics.address-section", "says": "An address naming a section opens on that tab, and an unknown one opens on Scoring", "web": "todo", "ios": "todo"},
+    {"id": "analytics.filters-keep-figures", "says": "A new course or round count keeps the last figures up until the new ones arrive", "web": "todo", "ios": "todo"},
+    {"id": "analytics.slider-resets", "says": "A new course or round count resets each trend's slider to every round", "web": "todo", "ios": "todo"},
+    {"id": "analytics.home-course-when-set", "says": "The course menu offers Home course only when one is set", "web": "todo", "ios": "todo"}
   ]},
   {"id": "analytics.sections", "says": "Read each section's cards and trends", "api": ["get_analytics_api_stats_analytics__user_id__get"], "behaviour": [
     {"id": "analytics.trend-net", "test": "AnalyticsPage › the score trend switches to net", "web": "done", "ios": "todo"},
@@ -16,7 +21,15 @@
     {"id": "analytics.slider-holds", "test": "AnalyticsPage › a trend's rounds slider holds across tabs", "web": "done", "ios": "todo"},
     {"id": "analytics.section-tabs", "test": "AnalyticsPage › each section tab opens its cards", "web": "done", "ios": "todo"},
     {"id": "analytics.phone-section-tabs", "test": "AnalyticsPage › on a phone › each section tab opens its cards", "web": "done", "ios": "todo"},
-    {"id": "analytics.approach-par", "test": "AnalyticsPage › Approach opens on par 4s and switches par type", "web": "done", "ios": "todo"}
+    {"id": "analytics.approach-par", "test": "AnalyticsPage › Approach opens on par 4s and switches par type", "web": "done", "ios": "todo"},
+    {"id": "analytics.headline-moves", "says": "The headline tiles give each figure with its move, and a phone shows only some, on Scoring", "web": "todo", "ios": "todo"},
+    {"id": "analytics.trend-point", "says": "Picking a round on a trend shows its figure and its five-round average", "web": "todo", "ios": "todo"},
+    {"id": "analytics.approach-empty", "says": "A par with no yardage bands says to play courses with yardages", "web": "todo", "ios": "todo"},
+    {"id": "analytics.approach-first-par", "says": "Approach opens on the first par with bands when par 4s have none", "web": "todo", "ios": "todo"},
+    {"id": "analytics.par-tick", "says": "By hole par marks the comparison level with a tick, and leaves out pars with no holes played", "web": "todo", "ios": "todo"},
+    {"id": "analytics.worst-marked", "says": "The three hardest holes and the costliest three-putt rounds are marked", "web": "todo", "ios": "todo"},
+    {"id": "analytics.net-no-average", "says": "The average line shows on the gross score trend but not on net", "web": "todo", "ios": "todo"},
+    {"id": "analytics.phone-putting-tiles", "says": "On a phone, Putting opens with putts, putts per GIR and three-putt rate", "web": "todo", "ios": "todo"}
   ]},
   {"id": "analytics.profile", "says": "Hold the game up against a level or a friend", "api": ["get_benchmark_comparison_api_stats__user_id__benchmark_get", "list_friendships_api_users_me_friends_get"], "behaviour": [
     {"id": "analytics.lab-opens-profile", "test": "AnalyticsPage › The Lab's address opens Profile", "web": "done", "ios": "todo"},
@@ -25,11 +38,26 @@
     {"id": "analytics.profile-friend", "test": "AnalyticsPage › Profile compares with a friend, and says when one has too few rounds", "web": "done", "ios": "todo"},
     {"id": "analytics.social-compare", "test": "AnalyticsPage › Social's Compare opens Profile already set against that friend", "web": "done", "ios": "todo"},
     {"id": "analytics.profile-retry", "test": "AnalyticsPage › a failed Profile load can be retried", "web": "done", "ios": "todo"},
-    {"id": "analytics.phone-profile-friend", "test": "AnalyticsPage › on a phone › Profile compares with a friend from the sheet", "web": "done", "ios": "todo"}
+    {"id": "analytics.phone-profile-friend", "test": "AnalyticsPage › on a phone › Profile compares with a friend from the sheet", "web": "done", "ios": "todo"},
+    {"id": "analytics.profile-window", "says": "Profile reads the last 20 rounds at every course, whatever the course and round menus say", "web": "todo", "ios": "todo"},
+    {"id": "analytics.shape-empty", "says": "Too few rounds for a shape says to play a few more", "web": "todo", "ios": "todo"},
+    {"id": "analytics.shape-standing", "says": "Against a comparison, Profile counts the areas the golfer is ahead in and lists Ahead and Behind with both figures", "web": "todo", "ios": "todo"},
+    {"id": "analytics.no-next-level", "says": "With no next level, Profile shows the shape alone with no Compare menu", "web": "todo", "ios": "todo"},
+    {"id": "analytics.compare-failed", "says": "A comparison that fails to load says so and can try again", "web": "todo", "ios": "todo"},
+    {"id": "analytics.compare-no-friends", "says": "Comparing with a friend when there are none says to add friends in Social", "web": "todo", "ios": "todo"},
+    {"id": "analytics.compare-unknown-friend", "says": "A Compare link for someone no longer a friend opens against the first friend", "web": "todo", "ios": "todo"}
   ]},
   {"id": "analytics.goal", "says": "Pick a goal", "api": ["get_goal_report_api_stats__user_id__goal_report_get", "update_user_api_users__user_id__patch"], "behaviour": [
     {"id": "analytics.goal-saves", "test": "AnalyticsPage › picking a goal saves it", "web": "done", "ios": "todo"},
     {"id": "analytics.goal-fails", "test": "AnalyticsPage › a goal that doesn't save says why", "web": "done", "ios": "todo"},
-    {"id": "analytics.phone-goal", "test": "AnalyticsPage › on a phone › Profile saves a goal picked from the sheet", "web": "done", "ios": "todo"}
+    {"id": "analytics.phone-goal", "test": "AnalyticsPage › on a phone › Profile saves a goal picked from the sheet", "web": "done", "ios": "todo"},
+    {"id": "analytics.no-goal", "says": "With no goal, the Goal card asks for one, and Profile shows no strokes to find or peak game", "web": "todo", "ios": "todo"},
+    {"id": "analytics.goal-beaten", "says": "A goal already beaten shows Under by in place of To go", "web": "todo", "ios": "todo"},
+    {"id": "analytics.goal-new-figures", "says": "After a new goal is picked, the card waits for that goal's report and never shows the last goal's figures", "web": "todo", "ios": "todo"},
+    {"id": "analytics.goal-fail-keeps-old", "says": "A goal that fails to save leaves the old goal in place", "web": "todo", "ios": "todo"},
+    {"id": "analytics.goal-busy", "says": "The goal menu is locked while a goal saves", "web": "todo", "ios": "todo"},
+    {"id": "analytics.goal-attempts", "says": "The Goal card charts the last 12 scores against the goal", "web": "todo", "ios": "todo"},
+    {"id": "analytics.goal-report-failed", "says": "A goal report that fails to load says so", "web": "todo", "ios": "todo"},
+    {"id": "analytics.peak-no-verdict", "says": "Peak game leaves out the verdict when the server gives none", "web": "todo", "ios": "todo"}
   ]}
 ]}

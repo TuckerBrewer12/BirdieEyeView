@@ -14,7 +14,11 @@
     {"id": "rounds.load-more", "test": "RoundsPage › load more reveals the remaining rounds", "web": "done", "ios": "todo"},
     {"id": "rounds.phone-search", "test": "RoundsPage › on a phone › the search opens from the title row", "web": "done", "ios": "todo"},
     {"id": "rounds.phone-sort-sheet", "test": "RoundsPage › on a phone › the sort sheet opens from the title row's icon", "web": "done", "ios": "todo"},
-    {"id": "rounds.phone-course-sheet", "test": "RoundsPage › on a phone › the course sheet filters to that course", "web": "done", "ios": "todo"}
+    {"id": "rounds.phone-course-sheet", "test": "RoundsPage › on a phone › the course sheet filters to that course", "web": "done", "ios": "todo"},
+    {"id": "rounds.reach-every-round", "says": "Load more reaches every round, not only the newest 100", "web": "todo", "ios": "todo"},
+    {"id": "rounds.last-20", "says": "Last 20 keeps the 20 most recent rounds, within the course picked", "web": "todo", "ios": "todo"},
+    {"id": "rounds.course-a-z", "says": "Course A to Z sorts the list by course name", "web": "todo", "ios": "todo"},
+    {"id": "rounds.no-rounds", "says": "A golfer with no rounds sees No rounds found", "web": "todo", "ios": "todo"}
   ]},
   {"id": "rounds.link-course", "says": "Link a round to a course, or keep the name it was played under", "api": ["search_courses_api_courses_search_get", "link_course_to_round_api_rounds__round_id__link_course_post"], "behaviour": [
     {"id": "rounds.list-link-panel", "test": "RoundsPage › course-link panel opens and closes", "web": "done", "ios": "todo"},
@@ -30,14 +34,19 @@
     {"id": "rounds.keep-custom-name", "test": "RoundDetailPage › saving an unmatched name keeps the round on that custom name", "web": "done", "ios": "todo"},
     {"id": "rounds.change-linked-course", "test": "RoundDetailPage › changing course on a linked round returns to the search field", "web": "done", "ios": "todo"},
     {"id": "rounds.edit-custom-name", "test": "RoundDetailPage › editing the name on a custom-named round returns to the search field", "web": "done", "ios": "todo"},
-    {"id": "rounds.keep-played-name", "test": "RoundDetailPage › keeping the played name goes back to the custom-name card", "web": "done", "ios": "todo"}
+    {"id": "rounds.keep-played-name", "test": "RoundDetailPage › keeping the played name goes back to the custom-name card", "web": "done", "ios": "todo"},
+    {"id": "rounds.phone-leave-unlinked", "says": "On a phone, the link sheet for a round with no course name offers Leave it unlinked", "web": "todo", "ios": "todo"}
   ]},
   {"id": "rounds.view", "says": "See a round's score and how it compares", "api": ["get_round_api_rounds__round_id__get", "get_round_comparison_api_stats_compare__user_id___round_id__get"], "behaviour": [
     {"id": "rounds.shows-course-and-score", "test": "RoundDetailPage › shows the course name and score", "web": "done", "ios": "todo"},
     {"id": "rounds.shows-net-score", "test": "RoundDetailPage › shows the net score the server works out off the golfer's index", "web": "done", "ios": "todo"},
     {"id": "rounds.vs-average", "test": "RoundDetailPage › vs your average opens on the last 20 and switches window", "web": "done", "ios": "todo"},
     {"id": "rounds.first-round-no-average", "test": "RoundDetailPage › a first round has no average to compare with", "web": "done", "ios": "todo"},
-    {"id": "rounds.share-from-detail", "says": "A round's detail page shares the round as an image", "web": "todo", "ios": "todo"}
+    {"id": "rounds.share-from-detail", "says": "A round's detail page shares the round as an image", "web": "todo", "ios": "todo"},
+    {"id": "rounds.detail-not-found", "says": "A round that doesn't exist or won't load says why, and offers a way back to Rounds", "web": "todo", "ios": "todo"},
+    {"id": "rounds.nine-hole-detail", "says": "A nine-hole round shows only its nine, and a nine's total waits until all its holes have scores", "web": "todo", "ios": "todo"},
+    {"id": "rounds.round-flow", "says": "Round flow shows once three or more holes have a running score", "web": "todo", "ios": "todo"},
+    {"id": "rounds.comparison-hidden", "says": "vs your average stays hidden when there is no comparison or it fails to load", "web": "todo", "ios": "todo"}
   ]},
   {"id": "rounds.edit", "says": "Edit a round's scores and tee", "api": ["update_round_api_rounds__round_id__put", "get_course_api_courses__course_id__get"], "behaviour": [
     {"id": "rounds.edit-cancel", "test": "RoundDetailPage › edit then cancel returns to the view actions", "web": "done", "ios": "todo"},
@@ -51,11 +60,21 @@
     {"id": "rounds.leave-prompt-saves", "test": "RoundDetailPage › saving from the leave prompt keeps the edit and leaves", "web": "done", "ios": "todo"},
     {"id": "rounds.rounds-button-asks", "test": "RoundDetailPage › the Rounds button asks first mid-edit, and Keep editing stays with the edit", "web": "done", "ios": "todo"},
     {"id": "rounds.rounds-button-unchanged", "test": "RoundDetailPage › the Rounds button goes straight back when the edit changed nothing", "web": "done", "ios": "todo"},
-    {"id": "rounds.edit-session-runs-out", "says": "A session that runs out mid-edit keeps the edit through signing in again", "web": "todo", "ios": "todo"}
+    {"id": "rounds.edit-session-runs-out", "says": "A session that runs out mid-edit keeps the edit through signing in again", "web": "todo", "ios": "todo"},
+    {"id": "rounds.edit-save-fails", "says": "A failed save says why and stays in edit mode with the changes", "web": "todo", "ios": "todo"},
+    {"id": "rounds.leave-prompt-save-fails", "says": "A failed save from the leave prompt shows why in the prompt and stays on the round", "web": "todo", "ios": "todo"},
+    {"id": "rounds.edit-links-course", "says": "Picking a course in edit mode and saving links the round to it, keeping a matching tee", "web": "todo", "ios": "todo"},
+    {"id": "rounds.edit-course-wont-load", "says": "A course that won't load in edit mode says so", "web": "todo", "ios": "todo"},
+    {"id": "rounds.edit-search-closed", "says": "Closing the course search in edit mode puts the round's own course back", "web": "todo", "ios": "todo"},
+    {"id": "rounds.edit-putts-kept", "says": "Putts typed in edit mode update the totals and are kept after saving", "web": "todo", "ios": "todo"},
+    {"id": "rounds.edit-green-kept", "says": "A green tapped in edit mode cycles hit, missed and not recorded, and is kept after saving", "web": "todo", "ios": "todo"},
+    {"id": "rounds.edit-score-refused-names-hole", "says": "A score the server refuses names the hole and why, and keeps the edit", "web": "todo", "ios": "todo"},
+    {"id": "rounds.close-tab-mid-edit", "says": "Closing or reloading the tab mid-edit asks first", "web": "todo", "ios": "n/a"}
   ]},
   {"id": "rounds.delete", "says": "Delete a round", "api": ["delete_round_api_rounds__round_id__delete"], "behaviour": [
     {"id": "rounds.delete-cancel", "test": "RoundDetailPage › delete confirm then cancel leaves the round", "web": "done", "ios": "todo"},
     {"id": "rounds.delete-confirm", "test": "RoundDetailPage › delete confirm then yes returns to the list", "web": "done", "ios": "todo"},
-    {"id": "rounds.phone-delete", "test": "RoundDetailPage › on a phone › delete asks to confirm and returns to the list", "web": "done", "ios": "todo"}
+    {"id": "rounds.phone-delete", "test": "RoundDetailPage › on a phone › delete asks to confirm and returns to the list", "web": "done", "ios": "todo"},
+    {"id": "rounds.delete-fails", "says": "A failed delete says why and stays on the round, and editing clears the message", "web": "todo", "ios": "todo"}
   ]}
 ]}
