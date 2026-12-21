@@ -14,6 +14,8 @@ from api.analytics_schemas import AnalyticsResponse
 from api.dashboard_responses import dashboard_response
 from api.dependencies import get_current_user, get_db, get_histories
 from api.goal_responses import goal_report_response
+from api.round_responses import round_list
+from api.round_schemas import RoundSummaryResponse
 from api.stats_schemas import DashboardResponse, GoalReportResponse, PlayedCourseResponse
 from database.db_manager import DatabaseManager
 from models import User
@@ -31,6 +33,10 @@ async def dashboard(db: DatabaseManager, history: PlayerHistory, user: User) -> 
         return dashboard_response(summaries, history, dash.today())
 
     return await history.answer(("dashboard",), work_out)
+
+
+async def round_summaries(history: PlayerHistory) -> List[RoundSummaryResponse]:
+    return await history.answer(("round-summaries",), lambda: round_list(history.newest_first))
 
 
 async def analytics(

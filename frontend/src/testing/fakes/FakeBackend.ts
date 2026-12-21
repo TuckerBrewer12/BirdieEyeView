@@ -338,9 +338,18 @@ export class FakeBackend {
       }
     }
 
-    if (verb === "GET" && /\/api\/rounds\/user\//.test(path)) {
+    if (verb === "GET" && /\/api\/v1\/me\/rounds\/?$/.test(path)) {
       if (this.store.roundsError) return { status: 500, body: { detail: this.store.roundsError } };
-      return { status: 200, body: this.store.getRoundsForUser() };
+      return { status: 200, body: { items: this.store.getRoundsForUser(), next_cursor: null } };
+    }
+
+    const myRoundMatch = path.match(/\/api\/v1\/me\/rounds\/([^/]+)$/);
+    if (verb === "GET" && myRoundMatch) {
+      try {
+        return { status: 200, body: this.store.getRound(myRoundMatch[1]) };
+      } catch (err) {
+        return { status: 404, body: { detail: err instanceof Error ? err.message : "Round not found." } };
+      }
     }
 
     if (verb === "POST" && /\/api\/rounds\/[^/]+\/link-course/.test(path)) {
@@ -362,16 +371,6 @@ export class FakeBackend {
     const roundMatch = path.match(/\/api\/rounds\/([^/]+)$/);
     if (roundMatch) {
       const roundId = roundMatch[1];
-      if (verb === "GET") {
-        try {
-          return { status: 200, body: this.store.getRound(roundId) };
-        } catch (err) {
-          return {
-            status: 404,
-            body: { detail: err instanceof Error ? err.message : "Round not found." },
-          };
-        }
-      }
       if (verb === "PUT") {
         try {
           return {

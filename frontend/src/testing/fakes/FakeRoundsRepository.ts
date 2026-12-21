@@ -24,7 +24,7 @@ export class FakeRoundsRepository implements RoundsRepository {
     return this.store.deletedIds;
   }
 
-  async getRoundsForUser(): Promise<RoundSummary[]> {
+  async getMyRounds(): Promise<RoundSummary[]> {
     if (this.store.roundsError) throw new Error(this.store.roundsError);
     return this.store.getRoundsForUser().map(RoundModel.fromSummary);
   }

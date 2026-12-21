@@ -21,7 +21,7 @@ function setup() {
 describe("useLinkCourse", () => {
   it("swaps the linked round into the cached rounds list", async () => {
     const { client, repository, result } = setup();
-    client.setQueryData(queryKeys.rounds("user-1"), await repository.getRoundsForUser());
+    client.setQueryData(queryKeys.rounds("user-1"), await repository.getMyRounds());
 
     act(() => result.current.mutate({ roundId: "round-4", courseId: pebbleBeach.id }));
     await waitFor(() => expect(result.current.isSuccess).toBe(true));

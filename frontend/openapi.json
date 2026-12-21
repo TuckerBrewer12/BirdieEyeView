@@ -1736,7 +1736,8 @@
                   "EMAIL_NOT_VERIFIED",
                   "NOT_AUTHENTICATED",
                   "INVALID_OR_EXPIRED_TOKEN",
-                  "FORBIDDEN"
+                  "FORBIDDEN",
+                  "INVALID_CURSOR"
                 ],
                 "type": "string"
               },
@@ -5049,6 +5050,34 @@
           "one_year"
         ],
         "title": "RoundMilestones",
+        "type": "object"
+      },
+      "RoundPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RoundSummaryResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Cursor"
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "RoundPage",
         "type": "object"
       },
       "RoundResponse": {
@@ -10038,6 +10067,121 @@
         "summary": "App Version",
         "tags": [
           "app"
+        ]
+      }
+    },
+    "/api/v1/me/rounds": {
+      "get": {
+        "operationId": "list_my_rounds",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 200,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List My Rounds",
+        "tags": [
+          "rounds"
+        ]
+      }
+    },
+    "/api/v1/me/rounds/{round_id}": {
+      "get": {
+        "operationId": "get_my_round",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "round_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Round Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get My Round",
+        "tags": [
+          "rounds"
         ]
       }
     }

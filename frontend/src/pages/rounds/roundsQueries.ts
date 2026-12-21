@@ -2,10 +2,10 @@ import { queryOptions } from "@tanstack/react-query";
 import { queryKeys } from "@/data/queryKeys";
 import { roundsRepository, type RoundsRepository } from "./roundsRepository";
 
-export function roundsQuery(userId: string, repository: Pick<RoundsRepository, "getRoundsForUser"> = roundsRepository) {
+export function roundsQuery(userId: string, repository: Pick<RoundsRepository, "getMyRounds"> = roundsRepository) {
   return queryOptions({
     queryKey: queryKeys.rounds(userId),
-    queryFn: () => repository.getRoundsForUser(userId, 100),
+    queryFn: () => repository.getMyRounds(100),
   });
 }
 

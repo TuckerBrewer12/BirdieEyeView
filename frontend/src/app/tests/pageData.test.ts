@@ -35,7 +35,7 @@ describe("prefetchPageData", () => {
   it("fills in the round from the path", async () => {
     await prefetchPageData(client, "u1", "/rounds/r9");
 
-    expect(server.paths).toEqual(["/api/rounds/r9"]);
+    expect(server.paths).toEqual(["/api/v1/me/rounds/r9"]);
   });
 
   it("asks for nothing on a page it doesn't know", async () => {
