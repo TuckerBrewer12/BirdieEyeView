@@ -37,6 +37,7 @@ export function useLoginViewModel(
   const [password, setPassword] = useState("");
   const [missingEmail, setMissingEmail] = useState(false);
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
+  const [resentSinceSignIn, setResentSinceSignIn] = useState(false);
   const login = useLogin(auth);
   const resend = useResendVerification(auth);
 
@@ -55,6 +56,7 @@ export function useLoginViewModel(
       if (waitSeconds != null) return;
       setMissingEmail(false);
       setEditedSinceSubmit(false);
+      setResentSinceSignIn(false);
       resetResend();
       signIn({ email: email.trim(), password }, { onSuccess: onSignedIn });
     },
@@ -68,7 +70,7 @@ export function useLoginViewModel(
       return;
     }
     setMissingEmail(false);
-    sendLink(address);
+    sendLink(address, { onSuccess: () => setResentSinceSignIn(true) });
   }, [email, sendLink]);
 
   const loginError =
@@ -96,7 +98,7 @@ export function useLoginViewModel(
     notice: resend.data ?? (login.isIdle ? (arrival.flash ?? null) : null),
     error: missingEmail
       ? "Enter your email first to resend verification."
-      : (resendError ?? (resend.isSuccess ? null : loginError)),
+      : (resendError ?? (resentSinceSignIn ? null : loginError)),
     credentialsRefused:
       loginError != null && waitSeconds == null && !isUnverifiedSignIn(loginError) && !editedSinceSubmit,
     submitting: login.isPending,

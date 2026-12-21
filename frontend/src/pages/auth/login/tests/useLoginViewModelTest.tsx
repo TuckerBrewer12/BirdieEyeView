@@ -71,6 +71,25 @@ describe("useLoginViewModel", () => {
     expect(result.current.canResendVerification).toBe(true);
   });
 
+  it("keeps the not-verified error away while a second resend is on its way", async () => {
+    const auth = new FakeAuth().fail("login", AUTH_MESSAGES.unverified);
+    const { result } = renderVm(auth);
+    act(() => result.current.setEmail("new@example.com"));
+    act(() => result.current.submit(() => {}));
+    await waitFor(() => expect(result.current.canResendVerification).toBe(true));
+    act(() => result.current.resendVerification());
+    await waitFor(() => expect(result.current.notice).toBe(AUTH_MESSAGES.verificationSent));
+
+    auth.hold("resendVerification");
+    act(() => result.current.resendVerification());
+    await waitFor(() => expect(result.current.resending).toBe(true));
+
+    expect(result.current.error).toBeNull();
+    act(() => auth.release());
+    await waitFor(() => expect(result.current.notice).toBe(AUTH_MESSAGES.verificationSent));
+    expect(result.current.error).toBeNull();
+  });
+
   it("shows why a resend was refused and still offers it", async () => {
     const auth = new FakeAuth()
       .fail("login", AUTH_MESSAGES.unverified)
