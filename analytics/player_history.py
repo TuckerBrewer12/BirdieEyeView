@@ -1,3 +1,4 @@
+import asyncio
 import inspect
 from collections import OrderedDict
 from dataclasses import dataclass
@@ -40,6 +41,7 @@ class PlayerHistory:
         self.newest_first = list(newest_first)
         self.rounds = el.chronological(reversed(self.newest_first))
         self._answers: "OrderedDict[Hashable, Any]" = OrderedDict()
+        self._working: "Dict[Hashable, asyncio.Future[Any]]" = {}
 
     @classmethod
     async def load(cls, source: RoundSource, user: Optional[User]) -> "PlayerHistory":
@@ -68,9 +70,15 @@ class PlayerHistory:
         if question in self._answers:
             self._answers.move_to_end(question)
             return self._answers[question]
+        if question in self._working:
+            return await self._working[question]
         answer: Any = work_out()
         if inspect.isawaitable(answer):
-            answer = await answer
+            self._working[question] = asyncio.ensure_future(answer)
+            try:
+                answer = await self._working[question]
+            finally:
+                del self._working[question]
         self._answers[question] = answer
         while len(self._answers) > ANSWERS_KEPT:
             self._answers.popitem(last=False)
