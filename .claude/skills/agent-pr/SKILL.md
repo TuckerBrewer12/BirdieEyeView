@@ -36,7 +36,8 @@ Before anything new, go through the lane's own open PRs (label `lane:<lane>`):
 - Go through the boxes in its epic claimed by the lane's PRs (a claimed box ends with ` — #<pr>`, or ` — #<pr>, #<pr>` for a stack). Re-read the epic body right before each edit, since another lane may have changed it.
   - When the claim's last PR has merged, tick the box (`- [x]`).
   - When its PRs were all closed without merging and none is labelled `factory:rejected`, drop the suffix so a later run can claim the box.
-  - When the box ends with ` — in progress (<lane>, <date>)` from an earlier date and no PR came of it, drop the suffix.
+  - When the box ends with ` — in progress (<lane>, <date>)` from an earlier date: if one of the lane's PRs was opened for that box, replace the suffix with ` — #<pr>` and handle it as above; if no PR came of it, drop the suffix.
+  - A box claimed before run issues were retired ends with ` — #<run issue>` (`gh api "$R/pulls/<n>"` returns 404). Find its PR from the run issue's `PR: #<pr>` line or the PR that closed it, replace the suffix with ` — #<pr>`, and handle it as above. If the run issue is still open with no PR, close it as not planned and drop the suffix.
 
 ## 2. Pick one box
 
