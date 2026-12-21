@@ -11,10 +11,10 @@ ROUNDS_KEPT = 2_000
 
 
 class VersionedRoundSource(RoundSource, Protocol):
-    async def get_stats_version(self, user_id: str) -> int: ...
+    async def get_stats_version(self, user_id: str) -> Optional[int]: ...
 
 
-Key = Tuple[int, date, Tuple]
+Key = Tuple[Optional[int], date, Tuple]
 
 
 def _stat_fields(user: User) -> Tuple:
