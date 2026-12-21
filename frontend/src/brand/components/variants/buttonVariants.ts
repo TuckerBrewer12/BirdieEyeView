@@ -27,6 +27,7 @@ const buttonVariants = cva(
         icon: "size-11 md:size-10",
         "icon-sm": "size-10 rounded-lg md:size-8",
         "icon-lg": "size-11 rounded-xl",
+        "icon-lg-label": "size-11 rounded-xl md:w-auto md:gap-1.5 md:px-5",
       },
       /* Declared after size so the radius here wins the twMerge. */
       shape: {

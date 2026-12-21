@@ -65,8 +65,7 @@ export function RoundActions({
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            size="icon-lg"
-            className="md:w-auto md:gap-1.5 md:px-5"
+            size="icon-lg-label"
             aria-label="Share"
             disabled={sharing}
             onClick={onShare}
@@ -76,7 +75,7 @@ export function RoundActions({
               Share
             </span>
           </Button>
-          <Button variant="outline" size="icon-lg" className="md:w-auto md:gap-1.5 md:px-5" aria-label="Edit" onClick={onEdit}>
+          <Button variant="outline" size="icon-lg-label" aria-label="Edit" onClick={onEdit}>
             <Pencil className="md:hidden" />
             <span aria-hidden className="hidden md:inline">
               Edit
