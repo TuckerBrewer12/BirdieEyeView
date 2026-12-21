@@ -1,7 +1,11 @@
-import { captureException, close, createTransport, flush, init } from "@sentry/react";
+import { captureException, close, createTransport, flush, init, spanToJSON, startSpan } from "@sentry/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { configureApiBaseUrl } from "@/lib/apiBase";
-import { monitoringOptions, scrubSpan, traceRate } from "../monitoring";
+import { createElement } from "react";
+import { Route, createRoutesFromChildren } from "react-router-dom";
+import { monitoringOptions, nameRoute, scrubSpan, traceRate } from "../monitoring";
+import { loadMonitoring, whenMonitoring } from "../monitoringLoader";
+import { routeName } from "../routeName";
 
 const DSN = "https://key@o1.ingest.sentry.io/2";
 
@@ -80,5 +84,57 @@ describe("scrubbing", () => {
 
     expect(span.name).toBe("GET https://api.example.com/api/auth/verify");
     expect(span.attributes).toEqual({ "url.full": "https://api.example.com/api/auth/verify" });
+  });
+});
+
+describe("route names", () => {
+  const routes = createRoutesFromChildren([
+    createElement(Route, { key: "home", path: "/", element: null }),
+    createElement(Route, { key: "round", path: "/rounds/:roundId", element: null }),
+    createElement(Route, { key: "rest", path: "*", element: null }),
+  ]);
+
+  it("names a page by its route pattern, not its ids", () => {
+    expect(routeName(routes, { pathname: "/rounds/9f1c" })).toBe("/rounds/:roundId");
+    expect(routeName(routes, { pathname: "/" })).toBe("/");
+    expect(routeName(routes, { pathname: "/nowhere/7" })).toBe("/*");
+    expect(routeName([], { pathname: "/nowhere/7" })).toBe("/nowhere/7");
+  });
+
+  it("renames the page-load span to the route", () => {
+    const { transport } = captureEnvelopes();
+    init({ ...monitoringOptions({ VITE_SENTRY_DSN: DSN })!, transport, integrations: [] });
+
+    const name = startSpan({ name: "/rounds/9f1c", op: "pageload" }, (span) => {
+      nameRoute("/rounds/:roundId");
+      return spanToJSON(span).name;
+    });
+
+    expect(name).toBe("/rounds/:roundId");
+  });
+
+  it("leaves other spans alone", () => {
+    const { transport } = captureEnvelopes();
+    init({ ...monitoringOptions({ VITE_SENTRY_DSN: DSN })!, transport, integrations: [] });
+
+    const name = startSpan({ name: "GET /api/rounds", op: "http.client" }, (span) => {
+      nameRoute("/rounds/:roundId");
+      return spanToJSON(span).name;
+    });
+
+    expect(name).toBe("GET /api/rounds");
+  });
+});
+
+describe("loadMonitoring", () => {
+  it("loads nothing without a DSN", async () => {
+    let used = false;
+    loadMonitoring({});
+    whenMonitoring(() => {
+      used = true;
+    });
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(used).toBe(false);
   });
 });

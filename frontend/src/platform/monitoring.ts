@@ -2,31 +2,19 @@ import {
   type BrowserOptions,
   type Event,
   type Log,
+  browserTracingIntegration,
   consoleLoggingIntegration,
+  getActiveSpan,
+  getRootSpan,
   init,
-  reactErrorHandler,
-  reactRouterV7BrowserTracingIntegration,
   setUser,
-  withSentryReactRouterV7Routing,
+  spanToJSON,
+  updateSpanName,
 } from "@sentry/react";
-import { useEffect } from "react";
-import {
-  Routes,
-  createRoutesFromChildren,
-  matchRoutes,
-  useLocation,
-  useNavigationType,
-} from "react-router-dom";
-import type { RootOptions } from "react-dom/client";
 import { apiUrl } from "@/lib/apiBase";
+import type { MonitoringEnv } from "./monitoringLoader";
 
-export interface MonitoringEnv {
-  VITE_SENTRY_DSN?: string;
-  VITE_SENTRY_ENVIRONMENT?: string;
-  VITE_SENTRY_RELEASE?: string;
-  VITE_SENTRY_TRACES_SAMPLE_RATE?: string;
-  PROD?: boolean;
-}
+const ROUTE_SPAN_OPS = new Set(["pageload", "navigation"]);
 
 type StreamedSpan = Parameters<NonNullable<BrowserOptions["beforeSendSpan"]>>[0];
 
@@ -91,35 +79,27 @@ export function monitoringOptions(env: MonitoringEnv): BrowserOptions | null {
     },
     tracesSampleRate: traceRate(env),
     tracePropagationTargets: [/^\/api\//, new RegExp(`^${escapeRegExp(apiUrl("/api/"))}`)],
-    integrations: [
-      reactRouterV7BrowserTracingIntegration({
-        useEffect,
-        useLocation,
-        useNavigationType,
-        createRoutesFromChildren,
-        matchRoutes,
-      }),
-      consoleLoggingIntegration({ levels: ["warn", "error"] }),
-    ],
+    integrations: [browserTracingIntegration(), consoleLoggingIntegration({ levels: ["warn", "error"] })],
     beforeSend: scrubEvent,
     beforeSendSpan: scrubSpan,
     beforeSendLog: scrubLog,
   };
 }
 
-export function startMonitoring(env: MonitoringEnv): RootOptions {
+export function startMonitoring(env: MonitoringEnv): void {
   const options = monitoringOptions(env);
-  if (!options) return {};
-  init(options);
-  return {
-    onUncaughtError: reactErrorHandler(),
-    onCaughtError: reactErrorHandler(),
-    onRecoverableError: reactErrorHandler(),
-  };
+  if (options) init(options);
 }
 
 export function identifyUser(userId: string | null): void {
   setUser(userId ? { id: userId } : null);
 }
 
-export const MonitoredRoutes = withSentryReactRouterV7Routing(Routes);
+export function nameRoute(route: string): void {
+  const active = getActiveSpan();
+  if (!active) return;
+  const root = getRootSpan(active);
+  if (!ROUTE_SPAN_OPS.has(String(spanToJSON(root).attributes["sentry.op"]))) return;
+  updateSpanName(root, route);
+  root.setAttribute("sentry.source", "route");
+}

@@ -29,7 +29,8 @@ import {
   SocialPage,
 } from "./app/signedInPages";
 import { BrandHarness } from "./brand/BrandHarness";
-import { MonitoredRoutes, identifyUser } from "./platform/monitoring";
+import { MonitoredRoutes } from "./platform/MonitoredRoutes";
+import { whenMonitoring } from "./platform/monitoringLoader";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -75,7 +76,7 @@ function SignedOutRedirect({ signedOutByUser }: { signedOutByUser: boolean }) {
 function AppRoutes() {
   const { userId, loading, signedOutByUser } = useAuth();
   const location = useLocation();
-  useEffect(() => identifyUser(userId), [userId]);
+  useEffect(() => whenMonitoring((loaded) => loaded.identifyUser(userId)), [userId]);
 
   if (loading) {
     return (
