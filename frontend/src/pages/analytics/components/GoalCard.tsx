@@ -21,7 +21,6 @@ export function GoalCard({ goal, onGoalChange, saving, saveError }: GoalCardProp
           <CardAction className="self-center">
             <PickerMenu
               aria-label="Scoring goal"
-              size="sm"
               label={label ?? GOAL_COPY.pick}
               value={goal ? String(goal.target) : ""}
               options={GOAL_MENU_OPTIONS}
