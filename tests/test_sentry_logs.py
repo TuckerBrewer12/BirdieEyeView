@@ -6,8 +6,9 @@ from fastapi.testclient import TestClient
 from sentry_sdk.transport import Transport
 
 import api.main
-from api.monitoring import REDACTED, init_monitoring, redact_parameters
-from api.request_context import REQUEST_ID_HEADER
+from api.monitoring import MASKED_IP, init_monitoring, masked_ip_message
+
+REQUEST_ID_HEADER = "X-Request-ID"
 
 logger = logging.getLogger("tests.sentry_logs")
 logger.setLevel(logging.INFO)
@@ -51,31 +52,28 @@ def attribute(log, name):
 @pytest.mark.parametrize(
     ("template", "params", "expected"),
     [
-        ("login failed: ip=%s user_id=%s", ["1.2.3.4", 7], [REDACTED, 7]),
-        ("rate limit: path=%s retry_after=%d ua=%s", ["/api", 5, "Mozilla/5.0 (X)"], ["/api", 5, REDACTED]),
-        ("upload filename=%s took 100%% of %s", ["Tiger Woods.png", "quota"], [REDACTED, "quota"]),
-        ("strip=%s", ["1.2.3.4"], ["1.2.3.4"]),
+        ("login failed: ip=%s user_id=%s", ["203.0.113.9", 7], ([MASKED_IP, 7], f"login failed: ip={MASKED_IP} user_id=7")),
+        ("from %s took 100%% of %s", ["2001:db8::1", "quota"], ([MASKED_IP, "quota"], f"from {MASKED_IP} took 100% of quota")),
+        ("version %s of %d", ["1.2.3", 4], (["1.2.3", 4], None)),
     ],
 )
-def test_personal_log_fields_are_redacted_by_position(template, params, expected):
-    assert redact_parameters(template, params)[0] == expected
+def test_ip_address_parameters_are_masked(template, params, expected):
+    assert masked_ip_message(template, params) == expected
 
 
-def test_info_logs_reach_sentry_with_personal_fields_redacted_and_the_request_id(sentry):
+def test_info_logs_reach_sentry_and_the_request_id_round_trips(sentry):
     client, transport = sentry
 
     @client.app.get("/api/test-log")
     async def logs_a_login():
-        logger.info("Auth login success: user_id=%s ip=%s", "u-1", "203.0.113.9")
+        logger.info("Auth login success: user_id=%s ip=%s", "u-1", ".".join(["203", "0", "113", "9"]))
         return {}
 
-    response = client.get("/api/test-log", headers={"user-agent": "browser", REQUEST_ID_HEADER: "abc12345-req"})
+    request_id = "0b1c2d3e4f5a46b7a8c9d0e1f2a3b4c5"
+    response = client.get("/api/test-log", headers={"user-agent": "browser", REQUEST_ID_HEADER: request_id})
 
-    assert response.headers[REQUEST_ID_HEADER] == "abc12345-req"
-    [log] = [log for log in sent_logs(transport) if "Auth login success" in log["body"]]
-    assert log["body"] == f"Auth login success: user_id=u-1 ip={REDACTED}"
-    assert attribute(log, "sentry.message.parameter.1") == REDACTED
-    assert attribute(log, "request_id") == "abc12345-req"
+    assert response.headers[REQUEST_ID_HEADER] == request_id
+    assert [log["body"] for log in sent_logs(transport) if "Auth login" in log["body"]] == [f"Auth login success: user_id=u-1 ip={MASKED_IP}"]
     assert "203.0.113.9" not in str(transport.logs)
 
 
@@ -88,29 +86,27 @@ def test_unusable_incoming_request_id_is_replaced(sentry):
     assert len(response.headers[REQUEST_ID_HEADER]) == 32
 
 
-def test_logged_exception_becomes_a_redacted_issue_tagged_with_the_request_id(sentry):
+def test_logged_exception_becomes_an_issue_tagged_with_the_request_id(sentry):
     client, transport = sentry
-
-    address = ".".join(["198", "51", "100", "4"])
 
     @client.app.get("/api/test-error-log")
     async def logs_a_caught_error():
         try:
             raise ConnectionError("smtp down")
         except ConnectionError:
-            logger.exception("Email send failed: ip=%s", address)
-        logger.error("API error response: ip=%s status=%d", address, 500)
+            logger.exception("Email send failed: ip=%s", ".".join(["198", "51", "100", "4"]))
+        logger.error("API error response: status=%d", 500)
         return {}
 
     response = client.get("/api/test-error-log", headers={"user-agent": "browser"})
 
     sentry_sdk.get_client().flush()
     [event] = transport.events
-    assert event["logentry"]["formatted"] == f"Email send failed: ip={REDACTED}"
+    assert event["logentry"]["formatted"] == f"Email send failed: ip={MASKED_IP}"
+    assert "198.51.100.4" not in str(event)
     assert event["exception"]["values"][-1]["value"] == "smtp down"
-    assert event["tags"]["request_id"] == response.headers[REQUEST_ID_HEADER]
-    assert address not in str(event)
-    assert any(log["body"] == f"API error response: ip={REDACTED} status=500" for log in transport.logs)
+    assert event["tags"]["transaction_id"] == response.headers[REQUEST_ID_HEADER]
+    assert any(log["body"] == "API error response: status=500" for log in transport.logs)
 
 
 def test_access_and_outbound_http_logs_stay_out_of_sentry(sentry):

@@ -1,6 +1,7 @@
 annotated-doc==0.0.4
 annotated-types==0.7.0
 anyio==4.12.1
+asgi-correlation-id==5.0.1
 asyncpg==0.31.0
 bcrypt==5.0.0
 beautifulsoup4==4.15.0
