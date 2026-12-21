@@ -9,6 +9,8 @@ import {
   USER_FACING_ERRORS,
 } from "@/lib/userFacingErrors";
 import type { AuthUserDto, MessageDto } from "@/types/api";
+import { AuthRequestError } from "@/pages/auth/authActions";
+import { retryAfterSeconds } from "@/pages/auth/authModel";
 import { AuthContext, type AuthState } from "./auth";
 
 const EMPTY_AUTH_STATE: AuthState = {
@@ -44,7 +46,8 @@ async function callAuth<T>(path: string, body: object): Promise<T> {
     body: JSON.stringify(body),
   }, USER_FACING_ERRORS.account);
   if (!res.ok) {
-    throw new Error(await getUserFacingError(res, USER_FACING_ERRORS.account));
+    const message = await getUserFacingError(res, USER_FACING_ERRORS.account);
+    throw new AuthRequestError(message, res.status, retryAfterSeconds(res.headers.get("Retry-After")));
   }
   return parseJsonResponse<T>(res, USER_FACING_ERRORS.account);
 }

@@ -26,7 +26,16 @@ test("an unverified account can ask for the link again", async ({ login }) => {
   await login.seesError("Email not verified");
   await login.tapResend();
   await login.seesNotice(AUTH_MESSAGES.verificationSent);
+  await login.doesNotSeeAnError();
   expect(login.backend?.verificationResends).toEqual(["new@example.com"]);
+});
+
+test("too many tries says how long to wait and holds Sign in", async ({ login }) => {
+  await login.open({ authErrors: { login: AUTH_MESSAGES.tooManyLogins }, authRetryAfter: { login: 900 } });
+  await login.signIn("test@example.com", "password");
+  await login.seesError("Too many sign in attempts. Try again in 15 minutes.");
+  await login.seesSignInHeld();
+  await login.seesFieldsMarkedWrong(false);
 });
 
 test("a refused resend says why and stays on the sign-in form", async ({ login }) => {

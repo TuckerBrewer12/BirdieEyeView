@@ -1,4 +1,6 @@
 import { test as base, expect } from "../../../../testing/playwright";
+import { ForgotPasswordRobot } from "../../forgot-password/tests/ForgotPasswordPage.robot";
+import { LoginRobot } from "../../login/tests/LoginPage.robot";
 import { AuthScreenRobot, type AuthSeed } from "../../tests/AuthScreen.robot";
 
 export class RegisterRobot extends AuthScreenRobot {
@@ -19,6 +21,18 @@ export class RegisterRobot extends AuthScreenRobot {
   async submit(): Promise<this> {
     await this.tap("Create account");
     return this;
+  }
+
+  async tapResetPassword(): Promise<ForgotPasswordRobot> {
+    await this.page.getByRole("alert").getByRole("link", { name: "Reset password" }).click();
+    await this.isAt("/forgot-password");
+    return new ForgotPasswordRobot(this.page);
+  }
+
+  async tapSignInInstead(): Promise<LoginRobot> {
+    await this.page.getByRole("link", { name: "Sign in instead" }).click();
+    await this.isAt("/login");
+    return new LoginRobot(this.page);
   }
 
   async isWaitingForVerification(email: string): Promise<this> {

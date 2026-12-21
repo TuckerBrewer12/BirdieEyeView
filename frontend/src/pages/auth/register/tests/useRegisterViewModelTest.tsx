@@ -50,14 +50,27 @@ describe("useRegisterViewModel", () => {
     expect(result.current.fieldErrors.password).toBeNull();
   });
 
-  it("shows the server's refusal", async () => {
-    const { result } = renderVm(new FakeAuth().fail("register", AUTH_MESSAGES.emailTaken));
+  it("offers ways forward when the email already has an account", async () => {
+    const { result } = renderVm(new FakeAuth().fail("register", AUTH_MESSAGES.emailTaken, { status: 409 }));
     const registered = new FakeHandler<[string, string]>();
     fillIn(result);
+    expect(result.current.emailTaken).toBe(false);
 
     act(() => result.current.submit(registered.handle));
 
     await waitFor(() => expect(result.current.error).toBe(AUTH_MESSAGES.emailTaken));
+    expect(result.current.emailTaken).toBe(true);
     expect(registered.calls).toHaveLength(0);
+  });
+
+  it("shows any other refusal with no ways forward", async () => {
+    const limited = "Too many account creation attempts. Please try again later.";
+    const { result } = renderVm(new FakeAuth().fail("register", limited, { status: 429 }));
+    fillIn(result);
+
+    act(() => result.current.submit(() => {}));
+
+    await waitFor(() => expect(result.current.error).toBe(limited));
+    expect(result.current.emailTaken).toBe(false);
   });
 });

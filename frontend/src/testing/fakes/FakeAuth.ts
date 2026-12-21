@@ -1,4 +1,4 @@
-import type { AuthActions, SessionCheck } from "../../pages/auth/authActions";
+import { AuthRequestError, type AuthActions, type SessionCheck } from "../../pages/auth/authActions";
 
 export const AUTH_MESSAGES = {
   registered: "Account created. Check your email to verify your account before signing in.",
@@ -11,6 +11,7 @@ export const AUTH_MESSAGES = {
   emailTaken: "An account with this email already exists",
   badVerifyToken: "Invalid or expired verification token",
   badResetToken: "Invalid or expired reset token",
+  tooManyLogins: "Too many login attempts. Please try again shortly.",
 } as const;
 
 type Call = keyof Omit<AuthActions, "refreshSession">;
@@ -24,7 +25,7 @@ export class FakeAuth implements AuthActions {
   readonly resets: { token: string; password: string }[] = [];
   sessionChecks = 0;
 
-  readonly errors: Partial<Record<Call, string>> = {};
+  readonly errors: Partial<Record<Call, Error>> = {};
   session: SessionCheck | null = null;
   private held = new Set<Call>();
   private waiting: (() => void)[] = [];
@@ -39,8 +40,10 @@ export class FakeAuth implements AuthActions {
     for (const resume of this.waiting.splice(0)) resume();
   }
 
-  fail(call: Call, message: string): this {
-    this.errors[call] = message;
+  fail(call: Call, message: string, reply: { status?: number; retryAfterSeconds?: number } = {}): this {
+    this.errors[call] = reply.status
+      ? new AuthRequestError(message, reply.status, reply.retryAfterSeconds ?? null)
+      : new Error(message);
     return this;
   }
 
@@ -49,7 +52,7 @@ export class FakeAuth implements AuthActions {
       await new Promise<void>((resume) => this.waiting.push(resume));
     }
     const error = this.errors[call];
-    if (error) throw new Error(error);
+    if (error) throw error;
     return value;
   }
 

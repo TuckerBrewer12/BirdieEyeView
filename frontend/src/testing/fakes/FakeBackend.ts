@@ -63,11 +63,13 @@ export interface FakeBackendSeed extends InMemoryRoundsSeed {
   verifyTokens?: string[];
   resetTokens?: string[];
   authErrors?: Partial<Record<FakeAuthEndpoint, string>>;
+  authRetryAfter?: Partial<Record<FakeAuthEndpoint, number>>;
 }
 
 export interface FakeReply {
   status: number;
   body: unknown;
+  headers?: Record<string, string>;
 }
 
 export class FakeBackend {
@@ -91,6 +93,7 @@ export class FakeBackend {
   readonly verifyTokens: Set<string>;
   readonly resetTokens: Set<string>;
   readonly authErrors: Partial<Record<FakeAuthEndpoint, string>>;
+  readonly authRetryAfter: Partial<Record<FakeAuthEndpoint, number>>;
   readonly registrations: Record<string, unknown>[] = [];
   readonly verificationResends: string[] = [];
   readonly resetRequests: string[] = [];
@@ -125,6 +128,7 @@ export class FakeBackend {
       verifyTokens,
       resetTokens,
       authErrors,
+      authRetryAfter,
       ...storeSeed
     } = seed;
     if (holdScan) {
@@ -151,13 +155,17 @@ export class FakeBackend {
     this.verifyTokens = new Set(verifyTokens);
     this.resetTokens = new Set(resetTokens);
     this.authErrors = authErrors ?? {};
+    this.authRetryAfter = authRetryAfter ?? {};
     this.store = new InMemoryRounds(storeSeed);
     this.friendships = new InMemoryFriendships({ ...friends, userId: this.user.user_id });
   }
 
   private auth(endpoint: FakeAuthEndpoint, body: unknown): FakeReply {
     const limited = this.authErrors[endpoint];
-    if (limited) return { status: 429, body: { detail: limited } };
+    if (limited) {
+      const wait = this.authRetryAfter[endpoint];
+      return { status: 429, body: { detail: limited }, headers: wait ? { "Retry-After": String(wait) } : undefined };
+    }
     const fields = (body ?? {}) as Record<string, unknown>;
     const email = String(fields.email ?? "").trim().toLowerCase();
     const token = String(fields.token ?? "");

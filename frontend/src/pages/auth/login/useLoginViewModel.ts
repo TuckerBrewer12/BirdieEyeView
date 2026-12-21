@@ -1,7 +1,13 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { messageFrom } from "@/lib/userFacingErrors";
 import type { AuthActions } from "../authActions";
-import { isUnverifiedSignIn } from "../authModel";
+import {
+  isRateLimited,
+  isUnverifiedSignIn,
+  lockoutMessage,
+  lockoutSeconds,
+  msUntilLockoutMessageChanges,
+} from "../authModel";
 import { useLogin } from "../useLogin";
 import { useResendVerification } from "../useResendVerification";
 
@@ -21,6 +27,7 @@ export interface LoginViewModel {
   credentialsRefused: boolean;
 
   submitting: boolean;
+  lockedOut: boolean;
   submit: (onSignedIn: () => void) => void;
 
   canResendVerification: boolean;
@@ -36,20 +43,48 @@ export function useLoginViewModel(
   const [password, setPassword] = useState("");
   const [missingEmail, setMissingEmail] = useState(false);
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
+  const [lockout, setLockout] = useState<{ until: number; now: number } | null>(null);
   const login = useLogin(auth);
   const resend = useResendVerification(auth);
 
-  const { mutate: signIn } = login;
+  const { mutate: signIn, reset: resetLogin } = login;
   const { mutate: sendLink, reset: resetResend } = resend;
+
+  useEffect(() => {
+    if (!lockout) return;
+    const msLeft = lockout.until - lockout.now;
+    const timer = setTimeout(() => {
+      const now = Date.now();
+      if (now < lockout.until) {
+        setLockout({ ...lockout, now });
+        return;
+      }
+      setLockout(null);
+      resetLogin();
+    }, msUntilLockoutMessageChanges(msLeft));
+    return () => clearTimeout(timer);
+  }, [lockout, resetLogin]);
 
   const submit = useCallback(
     (onSignedIn: () => void) => {
+      if (lockout) return;
       setMissingEmail(false);
       setEditedSinceSubmit(false);
       resetResend();
-      signIn({ email: email.trim(), password }, { onSuccess: onSignedIn });
+      signIn(
+        { email: email.trim(), password },
+        {
+          onSuccess: onSignedIn,
+          onError: (failure) => {
+            const wait = lockoutSeconds(failure);
+            if (wait == null) return;
+            const now = Date.now();
+            setLockout({ until: now + wait * 1000, now });
+          },
+        },
+      );
     },
-    [email, password, signIn, resetResend],
+    [lockout, email, password, signIn, resetResend],
   );
 
   const resendVerification = useCallback(() => {
@@ -62,7 +97,11 @@ export function useLoginViewModel(
     sendLink(address);
   }, [email, sendLink]);
 
-  const loginError = login.error ? messageFrom(login.error, "Login failed") : null;
+  const loginError = lockout
+    ? lockoutMessage(lockout.until - lockout.now)
+    : login.error
+      ? messageFrom(login.error, "Login failed")
+      : null;
   const resendError = resend.error
     ? messageFrom(resend.error, "Could not resend verification email.")
     : null;
@@ -82,9 +121,11 @@ export function useLoginViewModel(
     notice: resend.data ?? (login.isIdle ? (arrival.flash ?? null) : null),
     error: missingEmail
       ? "Enter your email first to resend verification."
-      : (resendError ?? loginError),
-    credentialsRefused: loginError != null && !isUnverifiedSignIn(loginError) && !editedSinceSubmit,
+      : (resendError ?? (resend.data ? null : loginError)),
+    credentialsRefused:
+      loginError != null && !isUnverifiedSignIn(loginError) && !isRateLimited(login.error) && !editedSinceSubmit,
     submitting: login.isPending,
+    lockedOut: lockout != null,
     submit,
     canResendVerification: isUnverifiedSignIn(loginError),
     resending: resend.isPending,

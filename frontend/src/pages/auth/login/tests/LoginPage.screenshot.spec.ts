@@ -32,3 +32,18 @@ test("unverified account offered a resend", async ({ login }) => {
   await login.seesError("Email not verified");
   await login.capture("login-unverified.png");
 });
+
+test("verification email sent again", async ({ login }) => {
+  await login.open({ accounts: UNVERIFIED });
+  await login.signIn("new@example.com", "birdie123");
+  await login.tapResend();
+  await login.seesNotice(AUTH_MESSAGES.verificationSent);
+  await login.capture("login-resent.png");
+});
+
+test("too many tries", async ({ login }) => {
+  await login.open({ authErrors: { login: AUTH_MESSAGES.tooManyLogins }, authRetryAfter: { login: 900 } });
+  await login.signIn("test@example.com", "password");
+  await login.seesError("Try again in 15 minutes");
+  await login.capture("login-locked.png");
+});

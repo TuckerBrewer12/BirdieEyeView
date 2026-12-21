@@ -1,5 +1,5 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AUTH_MESSAGES, FakeAuth } from "@/testing/fakes/FakeAuth";
 import { FakeHandler } from "@/testing/fakes/FakeHandler";
 import { queryWrapper } from "../../tests/queryWrapper";
@@ -8,6 +8,14 @@ import { useLoginViewModel, type LoginArrival } from "../useLoginViewModel";
 function renderVm(auth = new FakeAuth(), arrival: LoginArrival = {}) {
   const view = renderHook(() => useLoginViewModel(auth, arrival), { wrapper: queryWrapper() });
   return { auth, ...view };
+}
+
+function pass(ms: number) {
+  for (let left = ms; left > 0; left -= 5_000) {
+    act(() => {
+      vi.advanceTimersByTime(Math.min(5_000, left));
+    });
+  }
 }
 
 describe("useLoginViewModel", () => {
@@ -54,6 +62,7 @@ describe("useLoginViewModel", () => {
     act(() => result.current.resendVerification());
 
     await waitFor(() => expect(result.current.notice).toBe(AUTH_MESSAGES.verificationSent));
+    expect(result.current.error).toBeNull();
     expect(auth.resends).toEqual(["new@example.com"]);
   });
 
@@ -121,6 +130,54 @@ describe("useLoginViewModel", () => {
     act(() => result.current.submit(() => {}));
 
     await waitFor(() => expect(result.current.error).toBe(AUTH_MESSAGES.unverified));
+    expect(result.current.credentialsRefused).toBe(false);
+  });
+
+  it("after too many tries says how long to wait and holds Sign in until then", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const auth = new FakeAuth().fail("login", AUTH_MESSAGES.tooManyLogins, { status: 429, retryAfterSeconds: 900 });
+      const { result } = renderVm(auth);
+      act(() => result.current.setEmail("sam@example.com"));
+
+      act(() => result.current.submit(() => {}));
+
+      await waitFor(() => expect(result.current.lockedOut).toBe(true));
+      expect(result.current.error).toBe("Too many sign in attempts. Try again in 15 minutes.");
+      expect(result.current.credentialsRefused).toBe(false);
+
+      act(() => result.current.submit(() => {}));
+      expect(auth.logins).toHaveLength(1);
+
+      pass(30_000);
+      expect(result.current.error).toBe("Too many sign in attempts. Try again in 15 minutes.");
+
+      pass(60_000);
+      expect(result.current.error).toBe("Too many sign in attempts. Try again in 14 minutes.");
+
+      pass(13 * 60_000);
+      expect(result.current.error).toBe("Too many sign in attempts. Try again in 1 minute.");
+
+      pass(25_000);
+      expect(result.current.error).toBe("Too many sign in attempts. Try again in a moment.");
+      expect(result.current.lockedOut).toBe(true);
+
+      pass(10_000);
+      expect(result.current.lockedOut).toBe(false);
+      expect(result.current.error).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the server's words when a refusal names no wait", async () => {
+    const auth = new FakeAuth().fail("login", AUTH_MESSAGES.tooManyLogins, { status: 429 });
+    const { result } = renderVm(auth);
+
+    act(() => result.current.submit(() => {}));
+
+    await waitFor(() => expect(result.current.error).toBe(AUTH_MESSAGES.tooManyLogins));
+    expect(result.current.lockedOut).toBe(false);
     expect(result.current.credentialsRefused).toBe(false);
   });
 });
