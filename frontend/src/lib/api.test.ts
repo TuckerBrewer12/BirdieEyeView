@@ -95,7 +95,7 @@ interface Call {
 }
 
 const CALLS: Call[] = [
-  { name: "getDashboard", call: () => api.getDashboard("u1"), method: "GET", url: "/api/stats/dashboard/u1" },
+  { name: "getDashboard", call: () => api.getDashboard(), method: "GET", url: "/api/v1/me/stats/overview" },
   {
     name: "getRoundsForUser",
     call: () => api.getRoundsForUser("u1"),
@@ -151,12 +151,12 @@ const CALLS: Call[] = [
     url: "/api/users/u1",
     body: { scoring_goal: 89, home_course_id: null },
   },
-  { name: "getGoalReport", call: () => api.getGoalReport("u1"), method: "GET", url: "/api/stats/u1/goal-report?limit=50" },
+  { name: "getGoalReport", call: () => api.getGoalReport(), method: "GET", url: "/api/v1/me/goal?limit=20" },
   {
-    name: "getGoalReport, twenty rounds",
-    call: () => api.getGoalReport("u1", 20),
+    name: "getGoalReport, fifty rounds",
+    call: () => api.getGoalReport(50),
     method: "GET",
-    url: "/api/stats/u1/goal-report?limit=20",
+    url: "/api/v1/me/goal?limit=50",
   },
   {
     name: "cloneCourse",
@@ -179,22 +179,22 @@ const CALLS: Call[] = [
   },
   {
     name: "getBenchmarkComparison, a handicap",
-    call: () => api.getBenchmarkComparison("u1", { against: "handicap", handicap: 10 }),
+    call: () => api.getBenchmarkComparison({ against: "handicap", handicap: 10 }),
     method: "GET",
-    url: "/api/stats/u1/benchmark?against=handicap&limit=20&handicap=10",
+    url: "/api/v1/me/benchmark?against=handicap&limit=20&handicap=10",
   },
   {
     name: "getBenchmarkComparison, a friend",
-    call: () => api.getBenchmarkComparison("u1", { against: "friend", friendId: "f1" }, 5),
+    call: () => api.getBenchmarkComparison({ against: "friend", friendId: "f1" }, 5),
     method: "GET",
-    url: "/api/stats/u1/benchmark?against=friend&limit=5&friend_id=f1",
+    url: "/api/v1/me/benchmark?against=friend&limit=5&friend_id=f1",
   },
   { name: "getPlayedCourses", call: () => api.getPlayedCourses("u1"), method: "GET", url: "/api/stats/u1/played-courses" },
   {
     name: "getRoundComparison",
-    call: () => api.getRoundComparison("u1", "r1"),
+    call: () => api.getRoundComparison("r1"),
     method: "GET",
-    url: "/api/stats/compare/u1/r1",
+    url: "/api/v1/me/rounds/r1/comparison",
   },
   {
     name: "getCourseAnalytics",

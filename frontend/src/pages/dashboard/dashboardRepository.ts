@@ -8,7 +8,7 @@ export interface DashboardRepository extends GoalReportRepository, Pick<UserRepo
 }
 
 export const dashboardRepository: DashboardRepository = {
-  getDashboard: (userId) => api.getDashboard(userId),
+  getDashboard: () => api.getDashboard(),
   getUser: (userId) => userRepository.getUser(userId),
   getGoalReport: (userId, limit) => goalReportRepository.getGoalReport(userId, limit),
 };

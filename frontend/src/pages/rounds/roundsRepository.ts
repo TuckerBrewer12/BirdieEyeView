@@ -84,6 +84,6 @@ export const roundsRepository: RoundsRepository = {
   deleteRound: (roundId) => api.deleteRound(roundId),
   linkCourse: async (roundId, courseId) => RoundModel.fromSummary(await api.linkCourse(roundId, courseId)),
   getCourse: (courseId) => api.getCourse(courseId),
-  getRoundComparison: (userId, roundId) => api.getRoundComparison(userId, roundId),
+  getRoundComparison: (_userId, roundId) => api.getRoundComparison(roundId),
   searchCourses: async (query, userId) => (await api.searchCourses(query, userId)).map(courseSummaryFrom),
 };

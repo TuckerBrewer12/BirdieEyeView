@@ -30,6 +30,6 @@ export const analyticsRepository: AnalyticsRepository = {
   updateUser: (userId, changes) => userRepository.updateUser(userId, changes),
   getGoalReport: (userId, limit) => goalReportRepository.getGoalReport(userId, limit),
   getFriendships: (userId) => friendsRepository.getFriendships(userId),
-  getBenchmarkComparison: async (userId, target) =>
-    benchmarkComparisonFrom(await api.getBenchmarkComparison(userId, target)),
+  getBenchmarkComparison: async (_userId, target) =>
+    benchmarkComparisonFrom(await api.getBenchmarkComparison(target)),
 };
