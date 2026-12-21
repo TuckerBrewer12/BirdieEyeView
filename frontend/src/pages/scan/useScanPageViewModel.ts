@@ -16,7 +16,6 @@ import {
   SCAN_STEPS,
   SCAN_STEP_HOLD_MS,
   cardContext,
-  playedNineOf,
   type CardFacts,
   playerChoiceOf,
   type PlayerChoice,
@@ -205,7 +204,7 @@ export function useScanPageViewModel(
         if (read.signal.aborted) return;
         setSession((current) =>
           stillPicked(current)
-            ? { ...current, playerChoice: null, review: reviewFromScan(result, todayIso(), playedNineOf(card.holes)) }
+            ? { ...current, playerChoice: null, review: reviewFromScan(result, todayIso(), card.holes) }
             : current,
         );
         if (presetCourse) setReviewQuery(courseQueryFrom(result.round.course?.name));

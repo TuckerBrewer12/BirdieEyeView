@@ -430,7 +430,8 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
     player_choices = 0
     several_players = False
     sections = _split_sections(raw_lines)
-    single_map = None if sections else _find_hole_column_map(raw_lines)
+    nine_holes_played = bool(row_hints_2d.get("nine_holes_played"))
+    single_map = None if sections else _find_hole_column_map(raw_lines, nine_holes_played=nine_holes_played)
     halves = [(lines, col_map) for lines, col_map, _ in sections] if sections else (
         [(raw_lines, single_map)] if single_map else []
     )
@@ -580,7 +581,7 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
                 warnings=["Player score row is incomplete across split tables"],
             ))
 
-    col_map = single_map or _find_hole_column_map(raw_lines)
+    col_map = single_map or _find_hole_column_map(raw_lines, nine_holes_played=nine_holes_played)
     if col_map is not None:
         result_2d, _ = _extract_half(raw_lines, col_map, min_scores=9)
         if result_2d is not None:
@@ -846,11 +847,11 @@ def _find_col_map_in_lines(lines: List[str], *, min_holes: int = 9) -> Optional[
     return None
 
 
-def _find_hole_column_map(raw_lines: List[str]) -> Optional[Dict[int, int]]:
+def _find_hole_column_map(raw_lines: List[str], *, nine_holes_played: bool = False) -> Optional[Dict[int, int]]:
     col_map = _find_col_map_in_lines(raw_lines)
     if col_map is None:
         return None
-    if min(col_map.keys()) != 1:
+    if min(col_map.keys()) != 1 and not (nine_holes_played and min(col_map) == HOLES_PER_NINE + 1):
         return None
     return col_map
 

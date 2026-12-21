@@ -11,9 +11,11 @@ import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import { SCAN_SLOW_AFTER_MS } from "@/domain/scan";
 import {
+  BACK_NINE_SCORE,
   NINE_SCORE,
   SCANNED_COURSE_NAME,
   SECOND_PLAYER_SCORE,
+  backNineCard,
   cardPlayers,
   nineCard,
   scannedCard,
@@ -414,6 +416,23 @@ describe("useScanPageViewModel", () => {
     expect(scan.saveRequests[0]).toMatchObject({ nine: "front" });
     expect(scan.saveRequests[0].hole_scores).toHaveLength(9);
     expect(result.current.savedRound?.score).toBe(NINE_SCORE);
+  });
+
+  it("opens a back-nine card read as 9 holes on the back nine, and saves it as the back nine", async () => {
+    const { result, scan } = renderVm({ result: backNineCard });
+    act(() => result.current.setCard({ holes: 9 }));
+    await scanToReview(result);
+
+    expect(result.current.review.nine).toBe("back");
+    expect(result.current.review.round?.frontNine.holes).toEqual([]);
+    act(() => result.current.review.save());
+
+    await waitFor(() => expect(result.current.savedRound).not.toBeNull());
+    expect(scan.saveRequests[0]).toMatchObject({ nine: "back" });
+    expect(scan.saveRequests[0].hole_scores.map((score) => score.hole_number)).toEqual(
+      backNineCard.round.hole_scores.map((score) => score.hole_number),
+    );
+    expect(result.current.savedRound?.score).toBe(BACK_NINE_SCORE);
   });
 
   it("saves the checked card and shows the round it became", async () => {

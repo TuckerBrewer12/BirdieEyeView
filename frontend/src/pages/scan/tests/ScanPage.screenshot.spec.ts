@@ -2,6 +2,7 @@ import { test } from "./ScanPage.robot";
 import { pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
 import {
   SCANNED_COURSE_NAME,
+  backNineCard,
   nineCard,
   scannedCard,
   scannedTeeCard,
@@ -87,6 +88,16 @@ test("a card scanned as 9 holes, checked as one nine", async ({ scan }) => {
   await scan.capture("scan-review-nine.png");
 });
 
+test("a back-nine card scanned as 9 holes, front or back", async ({ scan }) => {
+  await scan.open({ scan: backNineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNine("back");
+  await scan.capture("scan-review-back-nine.png");
+});
+
 test("a card with scores the scan wasn't sure of, light and dark", async ({ scan }) => {
   await scan.open({ scan: unsureCard });
   await scan.chooseScorecard();
@@ -123,6 +134,16 @@ test("the blank card hand entry opens", async ({ scan }) => {
   await scan.startEntering();
   await scan.seesBlankCard();
   await scan.capture("scan-review-blank.png");
+});
+
+test("the blank card of nine hand entry opens", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseManualEntry();
+  await scan.chooseHoles(9);
+  await scan.startEntering();
+  await scan.seesBlankCard();
+  await scan.seesNine("front");
+  await scan.capture("scan-review-blank-nine.png");
 });
 
 test("a saved round, light and dark", async ({ scan }) => {

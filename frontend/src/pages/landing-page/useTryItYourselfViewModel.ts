@@ -15,6 +15,7 @@ import {
   SCAN_STEP_HOLD_MS,
   cardContext,
   playedNineOf,
+  scanOnNine,
   scanStepAt,
   type CardFacts,
   playerChoiceOf,
@@ -132,8 +133,11 @@ export function useTryItYourselfViewModel(
   }, [resetExtraction]);
 
   const result = extraction.data;
-  const nine = playedNineOf(card.holes);
-  const round = useMemo(() => (result ? Round.fromScan(result.round, nine) : null), [result, nine]);
+  const round = useMemo(() => {
+    if (!result) return null;
+    const nine = playedNineOf(card.holes, result.round.hole_scores.map((score) => score.hole_number));
+    return Round.fromScan(scanOnNine(result, nine).round, nine);
+  }, [result, card.holes]);
 
   return {
     step,

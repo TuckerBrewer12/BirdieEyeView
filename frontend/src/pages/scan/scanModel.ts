@@ -1,4 +1,16 @@
-import { Round, isoDay, playedNineOf, type HoleEdits, type PlayedNine, type RoundFormat, type TeeChoice } from "@/domain";
+import {
+  Round,
+  isoDay,
+  playedNineOf,
+  renumberedScan,
+  scanOnNine,
+  scansOneNine,
+  shiftedHoles,
+  type HoleEdits,
+  type PlayedNine,
+  type RoundFormat,
+  type TeeChoice,
+} from "@/domain";
 import { FRONT_HOLES, type CourseSummary } from "@/domain/course";
 import type {
   CourseDto,
@@ -54,8 +66,9 @@ export function courseQueryFrom(name: string | null | undefined): string {
   return (name ?? "").trim().replace(/\s+/g, " ");
 }
 
-export function reviewFromScan(result: ScanDto, today: string, nine: PlayedNine | null = null): ScanReviewDraft {
+export function reviewFromScan(result: ScanDto, today: string, format: RoundFormat = 18): ScanReviewDraft {
   const { round } = result;
+  const nine = playedNineOf(format, round.hole_scores.map((score) => score.hole_number));
   const onlyTee = round.course?.tees?.length === 1 ? round.course.tees[0].color : null;
   return {
     scan: result,
@@ -118,6 +131,20 @@ export function reviewFromSetup(setup: ManualSetup, course: CourseDto | null): S
   };
 }
 
+export function withNine(draft: ScanReviewDraft, nine: PlayedNine): ScanReviewDraft {
+  if (draft.nine === nine) return draft;
+  const holes = scansOneNine(draft.scan) ? shiftedHoles(draft.holes, nine === "back" ? 9 : -9) : draft.holes;
+  return { ...draft, nine, holes };
+}
+
+export function onNineHoleLayout(draft: ScanReviewDraft): ScanReviewDraft {
+  if (draft.nine !== "back") return draft;
+  const holes = Object.entries(draft.holes)
+    .filter(([hole]) => Number(hole) >= 10)
+    .map(([hole, edit]) => [Number(hole) - 9, edit]);
+  return { ...draft, scan: renumberedScan(scanOnNine(draft.scan, "back"), -9), holes: Object.fromEntries(holes), nine: "front" };
+}
+
 export function withHoleEdit(draft: ScanReviewDraft, hole: number, edit: HoleEdits[number]): ScanReviewDraft {
   return { ...draft, holes: { ...draft.holes, [hole]: { ...draft.holes[hole], ...edit } } };
 }
@@ -140,8 +167,9 @@ export function reviewCourseFrom(course: CourseSummary): { course: ReviewCourse 
 }
 
 export function reviewedRound(draft: ScanReviewDraft, linkedCourse: CourseDto | null): Round {
-  const { scan, holes, teeBox, course } = draft;
-  const asRead = Round.fromScan({ ...scan.round, tee_box: teeBox }, draft.nine);
+  const { holes, teeBox, course } = draft;
+  const scan = scanOnNine(draft.scan, draft.nine);
+  const asRead = Round.fromScan({ ...scan.round, tee_box: teeBox }, draft.nine ?? nineOfCourse(linkedCourse));
   const played = Round.previewEdits(asRead, holes, linkedCourse, teeBox);
   return {
     ...played,
@@ -156,8 +184,13 @@ export function reviewedRound(draft: ScanReviewDraft, linkedCourse: CourseDto | 
   };
 }
 
+function nineOfCourse(course: CourseDto | null): PlayedNine | null {
+  return course?.total_holes === 9 ? "front" : null;
+}
+
 export function saveRequestFrom(userId: string, draft: ScanReviewDraft): SaveScanRequestDto {
-  const { scan, course: picked, teeBox, holes } = draft;
+  const { course: picked, teeBox, holes } = draft;
+  const scan = scanOnNine(draft.scan, draft.nine);
   const course = scan.round.course;
   const courseName = picked.name ?? course?.name ?? null;
 

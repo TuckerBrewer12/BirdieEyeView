@@ -8,7 +8,7 @@ from pydantic import ValidationError
 from database.db_manager import DatabaseManager
 from database.exceptions import DuplicateError
 from models import Course, Hole, HoleScore, Round, Tee
-from models.hole_layout import FRONT_NINE, FULL_ROUND, rated_coverage
+from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND, rated_coverage
 from models.tee import best_yardage_match
 from services.golfcourse_api_service import (
     CourseProviderNotFound,
@@ -62,7 +62,7 @@ class ReviewedScan:
 
 @dataclass
 class _CoursePlan:
-    course: Course
+    course: Optional[Course]
     create_owner_id: Optional[str] = None
     create: bool = False
     fill_gaps: bool = False
@@ -78,7 +78,9 @@ class ScanService:
         scanned = self._build_scanned_course(scan)
         plan = await self._plan_course(scan, scanned)
 
-        tee_box = self._canonicalize_played_tee_box(plan.course, scan.tee_box, scan.tees)
+        tee_box = (
+            self._canonicalize_played_tee_box(plan.course, scan.tee_box, scan.tees) if plan.course else None
+        )
         par_by_hole, handicap_by_hole = self._build_par_lookup(scan, plan.verified_update or plan.course)
         hole_scores = self._build_hole_scores(scan, par_by_hole, handicap_by_hole)
         self._make_round(scan, plan.course, tee_box, hole_scores)
@@ -87,7 +89,7 @@ class ScanService:
             course = await self._write_course(plan, scan, conn)
             round_ = self._make_round(scan, course, tee_box, hole_scores)
             return await self._db.rounds.create_round(
-                round_, scan.user_id, course_id=str(course.id), connection=conn
+                round_, scan.user_id, course_id=str(course.id) if course else None, connection=conn
             )
 
     async def _plan_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
@@ -100,6 +102,8 @@ class ScanService:
             )
             if existing:
                 return await self._plan_existing(existing, scan, scanned)
+            if scan.intended_holes == BACK_NINE:
+                return self._plan_unlinked(scanned)
             self._require_complete(scanned, scan.tee_box)
             verified = await self._verify_with_provider(scan.external_course_id, scanned)
             if verified is not None:
@@ -118,8 +122,16 @@ class ScanService:
         own = await self._db.courses.find_owned_course_by_exact_name(scanned.name, scan.user_id)
         if own:
             return await self._plan_existing(own, scan, scanned)
+        if scan.intended_holes == BACK_NINE:
+            return self._plan_unlinked(scanned)
         self._require_complete(scanned, scan.tee_box)
         return _CoursePlan(course=scanned, create=True, create_owner_id=scan.user_id)
+
+    @staticmethod
+    def _plan_unlinked(scanned: Course) -> _CoursePlan:
+        if not scanned.name:
+            raise ScanSaveRejected(["Enter the course name."])
+        return _CoursePlan(course=None)
 
     async def _plan_existing(self, course: Course, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
         if course.user_id is not None:
@@ -332,7 +344,7 @@ class ScanService:
     @staticmethod
     def _make_round(
         scan: ReviewedScan,
-        course: Course,
+        course: Optional[Course],
         tee_box: Optional[str],
         hole_scores: List[HoleScore],
     ) -> Round:
@@ -340,11 +352,14 @@ class ScanService:
             return Round(
                 course=course, tee_box=tee_box, date=scan.played_on, hole_scores=hole_scores,
                 intended_holes=scan.intended_holes, notes=scan.notes,
+                course_name_played=None if course else scan.course_name,
             )
         except ValidationError as exc:
             raise ScanSaveRejected(["The round does not fit this course.", *_messages(exc)]) from exc
 
-    async def _write_course(self, plan: _CoursePlan, scan: ReviewedScan, conn) -> Course:
+    async def _write_course(self, plan: _CoursePlan, scan: ReviewedScan, conn) -> Optional[Course]:
+        if plan.course is None:
+            return None
         if plan.create:
             try:
                 return await self._db.courses.create_course(

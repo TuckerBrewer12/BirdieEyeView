@@ -47,6 +47,21 @@ export const nineCard: ScanDto = {
   },
 };
 
+export const BACK_NINE_SCORE = STROKES.slice(9).reduce((total, strokes) => total + strokes, 0);
+
+export const backNineCard: ScanDto = {
+  ...scannedCard,
+  round: {
+    ...scannedCard.round,
+    course: {
+      ...scannedCard.round.course!,
+      par: PARS.slice(9).reduce((total, par) => total + par, 0),
+      holes: scannedCard.round.course!.holes.slice(9),
+    },
+    hole_scores: scannedCard.round.hole_scores.slice(9),
+  },
+};
+
 const SECOND_PLAYER_NINE = [6, 7, 4, 6, 5, 7, 5, 4, 5];
 
 export const SECOND_PLAYER_SCORE = SECOND_PLAYER_NINE.reduce((total, strokes) => total + strokes, 0);

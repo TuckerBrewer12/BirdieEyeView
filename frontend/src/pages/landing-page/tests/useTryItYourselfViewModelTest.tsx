@@ -9,10 +9,12 @@ import {
   SCANNED_COURSE_NAME,
   SECOND_PLAYER_SCORE,
   cardPlayers,
+  backNineCard,
   nineCard,
   scannedCard,
   twoGolfersNine,
 } from "@/testing/fixtures/scan";
+import { FRONT_HOLES } from "@/domain/course";
 import { useTryItYourselfViewModel } from "../useTryItYourselfViewModel";
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -63,6 +65,31 @@ describe("useTryItYourselfViewModel", () => {
     expect(repository.extractRequests[0].userContext).toBe("no putts recorded. 9 holes played");
     expect(result.current.round?.playedNine).toBe("front");
     expect(result.current.round?.backNine.holes).toEqual([]);
+  });
+
+  it("shows a back-nine card read as 9 holes as the back nine", async () => {
+    const { result } = renderVm({ result: backNineCard });
+    await pick(result);
+    act(() => result.current.setCard({ holes: 9 }));
+
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(result.current.round?.playedNine).toBe("back");
+    expect(result.current.round?.par).toBe(backNineCard.round.course?.par);
+  });
+
+  it("shows only the front nine of a card read on both nines when 9 holes was chosen, as the scan review does", async () => {
+    const { result } = renderVm({ result: scannedCard });
+    await pick(result);
+    act(() => result.current.setCard({ holes: 9 }));
+
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(result.current.round?.playedNine).toBe("front");
+    expect(result.current.round?.holes.map((hole) => hole.hole)).toEqual(FRONT_HOLES);
+    expect(result.current.round?.score).toBe(NINE_SCORE);
   });
 
   it("scans without the text when none came back", async () => {

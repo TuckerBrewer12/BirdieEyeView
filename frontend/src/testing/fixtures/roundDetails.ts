@@ -72,6 +72,15 @@ export const pebbleBeachCourse: CourseDto = courseResponse({
   ],
 });
 
+export const muniNineCourse: CourseDto = courseResponse({
+  id: "course-muni-nine",
+  name: "Muni Nine",
+  location: "Pacifica, CA",
+  par: 36,
+  holes: holes(STANDARD_PAR.slice(0, 9)),
+  tees: [{ color: "Blue", total_yardage: null, hole_yardages: {}, slope_rating: 113, course_rating: 35 }],
+});
+
 const [hmbRound, , , scanned] = storedRounds;
 
 export const halfMoonBayRound: RoundDto = roundResponse({ ...hmbRound, course: halfMoonBayCourse });

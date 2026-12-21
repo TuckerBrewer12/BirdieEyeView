@@ -5,10 +5,12 @@ import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackend, FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
 import type { CourseDto } from "../../../types/api";
+import type { PlayedNine } from "../../../domain/round";
 import { scannedCard } from "../../../testing/fixtures/scan";
 import { switchToDark } from "../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
 
+const NINE_LABELS: Record<PlayedNine, string> = { front: "Front nine", back: "Back nine" };
 const CARD_PHOTO = fileURLToPath(new URL("../../../../public/hero/physical-card.jpg", import.meta.url));
 const CARD_NAME = "physical-card.jpg";
 const ANOTHER_PHOTO = { name: "another-card.jpg", mimeType: "image/jpeg", buffer: readFileSync(CARD_PHOTO) };
@@ -594,8 +596,32 @@ export class ScanRobot {
     return this;
   }
 
-  async seesSavedNine(nine: "front" | null): Promise<this> {
+  async seesSavedNine(nine: PlayedNine | null): Promise<this> {
     expect(this.backend?.store.savedScans.at(-1)?.nine ?? null).toBe(nine);
+    return this;
+  }
+
+  async seesSavedHoles(holes: readonly number[]): Promise<this> {
+    expect(this.backend?.store.savedScans.at(-1)?.hole_scores.map((score) => score.hole_number)).toEqual(holes);
+    return this;
+  }
+
+  private nineButton(nine: PlayedNine) {
+    return this.page.getByRole("group", { name: "Nine played" }).getByRole("button", { name: NINE_LABELS[nine] });
+  }
+
+  async chooseNine(nine: PlayedNine): Promise<this> {
+    await this.nineButton(nine).click();
+    return this.seesNine(nine);
+  }
+
+  async seesNine(nine: PlayedNine): Promise<this> {
+    await expect(this.nineButton(nine)).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async seesNoNineChoice(): Promise<this> {
+    await expect(this.page.getByRole("group", { name: "Nine played" })).toHaveCount(0);
     return this;
   }
 

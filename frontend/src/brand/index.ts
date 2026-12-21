@@ -98,6 +98,8 @@ export { ToParFigure } from "./components/ToParFigure";
 export { ToParPill } from "./components/ToParPill";
 export { RoundFormatTag } from "./components/RoundFormatTag";
 export type { RoundFormatTagProps } from "./components/RoundFormatTag";
+export { PlayedNinePicker } from "./components/PlayedNinePicker";
+export type { PlayedNinePickerProps } from "./components/PlayedNinePicker";
 export { RoundFormatPicker } from "./components/RoundFormatPicker";
 export type { RoundFormatPickerProps } from "./components/RoundFormatPicker";
 export { ScanProgress } from "./components/ScanProgress";

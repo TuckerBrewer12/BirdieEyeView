@@ -168,10 +168,11 @@ export class InMemoryRounds {
       ? this.fullCourses.find((course) => course.id === body.course_id) ?? null
       : null;
     const parFor = (hole: number) => body.course_holes?.find((h) => h.hole_number === hole);
+    const unlinkedBackNine = !linked && body.nine === "back";
     this.stored.set(id, {
       id,
       course: linked,
-      tee_box: body.tee_box ?? null,
+      tee_box: unlinkedBackNine ? null : (body.tee_box ?? null),
       date: body.date ?? null,
       hole_scores: body.hole_scores.map((score) => ({
         hole_number: score.hole_number,

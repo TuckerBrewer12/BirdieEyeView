@@ -126,9 +126,18 @@ describe("cardContext", () => {
 });
 
 describe("playedNineOf", () => {
-  it("is the front nine for a nine, and no nine for eighteen", () => {
+  const front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const back = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+
+  it("is the nine the scan's holes are on, and no nine for eighteen", () => {
+    expect(playedNineOf(9, back)).toBe("back");
+    expect(playedNineOf(9, front)).toBe("front");
+    expect(playedNineOf(18, back)).toBeNull();
+  });
+
+  it("starts on the front nine when the scan can't say which nine was played", () => {
     expect(playedNineOf(9)).toBe("front");
-    expect(playedNineOf(18)).toBeNull();
+    expect(playedNineOf(9, [...front, ...back])).toBe("front");
   });
 });
 

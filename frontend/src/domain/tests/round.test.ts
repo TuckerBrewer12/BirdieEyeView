@@ -212,4 +212,18 @@ describe("a nine-hole round", () => {
     const edited = Round.previewEdits(saved, { 1: { strokes: saved.holes[0].strokes! + 1 } }, ninesRatedCourse, "Blue");
     expect(edited).toMatchObject({ courseHandicap: 7, netScore: saved.score! + 1 - 7 });
   });
+
+  it("reads a round on a nine-hole course saved without the nine chosen as that nine while it is edited", () => {
+    const [eighteen] = storedRounds;
+    const nineHoleCourse = courseResponse({
+      ...ninesRatedCourse,
+      holes: ninesRatedCourse.holes.slice(0, 9),
+      tees: [{ ...ninesRatedCourse.tees[0], course_handicap: 7 }],
+    });
+    const saved = Round.fromDto(
+      roundResponse({ ...eighteen, course: nineHoleCourse, tee_box: "Blue", hole_scores: eighteen.hole_scores.slice(0, 9) }),
+    );
+    expect(saved).toMatchObject({ playedNine: "front", courseHandicap: 7 });
+    expect(Round.previewEdits(saved, { 1: { strokes: 3 } }, nineHoleCourse, "Blue").courseHandicap).toBe(7);
+  });
 });
