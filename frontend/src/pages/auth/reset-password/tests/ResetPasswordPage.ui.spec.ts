@@ -31,5 +31,6 @@ test("an expired link drops the form and offers a new link", async ({ reset }) =
 
 test("a link with no token goes straight to the expired link step", async ({ reset }) => {
   await reset.open(null);
+  await reset.seesHeading("Link expired");
   await reset.askForNewLink();
 });
