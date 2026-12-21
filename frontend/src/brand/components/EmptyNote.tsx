@@ -34,7 +34,7 @@ function EmptyCard({
     >
       <span
         aria-hidden
-        className="flex size-10 items-center justify-center rounded-full bg-muted text-primary [&_svg]:size-5.5"
+        className="flex size-10 items-center justify-center rounded-full bg-muted text-primary [&_svg]:size-icon-lg"
       >
         {icon}
       </span>
