@@ -479,6 +479,8 @@ def _col_map_to_18_list(d: Dict[int, Optional[int]]) -> List[Optional[int]]:
 
 
 _NOT_PLAYER_LABELS = ("separator", "hole", "par", "handicap", "tee")
+# OCR multi-line cells and differing row counts between front/back can shift rows by up to ±4.
+_OCR_ROW_SHIFT = 4
 
 _TableRow = Tuple[str, List[str], int]
 
@@ -554,8 +556,8 @@ def _tee_rows(rows: List[_TableRow], col_map: Dict[int, int], min_scores: int) -
 def _forced_anchor(
     rows: List[_TableRow], col_map: Dict[int, int], line_idx: int, exact: bool, min_scores: int, diag: List[str]
 ) -> Optional[int]:
-    # OCR multi-line cells and differing row counts between front/back can shift rows by up to ±4.
-    window = range(line_idx, line_idx + 1) if exact else range(max(0, line_idx - 4), line_idx + 5)
+    shift = 0 if exact else _OCR_ROW_SHIFT
+    window = range(max(0, line_idx - shift), line_idx + shift + 1)
     best, best_count = None, 0
     for i, (label, cells, raw_idx) in enumerate(rows):
         if raw_idx not in window or label in _NOT_PLAYER_LABELS or "/" in cells[0]:
