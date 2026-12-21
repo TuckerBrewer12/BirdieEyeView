@@ -21,6 +21,12 @@ test("a new golfer with no rounds", async ({ dashboard }) => {
   await dashboard.capture("dashboard-no-rounds.png");
 });
 
+test("load failed", async ({ dashboard }) => {
+  await dashboard.openFailed();
+  await dashboard.seesLoadError();
+  await dashboard.capture("dashboard-load-failed.png");
+});
+
 test.describe("a narrow desktop window", { tag: "@desktop" }, () => {
   test.use({ viewport: { width: 1100, height: 800 } });
 
