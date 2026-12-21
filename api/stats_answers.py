@@ -35,11 +35,8 @@ async def dashboard(db: DatabaseManager, history: PlayerHistory, user: User) -> 
     return await history.answer(("dashboard",), work_out)
 
 
-async def round_summaries(db: DatabaseManager, history: PlayerHistory, user: User) -> List[RoundSummaryResponse]:
-    async def work_out() -> List[RoundSummaryResponse]:
-        return round_list(await db.rounds.get_round_summaries_for_user(str(user.id), limit=None, offset=0))
-
-    return await history.answer(("round-summaries",), work_out)
+async def round_summaries(history: PlayerHistory) -> List[RoundSummaryResponse]:
+    return await history.answer(("round-summaries",), lambda: round_list(history.newest_first))
 
 
 async def analytics(

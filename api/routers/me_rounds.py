@@ -23,10 +23,9 @@ router = APIRouter()
 async def list_my_rounds(
     page: PageCursor = Depends(),
     user: User = Depends(get_current_user),
-    db: DatabaseManager = Depends(get_db),
     histories: HistoryCache = Depends(get_histories),
 ):
-    summaries = await stats_answers.round_summaries(db, await histories.load(user), user)
+    summaries = await stats_answers.round_summaries(await histories.load(user))
     fetched = summaries[page.offset : page.offset + page.limit + 1]
     return page.page(fetched, fetched[: page.limit])
 
