@@ -3,9 +3,30 @@ import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import istanbul from 'vite-plugin-istanbul'
+import { sentryVitePlugin } from '@sentry/vite-plugin'
 import path from 'path'
 
 const collectCoverage = process.env.VITE_COVERAGE === 'true'
+const sentryRelease = process.env.VITE_SENTRY_RELEASE || process.env.RAILWAY_GIT_COMMIT_SHA || ''
+const sentryEnvironment = process.env.VITE_SENTRY_ENVIRONMENT || process.env.RAILWAY_ENVIRONMENT_NAME || ''
+const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN && sentryRelease)
+
+function sentrySourceMaps(): Plugin[] {
+  return sentryVitePlugin({
+    org: process.env.SENTRY_ORG || 'birdieeyeview',
+    project: process.env.SENTRY_PROJECT || 'birdieeyeview-frontend',
+    authToken: process.env.SENTRY_AUTH_TOKEN,
+    telemetry: false,
+    release: {
+      name: sentryRelease,
+      setCommits: { repo: 'TuckerBrewer12/BirdieEyeView', commit: sentryRelease, ignoreMissing: true, ignoreEmpty: true },
+      deploy: sentryEnvironment ? { env: sentryEnvironment } : false,
+    },
+    sourcemaps: { delete: true },
+    bundleSizeOptimizations: { excludeDebugStatements: true },
+    errorHandler: (error) => console.warn(`Sentry source map upload skipped: ${error.message}`),
+  })
+}
 
 function dropBrandHarnessFromBuilds(): Plugin {
   const app = path.resolve(__dirname, 'src/App.tsx')
@@ -37,12 +58,8 @@ if (process.env.VITEST) process.env.TZ = 'America/Los_Angeles'
 export default defineConfig({
   define: {
     __SENTRY_DEBUG__: false,
-    'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(
-      process.env.VITE_SENTRY_RELEASE || process.env.RAILWAY_GIT_COMMIT_SHA || '',
-    ),
-    'import.meta.env.VITE_SENTRY_ENVIRONMENT': JSON.stringify(
-      process.env.VITE_SENTRY_ENVIRONMENT || process.env.RAILWAY_ENVIRONMENT_NAME || '',
-    ),
+    'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(sentryRelease),
+    'import.meta.env.VITE_SENTRY_ENVIRONMENT': JSON.stringify(sentryEnvironment),
   },
   plugins: [
     dropBrandHarnessFromBuilds(),
@@ -68,6 +85,7 @@ export default defineConfig({
           }),
         ]
       : []),
+    ...(uploadSourceMaps ? sentrySourceMaps() : []),
   ],
   ...(collectCoverage ? { build: { sourcemap: true } } : {}),
   resolve: {
