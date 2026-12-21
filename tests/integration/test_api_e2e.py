@@ -1313,7 +1313,7 @@ def test_a_database_error_no_route_maps_is_not_a_500(api, monkeypatch, error, st
 def test_a_rejected_scan_save_is_422_like_every_other_route(api, monkeypatch):
     alice = api.user("alice@example.com")
 
-    async def rejects(self, reviewed):
+    async def rejects(self, *_):
         raise IntegrityError("hole data conflicts with the course")
 
     monkeypatch.setattr(scan.ScanService, "save_reviewed_scan", rejects)

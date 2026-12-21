@@ -163,6 +163,22 @@ describe("useScanReviewViewModel", () => {
     expect(scan.saveRequests[0].course_id).toBeUndefined();
   });
 
+  it("retries a failed save under the same key, and an edited card under a new one", async () => {
+    const { result, rounds, scan } = renderReview();
+    rounds.store.saveError = "That round could not be saved.";
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.error).toBe("That round could not be saved."));
+    act(() => result.current.save());
+    await waitFor(() => expect(scan.saveKeys).toHaveLength(2));
+
+    act(() => result.current.setStrokes(4, 6));
+    act(() => result.current.save());
+
+    await waitFor(() => expect(scan.saveKeys).toHaveLength(3));
+    expect(scan.saveKeys[1]).toBe(scan.saveKeys[0]);
+    expect(scan.saveKeys[2]).not.toBe(scan.saveKeys[0]);
+  });
+
   it("forgets a failed save once the golfer links a course", async () => {
     const { result, rounds } = renderReview();
     rounds.store.saveError = "Select or enter the course for this round.";

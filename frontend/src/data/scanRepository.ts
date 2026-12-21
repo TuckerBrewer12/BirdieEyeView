@@ -1,5 +1,5 @@
 import { api } from "@/lib/api";
-import type { SaveScanRequestDto, ScanDto } from "@/types/api";
+import type { CreateRoundDto, ScanDto } from "@/types/api";
 
 export interface ExtractRequest {
   photo: File;
@@ -12,7 +12,7 @@ export interface ExtractRequest {
 export interface ScanRepository {
   readText(photo: File): Promise<string | null>;
   extract(request: ExtractRequest): Promise<ScanDto>;
-  save(request: SaveScanRequestDto): Promise<string>;
+  save(request: CreateRoundDto, idempotencyKey: string): Promise<string>;
 }
 
 export const scanRepository: ScanRepository = {
@@ -28,8 +28,8 @@ export const scanRepository: ScanRepository = {
     return api.extractScan(fields, signal);
   },
 
-  async save(request) {
-    const saved = await api.saveScan(request);
-    return saved.id;
+  async save(request, idempotencyKey) {
+    const saved = await api.createRound(request, idempotencyKey);
+    return saved.id ?? "";
   },
 };

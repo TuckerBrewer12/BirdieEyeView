@@ -12,7 +12,7 @@ import type {
   DashboardDto,
   GoalReportDto,
   PlayedCourseDto,
-  SaveScanRequestDto,
+  CreateRoundDto,
   ScanDto,
   UserChangesDto,
   UserDto,
@@ -308,10 +308,9 @@ export class FakeBackend {
       return { status: 200, body: { status: "saved" } };
     }
 
-    if (verb === "POST" && path.includes("/api/scan/save")) {
+    if (verb === "POST" && /\/api\/v1\/me\/rounds\/?$/.test(path)) {
       try {
-        const id = this.store.saveScan(body as SaveScanRequestDto);
-        return { status: 200, body: { id } };
+        return { status: 201, body: this.store.createRound(body as CreateRoundDto) };
       } catch (err) {
         const detail = err instanceof Error ? err.message : "Could not save this round.";
         return { status: 400, body: { detail } };

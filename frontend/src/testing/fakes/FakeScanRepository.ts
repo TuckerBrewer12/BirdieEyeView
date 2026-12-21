@@ -1,5 +1,5 @@
 import type { ExtractRequest, ScanRepository } from "../../data/scanRepository";
-import type { SaveScanRequestDto, ScanDto } from "../../types/api";
+import type { CreateRoundDto, ScanDto } from "../../types/api";
 import { InMemoryRounds } from "./InMemoryRounds";
 import { ScanFailedError } from "@/lib/scanReports";
 
@@ -23,7 +23,7 @@ export class FakeScanRepository implements ScanRepository {
     this.store = seed.store ?? new InMemoryRounds();
   }
 
-  get saveRequests(): SaveScanRequestDto[] {
+  get saveRequests(): CreateRoundDto[] {
     return this.store.savedScans;
   }
 
@@ -46,7 +46,10 @@ export class FakeScanRepository implements ScanRepository {
     return this.seed.result;
   }
 
-  async save(request: SaveScanRequestDto): Promise<string> {
+  readonly saveKeys: string[] = [];
+
+  async save(request: CreateRoundDto, idempotencyKey: string): Promise<string> {
+    this.saveKeys.push(idempotencyKey);
     return this.store.saveScan(request);
   }
 

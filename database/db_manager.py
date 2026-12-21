@@ -7,6 +7,7 @@ from database.repositories.user_repo import UserRepositoryDB
 from database.repositories.round_repo import RoundRepositoryDB
 from database.repositories.user_tee_repo import UserTeeRepositoryDB
 from database.repositories.friendship_repo import FriendshipRepositoryDB
+from database.repositories.idempotency_repo import IdempotencyRepositoryDB
 
 
 class DatabaseManager:
@@ -17,6 +18,7 @@ class DatabaseManager:
         self.rounds = RoundRepositoryDB(pool, self.courses)
         self.user_tees = UserTeeRepositoryDB(pool)
         self.friendships = FriendshipRepositoryDB(pool)
+        self.idempotency_keys = IdempotencyRepositoryDB(pool)
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator:

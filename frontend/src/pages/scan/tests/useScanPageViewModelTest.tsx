@@ -334,7 +334,6 @@ describe("useScanPageViewModel", () => {
     await waitFor(() => expect(result.current.step).toBe("success"));
     await waitFor(() => expect(result.current.savedRound).not.toBeNull());
     const [sent] = scan.saveRequests;
-    expect(sent.user_id).toBe("user-1");
     expect(sent.course_name).toBe(SCANNED_COURSE_NAME);
     expect(sent.date).toBe("2026-10-02");
     expect(sent.hole_scores.map((score) => score.strokes)).toEqual(

@@ -2,7 +2,7 @@ import { Round, isoDay, type HoleEdits, type TeeChoice } from "@/domain";
 import type { CourseSummary } from "@/domain/course";
 import type {
   CourseDto,
-  SaveScanRequestDto,
+  CreateRoundDto,
   ScanDto,
   ScannedHoleScoreDto,
   ScannedTeeDto,
@@ -150,12 +150,12 @@ export function reviewedRound(draft: ScanReviewDraft, linkedCourse: CourseDto | 
   };
 }
 
-export function saveRequestFrom(userId: string, draft: ScanReviewDraft): SaveScanRequestDto {
+export function saveRequestFrom(draft: ScanReviewDraft): CreateRoundDto {
   const { scan, course: picked, teeBox, holes } = draft;
   const course = scan.round.course;
   const courseName = picked.name ?? course?.name ?? null;
 
-  const link: Partial<SaveScanRequestDto> =
+  const link: Partial<CreateRoundDto> =
     picked.status === "linked" && picked.id
       ? { course_id: picked.id, ...(picked.externalId ? { external_course_id: picked.externalId } : {}) }
       : picked.status === "linked" && picked.externalId
@@ -164,7 +164,7 @@ export function saveRequestFrom(userId: string, draft: ScanReviewDraft): SaveSca
 
   const teeKey = teeBox?.toLowerCase();
   const tee = teeKey ? course?.tees?.find((t) => t.color?.toLowerCase() === teeKey) : undefined;
-  const teeRatings: Partial<SaveScanRequestDto> = tee
+  const teeRatings: Partial<CreateRoundDto> = tee
     ? {
         tee_slope_rating: tee.slope_rating,
         tee_course_rating: tee.course_rating,
@@ -173,7 +173,6 @@ export function saveRequestFrom(userId: string, draft: ScanReviewDraft): SaveSca
     : {};
 
   return {
-    user_id: userId,
     ...link,
     course_location: course?.location,
     tee_box: teeBox,

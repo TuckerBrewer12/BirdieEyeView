@@ -568,7 +568,8 @@ export interface paths {
         /** List My Rounds */
         get: operations["list_my_rounds"];
         put?: never;
-        post?: never;
+        /** Create My Round */
+        post: operations["create_my_round"];
         delete?: never;
         options?: never;
         head?: never;
@@ -932,6 +933,37 @@ export interface components {
             /** Tees */
             tees?: components["schemas"]["TeeInput"][];
         };
+        /** CreateRoundRequest */
+        CreateRoundRequest: {
+            /** All Tees */
+            all_tees?: components["schemas"]["TeeInput"][] | null;
+            /** Course Holes */
+            course_holes?: components["schemas"]["CourseHoleInput"][] | null;
+            /** Course Id */
+            course_id?: string | null;
+            /** Course Location */
+            course_location?: string | null;
+            /** Course Name */
+            course_name?: string | null;
+            /** Date */
+            date?: string | null;
+            /** External Course Id */
+            external_course_id?: string | null;
+            /** Hole Scores */
+            hole_scores: components["schemas"]["HoleScoreInput"][];
+            /** Notes */
+            notes?: string | null;
+            /** Tee Box */
+            tee_box?: string | null;
+            /** Tee Course Rating */
+            tee_course_rating?: number | null;
+            /** Tee Slope Rating */
+            tee_slope_rating?: number | null;
+            /** Tee Yardages */
+            tee_yardages?: {
+                [key: string]: number;
+            } | null;
+        };
         /** CreateUserTeeRequest */
         CreateUserTeeRequest: {
             /** Course Id */
@@ -1011,7 +1043,7 @@ export interface components {
              * Code
              * @default null
              */
-            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN" | "INVALID_CURSOR") | null;
+            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN" | "INVALID_CURSOR" | "IDEMPOTENCY_KEY_REUSED" | "IDEMPOTENCY_KEY_IN_USE") | null;
             /** Detail */
             detail: string;
         };
@@ -4061,6 +4093,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RoundPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    create_my_round: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRoundRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundResponse"];
                 };
             };
             /** @description Validation Error */

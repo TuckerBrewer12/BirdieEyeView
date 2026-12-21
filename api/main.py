@@ -45,6 +45,7 @@ from config import env_bool, env_float, env_int, env_str
 from api.dependencies import client_ip
 from api.monitoring import init_monitoring, record_scan_failure
 from api.error_responses import UNEXPECTED_ERROR
+from api.idempotency import StoredReply
 from api.scan_errors import ScanExtractionError
 from api.schemas import ErrorResponse
 from api.scan_report_schemas import REPORT_PATH
@@ -420,6 +421,10 @@ def create_app() -> FastAPI:
 
     default_openapi = app.openapi
     app.openapi = lambda: app.openapi_schema or _document_error_responses(default_openapi())
+
+    @app.exception_handler(StoredReply)
+    async def stored_reply_response(_request: Request, exc: StoredReply):
+        return exc.response()
 
     @app.exception_handler(ScanExtractionError)
     async def scan_failure_response(_request: Request, exc: ScanExtractionError):

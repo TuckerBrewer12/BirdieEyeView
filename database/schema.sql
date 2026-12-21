@@ -171,6 +171,19 @@ CREATE TABLE IF NOT EXISTS users.sessions (
 CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON users.sessions (user_id);
 CREATE INDEX IF NOT EXISTS idx_auth_tokens_expires_at ON users.auth_tokens (expires_at);
 
+CREATE TABLE IF NOT EXISTS users.idempotency_keys (
+    user_id UUID NOT NULL REFERENCES users.users(id) ON DELETE CASCADE,
+    key VARCHAR(255) NOT NULL,
+    request_hash CHAR(64) NOT NULL,
+    created_id UUID,
+    status_code SMALLINT,
+    response JSONB,
+    created_at TIMESTAMP NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, key)
+);
+
+CREATE INDEX IF NOT EXISTS idx_idempotency_keys_created_at ON users.idempotency_keys (created_at);
+
 CREATE TABLE IF NOT EXISTS users.friendships (
     id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
     requester_id UUID NOT NULL REFERENCES users.users(id) ON DELETE CASCADE,
