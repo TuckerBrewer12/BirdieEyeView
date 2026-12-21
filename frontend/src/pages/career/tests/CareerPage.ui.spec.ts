@@ -73,6 +73,15 @@ test("each score total is named in its colour", async ({ career }) => {
   await career.seesTotalInColour("Hole-in-Ones", "eagle");
 });
 
+test("with no rounds, Scan a scorecard opens Scan", async ({ career }) => {
+  await career.openWithoutRounds();
+  await career.seesNoRoundsYet();
+
+  await career.tapScanScorecard();
+
+  await career.isAtScan();
+});
+
 test("a failed load offers a retry that brings the career in", async ({ career }) => {
   await career.openFailed();
   await career.seesLoadError();
