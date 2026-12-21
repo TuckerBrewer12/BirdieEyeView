@@ -21,6 +21,8 @@ from api.messages import (
     FORBIDDEN, FRIEND_ID_IS_REQUIRED, NO_BENCHMARK_FOR_THAT_HANDICAP, NO_ROUNDS_FOUND, NO_SCORING_GOAL,
     ROUND_NOT_IN_HISTORY,
 )
+from api.stats_filters import StatsFilters
+from api.stats_sections import ScoringStats, section
 from api.stats_schemas import (
     BenchmarkComparisonResponse, DashboardResponse, GoalReportResponse, PlayedCourseResponse, RoundComparisonResponse,
 )
@@ -49,6 +51,11 @@ async def analytics(
         ("analytics", limit, course_id, since),
         lambda: analytics_response(history, history.window(limit=limit, course_id=course_id, since=since), dash.today()),
     )
+
+
+async def scoring(history: PlayerHistory, filters: StatsFilters) -> ScoringStats:
+    full = await analytics(history, filters.limit, filters.course_id, filters.since)
+    return await history.answer(("scoring", filters), lambda: section(ScoringStats, full))
 
 
 def require_goal(user: User) -> None:

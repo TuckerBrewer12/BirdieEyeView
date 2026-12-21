@@ -76,7 +76,7 @@ class YardageScore(ResponseModel):
     yardage: int
 
 
-class ScoringByYardageRow(ResponseModel):
+class ScoringByYardageBucket(ResponseModel):
     par: int
     bucket_label: str
     bucket_order: int
@@ -85,8 +85,11 @@ class ScoringByYardageRow(ResponseModel):
     gir_percentage: Optional[float] = None
     sample_size: int
     score_mix: ScoreMix = Field(default_factory=ScoreMix)
-    raw_scores: List[YardageScore] = Field(default_factory=list)
     worst: bool = False
+
+
+class ScoringByYardageRow(ScoringByYardageBucket):
+    raw_scores: List[YardageScore] = Field(default_factory=list)
 
 
 class ScoringByHandicapRow(ResponseModel):

@@ -6408,6 +6408,66 @@
         "title": "ScoringByParRow",
         "type": "object"
       },
+      "ScoringByYardageBucket": {
+        "properties": {
+          "average_strokes": {
+            "title": "Average Strokes",
+            "type": "number"
+          },
+          "average_to_par": {
+            "title": "Average To Par",
+            "type": "number"
+          },
+          "bucket_label": {
+            "title": "Bucket Label",
+            "type": "string"
+          },
+          "bucket_order": {
+            "title": "Bucket Order",
+            "type": "integer"
+          },
+          "gir_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gir Percentage"
+          },
+          "par": {
+            "title": "Par",
+            "type": "integer"
+          },
+          "sample_size": {
+            "title": "Sample Size",
+            "type": "integer"
+          },
+          "score_mix": {
+            "$ref": "#/components/schemas/ScoreMix"
+          },
+          "worst": {
+            "default": false,
+            "title": "Worst",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "par",
+          "bucket_label",
+          "bucket_order",
+          "average_to_par",
+          "average_strokes",
+          "gir_percentage",
+          "sample_size",
+          "score_mix",
+          "worst"
+        ],
+        "title": "ScoringByYardageBucket",
+        "type": "object"
+      },
       "ScoringByYardageRow": {
         "properties": {
           "average_strokes": {
@@ -6470,8 +6530,8 @@
           "gir_percentage",
           "sample_size",
           "score_mix",
-          "raw_scores",
-          "worst"
+          "worst",
+          "raw_scores"
         ],
         "title": "ScoringByYardageRow",
         "type": "object"
@@ -6506,6 +6566,167 @@
           "one_year"
         ],
         "title": "ScoringRecords",
+        "type": "object"
+      },
+      "ScoringStats": {
+        "properties": {
+          "best_round": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Round"
+          },
+          "best_round_course": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Round Course"
+          },
+          "best_round_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Round Id"
+          },
+          "best_round_nine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Round Nine"
+          },
+          "headline": {
+            "items": {
+              "$ref": "#/components/schemas/HeadlineFigure"
+            },
+            "title": "Headline",
+            "type": "array"
+          },
+          "net_score_trend": {
+            "items": {
+              "$ref": "#/components/schemas/NetScoreTrendRow"
+            },
+            "title": "Net Score Trend",
+            "type": "array"
+          },
+          "notable_achievements": {
+            "$ref": "#/components/schemas/NotableAchievements"
+          },
+          "par_types": {
+            "items": {
+              "$ref": "#/components/schemas/ParTypeComparison"
+            },
+            "title": "Par Types",
+            "type": "array"
+          },
+          "peak_game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PeakGame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "score_mix": {
+            "$ref": "#/components/schemas/ScoreMix"
+          },
+          "score_trend": {
+            "items": {
+              "$ref": "#/components/schemas/ScoreTrendRow"
+            },
+            "title": "Score Trend",
+            "type": "array"
+          },
+          "scoring_average": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Average"
+          },
+          "scoring_average_nine": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scoring Average Nine"
+          },
+          "scoring_by_handicap": {
+            "items": {
+              "$ref": "#/components/schemas/ScoringByHandicapRow"
+            },
+            "title": "Scoring By Handicap",
+            "type": "array"
+          },
+          "scoring_by_par": {
+            "items": {
+              "$ref": "#/components/schemas/ScoringByParRow"
+            },
+            "title": "Scoring By Par",
+            "type": "array"
+          },
+          "scoring_by_yardage": {
+            "items": {
+              "$ref": "#/components/schemas/ScoringByYardageBucket"
+            },
+            "title": "Scoring By Yardage",
+            "type": "array"
+          },
+          "total_rounds": {
+            "default": 0,
+            "title": "Total Rounds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "total_rounds",
+          "scoring_average",
+          "scoring_average_nine",
+          "best_round",
+          "best_round_nine",
+          "best_round_id",
+          "best_round_course",
+          "headline",
+          "score_trend",
+          "net_score_trend",
+          "score_mix",
+          "scoring_by_par",
+          "par_types",
+          "scoring_by_yardage",
+          "scoring_by_handicap",
+          "peak_game",
+          "notable_achievements"
+        ],
+        "title": "ScoringStats",
         "type": "object"
       },
       "SendFriendRequest": {
@@ -10256,6 +10477,94 @@
           }
         ],
         "summary": "Stats Overview",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/v1/me/stats/scoring": {
+      "get": {
+        "operationId": "stats_scoring",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timeframe",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ytd",
+                    "1y"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Timeframe"
+            }
+          },
+          {
+            "description": "A course id, \"home\" or \"all\".",
+            "in": "query",
+            "name": "course_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A course id, \"home\" or \"all\".",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoringStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stats Scoring",
         "tags": [
           "stats"
         ]

@@ -2,9 +2,9 @@ from typing import List, Literal, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from database.db_manager import DatabaseManager
-from api.messages import COURSE_ID_MUST_BE_A_VALID_UUID, FORBIDDEN, USER_NOT_FOUND
+from api.messages import FORBIDDEN, USER_NOT_FOUND
 from api.dependencies import get_current_user, get_db, get_histories, get_self
-from api.input_validation import ensure_uuid_str
+from api.stats_filters import MAX_ROUNDS, course_filter
 from models import User
 from api.course_analytics_responses import course_analytics
 from api import stats_answers as answers
@@ -19,12 +19,9 @@ from api.stats_schemas import (
 )
 from analytics import dashboard
 from analytics.history_cache import HistoryCache
-from analytics.player_history import HOME_COURSE, timeframe_start
+from analytics.player_history import timeframe_start
 
 router = APIRouter()
-
-MAX_ANALYTICS_ROUNDS = 500
-
 
 @router.get("/dashboard/{user_id}", response_model=DashboardResponse)
 async def get_dashboard(
@@ -38,7 +35,7 @@ async def get_dashboard(
 @router.get("/analytics/{user_id}", response_model=AnalyticsResponse)
 async def get_analytics(
     user_id: UUID,
-    limit: int = Query(default=50, ge=1, le=MAX_ANALYTICS_ROUNDS),
+    limit: int = Query(default=50, ge=1, le=MAX_ROUNDS),
     course_id: Optional[str] = Query(default=None),
     timeframe: Optional[Literal["ytd", "1y"]] = Query(default=None),
     db: DatabaseManager = Depends(get_db),
@@ -54,17 +51,8 @@ async def get_analytics(
     if not user:
         raise HTTPException(404, USER_NOT_FOUND)
 
-    window_course_id: Optional[str] = None
-    if course_id == HOME_COURSE:
-        window_course_id = HOME_COURSE
-    elif course_id and course_id != "all":
-        try:
-            window_course_id = ensure_uuid_str(course_id, "course_id")
-        except ValueError:
-            raise HTTPException(422, COURSE_ID_MUST_BE_A_VALID_UUID) from None
-
     since = timeframe_start(timeframe, dashboard.today())
-    return await answers.analytics(await histories.load(user), limit, window_course_id, since)
+    return await answers.analytics(await histories.load(user), limit, course_filter(course_id), since)
 
 
 @router.get("/{user_id}/played-courses", response_model=List[PlayedCourseResponse])
@@ -78,7 +66,7 @@ async def get_played_courses(
 
 @router.get("/{user_id}/goal-report", response_model=GoalReportResponse)
 async def get_goal_report(
-    limit: int = Query(default=50, ge=1, le=MAX_ANALYTICS_ROUNDS),
+    limit: int = Query(default=50, ge=1, le=MAX_ROUNDS),
     user: User = Depends(get_self),
     histories: HistoryCache = Depends(get_histories),
 ):
@@ -91,7 +79,7 @@ async def get_benchmark_comparison(
     against: Literal["handicap", "friend"],
     handicap: Optional[int] = Query(default=None),
     friend_id: Optional[UUID] = Query(default=None),
-    limit: int = Query(default=20, ge=1, le=MAX_ANALYTICS_ROUNDS),
+    limit: int = Query(default=20, ge=1, le=MAX_ROUNDS),
     user: User = Depends(get_self),
     db: DatabaseManager = Depends(get_db),
     histories: HistoryCache = Depends(get_histories),

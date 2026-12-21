@@ -626,6 +626,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/stats/scoring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stats Scoring */
+        get: operations["stats_scoring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -2311,6 +2328,29 @@ export interface components {
             /** Sample Size */
             sample_size: number;
         };
+        /** ScoringByYardageBucket */
+        ScoringByYardageBucket: {
+            /** Average Strokes */
+            average_strokes: number;
+            /** Average To Par */
+            average_to_par: number;
+            /** Bucket Label */
+            bucket_label: string;
+            /** Bucket Order */
+            bucket_order: number;
+            /** Gir Percentage */
+            gir_percentage: number | null;
+            /** Par */
+            par: number;
+            /** Sample Size */
+            sample_size: number;
+            score_mix: components["schemas"]["ScoreMix"];
+            /**
+             * Worst
+             * @default false
+             */
+            worst: boolean;
+        };
         /** ScoringByYardageRow */
         ScoringByYardageRow: {
             /** Average Strokes */
@@ -2345,6 +2385,43 @@ export interface components {
         ScoringRecords: {
             lifetime: components["schemas"]["LifetimeScoringRecords"];
             one_year: components["schemas"]["OneYearScoringRecords"];
+        };
+        /** ScoringStats */
+        ScoringStats: {
+            /** Best Round */
+            best_round: number | null;
+            /** Best Round Course */
+            best_round_course: string | null;
+            /** Best Round Id */
+            best_round_id: string | null;
+            /** Best Round Nine */
+            best_round_nine: number | null;
+            /** Headline */
+            headline: components["schemas"]["HeadlineFigure"][];
+            /** Net Score Trend */
+            net_score_trend: components["schemas"]["NetScoreTrendRow"][];
+            notable_achievements: components["schemas"]["NotableAchievements"];
+            /** Par Types */
+            par_types: components["schemas"]["ParTypeComparison"][];
+            peak_game: components["schemas"]["PeakGame"] | null;
+            score_mix: components["schemas"]["ScoreMix"];
+            /** Score Trend */
+            score_trend: components["schemas"]["ScoreTrendRow"][];
+            /** Scoring Average */
+            scoring_average: number | null;
+            /** Scoring Average Nine */
+            scoring_average_nine: number | null;
+            /** Scoring By Handicap */
+            scoring_by_handicap: components["schemas"]["ScoringByHandicapRow"][];
+            /** Scoring By Par */
+            scoring_by_par: components["schemas"]["ScoringByParRow"][];
+            /** Scoring By Yardage */
+            scoring_by_yardage: components["schemas"]["ScoringByYardageBucket"][];
+            /**
+             * Total Rounds
+             * @default 0
+             */
+            total_rounds: number;
         };
         /** SendFriendRequest */
         SendFriendRequest: {
@@ -4151,6 +4228,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardResponse"];
+                };
+            };
+        };
+    };
+    stats_scoring: {
+        parameters: {
+            query?: {
+                limit?: number;
+                timeframe?: ("ytd" | "1y") | null;
+                /** @description A course id, "home" or "all". */
+                course_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoringStats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
