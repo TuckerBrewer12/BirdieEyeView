@@ -1,7 +1,7 @@
 import asyncio
 import hashlib
 import json
-from typing import Any, AsyncIterator
+from typing import Any, AsyncIterator, Optional
 
 from fastapi import Depends, Header, HTTPException, Request
 from fastapi.encoders import jsonable_encoder
@@ -25,14 +25,15 @@ class StoredReply(Exception):
 
 
 class IdempotentCreate:
-    def __init__(self, db: DatabaseManager, user_id: str, key: str):
+    def __init__(self, db: DatabaseManager, user_id: str, key: str, created_id: Optional[str] = None):
         self._db = db
         self._user_id = user_id
         self._key = key
-        self.written = False
+        self.created_id = created_id
 
-    def wrote(self) -> None:
-        self.written = True
+    async def created(self, created_id: str) -> None:
+        await self._db.idempotency_keys.keep(self._user_id, self._key, created_id)
+        self.created_id = created_id
 
     async def reply(self, status_code: int, body: Any) -> Any:
         await self._db.idempotency_keys.finish(self._user_id, self._key, status_code, jsonable_encoder(body))
@@ -56,13 +57,14 @@ async def idempotent_create(
     if stored is not None:
         if stored["request_hash"] != digest:
             raise HTTPException(422, IDEMPOTENCY_KEY_REUSED)
-        if stored["status_code"] is None:
+        if stored["status_code"] is not None:
+            raise StoredReply(stored["status_code"], stored["response"])
+        if stored["created_id"] is None:
             raise HTTPException(409, IDEMPOTENCY_KEY_IN_USE)
-        raise StoredReply(stored["status_code"], stored["response"])
-    create = IdempotentCreate(db, user_id, idempotency_key)
+    create = IdempotentCreate(db, user_id, idempotency_key, None if stored is None else str(stored["created_id"]))
     try:
         yield create
     finally:
-        if not create.written:
+        if create.created_id is None:
             await db.idempotency_keys.release(user_id, idempotency_key)
 

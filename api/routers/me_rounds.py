@@ -40,10 +40,10 @@ async def create_my_round(
     db: DatabaseManager = Depends(get_db),
     histories: HistoryCache = Depends(get_histories),
 ):
-    saved = await save_typed_round(req, db, user)
-    create.wrote()
+    if create.created_id is None:
+        await create.created(str((await save_typed_round(req, db, user)).id))
     round_, history = await asyncio.gather(
-        db.rounds.get_round(str(saved.id), user_id=str(user.id)), histories.load(user)
+        db.rounds.get_round(str(create.created_id), user_id=str(user.id)), histories.load(user)
     )
     if round_ is None:
         raise HTTPException(404, ROUND_NOT_FOUND)

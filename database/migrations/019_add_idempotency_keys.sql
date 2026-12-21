@@ -4,6 +4,7 @@ CREATE TABLE IF NOT EXISTS users.idempotency_keys (
     user_id UUID NOT NULL REFERENCES users.users(id) ON DELETE CASCADE,
     key VARCHAR(255) NOT NULL,
     request_hash CHAR(64) NOT NULL,
+    created_id UUID,
     status_code SMALLINT,
     response JSONB,
     created_at TIMESTAMP NOT NULL DEFAULT NOW(),

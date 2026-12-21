@@ -101,7 +101,7 @@ def test_a_key_belongs_to_one_request_and_a_failed_one_frees_it(api):
     assert unkeyed.status_code == 422
 
 
-def test_a_create_that_fails_after_saving_keeps_its_key(api, monkeypatch):
+def test_a_create_that_fails_after_saving_answers_its_retry_without_saving_again(api, monkeypatch):
     alice = api.user("alice@example.com")
     body = _typed_round(custom_course(api, alice))
     headers = {**alice["headers"], "Idempotency-Key": "half-done"}
@@ -113,8 +113,10 @@ def test_a_create_that_fails_after_saving_keeps_its_key(api, monkeypatch):
         patched.setattr("api.routers.me_rounds.round_detail", fail)
         assert api.client.post("/api/v1/me/rounds", headers=headers, json=body).status_code == 500
     retried = api.client.post("/api/v1/me/rounds", headers=headers, json=body)
+    again = api.client.post("/api/v1/me/rounds", headers=headers, json=body)
 
-    assert (retried.status_code, retried.json()["code"]) == (409, "IDEMPOTENCY_KEY_IN_USE")
+    assert (retried.status_code, retried.json()["total_score"]) == (201, 90), retried.text
+    assert again.json() == retried.json() and again.headers["Idempotent-Replayed"] == "true"
     assert len(api.client.get("/api/v1/me/rounds", headers=alice["headers"]).json()["items"]) == 1
 
 
