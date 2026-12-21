@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Tabs } from "@base-ui/react/tabs";
 import { cn } from "@/brand/cn";
+import { focusRingInset } from "./variants/focusRing";
 
 const FADE_SHARE = 0.15;
 
@@ -60,7 +61,10 @@ function TabBar({ tabs, value, onValueChange, "aria-label": ariaLabel, className
           <Tabs.Tab
             key={tab.key}
             value={tab.key}
-            className="h-tab shrink-0 cursor-pointer border-b-2 border-transparent text-body-lg font-medium text-foreground-secondary outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-selected:border-primary aria-selected:font-bold aria-selected:text-foreground"
+            className={cn(
+              "h-tab shrink-0 cursor-pointer border-b-2 border-transparent text-body-lg font-medium text-foreground-secondary outline-none aria-selected:border-primary aria-selected:font-bold aria-selected:text-foreground",
+              focusRingInset,
+            )}
           >
             {tab.label}
           </Tabs.Tab>
