@@ -47,17 +47,17 @@ export function RoundActions({
 }: RoundActionsProps) {
   return (
     <div data-slot="round-actions" className="flex items-center justify-between gap-3">
-      <Button variant="outline" size="toolbar" onClick={onBack}>
+      <Button variant="outline" size="lg" onClick={onBack}>
         <ChevronLeft data-icon="inline-start" />
         Rounds
       </Button>
 
       {editMode ? (
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="toolbar" onClick={onCancelEdit}>
+          <Button variant="outline" size="lg" onClick={onCancelEdit}>
             Cancel
           </Button>
-          <Button size="toolbar" disabled={saving} onClick={onSave}>
+          <Button size="lg" disabled={saving} onClick={onSave}>
             {saving ? "Saving…" : "Save"}
           </Button>
         </div>
@@ -65,7 +65,7 @@ export function RoundActions({
         <div className="flex items-center gap-2">
           <Button
             variant="outline"
-            size="toolbar-icon-phone"
+            size="icon-lg-label"
             aria-label="Share"
             disabled={sharing}
             onClick={onShare}
@@ -75,14 +75,14 @@ export function RoundActions({
               Share
             </span>
           </Button>
-          <Button variant="outline" size="toolbar-icon-phone" aria-label="Edit" onClick={onEdit}>
+          <Button variant="outline" size="icon-lg-label" aria-label="Edit" onClick={onEdit}>
             <Pencil className="md:hidden" />
             <span aria-hidden className="hidden md:inline">
               Edit
             </span>
           </Button>
           <DropdownMenu modal={false}>
-            <DropdownMenuTrigger chevron={false} size="toolbar-icon" aria-label="More actions">
+            <DropdownMenuTrigger chevron={false} size="icon-lg" aria-label="More actions">
               <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">

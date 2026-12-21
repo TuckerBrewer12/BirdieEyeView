@@ -15,7 +15,7 @@ export default function RoundScorecardPreview() {
         round={linked}
         teeBox="BLUE 70.8/123"
         action={
-          <Button variant="secondary" size="xs">
+          <Button variant="secondary" size="sm">
             Scan another
           </Button>
         }
