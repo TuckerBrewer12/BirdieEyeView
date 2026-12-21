@@ -16,10 +16,14 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Receive, Scope, Send
 
+from api.request_context import REQUEST_ID_HEADER, RequestIdLogFilter, request_id_middleware
+
 logging.basicConfig(
     level=logging.INFO,
-    format="%(levelname)s [%(name)s] %(message)s",
+    format="%(levelname)s [%(name)s] [%(request_id)s] %(message)s",
 )
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(RequestIdLogFilter())
 
 from api.messages import (
     AUTOMATED_TRAFFIC_LIMIT, CHANGES_INVALID, ENDPOINT_RATE_EXCEEDED, ERROR_CODES, ITEM_CONFLICT, ITEM_NOT_FOUND,
@@ -176,6 +180,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=[REQUEST_ID_HEADER],
     )
 
     traffic_monitor = SecurityTrafficMonitor(
@@ -380,6 +385,8 @@ def create_app() -> FastAPI:
         if request.url.scheme == "https" or request.headers.get("x-forwarded-proto", "").lower().startswith("https"):
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
+
+    app.middleware("http")(request_id_middleware)
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error_response(request: Request, exc: StarletteHTTPException):

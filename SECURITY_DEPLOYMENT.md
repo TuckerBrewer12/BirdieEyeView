@@ -48,7 +48,9 @@ The app logs:
 Error monitoring (Sentry, [monitoring.py](api/monitoring.py)) is on when `SENTRY_DSN` is set on the backend service, and off otherwise:
 - Every unhandled exception, including a `DatabaseFaultError`, is reported once from the app-wide catch-all; 4xx answers are not.
 - It sends the exception, stack trace with source lines, route, status, `environment` (`APP_ENV`, else Railway's environment name) and `release` (`RAILWAY_GIT_COMMIT_SHA`).
-- It sends no personal data: no request bodies, cookies or auth headers (filtered), user or IP, local variables, or log lines (the logging integration is off, because log lines carry IP addresses). Database breadcrumbs carry SQL text without parameter values.
+- It sends no request bodies, cookies or auth headers (filtered), user or IP, or local variables. Database breadcrumbs carry SQL text without parameter values.
+- Log lines at INFO and above go to Sentry Logs, and ERROR lines also open an issue. Values logged as `ip=`, `ua=`, `filename=` or `email=` are replaced with `[redacted]` in both (`without_personal_log_fields`, `scrubbed_event`), so log them with that `key=%s` form. `uvicorn.access` and `httpx` lines stay out, because they carry raw query strings and outbound URLs.
+- Every response carries `X-Request-ID` (a valid incoming one is kept). The same id is a `request_id` tag on Sentry events, an attribute on Sentry logs, and the third field of each stdout log line.
 - No URL secrets: `without_url_secrets` drops query strings, trims URLs to their path and drops `Referer` from both error events and traces, and removes query fields from breadcrumbs and spans. Email links carry their token in the query string, and SDK 2.x keeps those even with personal data off.
 - `SENTRY_TRACES_SAMPLE_RATE` sets the share of requests traced: 0.1 in production by default, 1.0 elsewhere.
 - Sentry derives a rough location from the address that sends the event: on Railway that's the server, not the golfer.
