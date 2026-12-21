@@ -34,9 +34,14 @@ export function RegisterPage() {
           tone="error"
           action={
             viewModel.emailTaken ? (
-              <AuthLink to="/forgot-password" state={{ email: viewModel.email.trim() }}>
+              <Button
+                variant="outline"
+                size="sm"
+                nativeButton={false}
+                render={<Link to="/forgot-password" state={{ email: viewModel.email.trim() }} />}
+              >
                 Reset password
-              </AuthLink>
+              </Button>
             ) : null
           }
         >
