@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-21",
+  "branch": "agent/speed/course-one-query",
+  "pr": 995,
+  "title": "[speed] Load a course in one query: course page 83 → 38 ms",
+  "summary": "A course's page answers in 38 ms instead of 83 ms at a 10.6 ms database round trip (−54%). Loading a course now takes one query instead of five, which also saves four trips per course load in round saves, scan saves and course edits. Responses are byte-identical.",
+  "reviewFirst": [
+    "course_repo._CHILDREN: tees and ratings keep no ORDER BY, as on main; holes and yardages keep ORDER BY hole_number",
+    "Decision (unattended): one query with row arrays rather than four concurrent queries on separate pool connections (connection use under load, and the write transactions pass connection=)",
+    "Decision (unattended): every earlier speed box is done or replaced by the stats cache, so this run timed every GET on main and added this box; round detail is #967's (api lane)"
+  ],
+  "stillOpen": [],
+  "next": "Round detail (117 ms at 10.6 ms RTT, about 10 trips) is the slowest GET and goes with #967. After that, the floor is the 2–3 trips of session and user lookup on every signed-in request",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-21T09:19:56Z",
+  "finishedAt": "2026-12-21T09:29:09Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#786, #823, #837, #873, #877 merged: boxes ticked. #856, #868 closed for the stats cache (#943): their boxes struck, run issues #855 and #867 closed as not planned; the dashboard double-load box struck too (dashboard now served from the cache)"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "No free speed box. Timed every GET on main at 10.6 ms RTT: stats pages ~37–53 ms (near the 37 ms auth floor), course detail 83 ms with 7 sequential trips in a query log. Added the box to #778, run issue #994"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "get_course and _assemble load holes, tees, yardages and ratings as row arrays in one query; 2 integration tests, mutation-checked (main: 5 queries; every-rating-to-every-tee caught)"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#995 draft, labelled agent and lane:speed, closes #994; box in #778 ends with — #994"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "running",
+      "detail": "Waiting for CI"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Course detail, 10.6 ms DB round trip (median of 31)",
+      "status": "pass",
+      "detail": "82.5 → 38.3 ms (second pass 83.4 → 39.1 ms)"
+    },
+    {
+      "name": "Course detail, same-host DB (median of 41)",
+      "status": "pass",
+      "detail": "6.5 → 6.0 ms, within noise"
+    },
+    {
+      "name": "Round detail / course list, 10.6 ms (median of 31)",
+      "status": "pass",
+      "detail": "116.6 → 115.8 / 39.7 → 39.3 ms, unchanged"
+    },
+    {
+      "name": "Queries per get_course",
+      "status": "pass",
+      "detail": "5 → 1"
+    },
+    {
+      "name": "Responses byte-identical",
+      "status": "pass",
+      "detail": "1,237 / 6,931 / 3,781 bytes"
+    },
+    {
+      "name": "Unit tests",
+      "status": "pass",
+      "detail": "1,215 passed locally"
+    },
+    {
+      "name": "PostgreSQL integration",
+      "status": "pass",
+      "detail": "253 passed locally, plus 2 new"
+    }
+  ],
+  "screenshots": []
+}
