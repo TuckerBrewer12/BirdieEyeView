@@ -60,7 +60,10 @@ export default defineConfig({
         ]
       : []),
   ],
-  ...(collectCoverage ? { build: { sourcemap: true } } : {}),
+  build: {
+    sourcemap: collectCoverage,
+    rollupOptions: { output: { experimentalMinChunkSize: 10_000 } },
+  },
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),

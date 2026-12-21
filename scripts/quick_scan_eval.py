@@ -370,10 +370,17 @@ async def run_suite(
     clock: Callable[[], float] = time.perf_counter,
 ) -> SuiteRun:
     if prefetch is None or extract is None:
+        from api.request_models import ScanExtractRequest, ScanOcrRequest
         from api.routers.scan import extract_scan, prefetch_ocr
 
-        prefetch = prefetch or prefetch_ocr
-        extract = extract or extract_scan
+        async def route_prefetch(upload: UploadFile) -> Any:
+            return await prefetch_ocr(ScanOcrRequest(file=upload))
+
+        async def route_extract(upload: UploadFile, *, db: Any, current_user: Any, **fields: Any) -> Any:
+            return await extract_scan(ScanExtractRequest(file=upload, **fields), db=db, current_user=current_user)
+
+        prefetch = prefetch or route_prefetch
+        extract = extract or route_extract
 
     grouped: dict[str, list[EvalCase]] = defaultdict(list)
     for case in cases:

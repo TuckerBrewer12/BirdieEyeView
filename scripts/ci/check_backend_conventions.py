@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import ast
+import re
 import sys
 from collections.abc import Iterator
 from pathlib import Path
@@ -27,8 +28,27 @@ ROUND_ORDERING = {"reversed", "chronological"}
 
 ENV_HELPERS = {"env_str", "env_bool", "env_int", "env_float"}
 ROUTE_METHODS = {"get", "post", "put", "patch", "delete", "api_route"}
-SCHEMA_MODULES = {"api/request_models.py", "api/schemas.py", "api/auth_schemas.py", "api/scan_report_schemas.py"}
+SCHEMA_MODULES = {
+    "api/request_models.py",
+    "api/schemas.py",
+    "api/achievement_schemas.py",
+    "api/analytics_schemas.py",
+    "api/auth_schemas.py",
+    "api/course_schemas.py",
+    "api/round_schemas.py",
+    "api/scan_report_schemas.py",
+    "api/scan_schemas.py",
+    "api/stats_schemas.py",
+    "api/user_schemas.py",
+}
 FIGURE_DIRS = ("analytics/", "models/")
+SESSION_STATE_SQL = re.compile(
+    r"(?:^|;)\s*(?:SET\s+(?:SESSION\s+)?(?:ROLE\b|AUTHORIZATION\b|TIME\s+ZONE\b|(?!LOCAL\b)[\w.]+\s*(?:=|TO\b))"
+    r"|LISTEN\s|DECLARE\s+\w+[^;]*\bWITH\s+HOLD\b)"
+    r"|\bpg_(?:try_)?advisory_lock(?:_shared)?\s*\("
+    r"|\bset_config\s*\((?![^)]*,\s*true\s*\))",
+    re.IGNORECASE | re.DOTALL,
+)
 LAYER_IMPORTS = {
     "models": set(),
     "analytics": {"models"},
@@ -303,6 +323,18 @@ def _or_zero_findings(tree: ast.AST, filename: str) -> Iterator[Finding]:
             )
 
 
+def _session_state_findings(tree: ast.AST) -> Iterator[Finding]:
+    for node in ast.walk(tree):
+        is_sql = isinstance(node, ast.Constant) and isinstance(node.value, str)
+        is_listener = isinstance(node, ast.Attribute) and node.attr == "add_listener"
+        if (is_sql and SESSION_STATE_SQL.search(node.value)) or is_listener:
+            yield node.lineno, (
+                "Session state outlives the request: pooled connections skip asyncpg's reset query "
+                "(database/connection.py). Use SET LOCAL, pg_advisory_xact_lock or set_config(..., true) "
+                "inside a transaction."
+            )
+
+
 def _imported_packages(tree: ast.AST) -> Iterator[tuple[int, str]]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -340,6 +372,7 @@ def check_source(source: str, filename: str = "<string>") -> list[Finding]:
         + list(_route_model_findings(tree))
         + list(_schema_class_findings(tree, filename))
         + list(_or_zero_findings(tree, filename))
+        + list(_session_state_findings(tree))
         + list(_layer_findings(tree, filename))
     )
 

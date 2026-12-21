@@ -1,6 +1,8 @@
 import { lazy, useEffect, type ComponentType } from "react";
-import { useIsFetching } from "@tanstack/react-query";
-import { matchPath } from "react-router-dom";
+import { useIsFetching, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { matchPath, useLocation } from "react-router-dom";
+import { useAuth } from "@/context/auth";
+import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { hasSessionToken } from "@/lib/sessionToken";
 import { AnalyticsPage as AnalyticsNow } from "@/pages/analytics";
 import { CareerPage as CareerNow } from "@/pages/career";
@@ -93,16 +95,31 @@ export const FriendsInboxPage: Page = import.meta.env.DEV
   ? FriendsInboxNow
   : onDemand("/inbox", () => import("@/pages/social/inbox/FriendsInboxPage").then((m) => m.FriendsInboxPage));
 
+export const AppLayout = lazyWithPreload(() => import("./AppLayout").then((m) => m.AppLayout));
+
 if (!import.meta.env.DEV && hasSessionToken()) {
+  void AppLayout.preload().catch(() => undefined);
   const opened = loaders.find(({ path }) => matchPath(path, window.location.pathname));
   void opened?.load().catch(() => undefined);
 }
 
-let preloaded = false;
+const pageData = () => import("./pageData");
 
-function preloadAll() {
-  preloaded = true;
+export function prefetchPage(client: QueryClient, userId: string, pathname: string): void {
+  void loaders.find(({ path }) => matchPath(path, pathname))?.load().catch(() => undefined);
+  void pageData()
+    .then(({ prefetchPageData }) => prefetchPageData(client, userId, pathname))
+    .catch(() => undefined);
+}
+
+const PREFETCHED_WHEN_IDLE = ["/rounds", "/analytics", "/courses", "/career"];
+
+let preloadedFor: string | null = null;
+
+function preloadAll(client: QueryClient, userId: string) {
+  preloadedFor = userId;
   for (const { load } of loaders) void load().catch(() => undefined);
+  for (const path of PREFETCHED_WHEN_IDLE) prefetchPage(client, userId, path);
 }
 
 const SETTLE_MS = 1000;
@@ -116,18 +133,47 @@ function whenIdle(run: () => void): () => void {
   return () => window.cancelIdleCallback(id);
 }
 
-export function PreloadSignedInPages(): null {
+function linkedPath(target: EventTarget | null): string | null {
+  const link = target instanceof Element ? target.closest("a[href]") : null;
+  if (!(link instanceof HTMLAnchorElement) || link.origin !== window.location.origin) return null;
+  return link.pathname;
+}
+
+const INTENT_EVENTS = ["pointerover", "pointerdown", "focusin"] as const;
+
+export function PrefetchSignedInPages(): null {
+  const { userId } = useAuth();
+  const { pathname } = useLocation();
+  const client = useQueryClient();
   const fetching = useIsFetching();
+
   useEffect(() => {
-    if (loaders.length === 0 || preloaded || fetching > 0) return;
+    if (userId) prefetchPage(client, userId, pathname);
+  }, [client, userId, pathname]);
+
+  useEffect(() => {
+    if (!userId) return;
+    const onIntent = (event: Event) => {
+      const path = linkedPath(event.target);
+      if (path) prefetchPage(client, userId, path);
+    };
+    for (const type of INTENT_EVENTS) document.addEventListener(type, onIntent, { passive: true });
+    return () => {
+      for (const type of INTENT_EVENTS) document.removeEventListener(type, onIntent);
+    };
+  }, [client, userId]);
+
+  useEffect(() => {
+    if (!userId || preloadedFor === userId || fetching > 0) return;
     let cancelIdle = () => {};
     const settle = window.setTimeout(() => {
-      cancelIdle = whenIdle(preloadAll);
+      cancelIdle = whenIdle(() => preloadAll(client, userId));
     }, SETTLE_MS);
     return () => {
       window.clearTimeout(settle);
       cancelIdle();
     };
-  }, [fetching]);
+  }, [client, userId, fetching]);
+
   return null;
 }
