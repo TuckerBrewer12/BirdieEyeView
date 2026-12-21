@@ -17,7 +17,7 @@ from api.dependencies import get_db, get_optional_current_user, get_current_user
 from analytics.player_history import PlayerHistory
 from api.input_validation import sanitize_search_query
 from api.request_models import CreateCourseRequest, UpdateCourseRequest
-from api.schemas import CourseResponse, CourseSummaryResponse
+from api.course_schemas import CourseResponse, CourseSummaryResponse
 from models import User
 from services import GolfCourseAPIService
 from services.golfcourse_api_service import CourseProviderUnavailable

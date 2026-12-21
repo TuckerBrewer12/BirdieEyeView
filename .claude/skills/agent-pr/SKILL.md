@@ -42,7 +42,7 @@ Before anything new, go through the lane's own open PRs (label `lane:<lane>`):
 
 Find the lane's epic: `gh api "$R/issues?labels=epic,lane:<lane>&state=open"`. Read its body: an overview, `- [ ]` boxes and a **Goal**.
 
-- Take the first unchecked box that nobody has claimed (a claimed box ends with ` — #<pr>`, ` — #<pr>, #<pr>`, or ` — in progress (…)`). Honour ordering notes in the issue ("the router moves wait for the ADR box").
+- Take the first unchecked box that nobody has claimed (a claimed box ends with ` — #<pr>`, ` — #<pr>, #<pr>`, or ` — in progress (…)`). Honour ordering notes in the issue ("phase 5 boxes need the owner's go-ahead").
 - If no box fits, explore toward the **Goal**, add what you find as a new box at the end of the list, and work that. One box is one run; if you find more, add them as boxes for later runs.
 - If the box needs a decision Unattended Runs says to stop on, comment the question on the epic, quoting the box, and take the next box.
 

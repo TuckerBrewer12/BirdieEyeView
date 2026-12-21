@@ -63,15 +63,14 @@ def _summary_row(**overrides):
     return {
         "id": ROUND_ID, "course_id": COURSE_ID, "course_name": "Blue Rock", "course_par": 72,
         "tee_box_played": "Blue", "round_date": date(2026, 4, 18), "course_name_played": "Blue Rock GC",
-        "hole_scores": None,
+        "hole_scores": None, "course_holes": None,
         **overrides,
     }
 
 
 _SUMMARY_HOLES = [
-    {"hole_number": 1, "strokes": 4, "putts": 2, "green_in_regulation": True, "par_played": 5, "course_par": 4},
-    {"hole_number": 2, "strokes": 3, "putts": 1, "green_in_regulation": False, "par_played": 3, "course_par": None,
-     "played": True},
+    {"hole_number": 1, "strokes": 4, "putts": 2, "green_in_regulation": True, "par_played": 5},
+    {"hole_number": 2, "strokes": 3, "putts": 1, "green_in_regulation": False, "par_played": 3, "played": True},
 ]
 
 
@@ -158,7 +157,9 @@ def test_user_tee_from_row_reports_bad_stored_data(yardages):
 
 @pytest.mark.parametrize("holes", [json.dumps(_SUMMARY_HOLES), _SUMMARY_HOLES], ids=["text", "list"])
 def test_round_from_summary_row_reads_hole_scores_as_json_text_or_a_list(holes):
-    r = round_from_summary_row(_summary_row(hole_scores=holes, notes="Windy", intended_holes=list(range(1, 19))))
+    r = round_from_summary_row(_summary_row(
+        hole_scores=holes, course_holes=[{"number": 1, "par": 4}], notes="Windy", intended_holes=list(range(1, 19))
+    ))
 
     assert (r.id, r.tee_box, r.course_name_played, r.notes, r.intended_holes) == (
         str(ROUND_ID), "Blue", "Blue Rock GC", "Windy", tuple(range(1, 19)))
