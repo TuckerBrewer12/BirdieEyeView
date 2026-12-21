@@ -306,5 +306,8 @@ jobs:
       - name: Check every kit component, page and view model has its tests
         run: python scripts/ci/check_frontend_conventions.py
 
+      - name: Check every UI test and API operation is in the feature catalog
+        run: python scripts/ci/check_feature_catalog.py
+
       - name: Check backend conventions ruff can't express
         run: python scripts/ci/check_backend_conventions.py

@@ -1,0 +1,15 @@
+{"area": "career", "flows": [
+  {"id": "career.window", "says": "See the career over a lifetime or the last year", "api": ["get_analytics_api_stats_analytics__user_id__get"], "behaviour": [
+    {"id": "career.every-round", "test": "CareerPage › career asks for every round, the same request as Analytics' All", "web": "done", "ios": "todo"},
+    {"id": "career.last-year", "test": "CareerPage › the last 365 days shows the year's totals and records, and Lifetime brings the career back", "web": "done", "ios": "todo"},
+    {"id": "career.handicap-window", "test": "CareerPage › the handicap trend follows the window: every round, then only the last year's", "web": "done", "ios": "todo"},
+    {"id": "career.milestone-drops", "test": "CareerPage › a year on, a putting milestone first reached before the last year drops out of it", "web": "done", "ios": "todo"},
+    {"id": "career.failed-retry", "test": "CareerPage › a failed load offers a retry that brings the career in", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "career.records", "says": "Records, milestones and totals lead back to their rounds", "api": [], "behaviour": [
+    {"id": "career.record-opens-round", "test": "CareerPage › a record opens the round it was set in", "web": "done", "ios": "todo"},
+    {"id": "career.milestone-opens-round", "test": "CareerPage › a milestone opens the round it was first reached in", "web": "done", "ios": "todo"},
+    {"id": "career.totals-coloured", "test": "CareerPage › each score total is named in its colour", "web": "done", "ios": "todo"},
+    {"id": "career.phone-milestone-tabs", "test": "CareerPage › on a phone › the milestone tabs show one list at a time, and re-tapping the open one keeps it", "web": "done", "ios": "todo"}
+  ]}
+]}

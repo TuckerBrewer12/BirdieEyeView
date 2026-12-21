@@ -1,0 +1,22 @@
+{"area": "settings", "flows": [
+  {"id": "settings.preferences", "says": "Change the theme, handicap, home course and emails", "api": ["get_user_api_users__user_id__get", "update_user_api_users__user_id__patch", "search_courses_api_courses_search_get", "get_course_api_courses__course_id__get"], "behaviour": [
+    {"id": "settings.theme-applies", "test": "SettingsPage › a theme pick applies at once, needs no Save, and is kept", "web": "done", "ios": "todo"},
+    {"id": "settings.theme-system", "test": "SettingsPage › System hands the theme back to the device", "web": "done", "ios": "todo"},
+    {"id": "settings.handicap-saved", "test": "SettingsPage › a new handicap is saved and kept", "web": "done", "ios": "todo"},
+    {"id": "settings.handicap-range", "test": "SettingsPage › a handicap out of range cannot be saved", "web": "done", "ios": "todo"},
+    {"id": "settings.home-course-picked", "test": "SettingsPage › a home course is picked from a search and kept", "web": "done", "ios": "todo"},
+    {"id": "settings.home-course-removed", "test": "SettingsPage › removing the home course is saved", "web": "done", "ios": "todo"},
+    {"id": "settings.updates-kept", "test": "SettingsPage › Get updates is kept with Save", "web": "done", "ios": "todo"},
+    {"id": "settings.failed-load-retry", "test": "SettingsPage › trying again replaces a failed load with the settings form", "web": "done", "ios": "todo"},
+    {"id": "settings.phone-pinned-save", "test": "SettingsPage › on a phone › Save in the pinned bar keeps the change on a phone", "web": "done", "ios": "todo"},
+    {"id": "settings.phone-home-course-sheet", "test": "SettingsPage › on a phone › a home course is picked from the sheet", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "settings.unsaved", "says": "Unsaved settings are saved, discarded or kept on purpose", "api": ["update_user_api_users__user_id__patch"], "behaviour": [
+    {"id": "settings.failed-save", "test": "SettingsPage › a failed save says why and keeps the edit", "web": "done", "ios": "todo"},
+    {"id": "settings.leave-asks", "test": "SettingsPage › leaving with unsaved changes asks first, and discarding leaves", "web": "done", "ios": "todo"},
+    {"id": "settings.prompt-saves", "test": "SettingsPage › saving from the prompt keeps the change and leaves", "web": "done", "ios": "todo"},
+    {"id": "settings.prompt-save-fails", "test": "SettingsPage › a failed save from the prompt shows the reason and stays", "web": "done", "ios": "todo"},
+    {"id": "settings.prompt-closed", "test": "SettingsPage › closing the prompt stays on the page with the edit", "web": "done", "ios": "todo"},
+    {"id": "settings.discard", "test": "SettingsPage › Discard in the bar puts the form back", "web": "done", "ios": "todo"}
+  ]}
+]}

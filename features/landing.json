@@ -1,0 +1,19 @@
+{"area": "landing", "flows": [
+  {"id": "landing.guest-scan", "says": "Try a scan before signing up", "api": ["extract_scan_api_scan_extract_post", "report_failed_scan_api_scan_reports_post"], "behaviour": [
+    {"id": "landing.scanner-visible", "test": "LandingPage › the scanner is on screen without scrolling", "web": "done", "ios": "n/a"},
+    {"id": "landing.phone-scanner-visible", "test": "LandingPage › on a phone › the scanner is on screen without scrolling", "web": "done", "ios": "n/a"},
+    {"id": "landing.hero-to-scan", "test": "LandingPage › the hero's photo gives way to the card's setup, then to the scanned round", "web": "done", "ios": "n/a"},
+    {"id": "landing.scan-waits-for-sign-in", "test": "LandingPage › a scanned round waits through sign in, ready to save", "web": "done", "ios": "n/a"},
+    {"id": "landing.scan-another", "test": "LandingPage › scan another forgets the round it was keeping", "web": "done", "ios": "n/a"},
+    {"id": "landing.phone-scan-another", "test": "LandingPage › on a phone › scan another is in reach on the scanned card and starts over", "web": "done", "ios": "n/a"},
+    {"id": "landing.failed-keeps-photo", "test": "LandingPage › a failed scan keeps the photo and says why", "web": "done", "ios": "n/a"},
+    {"id": "landing.failed-reported", "test": "LandingPage › a failed scan can be reported without an account", "web": "done", "ios": "n/a"}
+  ]},
+  {"id": "landing.sign-up", "says": "Get from the landing page to an account", "api": [], "behaviour": [
+    {"id": "landing.sign-up-under-round", "test": "LandingPage › Sign up free under the scanned round goes to register", "web": "done", "ios": "n/a"},
+    {"id": "landing.sign-up-beside-try", "test": "LandingPage › Sign up free beside Try it goes to register", "web": "done", "ios": "n/a"},
+    {"id": "landing.nav-sign-up", "test": "LandingPage › the nav's sign up goes to register", "web": "done", "ios": "n/a"},
+    {"id": "landing.phone-sign-up", "test": "LandingPage › on a phone › or sign up free, under Try it, goes to register", "web": "done", "ios": "n/a"},
+    {"id": "landing.theme-toggle", "test": "LandingPage › the theme toggle switches the page, and the choice survives a reload", "web": "done", "ios": "n/a"}
+  ]}
+]}
