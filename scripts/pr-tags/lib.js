@@ -92,7 +92,11 @@ function isGlance(code) {
 
 function scanChanged(files) {
   const scan = files.filter((file) => SCAN.test(file.filename));
-  return scan.length > 0 && movedShare(scan) < MOVED_SHARE;
+  if (!scan.length) return false;
+  const { added, removed } = changedLines(scan);
+  const meaningfulAdded = added.map(normalize).filter(meaningful).length;
+  const meaningfulRemoved = removed.map(normalize).filter(meaningful).length;
+  return movedShare(scan) !== 1 || meaningfulAdded !== meaningfulRemoved;
 }
 
 function riskOf(files) {
