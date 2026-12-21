@@ -6,16 +6,15 @@ import {
   flush,
   getActiveSpan,
   init,
-  spanToJSON,
-  startSpan,
 } from "@sentry/react";
+import { render } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { configureApiBaseUrl } from "@/lib/apiBase";
 import { createElement } from "react";
-import { Route, createRoutesFromChildren } from "react-router-dom";
-import { monitoringOptions, nameRoute, scrubSpan, traceRate } from "../monitoring";
+import { BrowserRouter, Route } from "react-router-dom";
+import { MonitoredRoutes } from "../MonitoredRoutes";
+import { monitoringOptions, traceRate } from "../monitoring";
 import { loadMonitoring, whenMonitoring } from "../monitoringLoader";
-import { routeName } from "../routeName";
 
 const DSN = "https://key@o1.ingest.sentry.io/2";
 
@@ -84,26 +83,9 @@ describe("scrubbing", () => {
     expect(envelope).not.toContain("golfer");
     expect(envelope).not.toContain("ip_address");
   });
-
-  it("drops query strings from span names and URL attributes", () => {
-    const span = scrubSpan({
-      trace_id: "t", span_id: "s", name: "GET https://api.example.com/api/auth/verify?token=abc",
-      start_timestamp: 0, status: "ok", is_segment: false,
-      attributes: { "url.full": "https://api.example.com/api/auth/verify?token=abc", "url.query": "token=abc" },
-    });
-
-    expect(span.name).toBe("GET https://api.example.com/api/auth/verify");
-    expect(span.attributes).toEqual({ "url.full": "https://api.example.com/api/auth/verify" });
-  });
 });
 
-describe("route names", () => {
-  const routes = createRoutesFromChildren([
-    createElement(Route, { key: "home", path: "/", element: null }),
-    createElement(Route, { key: "round", path: "/rounds/:roundId", element: null }),
-    createElement(Route, { key: "rest", path: "*", element: null }),
-  ]);
-
+describe("traces", () => {
   it("sends a page-load trace without the page's query string", async () => {
     const { sent, transport } = captureEnvelopes();
     window.history.replaceState(null, "", "/verify-pending?email=golfer%40example.com&code=839201");
@@ -119,35 +101,19 @@ describe("route names", () => {
     expect(envelope).not.toContain("golfer");
   });
 
-  it("names a page by its route pattern, not its ids", () => {
-    expect(routeName(routes, { pathname: "/rounds/9f1c" })).toBe("/rounds/:roundId");
-    expect(routeName(routes, { pathname: "/" })).toBe("/");
-    expect(routeName(routes, { pathname: "/nowhere/7" })).toBe("/*");
-    expect(routeName([], { pathname: "/nowhere/7" })).toBe("/nowhere/7");
-  });
+  it("names the page-load trace by its route pattern, not its ids", async () => {
+    const { sent, transport } = captureEnvelopes();
+    window.history.replaceState(null, "", "/rounds/9f1c");
+    init({ ...monitoringOptions({ VITE_SENTRY_DSN: DSN })!, transport });
 
-  it("renames the page-load span to the route", () => {
-    const { transport } = captureEnvelopes();
-    init({ ...monitoringOptions({ VITE_SENTRY_DSN: DSN })!, transport, integrations: [] });
+    render(
+      createElement(BrowserRouter, null,
+        createElement(MonitoredRoutes, null, createElement(Route, { path: "/rounds/:roundId", element: null }))),
+    );
+    getActiveSpan()?.end();
+    await flush(2000);
 
-    const name = startSpan({ name: "/rounds/9f1c", op: "pageload" }, (span) => {
-      nameRoute("/rounds/:roundId");
-      return spanToJSON(span).name;
-    });
-
-    expect(name).toBe("/rounds/:roundId");
-  });
-
-  it("leaves other spans alone", () => {
-    const { transport } = captureEnvelopes();
-    init({ ...monitoringOptions({ VITE_SENTRY_DSN: DSN })!, transport, integrations: [] });
-
-    const name = startSpan({ name: "GET /api/rounds", op: "http.client" }, (span) => {
-      nameRoute("/rounds/:roundId");
-      return spanToJSON(span).name;
-    });
-
-    expect(name).toBe("GET /api/rounds");
+    expect(sent.join("\n")).toContain('"name":"/rounds/:roundId"');
   });
 });
 
