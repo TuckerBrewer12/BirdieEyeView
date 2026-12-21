@@ -45,7 +45,7 @@ export function AnalyticsPage({ userId }: AnalyticsPageProps) {
           title={vm.offerScan ? EMPTY_COPY.title : undefined}
           action={vm.offerScan ? <Button render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button> : undefined}
         >
-          {emptyMessage(!vm.offerScan)}
+          {emptyMessage(vm.emptyAtCourse)}
         </EmptyCard>
       ) : (
         <AnalyticsBody vm={vm} analytics={vm.analytics} />

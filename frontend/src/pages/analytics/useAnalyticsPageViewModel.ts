@@ -31,6 +31,7 @@ export interface AnalyticsPageViewModel {
   analytics: Analytics | null;
   showEmpty: boolean;
   offerScan: boolean;
+  emptyAtCourse: boolean;
 
   filters: AnalyticsFilters;
   setLimit: (limit: number) => void;
@@ -85,6 +86,9 @@ export function useAnalyticsPageViewModel(
   const analytics = data ?? null;
   const loadError = isError ? messageFrom(error, "Could not load your analytics.") : null;
   const showEmpty = analytics != null && loadError == null && analytics.roundCount === 0;
+  const filtered = isFiltered(filters);
+  const [settledFiltered, setSettledFiltered] = useState(filtered);
+  if (data && !isPlaceholderData && settledFiltered !== filtered) setSettledFiltered(filtered);
 
   return {
     loading: isPending,
@@ -92,11 +96,12 @@ export function useAnalyticsPageViewModel(
     retry: () => void refetch(),
     analytics,
     showEmpty,
-    offerScan: showEmpty && !isFiltered(filters) && !isPlaceholderData,
+    offerScan: showEmpty && !filtered && !isPlaceholderData,
+    emptyAtCourse: isPlaceholderData ? settledFiltered : filtered,
     filters,
     setLimit: (limit) => setFilters((current) => ({ ...current, limit })),
     setCourse: (courseId) => setFilters((current) => ({ ...current, courseId })),
-    filtered: isFiltered(filters),
+    filtered,
     playedCourses,
     hasHomeCourse: !!user?.home_course_id,
     tab,

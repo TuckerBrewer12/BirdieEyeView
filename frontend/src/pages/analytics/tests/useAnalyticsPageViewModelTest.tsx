@@ -121,6 +121,7 @@ describe("useAnalyticsPageViewModel", () => {
     await waitFor(() => expect(repository.requests).toContainEqual({ ...DEFAULT_FILTERS, courseId: PRESIDIO.id, limit: 20 }));
     await waitFor(() => expect(result.current.showEmpty).toBe(true));
     expect(result.current.offerScan).toBe(false);
+    expect(result.current.emptyAtCourse).toBe(true);
 
     repository.hold();
     act(() => result.current.setCourse(DEFAULT_FILTERS.courseId));
@@ -128,6 +129,7 @@ describe("useAnalyticsPageViewModel", () => {
     expect(result.current.showEmpty).toBe(true);
     expect(result.current.filtered).toBe(false);
     expect(result.current.offerScan).toBe(false);
+    expect(result.current.emptyAtCourse).toBe(true);
 
     act(() => repository.finish());
     await waitFor(() => expect(result.current.showEmpty).toBe(false));
