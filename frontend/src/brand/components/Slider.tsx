@@ -27,7 +27,7 @@ function Slider({ value, onValueChange, min, max, valueLabel, className, "aria-l
             <SliderPrimitive.Indicator className="rounded-full bg-primary" />
             <SliderPrimitive.Thumb
               aria-label={ariaLabel}
-              className="size-5 rounded-full border-2 border-primary bg-card shadow-sm outline-none focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-foreground"
+              className="size-5 rounded-full border-2 border-primary bg-card shadow-sm outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-foreground"
             />
           </SliderPrimitive.Track>
         </SliderPrimitive.Control>

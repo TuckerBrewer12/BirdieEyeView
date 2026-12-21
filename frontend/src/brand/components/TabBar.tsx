@@ -60,7 +60,7 @@ function TabBar({ tabs, value, onValueChange, "aria-label": ariaLabel, className
           <Tabs.Tab
             key={tab.key}
             value={tab.key}
-            className="h-tab shrink-0 cursor-pointer border-b-2 border-transparent text-body-lg font-medium text-foreground-secondary outline-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-selected:border-primary aria-selected:font-bold aria-selected:text-foreground"
+            className="h-tab shrink-0 cursor-pointer border-b-2 border-transparent text-body-lg font-medium text-foreground-secondary outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-foreground aria-selected:border-primary aria-selected:font-bold aria-selected:text-foreground"
           >
             {tab.label}
           </Tabs.Tab>
