@@ -4,10 +4,10 @@ from analytics import greens
 from analytics import handicap
 from analytics import putting
 from analytics import scoring
+from analytics.verdicts import ComparisonVerdict, comparison_verdict
 from models import Round
 
 Against = Literal["handicap", "friend"]
-Verdict = Literal["ahead", "even", "behind"]
 PARS = (3, 4, 5)
 
 BENCHMARKS: List[Dict[str, Any]] = [
@@ -85,10 +85,9 @@ def par_type_comparison(
     for par, mine in _par_averages(scoring_by_par).items():
         theirs = benchmark.get(f"par{par}_to_par") if benchmark else None
         gap = _gap(mine, theirs) if mine is not None and theirs is not None else None
-        verdict: Optional[Verdict] = None
-        if gap is not None:
-            verdict = "ahead" if gap < 0 else ("behind" if gap > 0 else "even")
-        rows.append({"par": par, "average_to_par": mine, "benchmark_to_par": theirs, "gap": gap, "verdict": verdict})
+        rows.append({
+            "par": par, "average_to_par": mine, "benchmark_to_par": theirs, "gap": gap, "verdict": comparison_verdict(gap)
+        })
     return rows
 
 
@@ -97,17 +96,15 @@ HIGHER_IS_BETTER = ("gir_percentage", "scrambling_percentage")
 
 def shape_verdicts(
     mine: Optional[Dict[str, Any]], benchmark: Optional[Dict[str, Any]], par_types: List[Dict[str, Any]]
-) -> Dict[str, Optional[Verdict]]:
-    verdicts: Dict[str, Optional[Verdict]] = {f"par{row['par']}_to_par": row["verdict"] for row in par_types}
+) -> Dict[str, Optional[ComparisonVerdict]]:
+    verdicts: Dict[str, Optional[ComparisonVerdict]] = {
+        f"par{row['par']}_to_par": row["verdict"] for row in par_types
+    }
     for field in ("gir_percentage", "scrambling_percentage", "putts_per_gir"):
         a = mine.get(field) if mine else None
         b = benchmark.get(field) if benchmark else None
-        if a is None or b is None:
-            verdicts[field] = None
-        elif a == b:
-            verdicts[field] = "even"
-        else:
-            verdicts[field] = "ahead" if (a > b) == (field in HIGHER_IS_BETTER) else "behind"
+        difference = a - b if a is not None and b is not None else None
+        verdicts[field] = comparison_verdict(difference, higher_is_better=field in HIGHER_IS_BETTER)
     return {field: verdicts.get(field) for field in SHAPE_FIELDS}
 
 

@@ -1,4 +1,4 @@
-from analytics.verdicts import change_verdict, putts_verdict
+from analytics.verdicts import change_verdict, comparison_verdict, putts_verdict
 
 
 def test_change_verdict_reads_a_fall_as_good():
@@ -15,3 +15,12 @@ def test_putts_read_against_two_a_hole_to_a_tenth():
     assert putts_verdict(2.4) == "bad"
     assert putts_verdict(2.04) == "neutral"
     assert putts_verdict(None) is None
+
+
+def test_a_comparison_reads_a_lower_figure_as_ahead_unless_higher_is_better():
+    assert comparison_verdict(-0.25) == "ahead"
+    assert comparison_verdict(0.2) == "behind"
+    assert comparison_verdict(0.0) == "even"
+    assert comparison_verdict(None) is None
+    assert comparison_verdict(4.0, higher_is_better=True) == "ahead"
+    assert comparison_verdict(-11.0, higher_is_better=True) == "behind"
