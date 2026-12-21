@@ -4,12 +4,22 @@
     {"id": "app.tab-moves", "test": "AppShell › on a phone › a tab moves to its page", "web": "done", "ios": "todo"},
     {"id": "app.more-item-moves", "test": "AppShell › on a phone › a More item moves to its page, folds the menu and lights More", "web": "done", "ios": "todo"},
     {"id": "app.more-folds", "test": "AppShell › on a phone › the More menu folds from the dimmed page and from Escape", "web": "done", "ios": "todo"},
-    {"id": "app.more-shows-golfer", "test": "AppShell › on a phone › More shows the golfer, and Social counts the requests waiting for an answer", "web": "done", "ios": "todo"}
+    {"id": "app.more-shows-golfer", "test": "AppShell › on a phone › More shows the golfer, and Social counts the requests waiting for an answer", "web": "done", "ios": "todo"},
+    {"id": "app.unknown-page-signed-in", "says": "An unknown address while signed in opens the dashboard, or the page sign-in carried", "web": "todo", "ios": "todo"},
+    {"id": "app.unknown-page-signed-out", "says": "An unknown address while signed out opens the landing page, and an app page's address opens sign in", "web": "todo", "ios": "todo"},
+    {"id": "app.new-page-at-top", "says": "A new page opens at the top, and Back returns to where the golfer was", "web": "todo", "ios": "todo"},
+    {"id": "app.section-stays-lit", "says": "A page under a section keeps that section lit, and Requests keeps Social lit", "web": "todo", "ios": "todo"},
+    {"id": "app.new-release-reloads", "says": "A page that fails to load after a release reloads the app once", "web": "todo", "ios": "n/a"}
   ]},
   {"id": "app.errors", "says": "Errors that aren't one screen's own", "api": [], "behaviour": [
     {"id": "app.no-network", "says": "With no network, a page says so and can try again", "web": "todo", "ios": "todo"},
     {"id": "app.server-down", "says": "With the server down, a page says so and can try again", "web": "todo", "ios": "todo"},
-    {"id": "app.update-required", "says": "An app build older than the server allows shows Update the app", "web": "n/a", "ios": "todo"}
+    {"id": "app.update-required", "says": "An app build older than the server allows shows Update the app", "web": "n/a", "ios": "todo"},
+    {"id": "app.error-wording", "says": "A server error or no network says to try again, and a refused request gives the server's own reason", "web": "todo", "ios": "todo"},
+    {"id": "app.load-retried-once", "says": "A failed load is tried once more before its error shows, unless signed out or forbidden", "web": "todo", "ios": "todo"},
+    {"id": "app.session-ends-mid-request", "says": "A request refused because the session ended asks the golfer to sign in again", "web": "todo", "ios": "todo"},
+    {"id": "app.figures-follow-rounds", "says": "After a round is saved, edited or deleted, the dashboard, analytics, career and courses show it without a reload", "web": "todo", "ios": "todo"},
+    {"id": "app.figures-follow-profile", "says": "Saving a goal or a handicap refreshes the dashboard, the goal report and the figures", "web": "todo", "ios": "todo"}
   ]},
   {"id": "app.accessibility", "says": "Every screen works with Dynamic Type and VoiceOver", "api": [], "behaviour": [
     {"id": "app.dynamic-type", "says": "Every screen lays out at the largest Dynamic Type size", "web": "n/a", "ios": "todo"},

@@ -3,7 +3,11 @@
     {"id": "courses.search-matches", "test": "CoursesPage › search keeps matching courses and hides the rest", "web": "done", "ios": "todo"},
     {"id": "courses.record-on-each", "test": "CoursesPage › each course carries the golfer's record there, searched or not", "web": "done", "ios": "todo"},
     {"id": "courses.opens-page", "test": "CoursesPage › tapping a course opens its page and back returns to the list", "web": "done", "ios": "todo"},
-    {"id": "courses.url-and-back", "test": "CourseDetailPage › opening a course URL and back returns to the list", "web": "done", "ios": "todo"}
+    {"id": "courses.url-and-back", "test": "CourseDetailPage › opening a course URL and back returns to the list", "web": "done", "ios": "todo"},
+    {"id": "courses.list-error", "says": "A course list that fails to load says why and can try again", "web": "todo", "ios": "todo"},
+    {"id": "courses.no-match", "says": "A search with no matches says no courses were found", "web": "todo", "ios": "todo"},
+    {"id": "courses.count-follows-search", "says": "The count beside Courses follows the courses shown", "web": "todo", "ios": "todo"},
+    {"id": "courses.search-waits", "says": "Search waits for a pause in typing, and clearing it brings the full list back", "web": "todo", "ios": "todo"}
   ]},
   {"id": "courses.course-page", "says": "Read a course's card and how the golfer plays it", "api": ["get_course_api_courses__course_id__get", "get_course_analytics_api_stats_course_analytics__user_id___course_id__get", "get_rounds_for_user_api_rounds_user__user_id__get"], "behaviour": [
     {"id": "courses.longest-tee", "test": "CourseDetailPage › the scorecard reads off the longest tee until another is picked", "web": "done", "ios": "todo"},
@@ -14,6 +18,18 @@
     {"id": "courses.best-round-opens", "test": "CourseDetailPage › the best round in the record opens that round", "web": "done", "ios": "todo"},
     {"id": "courses.performance", "test": "CourseDetailPage › my performance shows the trend and the hole charts, and orders the holes hardest first", "web": "done", "ios": "todo"},
     {"id": "courses.hover-hole", "test": "CourseDetailPage › hovering a hole in greens and putts shows its GIR and putts", "web": "done", "ios": "n/a"},
-    {"id": "courses.tap-hole", "says": "Tapping a hole in greens and putts shows its GIR and putts", "web": "n/a", "ios": "todo"}
+    {"id": "courses.tap-hole", "says": "Tapping a hole in greens and putts shows its GIR and putts", "web": "n/a", "ios": "todo"},
+    {"id": "courses.missing", "says": "A course address that doesn't exist says Course not found and offers a way back to Courses", "web": "todo", "ios": "todo"},
+    {"id": "courses.load-failed", "says": "A course page that fails to load says why and can try again", "web": "todo", "ios": "todo"},
+    {"id": "courses.no-tees", "says": "A course with no named tees has no tee picker", "web": "todo", "ios": "todo"},
+    {"id": "courses.rows-when-known", "says": "The scorecard leaves out Yards and Hcp when no hole has them", "web": "todo", "ios": "todo"},
+    {"id": "courses.tee-handicap", "says": "The tee line gives the golfer's course handicap off that tee", "web": "todo", "ios": "todo"},
+    {"id": "courses.course-line", "says": "The page gives the location and par under the name when they're known", "web": "todo", "ios": "todo"},
+    {"id": "courses.worst-round-opens", "says": "The worst round in the record opens that round", "web": "todo", "ios": "todo"},
+    {"id": "courses.record-summary", "says": "The record counts rounds here with the last day played and the average to par", "web": "todo", "ios": "todo"},
+    {"id": "courses.recent-five", "says": "Recent rounds lists the five latest", "web": "todo", "ios": "todo"},
+    {"id": "courses.unplayed-hole-blank", "says": "A hole not played here has blank Avg and Greens cells", "web": "todo", "ios": "todo"},
+    {"id": "courses.greens-nines", "says": "Greens and putts gives the Out, In and Total greens", "web": "todo", "ios": "todo"},
+    {"id": "courses.trend-point", "says": "Picking a round on the course's score trend shows its score, five-round average and to par", "web": "todo", "ios": "todo"}
   ]}
 ]}

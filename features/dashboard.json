@@ -8,7 +8,18 @@
     {"id": "dashboard.best-round-opens", "test": "DashboardPage › the best round opens it", "web": "done", "ios": "todo"},
     {"id": "dashboard.recent-round-opens", "test": "DashboardPage › tapping a recent round opens it", "web": "done", "ios": "todo"},
     {"id": "dashboard.see-all", "test": "DashboardPage › see all opens the round list", "web": "done", "ios": "todo"},
-    {"id": "dashboard.goal-opens-profile", "test": "DashboardPage › on a phone › tapping the goal card opens Profile", "web": "done", "ios": "todo"}
+    {"id": "dashboard.goal-opens-profile", "test": "DashboardPage › on a phone › tapping the goal card opens Profile", "web": "done", "ios": "todo"},
+    {"id": "dashboard.failed-load-retry", "says": "A dashboard that fails to load says so, and Retry loads it", "web": "todo", "ios": "todo"},
+    {"id": "dashboard.no-goal", "says": "With no goal set, the goal card asks for one and points to Analytics", "web": "todo", "ios": "todo"},
+    {"id": "dashboard.goal-progress", "says": "The goal card's ring shows progress toward the goal", "web": "todo", "ios": "todo"},
+    {"id": "dashboard.wide-goal-opens-profile", "says": "On a wide screen the goal card opens Profile too", "web": "todo", "ios": "n/a"},
+    {"id": "dashboard.one-round", "says": "With a single round, Recent rounds says there are no other rounds yet", "web": "todo", "ios": "todo"},
+    {"id": "dashboard.handicap-used-rounds", "says": "The handicap breakdown lists each round's differential and marks the ones that count", "web": "todo", "ios": "todo"},
+    {"id": "dashboard.handicap-unrated", "says": "The breakdown says when rounds have no rating or slope, so a differential is the score to par", "web": "todo", "ios": "todo"},
+    {"id": "dashboard.handicap-how", "says": "How it's calculated opens the formula, and with few rounds names the adjustment", "web": "todo", "ios": "todo"},
+    {"id": "dashboard.moves", "says": "The handicap shows its move this month, and the scoring average its change over the last 5", "web": "todo", "ios": "todo"},
+    {"id": "dashboard.greeting", "says": "The greeting follows the time of day and uses the golfer's first name", "web": "todo", "ios": "todo"},
+    {"id": "dashboard.no-score-mix", "says": "Score mix shows a dash until a recent round has hole scores", "web": "todo", "ios": "todo"}
   ]},
   {"id": "dashboard.first-round", "says": "A new golfer is pointed to a first scan", "api": ["get_dashboard_api_stats_dashboard__user_id__get"], "behaviour": [
     {"id": "dashboard.new-golfer-offered-scan", "test": "DashboardPage › a new golfer is offered a first scan instead of empty figures", "web": "done", "ios": "todo"},

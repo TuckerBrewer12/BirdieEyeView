@@ -5,7 +5,11 @@
     {"id": "social.copy-refused", "test": "SettingsPage › a copy the browser refuses says so", "web": "done", "ios": "todo"},
     {"id": "social.send-code", "test": "SocialPage › sending a friend code adds the request to the inbox's sent tab", "web": "done", "ios": "todo"},
     {"id": "social.unknown-code", "test": "SocialPage › an unknown friend code shows the server's reason and keeps the code", "web": "done", "ios": "todo"},
-    {"id": "social.blank-code", "test": "SocialPage › a blank friend code asks for one and leaves the field empty", "web": "done", "ios": "todo"}
+    {"id": "social.blank-code", "test": "SocialPage › a blank friend code asks for one and leaves the field empty", "web": "done", "ios": "todo"},
+    {"id": "social.code-unavailable", "says": "Before the server has a friend code, Settings and Social show it as unavailable with no Copy", "web": "todo", "ios": "todo"},
+    {"id": "social.new-code-clears-result", "says": "Typing a new code clears the last sent note and error", "web": "todo", "ios": "todo"},
+    {"id": "social.copy-refused-on-social", "says": "A copy the browser refuses on Social says it couldn't copy", "web": "todo", "ios": "todo"},
+    {"id": "social.send-once", "says": "While sending, Send reads Sending… and is off", "web": "todo", "ios": "todo"}
   ]},
   {"id": "social.requests", "says": "Answer friend requests and see the ones sent", "api": ["list_friendships_api_users_me_friends_get", "update_friendship_status_api_users_me_friends__friendship_id__patch"], "behaviour": [
     {"id": "social.accept", "test": "FriendsInboxPage › accepting a request makes them a friend on the social page", "web": "done", "ios": "todo"},
@@ -13,10 +17,22 @@
     {"id": "social.accept-fails", "test": "FriendsInboxPage › a failed accept shows the server's reason and leaves the request answerable", "web": "done", "ios": "todo"},
     {"id": "social.sent-tab", "test": "FriendsInboxPage › the sent tab lists requests the golfer sent, with no answer buttons", "web": "done", "ios": "todo"},
     {"id": "social.phone-answers", "test": "FriendsInboxPage › on a phone › a request's answers sit under it", "web": "done", "ios": "todo"},
-    {"id": "social.answer-clears-count", "test": "SocialPage › answering the open request clears the Requests count", "web": "done", "ios": "todo"}
+    {"id": "social.answer-clears-count", "test": "SocialPage › answering the open request clears the Requests count", "web": "done", "ios": "todo"},
+    {"id": "social.inbox-load-failed", "says": "A failed inbox load says so, and can try again", "web": "todo", "ios": "todo"},
+    {"id": "social.inbox-empty", "says": "An empty tab says there are no received, or no sent, requests yet", "web": "todo", "ios": "todo"},
+    {"id": "social.inbox-tab-counts", "says": "Received and Sent each show how many requests they hold", "web": "todo", "ios": "todo"},
+    {"id": "social.tab-clears-note", "says": "Switching tabs clears the last accepted or declined note", "web": "todo", "ios": "todo"},
+    {"id": "social.answer-once", "says": "Answering a request turns off only that request's buttons", "web": "todo", "ios": "todo"},
+    {"id": "social.request-date", "says": "Each request shows the day it last changed", "web": "todo", "ios": "todo"},
+    {"id": "social.blocked-request", "says": "A blocked request shows Blocked and offers no answer", "web": "todo", "ios": "todo"}
   ]},
   {"id": "social.friends", "says": "See friends and compare with one", "api": ["list_friendships_api_users_me_friends_get"], "behaviour": [
     {"id": "social.friend-row", "test": "SocialPage › each friend shows their index and last round, and Compare opens Profile against them", "web": "done", "ios": "todo"},
-    {"id": "social.phone-friend-row", "test": "SocialPage › on a phone › the code sits under the field, and a friend's row opens Profile against them", "web": "done", "ios": "todo"}
+    {"id": "social.phone-friend-row", "test": "SocialPage › on a phone › the code sits under the field, and a friend's row opens Profile against them", "web": "done", "ios": "todo"},
+    {"id": "social.friends-load-failed", "says": "A failed friends load says so, and can try again", "web": "todo", "ios": "todo"},
+    {"id": "social.friends-empty", "says": "With no friends, the list says to send or share a code", "web": "todo", "ios": "todo"},
+    {"id": "social.friend-details", "says": "A friend's row shows handicap only, last round only, or No rounds yet, and a plus index with its plus", "web": "todo", "ios": "todo"},
+    {"id": "social.unnamed-person", "says": "A friend or request with no name shows Unknown user", "web": "todo", "ios": "todo"},
+    {"id": "social.friend-count", "says": "The header and the Friends title count the friends", "web": "todo", "ios": "todo"}
   ]}
 ]}

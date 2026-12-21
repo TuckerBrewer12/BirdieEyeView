@@ -9,7 +9,15 @@
     {"id": "settings.updates-kept", "test": "SettingsPage › Get updates is kept with Save", "web": "done", "ios": "todo"},
     {"id": "settings.failed-load-retry", "test": "SettingsPage › trying again replaces a failed load with the settings form", "web": "done", "ios": "todo"},
     {"id": "settings.phone-pinned-save", "test": "SettingsPage › on a phone › Save in the pinned bar keeps the change on a phone", "web": "done", "ios": "todo"},
-    {"id": "settings.phone-home-course-sheet", "test": "SettingsPage › on a phone › a home course is picked from the sheet", "web": "done", "ios": "todo"}
+    {"id": "settings.phone-home-course-sheet", "test": "SettingsPage › on a phone › a home course is picked from the sheet", "web": "done", "ios": "todo"},
+    {"id": "settings.updates-kept-with-account", "says": "Get updates is kept with the account, not only on this device", "web": "todo", "ios": "todo"},
+    {"id": "settings.handicap-format", "says": "A handicap that isn't a number says how to write one and can't be saved", "web": "todo", "ios": "todo"},
+    {"id": "settings.handicap-cleared", "says": "Emptying the handicap saves no handicap", "web": "todo", "ios": "todo"},
+    {"id": "settings.home-course-unknown", "says": "When the home course's details can't load, settings still open and show Unknown course", "web": "todo", "ios": "todo"},
+    {"id": "settings.home-course-no-match", "says": "A home course search with no match says so", "web": "todo", "ios": "todo"},
+    {"id": "settings.course-search-waits", "says": "The course search waits for two letters, and a failed search shows no results", "web": "todo", "ios": "todo"},
+    {"id": "settings.sheet-close-clears", "says": "Closing the home course sheet without a pick clears its search", "web": "todo", "ios": "todo"},
+    {"id": "settings.theme-follows-device", "says": "With System picked, the theme changes as soon as the device switches", "web": "todo", "ios": "todo"}
   ]},
   {"id": "settings.unsaved", "says": "Unsaved settings are saved, discarded or kept on purpose", "api": ["update_user_api_users__user_id__patch"], "behaviour": [
     {"id": "settings.failed-save", "test": "SettingsPage › a failed save says why and keeps the edit", "web": "done", "ios": "todo"},
@@ -17,6 +25,10 @@
     {"id": "settings.prompt-saves", "test": "SettingsPage › saving from the prompt keeps the change and leaves", "web": "done", "ios": "todo"},
     {"id": "settings.prompt-save-fails", "test": "SettingsPage › a failed save from the prompt shows the reason and stays", "web": "done", "ios": "todo"},
     {"id": "settings.prompt-closed", "test": "SettingsPage › closing the prompt stays on the page with the edit", "web": "done", "ios": "todo"},
-    {"id": "settings.discard", "test": "SettingsPage › Discard in the bar puts the form back", "web": "done", "ios": "todo"}
+    {"id": "settings.discard", "test": "SettingsPage › Discard in the bar puts the form back", "web": "done", "ios": "todo"},
+    {"id": "settings.edit-put-back", "says": "Putting an edit back the way it was hides the unsaved bar", "web": "todo", "ios": "todo"},
+    {"id": "settings.saving-once", "says": "While saving, Save reads Saving… and Discard is off", "web": "todo", "ios": "todo"},
+    {"id": "settings.back-asks", "says": "Going back with unsaved changes asks first, as leaving by a link does", "web": "todo", "ios": "todo"},
+    {"id": "settings.close-tab-asks", "says": "Closing or reloading the tab with unsaved changes asks first", "web": "todo", "ios": "n/a"}
   ]}
 ]}
