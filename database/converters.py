@@ -276,7 +276,7 @@ def round_from_summary_row(row: Row, courses: Optional[dict[Any, Optional[Course
     holes = _decoded_json(row["hole_scores"]) or []
     courses = {} if courses is None else courses
     if row["course_id"] not in courses:
-        courses[row["course_id"]] = _summary_course(row, holes)
+        courses[row["course_id"]] = _summary_course(row)
     return Round(
         id=str(row["id"]),
         course=courses[row["course_id"]],
@@ -291,7 +291,7 @@ def round_from_summary_row(row: Row, courses: Optional[dict[Any, Optional[Course
     )
 
 
-def _summary_course(row: Row, holes: Sequence[Mapping[str, Any]]) -> Optional[Course]:
+def _summary_course(row: Row) -> Optional[Course]:
     if not row["course_id"]:
         return None
     return Course(
@@ -299,15 +299,8 @@ def _summary_course(row: Row, holes: Sequence[Mapping[str, Any]]) -> Optional[Co
         name=row["course_name"],
         par=row["course_par"],
         total_holes=row.get("course_total_holes"),
-        holes=_summary_course_holes(row, holes),
+        holes=[Hole(**hole) for hole in _decoded_json(row["course_holes"]) or []],
     )
-
-
-def _summary_course_holes(row: Row, holes: Sequence[Mapping[str, Any]]) -> list[Hole]:
-    if "course_holes" in row:
-        stored = row["course_holes"]
-        return [Hole(**h) for h in (json.loads(stored) if isinstance(stored, str) else stored or [])]
-    return [Hole(number=h["hole_number"], par=h["course_par"]) for h in holes if h["course_par"] is not None]
 
 
 def _summary_hole_score(hole: Mapping[str, Any]) -> HoleScore:

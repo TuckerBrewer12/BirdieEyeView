@@ -12,7 +12,7 @@ from api.messages import (
 from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_db, get_self
 from api.request_models import LinkCourseRequest, UpdateRoundRequest
-from api.schemas import RoundResponse, RoundSummaryResponse
+from api.round_schemas import RoundResponse, RoundSummaryResponse
 from models import User
 from api.round_responses import round_detail, round_summary, round_list
 from analytics.player_history import PlayerHistory

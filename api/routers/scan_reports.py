@@ -1,4 +1,6 @@
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 from starlette.concurrency import run_in_threadpool
@@ -11,6 +13,7 @@ from api.error_responses import REPORT_NOT_SAVED, REPORT_STORAGE_UNAVAILABLE
 from api.scan_uploads import (
     MAX_UPLOAD_BYTES, check_upload_name, remove_quietly, save_upload_to_temp, validate_upload_payload,
 )
+from api.request_models import ScanReportRequest
 from api.scan_report_schemas import ReportErrorCode, ScanReportErrorResponse, ScanReportMetadata, ScanReportResponse
 from services.scan_report_service import (
     AnonymousScanReport,
@@ -53,10 +56,10 @@ def _validated_image(file: UploadFile) -> tuple[bytes, str]:
 )
 async def report_failed_scan(
     request: Request,
-    file: UploadFile = File(...),
-    metadata: str = Form(...),
+    form: Annotated[ScanReportRequest, File()],
     store: ScanReportStore | None = Depends(get_scan_report_store),
 ):
+    file, metadata = form.file, form.metadata
     form = await request.form()
     if sorted(key for key, _ in form.multi_items()) != ["file", "metadata"]:
         raise HTTPException(422, REPORT_FIELDS_NOT_ALLOWED)

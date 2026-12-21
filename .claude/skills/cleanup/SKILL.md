@@ -12,7 +12,7 @@ Apply, from `.claude/vendor/`: `pstack/skills/principle-subtract-before-you-add`
 ## Picking
 
 - Epic: the issue labelled `epic` and `lane:cleanup`. Take its first open box. With none left, find the weakest spot toward the epic's goal: dead code, duplicated logic, a module too long to read in one sitting, logic in the wrong layer (`.github/review-bots/backend-rules.md`), loose types. Prefer code that changes often (`git log`).
-- Respect notes in the epic, such as staying out of `api/` until the API ADR lands. Don't touch files an open agent PR is changing.
+- Respect notes in the epic, such as staying out of `api/` while the api lane moves routes to `/api/v1`. Don't touch files an open agent PR is changing.
 
 ## Doing it
 

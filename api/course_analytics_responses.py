@@ -3,7 +3,7 @@ from analytics import holes
 from analytics import scoring
 from analytics.player_history import RoundWindow
 from api.round_responses import round_summary
-from api.schemas import CourseAnalyticsResponse
+from api.stats_schemas import CourseAnalyticsResponse
 
 
 def course_analytics(course_id: str, window: RoundWindow) -> CourseAnalyticsResponse:
