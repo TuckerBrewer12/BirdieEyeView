@@ -75,6 +75,11 @@ export class LoginRobot extends AuthScreenRobot {
     return new ForgotPasswordRobot(this.page);
   }
 
+  async seesSignInHeld(): Promise<this> {
+    await expect(this.page.getByRole("button", { name: "Sign in", exact: true })).toBeDisabled();
+    return this;
+  }
+
   async doesNotSeeResend(): Promise<this> {
     await expect(this.page.getByRole("button", { name: "Resend verification email" })).toHaveCount(0);
     return this;

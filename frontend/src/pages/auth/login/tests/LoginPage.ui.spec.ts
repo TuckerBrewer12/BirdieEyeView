@@ -2,6 +2,10 @@ import { expect } from "@playwright/test";
 import { AUTH_MESSAGES } from "../../../../testing/fakes/FakeAuth";
 import { test } from "./LoginPage.robot";
 
+const LOCKED_OUT = {
+  authErrors: { login: "Too many login attempts. Please try again shortly." },
+  authRetryAfterSeconds: 900,
+};
 const UNVERIFIED = { "new@example.com": { password: "birdie123", verified: false } };
 
 test("the right credentials sign in and leave the page", async ({ login }) => {
@@ -92,4 +96,12 @@ test("the page to come back to survives a detour through Reset password", async 
   const back = await forgot.backToSignIn();
   await back.signIn("test@example.com", "password");
   await back.seesSignedInAt("/settings");
+});
+
+test("too many attempts says how long to wait and holds Sign in", async ({ login }) => {
+  await login.open(LOCKED_OUT);
+  await login.signIn("test@example.com", "nope");
+  await login.seesError("Too many sign in attempts. Try again in 15 minutes.");
+  await login.seesSignInHeld();
+  await login.seesFieldsMarkedWrong(false);
 });
