@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from typing import Optional
+from typing import Any, Optional
 
 from api.messages import (
     CROSS_SITE_REQUEST_REFUSED, FORBIDDEN, INVALID_OR_EXPIRED_TOKEN, NOT_AUTHENTICATED, USER_NOT_FOUND,
@@ -75,11 +75,15 @@ def get_db(request: Request) -> DatabaseManager:
     return db_manager
 
 
-def get_histories(request: Request, db: DatabaseManager = Depends(get_db)) -> HistoryCache:
-    histories = getattr(request.app.state, "histories", None)
+def app_histories(state: Any, db: DatabaseManager) -> HistoryCache:
+    histories = getattr(state, "histories", None)
     if histories is None or histories.source is not db.rounds:
-        histories = request.app.state.histories = HistoryCache(db.rounds)
+        histories = state.histories = HistoryCache(db.rounds)
     return histories
+
+
+def get_histories(request: Request, db: DatabaseManager = Depends(get_db)) -> HistoryCache:
+    return app_histories(request.app.state, db)
 
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
