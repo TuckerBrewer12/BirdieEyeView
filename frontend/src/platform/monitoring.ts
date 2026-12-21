@@ -1,8 +1,18 @@
-import { type BrowserOptions, consoleLoggingIntegration, init, reactRouterV7BrowserTracingIntegration, setUser } from "@sentry/react";
-import { useEffect } from "react";
-import { createRoutesFromChildren, matchRoutes, useLocation, useNavigationType } from "react-router-dom";
+import {
+  type BrowserOptions,
+  browserTracingIntegration,
+  consoleLoggingIntegration,
+  getActiveSpan,
+  getRootSpan,
+  init,
+  setUser,
+  spanToJSON,
+  updateSpanName,
+} from "@sentry/react";
 import { apiUrl } from "@/lib/apiBase";
 import type { MonitoringEnv } from "./monitoringLoader";
+
+const ROUTE_SPAN_OPS = new Set(["pageload", "navigation"]);
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -29,10 +39,7 @@ export function monitoringOptions(env: MonitoringEnv): BrowserOptions | null {
     },
     tracesSampleRate: traceRate(env),
     tracePropagationTargets: [/^\/api\//, new RegExp(`^${escapeRegExp(apiUrl("/api/"))}`)],
-    integrations: [
-      reactRouterV7BrowserTracingIntegration({ useEffect, useLocation, useNavigationType, createRoutesFromChildren, matchRoutes }),
-      consoleLoggingIntegration({ levels: ["warn", "error"] }),
-    ],
+    integrations: [browserTracingIntegration(), consoleLoggingIntegration({ levels: ["warn", "error"] })],
   };
 }
 
@@ -43,4 +50,13 @@ export function startMonitoring(env: MonitoringEnv): void {
 
 export function identifyUser(userId: string | null): void {
   setUser(userId ? { id: userId } : null);
+}
+
+export function nameRoute(route: string): void {
+  const active = getActiveSpan();
+  if (!active) return;
+  const root = getRootSpan(active);
+  if (!ROUTE_SPAN_OPS.has(String(spanToJSON(root).attributes["sentry.op"]))) return;
+  updateSpanName(root, route);
+  root.setAttribute("sentry.source", "route");
 }

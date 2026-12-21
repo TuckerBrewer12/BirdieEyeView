@@ -1,11 +1,12 @@
-import { withSentryReactRouterV7Routing } from "@sentry/react";
-import type { ComponentProps } from "react";
-import { Routes } from "react-router-dom";
-import { useMonitoringStarted } from "./monitoringLoader";
+import { type ReactNode, useEffect, useMemo } from "react";
+import { Routes, createRoutesFromChildren, useLocation } from "react-router-dom";
+import { whenMonitoring } from "./monitoringLoader";
+import { routeName } from "./routeName";
 
-const SentryRoutes = withSentryReactRouterV7Routing(Routes);
-
-export function MonitoredRoutes(props: ComponentProps<typeof Routes>) {
-  useMonitoringStarted();
-  return <SentryRoutes {...props} />;
+export function MonitoredRoutes({ children }: { children: ReactNode }) {
+  const location = useLocation();
+  const routes = useMemo(() => createRoutesFromChildren(children), [children]);
+  const name = routeName(routes, location);
+  useEffect(() => whenMonitoring((loaded) => loaded.nameRoute(name)), [name, location.key]);
+  return <Routes>{children}</Routes>;
 }

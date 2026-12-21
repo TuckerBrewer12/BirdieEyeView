@@ -10,7 +10,7 @@ import {
   spanToJSON,
 } from "@sentry/react";
 import { render, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
 import { configureApiBaseUrl } from "@/lib/apiBase";
 import { createElement } from "react";
 import { BrowserRouter, Route } from "react-router-dom";
@@ -122,7 +122,8 @@ describe("loadMonitoring", () => {
   });
 
   it("names the page-load trace by its route pattern once the SDK loads after the first render", async () => {
-    globalThis.fetch = vi.fn(async () => new Response("{}")) as typeof fetch;
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = async () => new Response("{}");
     window.history.replaceState(null, "", "/rounds/9f1c");
     loadMonitoring({ VITE_SENTRY_DSN: DSN });
 
@@ -133,5 +134,6 @@ describe("loadMonitoring", () => {
     expect(pageName()).toBeUndefined();
 
     await waitFor(() => expect(pageName()).toBe("/rounds/:roundId"));
+    globalThis.fetch = realFetch;
   });
 });
