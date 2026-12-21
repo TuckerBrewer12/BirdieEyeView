@@ -51,7 +51,7 @@ function HitMark({ hit, className }: { hit: boolean | null; className?: string }
     <span
       className={cn(
         "inline-block size-icon-xs rounded-full align-middle",
-        hit ? "bg-primary" : "border-2 border-input",
+        hit ? "bg-primary" : "border-2 border-border-strong",
         className,
       )}
     />
