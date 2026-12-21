@@ -92,6 +92,7 @@ interface Call {
   method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   url: string;
   body?: unknown;
+  unwrapsPage?: true;
 }
 
 const CALLS: Call[] = [
@@ -202,25 +203,32 @@ const CALLS: Call[] = [
     method: "GET",
     url: "/api/stats/course-analytics/u1/c1",
   },
-  { name: "getFriendships", call: () => api.getFriendships(), method: "GET", url: "/api/users/me/friends" },
+  {
+    name: "getFriendships",
+    call: () => api.getFriendships(),
+    method: "GET",
+    url: "/api/v1/me/friends",
+    unwrapsPage: true,
+  },
   {
     name: "getFriendships, pending",
     call: () => api.getFriendships("pending"),
     method: "GET",
-    url: "/api/users/me/friends?status=pending",
+    url: "/api/v1/me/friends?status=pending",
+    unwrapsPage: true,
   },
   {
     name: "sendFriendRequest",
     call: () => api.sendFriendRequest("ABC123"),
     method: "POST",
-    url: "/api/users/me/friends",
+    url: "/api/v1/me/friends",
     body: { addressee_friend_code: "ABC123" },
   },
   {
     name: "updateFriendshipStatus",
     call: () => api.updateFriendshipStatus("fr1", "accepted"),
     method: "PATCH",
-    url: "/api/users/me/friends/fr1",
+    url: "/api/v1/me/friends/fr1",
     body: { status: "accepted" },
   },
   {
@@ -256,9 +264,10 @@ describe("each endpoint", () => {
   });
 
   it.each(JSON_CALLS.map((c) => [c.name, c] as const))("%s gives back what the server sent", async (_name, c) => {
-    transport.answer(200, { id: "x", figures: [1, 2] });
+    const sent = [{ id: "x", figures: [1, 2] }];
+    transport.answer(200, c.unwrapsPage ? { items: sent, next_cursor: null } : sent);
 
-    await expect(c.call()).resolves.toEqual({ id: "x", figures: [1, 2] });
+    await expect(c.call()).resolves.toEqual(sent);
   });
 
   it.each(CALLS.map((c) => [c.name, c] as const))("%s says which app build sent it", async (_name, c) => {

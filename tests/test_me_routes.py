@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from typing import Any, Mapping
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -158,3 +159,60 @@ def test_deleting_a_tee_deletes_only_the_callers(api):
 
     assert response.status_code == 204
     db.user_tees.delete_user_tee.assert_awaited_once_with(str(tee_id), user_id=str(caller.id))
+
+
+def _friendship(caller, friend_id, status="pending"):
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    return {
+        "id": uuid4(), "requester_id": caller.id, "addressee_id": friend_id, "status": status,
+        "created_at": now, "updated_at": now, "requester_name": "Golfer", "addressee_name": "Friend",
+    }
+
+
+def test_my_friendships_come_back_in_a_page(api):
+    client, db, caller = api
+    row = _friendship(caller, str(uuid4()))
+    db.friendships.list_for_user = AsyncMock(return_value=[row])
+
+    response = client.get("/api/v1/me/friends?status=pending")
+
+    assert response.status_code == 200
+    assert response.json()["next_cursor"] is None
+    assert [item["id"] for item in response.json()["items"]] == [str(row["id"])]
+    db.friendships.list_for_user.assert_awaited_once_with(str(caller.id), status="pending")
+
+
+def test_adding_a_friend_sends_the_request_from_the_caller(api):
+    client, db, caller = api
+    friend = make_user(uuid4())
+    db.users.get_user_by_friend_code = AsyncMock(return_value=friend)
+    db.friendships.send_request = AsyncMock(return_value=_friendship(caller, friend.id))
+
+    response = client.post("/api/v1/me/friends", json={"addressee_friend_code": "abcd-1234"})
+
+    assert response.status_code == 201
+    db.users.get_user_by_friend_code.assert_awaited_once_with("ABCD-1234")
+    db.friendships.send_request.assert_awaited_once_with(str(caller.id), str(friend.id))
+
+
+def test_answering_a_request_acts_as_the_caller(api):
+    client, db, caller = api
+    row = _friendship(caller, str(uuid4()), status="accepted")
+    db.friendships.update_status = AsyncMock(return_value=row)
+
+    response = client.patch(f"/api/v1/me/friends/{row['id']}", json={"status": "accepted"})
+
+    assert response.status_code == 200
+    assert response.json()["status"] == "accepted"
+    db.friendships.update_status.assert_awaited_once_with(str(row["id"]), str(caller.id), "accepted")
+
+
+def test_removing_someone_elses_friendship_is_not_found(api):
+    client, db, caller = api
+    db.friendships.remove = AsyncMock(return_value=False)
+    friendship_id = uuid4()
+
+    response = client.delete(f"/api/v1/me/friends/{friendship_id}")
+
+    assert response.status_code == 404
+    db.friendships.remove.assert_awaited_once_with(str(friendship_id), str(caller.id))

@@ -5,9 +5,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 
 from api.dependencies import get_current_user, get_db
 from api.messages import USER_TEE_NOT_FOUND
-from api.request_models import CreateUserTeeRequest, PatchUserTeeRequest, UpdateUserRequest
+from api.request_models import (
+    CreateUserTeeRequest, FriendshipStatusRequest, PatchUserTeeRequest, SendFriendRequest, UpdateUserRequest,
+)
 from api.routers import users
-from api.user_schemas import UserResponse, UserTeePage, UserTeeResponse
+from api.user_schemas import FriendshipPage, FriendshipResponse, UserResponse, UserTeePage, UserTeeResponse
 from database.db_manager import DatabaseManager
 from models import User
 
@@ -62,3 +64,36 @@ async def update_my_tee(
 @router.delete("/tees/{tee_id}", status_code=204)
 async def delete_my_tee(tee_id: UUID, db: DatabaseManager = Depends(get_db), me: User = Depends(get_current_user)):
     await users.delete_user_tee(tee_id=tee_id, db=db, user=me)
+
+
+@router.get("/friends", response_model=FriendshipPage)
+async def list_my_friends(
+    status: Optional[str] = Query(None, pattern="^(pending|accepted|declined|blocked)$"),
+    db: DatabaseManager = Depends(get_db),
+    me: User = Depends(get_current_user),
+):
+    return FriendshipPage(items=await users.list_friendships(status=status, db=db, current_user=me))
+
+
+@router.post("/friends", response_model=FriendshipResponse, status_code=201)
+async def add_friend(
+    request: SendFriendRequest, db: DatabaseManager = Depends(get_db), me: User = Depends(get_current_user)
+):
+    return await users.send_friend_request(req=request, db=db, current_user=me)
+
+
+@router.patch("/friends/{friendship_id}", response_model=FriendshipResponse)
+async def answer_friend_request(
+    friendship_id: UUID,
+    patch: FriendshipStatusRequest,
+    db: DatabaseManager = Depends(get_db),
+    me: User = Depends(get_current_user),
+):
+    return await users.update_friendship_status(friendship_id=friendship_id, req=patch, db=db, current_user=me)
+
+
+@router.delete("/friends/{friendship_id}", status_code=204)
+async def remove_friend(
+    friendship_id: UUID, db: DatabaseManager = Depends(get_db), me: User = Depends(get_current_user)
+):
+    await users.remove_friendship(friendship_id=friendship_id, db=db, current_user=me)

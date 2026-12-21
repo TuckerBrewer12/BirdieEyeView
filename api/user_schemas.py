@@ -71,3 +71,7 @@ class FriendshipResponse(BaseModel):
 
 class UserTeePage(Page[UserTeeResponse]):
     pass
+
+
+class FriendshipPage(Page[FriendshipResponse]):
+    pass
