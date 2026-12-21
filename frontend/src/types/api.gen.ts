@@ -1503,6 +1503,23 @@ export interface components {
             /** To Par */
             to_par: number | null;
         };
+        /** NineDetails */
+        NineDetails: {
+            /** Course Rating */
+            course_rating: number | null;
+            /** Estimate Index */
+            estimate_index: number;
+            /** Expected */
+            expected: number;
+            /** Nine Differential */
+            nine_differential: number;
+            /** Par */
+            par: number | null;
+            /** Score */
+            score: number;
+            /** Slope Rating */
+            slope_rating: number | null;
+        };
         /** NineFigures */
         NineFigures: {
             /** Gir */
@@ -2582,6 +2599,7 @@ export interface components {
             course_rating: number | null;
             /** Differential */
             differential: number | null;
+            nine_details: components["schemas"]["NineDetails"] | null;
             /** Round Index */
             round_index: number;
             /** Score */

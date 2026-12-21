@@ -22,7 +22,8 @@ def dashboard_response(summaries: List[Round], history: PlayerHistory, today: da
     best_summary = round_summary(best) if best else None
 
     last_20 = history.last_full_rounds(20)
-    handicap_trend = history.handicap_rows(last_20)
+    handicap_rounds = history.last_complete_rounds(hcap.WHS_WINDOW)
+    handicap_trend = history.handicap_rows(handicap_rounds)
     whs_rounds = history.index_rounds
     scoring_change = dashboard.scoring_average_change(last_20)
 
@@ -42,7 +43,7 @@ def dashboard_response(summaries: List[Round], history: PlayerHistory, today: da
         scoring_average_l5=dashboard.scoring_average(last_20, dashboard.RECENT_ROUNDS),
         scoring_average_change=scoring_change,
         scoring_average_verdict=verdicts.change_verdict(scoring_change),
-        handicap_change=dashboard.handicap_change(last_20, handicap_trend, today),
+        handicap_change=dashboard.handicap_change(history.rounds, history.handicap_rows(history.rounds), today),
         recent_score_mix=dashboard.score_mix(last_20[-dashboard.RECENT_ROUNDS:])["percentages"],
         whs=dashboard.whs_breakdown(
             whs_rounds, history.handicap_rows(whs_rounds), hcap.score_differentials_per_round(whs_rounds),
@@ -51,7 +52,7 @@ def dashboard_response(summaries: List[Round], history: PlayerHistory, today: da
         score_trend=scoring.score_trend_with_rolling_average(last_20),
         handicap_trend=[
             {**row, "in_window": windows.in_window(r, reference_date=today)}
-            for r, row in zip(last_20, handicap_trend)
+            for r, row in zip(handicap_rounds, handicap_trend)
         ],
         rounds_this_year=dashboard.rounds_this_year(summaries, today),
     )

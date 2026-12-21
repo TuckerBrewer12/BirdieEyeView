@@ -23,6 +23,8 @@ import {
   adjustmentLabel,
   courseLabelForWhs,
   differentialLabel,
+  nineCountedLabel,
+  nineScoreLabel,
   ratingLabelForWhs,
   scoreAndRatingForWhs,
   whsContextNote,
@@ -49,7 +51,7 @@ export function HandicapBreakdownSheet({
   const { rows, windowSize, countUsed, adjustment, diffAvg, hasRatedRounds } = whs;
   const adjustmentText = adjustmentLabel(adjustment);
   const stats = [
-    { key: "rounds", value: String(windowSize), label: "Recent rounds" },
+    { key: "rounds", value: String(windowSize), label: "Scores counted" },
     { key: "used", value: String(countUsed), label: "Best used" },
     {
       key: "differential",
@@ -108,10 +110,10 @@ export function HandicapBreakdownSheet({
           ))}
         </Card>
 
-        {!hasRatedRounds && (
+        {!hasRatedRounds && rows.length > 0 && (
           <Alert tone="info" variant="outline">
             <AlertDescription>
-              These rounds have no course rating or slope, so each differential is the score to par.
+              Without a course rating and slope, we use score minus par for the holes played.
             </AlertDescription>
           </Alert>
         )}
@@ -128,7 +130,7 @@ export function HandicapBreakdownSheet({
             </div>
           )}
           {rows.length === 0 ? (
-            <EmptyNote>No rounds yet</EmptyNote>
+            <EmptyNote>No completed differentials yet</EmptyNote>
           ) : (
             rows.map((row) => <WhsRow key={row.roundIndex} row={row} />)
           )}
@@ -143,11 +145,12 @@ export function HandicapBreakdownSheet({
           </CollapsibleTrigger>
           <CollapsibleContent>
             <div className="flex flex-col gap-3 pt-2 text-body-sm text-foreground-secondary">
-              <p>Each round’s differential is (score − course rating) × 113 ÷ slope rating.</p>
+              <p>For the holes you played, we use (score − course rating) × 113 ÷ slope rating, or score minus par if the rating is missing.</p>
+              <p>A 9-hole score becomes one 18-hole differential: its unrounded 9-hole differential plus the differential expected over the other nine at your index, rounded to one decimal place. Before you have an index, 9-hole scores wait; once your scores reach 54 holes, each one uses your first index.</p>
               <p>{whsContextNote(countUsed)}</p>
               {adjustmentText && (
                 <p>
-                  With only {windowSize} rounds, the index takes a {adjustmentText} adjustment until there are
+                  With {windowSize} differentials, the index takes a {adjustmentText} adjustment until there are
                   more.
                 </p>
               )}
@@ -160,12 +163,22 @@ export function HandicapBreakdownSheet({
 }
 
 function WhsRow({ row }: { row: WhsRound }) {
+  const nine = row.nineDetails;
   return (
     <div className="flex items-center gap-3 border-t border-border py-3 first:border-t-0 md:px-0.5">
       <div className="min-w-0 flex-1">
         <div className="truncate text-body-lg font-semibold text-foreground md:text-sm">{courseLabelForWhs(row)}</div>
-        <div className="text-body-sm text-muted-foreground md:hidden">{scoreAndRatingForWhs(row)}</div>
-        <div className="hidden text-body-sm text-muted-foreground md:block">{ratingLabelForWhs(row)}</div>
+        {nine ? (
+          <>
+            <div className="text-body-sm text-muted-foreground">{nineScoreLabel(nine)}</div>
+            <div className="text-body-sm text-muted-foreground">{nineCountedLabel(nine)}</div>
+          </>
+        ) : (
+          <>
+            <div className="text-body-sm text-muted-foreground md:hidden">{scoreAndRatingForWhs(row)}</div>
+            <div className="hidden text-body-sm text-muted-foreground md:block">{ratingLabelForWhs(row)}</div>
+          </>
+        )}
       </div>
       <div className="hidden w-10 text-right text-sm font-semibold text-foreground md:block">{row.score ?? "—"}</div>
       <div

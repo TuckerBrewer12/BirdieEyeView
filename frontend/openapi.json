@@ -3908,6 +3908,70 @@
         "title": "NetScoreTrendRow",
         "type": "object"
       },
+      "NineDetails": {
+        "properties": {
+          "course_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Rating"
+          },
+          "estimate_index": {
+            "title": "Estimate Index",
+            "type": "number"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "number"
+          },
+          "nine_differential": {
+            "title": "Nine Differential",
+            "type": "number"
+          },
+          "par": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Par"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "slope_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slope Rating"
+          }
+        },
+        "required": [
+          "score",
+          "par",
+          "course_rating",
+          "slope_rating",
+          "nine_differential",
+          "estimate_index",
+          "expected"
+        ],
+        "title": "NineDetails",
+        "type": "object"
+      },
       "NineFigures": {
         "properties": {
           "gir": {
@@ -7783,6 +7847,16 @@
             ],
             "title": "Differential"
           },
+          "nine_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NineDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "round_index": {
             "title": "Round Index",
             "type": "integer"
@@ -7816,6 +7890,7 @@
           }
         },
         "required": [
+          "nine_details",
           "round_index",
           "course_name",
           "course_rating",
