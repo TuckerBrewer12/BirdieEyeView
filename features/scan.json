@@ -5,6 +5,8 @@
     {"id": "scan.scan-another", "test": "ScanPage › after a save, Scan another opens a fresh card", "web": "done", "ios": "todo"},
     {"id": "scan.saved-not-shown", "test": "ScanPage › a round that saved but can't be shown still says so, and makes way for the next card", "web": "done", "ios": "todo"},
     {"id": "scan.failed-save-stays", "test": "ScanPage › a failed save stays on the card and says why", "web": "done", "ios": "todo"},
+    {"id": "scan.failed-save-cleared-by-link", "test": "ScanPage › a failed save is cleared once a course is linked on the review", "web": "done", "ios": "todo"},
+    {"id": "scan.failed-save-cleared-by-name", "test": "ScanPage › a failed save is cleared once the card's course name is kept", "web": "done", "ios": "todo"},
     {"id": "scan.linked-course-saved", "test": "ScanPage › a course linked on the review is the one the round is saved against", "web": "done", "ios": "todo"},
     {"id": "scan.clean-scan", "test": "ScanPage › a clean scan has nothing to check", "web": "done", "ios": "todo"},
     {"id": "scan.unsure-scores-ringed", "test": "ScanPage › scores the scan wasn't sure of are ringed until they're typed over, and saved as typed", "web": "done", "ios": "todo"},
