@@ -30,6 +30,7 @@ const VISUAL = /className=|style=|\b(px|rem|em)\b|#[0-9a-f]{3,8}\b/i;
 
 const labelNames = (pull) => (pull.labels || []).map((label) => (typeof label === "string" ? label : label.name));
 const isTest = (name) => TEST.test(name);
+const namesOf = (file) => [file.filename, file.previous_filename].filter(Boolean);
 
 function areasOf(names) {
   const areas = new Set();
@@ -91,13 +92,13 @@ function isGlance(code) {
 }
 
 function scanChanged(files) {
-  const scan = files.filter((file) => SCAN.test(file.filename));
+  const scan = files.filter((file) => namesOf(file).some((name) => SCAN.test(name)));
   return scan.length > 0 && movedShare(scan) < MOVED_SHARE;
 }
 
 function riskOf(files) {
   const code = files.filter((file) => !isTest(file.filename) && !DOCS.test(file.filename));
-  const names = files.map((file) => file.filename);
+  const names = files.flatMap(namesOf);
   if (scanChanged(code) || names.some((name) => !isTest(name) && HIGH.some((pattern) => pattern.test(name)))) return "risk:high";
   if (!code.length) return "risk:low";
   const areas = areasOf(code.map((file) => file.filename));
@@ -109,7 +110,7 @@ function riskOf(files) {
 function warningsOf(files) {
   const code = files.filter((file) => !isTest(file.filename));
   return [
-    code.some((file) => MIGRATION.test(file.filename)) && "warn:migration",
+    code.some((file) => namesOf(file).some((name) => MIGRATION.test(name))) && "warn:migration",
     scanChanged(code) && "warn:scan-output",
   ].filter(Boolean);
 }
