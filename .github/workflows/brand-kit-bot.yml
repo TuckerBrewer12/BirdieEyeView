@@ -107,16 +107,3 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CURSOR_API_KEY: ${{ secrets.CURSOR_API_KEY }}
         run: bash .github/review-bots/run-bot.sh
-
-  fix:
-    name: Open fix PRs
-    needs: brand-kit
-    if: needs.brand-kit.outputs.has_fixes == 'true' && github.event_name == 'pull_request'
-    uses: ./.github/workflows/review-fix.yml
-    with:
-      pr_number: ${{ github.event.pull_request.number }}
-      head_ref: ${{ github.event.pull_request.head.ref }}
-      head_sha: ${{ github.event.pull_request.head.sha }}
-      findings_json: ${{ needs.brand-kit.outputs.findings }}
-      bot_name: "🎨 Brand Kit Bot"
-    secrets: inherit

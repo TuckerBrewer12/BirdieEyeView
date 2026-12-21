@@ -3,6 +3,7 @@ import { preparePhotoForUpload } from "@/data/photoUpload";
 import { scanReportRepository, type ScanReportRepository } from "@/data/scanReportRepository";
 import { scanRepository, type ScanRepository } from "@/data/scanRepository";
 import { useCardText, type PickedPhoto } from "@/data/useCardText";
+import { forgetPendingScan, keepScanForSignIn } from "@/data/pendingScan";
 import { Round } from "@/domain";
 import { useExtractScorecard } from "@/data/useExtractScorecard";
 import { useFailedScanReport, type FailedScanReport } from "@/data/useFailedScanReport";
@@ -81,6 +82,9 @@ export function useTryItYourselfViewModel(
     mutate(
       { photo: photo.file, userContext: cardContext(card), ocrText: cardText },
       {
+        onSuccess: (result) => {
+          if (pick === latestPick.current) keepScanForSignIn(result);
+        },
         onError: (error) => {
           if (pick === latestPick.current) setFailedScan(failedScanAttempt(photo.file, scanFailureOf(error)));
         },
@@ -93,6 +97,7 @@ export function useTryItYourselfViewModel(
     setPhoto(null);
     setCardFacts(NO_CARD_FACTS);
     setFailedScan(null);
+    forgetPendingScan();
     resetExtraction();
   }, [resetExtraction]);
 

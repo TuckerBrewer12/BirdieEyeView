@@ -251,12 +251,13 @@ def build_summary(
                 f"{len(suggested)} {noun_s} a commit suggestion — apply "
                 f"{'it' if len(suggested) == 1 else 'them'} on the comment."
             )
-        fix_prs = [item for item in staged if not item.get("suggestion")]
+        fix_prs = [
+            item for item in staged if item.get("inline") and not item.get("suggestion")
+        ]
         if fix_prs:
             parts.append(
-                f"{len(fix_prs)} will open as "
-                f"{'a fix PR' if len(fix_prs) == 1 else 'fix PRs'} targeting this branch. "
-                "Merge one to take it as a commit, or use the discuss link on the comment."
+                f"{len(fix_prs)} {'has' if len(fix_prs) == 1 else 'have'} no suggestion. "
+                "Reply `/fix` on the comment for a fix PR, or use the discuss link."
             )
         if orphans:
             parts.append(
