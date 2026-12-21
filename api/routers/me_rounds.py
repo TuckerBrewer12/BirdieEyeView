@@ -7,8 +7,9 @@ from analytics.history_cache import HistoryCache
 from api.dependencies import get_current_user, get_db, get_histories
 from api.messages import ROUND_NOT_FOUND
 from api.pagination import PageCursor
+from api import stats_answers
 from api.request_models import LinkCourseRequest, PatchRoundRequest
-from api.round_responses import round_detail, round_list
+from api.round_responses import round_detail
 from api.round_schemas import RoundPage, RoundResponse
 from api.routers.rounds import apply_round_edits, link_round_to_course
 from api.stats_answers import warm_stats_afterwards
@@ -23,9 +24,11 @@ async def list_my_rounds(
     page: PageCursor = Depends(),
     user: User = Depends(get_current_user),
     db: DatabaseManager = Depends(get_db),
+    histories: HistoryCache = Depends(get_histories),
 ):
-    fetched = await db.rounds.get_round_summaries_for_user(str(user.id), limit=page.limit + 1, offset=page.offset)
-    return page.page(fetched, round_list(fetched[: page.limit]))
+    summaries = await stats_answers.round_summaries(db, await histories.load(user), user)
+    fetched = summaries[page.offset : page.offset + page.limit + 1]
+    return page.page(fetched, fetched[: page.limit])
 
 
 @router.get("/{round_id}", response_model=RoundResponse)
