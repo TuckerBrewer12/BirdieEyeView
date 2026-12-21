@@ -14,7 +14,6 @@ export function CareerWindowPicker({ value, onChange, windowDays, className }: C
     <ToggleGroup
       data-slot="career-window-picker"
       aria-label="Records window"
-      size="sm"
       value={[value]}
       onValueChange={(values) => {
         const next = CAREER_WINDOWS.find((option) => option === values[0]);

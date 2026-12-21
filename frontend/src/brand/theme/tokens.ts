@@ -9,6 +9,7 @@ export const palette = {
     200: "#e2e5df",
     300: "#c9cec5",
     400: "#9aa39d",
+    450: "#858f88",
     500: "#69756d",
     600: "#4b5750",
     800: "#1e2b24",
@@ -120,7 +121,7 @@ const light = {
   mutedForeground: sage[500],
   border: sage[200],
   borderStrong: sage[300],
-  input: alias("border-strong"),
+  input: sage[450],
   ring: alias("primary"),
   primary: fairway[700],
   primaryHover: fairway[800],
@@ -150,6 +151,7 @@ const light = {
     axis: alias("foreground-secondary"),
     muted: gray[200],
     accent: green[400],
+    bar: sage[300],
   },
 
   sidebar: {
@@ -223,6 +225,7 @@ export const modes = {
     mutedForeground: charcoal[400],
     border: charcoal[800],
     borderStrong: charcoal[700],
+    input: alias("border-strong"),
     primary: fairway[400],
     primaryHover: fairway[300],
     primaryForeground: fairway[950],
@@ -237,7 +240,7 @@ export const modes = {
       warning: { text: amber[400] },
       danger: { text: red[400] },
     },
-    chart: { series2: blue[400], grid: charcoal[850], reference: charcoal[400], muted: charcoal[700] },
+    chart: { series2: blue[400], grid: charcoal[850], reference: charcoal[400], muted: charcoal[700], bar: charcoal[700] },
   }),
 };
 
@@ -367,6 +370,7 @@ export const size = {
   radar: "28.75rem",
   columns: 104,
   tab: 42,
+  segment: 34,
   "icon-xs": 11,
   "icon-sm": 13,
   "icon-md": 18,
