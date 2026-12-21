@@ -11,7 +11,7 @@ test("reset password, light and dark", async ({ reset }) => {
 
 test("link without a token", async ({ reset }) => {
   await reset.open(null);
-  await reset.seesError("Missing reset token");
+  await reset.seesHeading("Link expired");
   await reset.capture("reset-password-missing-token.png");
 });
 

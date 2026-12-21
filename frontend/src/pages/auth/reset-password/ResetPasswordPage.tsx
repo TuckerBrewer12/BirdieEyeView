@@ -1,4 +1,4 @@
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthCard, Button } from "@/brand";
 import { useAuth } from "@/context/auth";
 import { AuthLink } from "../components/AuthLink";
@@ -11,16 +11,28 @@ export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
   const viewModel = useResetPasswordViewModel(useAuth(), searchParams.get("token") ?? "");
   const { fieldErrors } = viewModel;
+  const footer = (
+    <p>
+      Remembered it? <AuthLink to="/login">Back to sign in</AuthLink>
+    </p>
+  );
+
+  if (viewModel.linkExpired) {
+    return (
+      <AuthCard
+        title="Link expired"
+        description="This reset link has expired or was already used. Ask for a new one and use the newest email."
+        footer={footer}
+      >
+        <Button size="lg" nativeButton={false} render={<Link to="/forgot-password" />}>
+          Send a new link
+        </Button>
+      </AuthCard>
+    );
+  }
 
   return (
-    <AuthCard
-      title="New password"
-      footer={
-        <p>
-          Remembered it? <AuthLink to="/login">Back to sign in</AuthLink>
-        </p>
-      }
-    >
+    <AuthCard title="New password" footer={footer}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -29,11 +41,7 @@ export function ResetPasswordPage() {
         }}
       >
         <AuthNotice tone="success">{viewModel.notice}</AuthNotice>
-        <AuthNotice tone="error">
-          {viewModel.tokenMissing
-            ? "Missing reset token. Open the reset link from your email."
-            : viewModel.error}
-        </AuthNotice>
+        <AuthNotice tone="error">{viewModel.error}</AuthNotice>
 
         {viewModel.done ? (
           <Button

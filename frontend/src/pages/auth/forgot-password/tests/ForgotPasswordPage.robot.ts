@@ -1,4 +1,4 @@
-import { test as base } from "../../../../testing/playwright";
+import { test as base, expect } from "../../../../testing/playwright";
 import { LoginRobot } from "../../login/tests/LoginPage.robot";
 import { AuthScreenRobot, type AuthSeed } from "../../tests/AuthScreen.robot";
 
@@ -12,6 +12,18 @@ export class ForgotPasswordRobot extends AuthScreenRobot {
     await this.tap("Back to sign in");
     await this.isAt("/login");
     return new LoginRobot(this.page);
+  }
+
+  async seesLinkSentTo(email: string): Promise<this> {
+    await this.seesHeading("Check your email");
+    await expect(this.page.getByText(`If ${email} has an account`)).toBeVisible();
+    await expect(this.page.getByLabel("Email", { exact: true })).toHaveCount(0);
+    return this;
+  }
+
+  async sendAgain(): Promise<this> {
+    await this.tap("Send again");
+    return this;
   }
 
   async requestLink(email: string): Promise<this> {

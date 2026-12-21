@@ -6,7 +6,7 @@ export const RESET_TOKEN = "reset-token-from-email";
 export class ResetPasswordRobot extends AuthScreenRobot {
   async open(token: string | null = RESET_TOKEN, seed: AuthSeed = {}): Promise<this> {
     const path = token == null ? "/reset-password" : `/reset-password?token=${token}`;
-    await this.visit(path, "New password", { resetTokens: [RESET_TOKEN], ...seed });
+    await this.visit(path, token == null ? "Link expired" : "New password", { resetTokens: [RESET_TOKEN], ...seed });
     return this;
   }
 
@@ -14,6 +14,13 @@ export class ResetPasswordRobot extends AuthScreenRobot {
     await this.fill("New password", password);
     await this.fill("Confirm password", confirm);
     await this.tap("Save password");
+    return this;
+  }
+
+  async askForNewLink(): Promise<this> {
+    await this.tap("Send a new link");
+    await this.isAt("/forgot-password");
+    await this.seesHeading("Reset password");
     return this;
   }
 
