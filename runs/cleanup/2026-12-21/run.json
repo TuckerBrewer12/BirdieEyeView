@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-21",
+  "branch": "agent/cleanup/extract-2d-steps",
+  "pr": 996,
+  "title": "[cleanup] Break up the 2D scorecard row extractor into one step per row",
+  "summary": "The scan parser's 282-line _extract_2d_from_raw_lines is now a 68-line function that calls one helper per row it reads (par, handicap, tees, the player's row, putts and shots). Scan results don't change: parser output is byte-identical on 2,016 inputs.",
+  "reviewFirst": [
+    "services/mistral_scorecard_parser.py:_extract_2d_from_raw_lines: anchor order unchanged (forced, then named with the require_name_match early return, then first score row below the handicap)",
+    "_read_rows_by_order: sign_evidence_trusted still keys on putts and shots being in the row order; the unreachable None guard in the old _classified_at_offset is gone",
+    "Decision (unattended): dropped five logger.debug lines that repeated row offsets; info logs and the final debug line stay",
+    "Decision (unattended): helpers stay in the parser module (they need ParsedScorecardRows and its private helpers); the row-hint box is the natural move out",
+    "Decision (unattended): no paid scan eval; byte-identical output on 2,016 free inputs and the free per-card gate stand in"
+  ],
+  "stillOpen": [],
+  "next": "#778: next box is moving the row-hint extractors into their own module",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-21T09:48:47Z",
+  "finishedAt": "2026-12-21T10:22:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "All 10 cleanup PRs merged on Dec 21 (#874 after a conflict fix); ticked #788/#789, #824, #838/#839, #857, #869, #874, #878, #882 on #778"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "First open box: break up _extract_2d_from_raw_lines; parser files free of open PRs once the parser stack merged"},
+    {"id": "build", "label": "Implement", "status": "ok", "detail": "Two pinning tests first (forced-anchor slash skip, named-row refusal); then ten helpers and one score parse in place of two"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#996 on main, labelled agent and lane:cleanup; box on #778 ends with #996; marked ready"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "PR size failed at 505 lines; trimmed signatures to 500. No Comments Bot asked to name the ±4 OCR window: now _OCR_ROW_SHIFT. All checks green on 9adbe8d; Backend Rules and Code Review bots found nothing"}
+  ],
+  "checks": [
+    {"name": "Net code lines", "status": "pass", "detail": "+214 / -239 = -25"},
+    {"name": "Net test lines", "status": "pass", "detail": "+47 (2 pinning tests)"},
+    {"name": "Unit tests", "status": "pass", "detail": "main 1214 passed; branch 1216 passed (1 skipped, 1 xfailed both)"},
+    {"name": "Parser output", "status": "pass", "detail": "byte-identical model_dump on 2,016 inputs (28 texts x 72 contexts), sha256 b3aaa12d6e7ec710"},
+    {"name": "Free per-card scan gate", "status": "pass", "detail": "28 passed at FIXTURE_MINIMUMS"},
+    {"name": "Integration tests", "status": "pass", "detail": "253 passed"}
+  ],
+  "screenshots": []
+}
