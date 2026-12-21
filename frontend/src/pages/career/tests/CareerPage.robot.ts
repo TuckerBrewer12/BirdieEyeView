@@ -12,6 +12,8 @@ const FROZEN_NOW = "2026-06-02T18:00:00.000Z";
 
 type WindowLabel = "Lifetime" | "Last 365 Days";
 type MilestoneTab = "Career" | "Putting" | "GIR";
+type RecordsTitle = "Round Records" | "9-Hole Records";
+type PhoneMilestonesTitle = "Milestones" | "9-Hole Milestones";
 
 export class CareerRobot {
   private readonly page: Page;
@@ -23,6 +25,10 @@ export class CareerRobot {
 
   private shown(selector: string) {
     return this.page.locator(selector).filter({ visible: true });
+  }
+
+  private titled(selector: string, title: string) {
+    return this.shown(selector).filter({ has: this.page.getByText(title, { exact: true }) });
   }
 
   async dark(): Promise<this> {
@@ -84,7 +90,7 @@ export class CareerRobot {
   }
 
   async seesCareer(): Promise<this> {
-    await expect(this.shown("[data-slot=records-card]")).toBeVisible();
+    await expect(this.records("Round Records")).toBeVisible();
     return this;
   }
 
@@ -141,13 +147,13 @@ export class CareerRobot {
     return this;
   }
 
-  async tapMilestoneTab(label: MilestoneTab): Promise<this> {
-    await this.shown("[data-slot=milestone-tabs]").getByRole("button", { name: label, exact: true }).tap();
+  async tapMilestoneTab(label: MilestoneTab, card: PhoneMilestonesTitle = "Milestones"): Promise<this> {
+    await this.milestones(card).locator("[data-slot=milestone-tabs]").getByRole("button", { name: label, exact: true }).tap();
     return this;
   }
 
   private milestones(title: string) {
-    return this.shown("[data-slot=milestones-card]").filter({ hasText: title });
+    return this.titled("[data-slot=milestones-card]", title);
   }
 
   async seesMilestoneNote(title: string, note: string): Promise<this> {
@@ -174,14 +180,18 @@ export class CareerRobot {
     return this;
   }
 
-  async seesRecord(label: string, value: string): Promise<this> {
-    const row = this.shown("[data-slot=records-card]").locator("[data-slot=record-row]").filter({ hasText: label });
+  private records(title: RecordsTitle) {
+    return this.titled("[data-slot=records-card]", title);
+  }
+
+  async seesRecord(label: string, value: string, card: RecordsTitle = "Round Records"): Promise<this> {
+    const row = this.records(card).locator("[data-slot=record-row]").filter({ hasText: label });
     await expect(row).toContainText(value);
     return this;
   }
 
-  async openRecord(label: string): Promise<this> {
-    await this.shown("[data-slot=records-card]").getByRole("button", { name: new RegExp(`^${label}`) }).click();
+  async openRecord(label: string, card: RecordsTitle = "Round Records"): Promise<this> {
+    await this.records(card).getByRole("button", { name: new RegExp(`^${label}`) }).click();
     return this;
   }
 
@@ -210,3 +220,9 @@ export const LOWEST_ROUND_ID = events.scoring_records_events.lifetime.lowest_rou
 
 export const BREAK_80_ROUND_ID = events.round_milestones.lifetime.score_breaks.find((row) => row.threshold === 80)!
   .achievement!.round_id!;
+
+export const LOWEST_NINE_ROUND_ID = events.nine_holes.records_events.lifetime.lowest_nine!.round_id!;
+
+export const NINE_BREAK_38_ROUND_ID = events.nine_holes.milestones.lifetime.score_breaks.find(
+  (row) => row.threshold === 38,
+)!.achievement!.round_id!;

@@ -3389,6 +3389,55 @@
         "title": "LifetimeHomeCourseRecords",
         "type": "object"
       },
+      "LifetimeNineHoleMilestones": {
+        "properties": {
+          "first_nine_under_par": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnderParEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gir_breaks": {
+            "items": {
+              "$ref": "#/components/schemas/ThresholdMilestone"
+            },
+            "title": "Gir Breaks",
+            "type": "array"
+          },
+          "putt_breaks": {
+            "items": {
+              "$ref": "#/components/schemas/ThresholdMilestone"
+            },
+            "title": "Putt Breaks",
+            "type": "array"
+          },
+          "score_breaks": {
+            "items": {
+              "$ref": "#/components/schemas/ThresholdMilestone"
+            },
+            "title": "Score Breaks",
+            "type": "array"
+          },
+          "under_par_position": {
+            "default": 0,
+            "title": "Under Par Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score_breaks",
+          "under_par_position",
+          "first_nine_under_par",
+          "putt_breaks",
+          "gir_breaks"
+        ],
+        "title": "LifetimeNineHoleMilestones",
+        "type": "object"
+      },
       "LifetimePuttingMilestones": {
         "properties": {
           "fewest_putts_in_round": {
@@ -4040,6 +4089,150 @@
         "title": "NineFigures",
         "type": "object"
       },
+      "NineHoleAchievements": {
+        "properties": {
+          "milestones": {
+            "$ref": "#/components/schemas/NineHoleMilestones"
+          },
+          "records": {
+            "$ref": "#/components/schemas/WindowedNineHoleRecords"
+          },
+          "records_events": {
+            "$ref": "#/components/schemas/WindowedNineHoleRecordEvents"
+          }
+        },
+        "required": [
+          "records",
+          "records_events",
+          "milestones"
+        ],
+        "title": "NineHoleAchievements",
+        "type": "object"
+      },
+      "NineHoleMilestones": {
+        "properties": {
+          "lifetime": {
+            "$ref": "#/components/schemas/LifetimeNineHoleMilestones"
+          },
+          "one_year": {
+            "$ref": "#/components/schemas/OneYearRoundMilestones"
+          }
+        },
+        "required": [
+          "lifetime",
+          "one_year"
+        ],
+        "title": "NineHoleMilestones",
+        "type": "object"
+      },
+      "NineHoleRecordEvents": {
+        "properties": {
+          "fewest_putts_in_nine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lowest_nine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_birdies_in_nine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_gir_in_nine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "lowest_nine",
+          "fewest_putts_in_nine",
+          "most_birdies_in_nine",
+          "most_gir_in_nine"
+        ],
+        "title": "NineHoleRecordEvents",
+        "type": "object"
+      },
+      "NineHoleRecords": {
+        "properties": {
+          "fewest_putts_in_nine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fewest Putts In Nine"
+          },
+          "lowest_nine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Nine"
+          },
+          "most_birdies_in_nine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Birdies In Nine"
+          },
+          "most_gir_in_nine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Gir In Nine"
+          }
+        },
+        "required": [
+          "lowest_nine",
+          "fewest_putts_in_nine",
+          "most_birdies_in_nine",
+          "most_gir_in_nine"
+        ],
+        "title": "NineHoleRecords",
+        "type": "object"
+      },
       "Nines": {
         "properties": {
           "back": {
@@ -4079,6 +4272,9 @@
           "home_course_records_events": {
             "$ref": "#/components/schemas/HomeCourseRecordEvents"
           },
+          "nine_holes": {
+            "$ref": "#/components/schemas/NineHoleAchievements"
+          },
           "putting_milestones": {
             "$ref": "#/components/schemas/PuttingMilestones"
           },
@@ -4113,6 +4309,7 @@
           "gir_milestones",
           "gir_milestones_events",
           "round_milestones",
+          "nine_holes",
           "window_days"
         ],
         "title": "NotableAchievements",
@@ -7900,6 +8097,38 @@
           "used"
         ],
         "title": "WhsRound",
+        "type": "object"
+      },
+      "WindowedNineHoleRecordEvents": {
+        "properties": {
+          "lifetime": {
+            "$ref": "#/components/schemas/NineHoleRecordEvents"
+          },
+          "one_year": {
+            "$ref": "#/components/schemas/NineHoleRecordEvents"
+          }
+        },
+        "required": [
+          "lifetime",
+          "one_year"
+        ],
+        "title": "WindowedNineHoleRecordEvents",
+        "type": "object"
+      },
+      "WindowedNineHoleRecords": {
+        "properties": {
+          "lifetime": {
+            "$ref": "#/components/schemas/NineHoleRecords"
+          },
+          "one_year": {
+            "$ref": "#/components/schemas/NineHoleRecords"
+          }
+        },
+        "required": [
+          "lifetime",
+          "one_year"
+        ],
+        "title": "WindowedNineHoleRecords",
         "type": "object"
       },
       "WindowedPerformanceStreakEvents": {

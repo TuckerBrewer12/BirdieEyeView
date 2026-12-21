@@ -1387,6 +1387,21 @@ export interface components {
              */
             most_rounds_played_at_home_course: number;
         };
+        /** LifetimeNineHoleMilestones */
+        LifetimeNineHoleMilestones: {
+            first_nine_under_par: components["schemas"]["UnderParEvent"] | null;
+            /** Gir Breaks */
+            gir_breaks: components["schemas"]["ThresholdMilestone"][];
+            /** Putt Breaks */
+            putt_breaks: components["schemas"]["ThresholdMilestone"][];
+            /** Score Breaks */
+            score_breaks: components["schemas"]["ThresholdMilestone"][];
+            /**
+             * Under Par Position
+             * @default 0
+             */
+            under_par_position: number;
+        };
         /** LifetimePuttingMilestones */
         LifetimePuttingMilestones: {
             /** Fewest Putts In Round */
@@ -1533,6 +1548,35 @@ export interface components {
             /** Yards */
             yards: number | null;
         };
+        /** NineHoleAchievements */
+        NineHoleAchievements: {
+            milestones: components["schemas"]["NineHoleMilestones"];
+            records: components["schemas"]["WindowedNineHoleRecords"];
+            records_events: components["schemas"]["WindowedNineHoleRecordEvents"];
+        };
+        /** NineHoleMilestones */
+        NineHoleMilestones: {
+            lifetime: components["schemas"]["LifetimeNineHoleMilestones"];
+            one_year: components["schemas"]["OneYearRoundMilestones"];
+        };
+        /** NineHoleRecordEvents */
+        NineHoleRecordEvents: {
+            fewest_putts_in_nine: components["schemas"]["MilestoneEvent"] | null;
+            lowest_nine: components["schemas"]["MilestoneEvent"] | null;
+            most_birdies_in_nine: components["schemas"]["MilestoneEvent"] | null;
+            most_gir_in_nine: components["schemas"]["MilestoneEvent"] | null;
+        };
+        /** NineHoleRecords */
+        NineHoleRecords: {
+            /** Fewest Putts In Nine */
+            fewest_putts_in_nine: number | null;
+            /** Lowest Nine */
+            lowest_nine: number | null;
+            /** Most Birdies In Nine */
+            most_birdies_in_nine: number | null;
+            /** Most Gir In Nine */
+            most_gir_in_nine: number | null;
+        };
         /** Nines */
         Nines: {
             back: components["schemas"]["NineFigures"];
@@ -1547,6 +1591,7 @@ export interface components {
             gir_milestones_events: components["schemas"]["GirMilestoneEvents"];
             home_course_records: components["schemas"]["HomeCourseRecords"];
             home_course_records_events: components["schemas"]["HomeCourseRecordEvents"];
+            nine_holes: components["schemas"]["NineHoleAchievements"];
             putting_milestones: components["schemas"]["PuttingMilestones"];
             putting_milestones_events: components["schemas"]["PuttingMilestoneEvents"];
             round_milestones: components["schemas"]["RoundMilestones"];
@@ -2611,6 +2656,16 @@ export interface components {
              * @default false
              */
             used: boolean;
+        };
+        /** WindowedNineHoleRecordEvents */
+        WindowedNineHoleRecordEvents: {
+            lifetime: components["schemas"]["NineHoleRecordEvents"];
+            one_year: components["schemas"]["NineHoleRecordEvents"];
+        };
+        /** WindowedNineHoleRecords */
+        WindowedNineHoleRecords: {
+            lifetime: components["schemas"]["NineHoleRecords"];
+            one_year: components["schemas"]["NineHoleRecords"];
         };
         /** WindowedPerformanceStreakEvents */
         WindowedPerformanceStreakEvents: {

@@ -106,4 +106,24 @@ describe("useCareerPageViewModel", () => {
 
     expect(result.current.milestoneGroup).toBe("gir");
   });
+
+  it("switches the phone's 9-hole milestone list apart from the 18-hole one", async () => {
+    const { result } = await loaded();
+    expect(result.current.nineHoleMilestoneGroup).toBe("scoring");
+
+    act(() => result.current.setNineHoleMilestoneGroup("putting"));
+
+    expect(result.current.nineHoleMilestoneGroup).toBe("putting");
+    expect(result.current.milestoneGroup).toBe("scoring");
+  });
+
+  it("carries the 9-hole records and milestones in each window", async () => {
+    const { result } = await loaded(sampleAnalyticsAYearOn);
+    expect(result.current.figures?.nineHoles.scoring).toHaveLength(9);
+
+    act(() => result.current.setTimeWindow("one_year"));
+
+    expect(result.current.figures?.nineHoles).toBe(result.current.career?.windows.one_year.nineHoles);
+    expect(result.current.figures?.nineHoles.newRecords).toBe(1);
+  });
 });

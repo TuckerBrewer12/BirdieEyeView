@@ -20,6 +20,7 @@ export function totalsTitle(timeWindow: CareerWindow): string {
 
 export const RECORD_LABEL: Record<RecordKind, string> = {
   "lowest-round": "Lowest Round",
+  "lowest-nine": "Lowest Nine",
   "most-birdies": "Most Birdies",
   "most-gir": "Most GIR",
   "fewest-putts": "Fewest Putts",
@@ -58,10 +59,22 @@ export const MILESTONE_GROUP_LABEL: Record<MilestoneGroup, string> = {
   gir: "GIR",
 };
 
-export const MILESTONE_GROUP_TITLE: Record<MilestoneGroup, string> = {
-  scoring: "Career Milestones",
-  putting: "Putting Milestones",
-  gir: "GIR Milestones",
+export interface SectionTitles {
+  records: string;
+  milestones: Record<MilestoneGroup, string>;
+  phoneMilestones: string;
+}
+
+export const EIGHTEEN_HOLE_TITLES: SectionTitles = {
+  records: "Round Records",
+  milestones: { scoring: "Career Milestones", putting: "Putting Milestones", gir: "GIR Milestones" },
+  phoneMilestones: "Milestones",
+};
+
+export const NINE_HOLE_TITLES: SectionTitles = {
+  records: "9-Hole Records",
+  milestones: { scoring: "9-Hole Milestones", putting: "9-Hole Putting Milestones", gir: "9-Hole GIR Milestones" },
+  phoneMilestones: "9-Hole Milestones",
 };
 
 export function milestoneLabel(milestone: Milestone): string {
@@ -72,8 +85,12 @@ export function milestoneLabel(milestone: Milestone): string {
       return `Break ${milestone.threshold} Putts`;
     case "gir-break":
       return `${milestone.threshold}/18 GIR`;
+    case "nine-gir-break":
+      return `${milestone.threshold}/9 GIR`;
     case "under-par":
       return "Round Under Par";
+    case "nine-under-par":
+      return "Nine Under Par";
     case "first-eagle":
       return "First Eagle";
     case "hole-in-one":
