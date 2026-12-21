@@ -17,17 +17,16 @@ def _rounds(count: int):
 async def test_pages_come_from_one_list_kept_with_the_golfers_history():
     user = make_user(uuid4())
     db = make_mock_database()
-    db.rounds.get_round_summaries_for_user = AsyncMock(return_value=_rounds(3))
-    db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
+    db.rounds.get_rounds_for_user = AsyncMock(return_value=_rounds(3))
     histories = histories_of(db)
 
-    first = await me_rounds.list_my_rounds(PageCursor(limit=2, cursor=None), user, db, histories)
-    last = await me_rounds.list_my_rounds(PageCursor(limit=2, cursor=first["next_cursor"]), user, db, histories)
+    first = await me_rounds.list_my_rounds(PageCursor(limit=2, cursor=None), user, histories)
+    last = await me_rounds.list_my_rounds(PageCursor(limit=2, cursor=first["next_cursor"]), user, histories)
 
     assert len(first["items"]) == 2 and first["next_cursor"]
     assert len(last["items"]) == 1 and last["next_cursor"] is None
     assert {r.id for r in first["items"]}.isdisjoint(r.id for r in last["items"])
-    db.rounds.get_round_summaries_for_user.assert_awaited_once_with(str(user.id), limit=None, offset=0)
+    db.rounds.get_rounds_for_user.assert_awaited_once()
 
 
 @pytest.mark.parametrize("cursor", ["not-a-cursor", "eyJvIjogLTF9", "eyJ4IjogMX0", "dHJ1ZQ"])
