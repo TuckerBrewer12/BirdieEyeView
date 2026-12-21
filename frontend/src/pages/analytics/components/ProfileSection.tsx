@@ -1,4 +1,4 @@
-import { Alert, AlertAction, AlertDescription, Button, LoadingState } from "@/brand";
+import { Alert, AlertDescription, AlertRetry, LoadingState } from "@/brand";
 import type { ProfileViewModel } from "../useProfileViewModel";
 import { GoalCard } from "./GoalCard";
 import { PeakCard } from "./PeakCard";
@@ -11,11 +11,7 @@ export function ProfileSection({ profile }: { profile: ProfileViewModel }) {
     return (
       <Alert tone="danger">
         <AlertDescription>Could not load your profile.</AlertDescription>
-        <AlertAction>
-          <Button variant="outline" size="sm" onClick={profile.retry}>
-            Retry
-          </Button>
-        </AlertAction>
+        <AlertRetry onClick={profile.retry} />
       </Alert>
     );
   }

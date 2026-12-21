@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Alert, AlertAction, AlertDescription, Button, EmptyNote, LoadingState, PageHeader, PageTitle } from "@/brand";
+import { Alert, AlertDescription, AlertRetry, EmptyNote, LoadingState, PageHeader, PageTitle } from "@/brand";
 import { CareerDesktopLayout } from "./components/CareerDesktopLayout";
 import { CareerMobileLayout } from "./components/CareerMobileLayout";
 import { EMPTY_MESSAGE } from "./present";
@@ -15,11 +15,7 @@ export function CareerPage({ userId }: { userId: string }) {
     return (
       <Alert tone="danger">
         <AlertDescription>{vm.loadError ?? "Could not load your career."}</AlertDescription>
-        <AlertAction>
-          <Button variant="outline" size="sm" onClick={vm.retry}>
-            Retry
-          </Button>
-        </AlertAction>
+        <AlertRetry onClick={vm.retry} />
       </Alert>
     );
   }

@@ -1,5 +1,5 @@
 import { ArrowRight, CircleAlert, CircleCheck, Info } from "lucide-react";
-import { Alert, AlertAction, AlertDescription, AlertTitle } from "@/brand/components/Alert";
+import { Alert, AlertAction, AlertDescription, AlertRetry, AlertTitle } from "@/brand/components/Alert";
 import { Button } from "@/brand/components/Button";
 
 const ALERTS = [
@@ -12,16 +12,16 @@ const ALERTS = [
 export default function AlertPreview() {
   return (
     <>
-      <div className="text-label font-semibold text-muted-foreground">Alert · solid (default)</div>
+      <div className="text-label font-semibold text-muted-foreground">Alert · solid (errors by default)</div>
       {ALERTS.map(({ tone, Icon, title, body }) => (
-        <Alert key={tone} tone={tone}>
+        <Alert key={tone} tone={tone} variant="solid">
           <Icon />
           <AlertTitle>{title}</AlertTitle>
           <AlertDescription>{body}</AlertDescription>
         </Alert>
       ))}
 
-      <div className="mt-2 text-label font-semibold text-muted-foreground">Alert · outline variant</div>
+      <div className="mt-2 text-label font-semibold text-muted-foreground">Alert · outline (success by default)</div>
       {ALERTS.map(({ tone, Icon, title, body }) => (
         <Alert key={tone} tone={tone} variant="outline">
           <Icon />
@@ -33,11 +33,7 @@ export default function AlertPreview() {
       <div className="mt-2 text-label font-semibold text-muted-foreground">Alert · with an action</div>
       <Alert tone="danger">
         <AlertDescription>We couldn&apos;t load your rounds.</AlertDescription>
-        <AlertAction>
-          <Button size="sm" variant="outline">
-            Retry
-          </Button>
-        </AlertAction>
+        <AlertRetry onClick={() => {}} />
       </Alert>
       <Alert tone="danger">
         <CircleAlert />
