@@ -159,7 +159,6 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Added first so they sit innermost: ETags hash the plain body, and CORS stamps headers on the compressed response.
     app.add_middleware(ETagMiddleware, prefixes=("/api/stats/",))
     app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
 
