@@ -15,7 +15,9 @@ from api.messages import (
     USER_TEE_INVALID, USER_TEE_NAME_TAKEN, USER_TEE_NOT_FOUND, USER_TEE_OUTSIDE_COURSE, USERS_ARE_ALREADY_FRIENDS,
 )
 from api.course_access import load_linkable_course
-from api.dependencies import get_current_user, get_db, get_self
+from analytics.history_cache import HistoryCache
+from api.dependencies import get_current_user, get_db, get_histories, get_self
+from api.stats_answers import warm_stats_afterwards
 from api.friendship_responses import friendship_list, friendship_response
 from api.request_models import (
     CreateUserTeeRequest,
@@ -52,7 +54,7 @@ async def get_user(
     return found
 
 
-@router.patch("/{user_id}", response_model=UserResponse)
+@router.patch("/{user_id}", response_model=UserResponse, dependencies=[Depends(warm_stats_afterwards)])
 async def update_user(
     req: UpdateUserRequest,
     db: DatabaseManager = Depends(get_db),
@@ -82,7 +84,7 @@ async def get_user_tees(
     return await db.user_tees.get_user_tees(str(user.id), course_id=str(course_id) if course_id else None)
 
 
-@router.post("/{user_id}/tees", response_model=UserTeeResponse, status_code=201)
+@router.post("/{user_id}/tees", response_model=UserTeeResponse, status_code=201, dependencies=[Depends(warm_stats_afterwards)])
 async def create_user_tee(
     req: CreateUserTeeRequest,
     db: DatabaseManager = Depends(get_db),
@@ -104,7 +106,7 @@ async def create_user_tee(
         raise HTTPException(422, USER_TEE_INVALID) from error
 
 
-@router.put("/{user_id}/tees/{tee_id}", response_model=UserTeeResponse)
+@router.put("/{user_id}/tees/{tee_id}", response_model=UserTeeResponse, dependencies=[Depends(warm_stats_afterwards)])
 async def update_user_tee(
     tee_id: UUID,
     req: UpdateUserTeeRequest,
@@ -129,7 +131,7 @@ async def update_user_tee(
     return tee
 
 
-@router.delete("/{user_id}/tees/{tee_id}", status_code=204)
+@router.delete("/{user_id}/tees/{tee_id}", status_code=204, dependencies=[Depends(warm_stats_afterwards)])
 async def delete_user_tee(
     tee_id: UUID,
     db: DatabaseManager = Depends(get_db),
@@ -193,7 +195,8 @@ async def list_friendships(
     status: Optional[str] = Query(None, pattern="^(pending|accepted|declined|blocked)$"),
     db: DatabaseManager = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    histories: HistoryCache = Depends(get_histories),
 ):
     viewer = str(current_user.id)
     rows = await db.friendships.list_for_user(viewer, status=status)
-    return await friendship_list(db, rows, viewer)
+    return await friendship_list(db, histories, rows, viewer)

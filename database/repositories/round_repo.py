@@ -164,6 +164,10 @@ class RoundRepositoryDB:
             row = await conn.fetchrow("SELECT user_id FROM users.rounds WHERE id = $1", rid)
             return str(row["user_id"]) if row else None
 
+    async def get_stats_version(self, user_id: str) -> Optional[int]:
+        async with self._pool.acquire() as conn:
+            return await conn.fetchval("SELECT version FROM users.stats_versions WHERE user_id = $1", UUID(user_id))
+
     async def get_played_courses_for_user(self, user_id: str) -> list:
         async with self._pool.acquire() as conn:
             rows = await conn.fetch(

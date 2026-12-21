@@ -10,6 +10,9 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
+from api.etags import ETagMiddleware
+from api import stats_answers
+from api.dependencies import app_histories
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -104,9 +107,19 @@ async def lifespan(app: FastAPI):
 
         retry_task = asyncio.create_task(_retry_db_until_ready())
 
+    warming = None
+    if app.state.db_manager is not None:
+        warming = asyncio.create_task(
+            stats_answers.warm_signed_in_players(app.state.db_manager, app_histories(app.state, app.state.db_manager))
+        )
+
     try:
         yield
     finally:
+        if warming is not None:
+            warming.cancel()
+            with suppress(asyncio.CancelledError):
+                await warming
         if retry_task is not None:
             retry_task.cancel()
             with suppress(asyncio.CancelledError):
@@ -150,6 +163,11 @@ def _database_error_response(status_code: int, detail: str):
     return respond
 
 
+def _add_innermost_body_middleware(app: FastAPI) -> None:
+    app.add_middleware(ETagMiddleware, prefixes=("/api/stats/",))
+    app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
+
+
 def create_app() -> FastAPI:
     init_monitoring()
     app = FastAPI(
@@ -158,8 +176,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Added first so it sits innermost: CORS answers preflights before it and stamps headers on the compressed response.
-    app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
+    _add_innermost_body_middleware(app)
 
     allowed_hosts = parse_allowed_hosts()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)

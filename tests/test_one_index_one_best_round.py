@@ -14,6 +14,7 @@ from analytics.achievements import notable_achievements
 from analytics.handicap import course_handicap
 from analytics.player_history import PlayerHistory
 from api.routers import rounds as rounds_router
+from tests.helpers import histories_of
 from api.routers import stats as stats_router
 from models import Course, Hole, HoleScore, Round, Tee, User
 from tests.analytics_builders import history_of
@@ -77,14 +78,14 @@ async def test_every_screen_shows_the_golfers_own_index(golfer):
     assert index is not None
     assert index != hcap.handicap_index(rounds[-20:])
 
-    dashboard = await stats_router.get_dashboard(user=user, db=db)
+    dashboard = await stats_router.get_dashboard(user=user, db=db, histories=histories_of(db))
     assert dashboard.handicap_index == index
     assert dashboard.handicap_trend[-1].handicap_index == index
 
-    unfiltered = await stats_router.get_analytics(user_id, 50, None, None, db, user)
-    lab = await stats_router.get_analytics(user_id, 20, None, None, db, user)
-    career = await stats_router.get_analytics(user_id, 500, None, None, db, user)
-    by_course = await stats_router.get_analytics(user_id, 50, sample_golfer.HALF_MOON_BAY.id, None, db, user)
+    unfiltered = await stats_router.get_analytics(user_id, 50, None, None, db, user, histories_of(db))
+    lab = await stats_router.get_analytics(user_id, 20, None, None, db, user, histories_of(db))
+    career = await stats_router.get_analytics(user_id, 500, None, None, db, user, histories_of(db))
+    by_course = await stats_router.get_analytics(user_id, 50, sample_golfer.HALF_MOON_BAY.id, None, db, user, histories_of(db))
     for response in (unfiltered, lab, career, by_course):
         assert response.kpis.handicap_index == index
     assert career.handicap_trend[-1].handicap_index == index
@@ -94,7 +95,7 @@ async def test_every_screen_shows_the_golfers_own_index(golfer):
     assert all(row.handicap_index == after[row.round_id] for row in by_course.handicap_trend)
 
     latest = rounds[-1]
-    detail = await rounds_router.get_round(UUID(latest.id), db, user)
+    detail = await rounds_router.get_round(UUID(latest.id), db, user, histories_of(db))
     tee = latest.get_tee()
     assert detail.course_handicap == course_handicap(index, tee.slope_rating, tee.course_rating, latest.get_par())
 
@@ -104,7 +105,7 @@ async def test_a_timeframe_narrows_the_rounds_not_the_index(golfer, monkeypatch)
     user, rounds, db = golfer
 
     monkeypatch.setattr(dashboard, "today", lambda: rounds[0].date.date() + timedelta(days=365 + 45))
-    year = await stats_router.get_analytics(UUID(user.id), 50, None, "1y", db, user)
+    year = await stats_router.get_analytics(UUID(user.id), 50, None, "1y", db, user, histories_of(db))
     assert 0 < year.kpis.total_rounds < len(rounds)
     assert year.kpis.handicap_index == (await PlayerHistory.load(db.rounds, user)).handicap_index
 
@@ -112,7 +113,7 @@ async def test_a_timeframe_narrows_the_rounds_not_the_index(golfer, monkeypatch)
 @pytest.mark.asyncio
 async def test_the_dashboards_breakdown_and_change_add_up_to_the_index_shown(golfer):
     user, _, db = golfer
-    dashboard = await stats_router.get_dashboard(user=user, db=db)
+    dashboard = await stats_router.get_dashboard(user=user, db=db, histories=histories_of(db))
     whs = dashboard.whs
     used = [row.differential for row in whs.rows if row.used]
     assert len(used) == whs.count_used
@@ -190,10 +191,10 @@ async def test_dashboard_analytics_and_course_page_name_the_same_best_round():
     db = _database(user, season)
     user_id = UUID(user.id)
 
-    dashboard = await stats_router.get_dashboard(user=user, db=db)
+    dashboard = await stats_router.get_dashboard(user=user, db=db, histories=histories_of(db))
     assert (dashboard.best_round, dashboard.best_round_id) == (74, "74-at-70")
 
-    analytics = await stats_router.get_analytics(user_id, 50, None, None, db, user)
+    analytics = await stats_router.get_analytics(user_id, 50, None, None, db, user, histories_of(db))
     assert (analytics.kpis.best_round, analytics.kpis.best_round_id, analytics.kpis.best_round_course) == (
         74, "74-at-70", "Seventy",
     )

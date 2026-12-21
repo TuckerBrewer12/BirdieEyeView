@@ -8,7 +8,7 @@ from pydantic import ValidationError
 
 from api.request_models import HoleScoreUpdate
 from api.routers import rounds
-from tests.helpers import make_mock_database, make_round, make_user
+from tests.helpers import histories_of, make_mock_database, make_round, make_user
 
 
 def test_update_round_request_rejects_duplicate_holes():
@@ -39,7 +39,7 @@ async def test_round_detail_reads_the_round_and_the_golfers_index_together():
     db.rounds.get_round = lambda *_args: _both_started(started, both, "round", make_round(round_id=str(round_id)))
     db.rounds.get_rounds_for_user = lambda *_args, **_kwargs: _both_started(started, both, "index", [])
 
-    await asyncio.wait_for(rounds.get_round(round_id, db, user), timeout=2)
+    await asyncio.wait_for(rounds.get_round(round_id, db, user, histories_of(db)), timeout=2)
 
     assert sorted(started) == ["index", "round"]
 
@@ -53,7 +53,7 @@ async def test_someone_elses_round_is_refused_before_anything_is_read():
     db.rounds.get_rounds_for_user = AsyncMock()
 
     with pytest.raises(HTTPException) as refused:
-        await rounds.get_round(uuid4(), db, user)
+        await rounds.get_round(uuid4(), db, user, histories_of(db))
 
     assert refused.value.status_code == 403
     db.rounds.get_round.assert_not_awaited()
