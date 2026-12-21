@@ -14,8 +14,9 @@ async def write_transaction(pool: asyncpg.Pool, connection=None) -> AsyncIterato
         yield conn
 
 
-async def keep_session_state(_connection: asyncpg.Connection) -> None:
-    return None
+async def keep_session_state(connection: asyncpg.Connection) -> None:
+    if connection.is_in_transaction():
+        await connection.execute("ROLLBACK")
 
 
 class DatabasePool:
