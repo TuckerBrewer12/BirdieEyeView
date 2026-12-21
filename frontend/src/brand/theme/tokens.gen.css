@@ -189,6 +189,7 @@
   --brand-size-radar: 28.75rem;
   --brand-size-columns: 104px;
   --brand-size-tab: 42px;
+  --brand-size-segment: 34px;
   --brand-size-icon-xs: 11px;
   --brand-size-icon-sm: 13px;
   --brand-size-icon-md: 18px;
@@ -449,6 +450,7 @@
   --spacing-radar: var(--brand-size-radar);
   --spacing-columns: var(--brand-size-columns);
   --spacing-tab: var(--brand-size-tab);
+  --spacing-segment: var(--brand-size-segment);
   --spacing-icon-xs: var(--brand-size-icon-xs);
   --spacing-icon-sm: var(--brand-size-icon-sm);
   --spacing-icon-md: var(--brand-size-icon-md);
