@@ -3,6 +3,10 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "sideEffects": [
+    "**/*.css",
+    "./src/platform/installWebAdapters.ts"
+  ],
   "engines": {
     "node": ">=20.19"
   },

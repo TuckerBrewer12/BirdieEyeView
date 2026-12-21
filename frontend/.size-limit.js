@@ -11,7 +11,7 @@ if (firstLoad.js.length === 0 || firstLoad.css.length === 0) {
 }
 
 export default [
-  { name: "First load JS", path: firstLoad.js, gzip: true, limit: "335 kB" },
+  { name: "First load JS", path: firstLoad.js, gzip: true, limit: "190 kB" },
   { name: "First load CSS", path: firstLoad.css, gzip: true, limit: "20 kB" },
   { name: "All JS", path: "dist/assets/*.js", gzip: true, limit: "400 kB" },
 ];

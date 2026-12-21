@@ -1,14 +1,25 @@
+import { Suspense } from "react";
+import { lazyWithPreload, usePreloadAfterPageLoad } from "@/lib/lazyWithPreload";
 import { PublicNav } from "./components/PublicNav";
 import { HeroSection } from "./sections/HeroSection";
-import { ScannedSection } from "./sections/ScannedSection";
 import { useTryItYourselfViewModel } from "./useTryItYourselfViewModel";
+
+const ScannedSection = lazyWithPreload(() => import("./sections/ScannedSection").then((m) => m.ScannedSection));
+const AFTER_SCAN = [ScannedSection];
 
 export function LandingPage() {
   const viewModel = useTryItYourselfViewModel();
+  usePreloadAfterPageLoad(AFTER_SCAN);
   return (
     <div className="flex min-h-screen flex-col bg-card">
       <PublicNav />
-      {viewModel.step === "review" ? <ScannedSection viewModel={viewModel} /> : <HeroSection viewModel={viewModel} />}
+      {viewModel.step === "review" ? (
+        <Suspense fallback={null}>
+          <ScannedSection viewModel={viewModel} />
+        </Suspense>
+      ) : (
+        <HeroSection viewModel={viewModel} />
+      )}
     </div>
   );
 }
