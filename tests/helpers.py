@@ -96,8 +96,7 @@ def make_mock_database(**repositories):
 
 
 def histories_of(db) -> HistoryCache:
-    if not hasattr(db.rounds, "get_stats_version"):
-        db.rounds.get_stats_version = AsyncMock(return_value=0)
+    db.rounds.get_stats_version = getattr(db.rounds, "get_stats_version", AsyncMock(return_value=0))
     return HistoryCache(db.rounds)
 
 
