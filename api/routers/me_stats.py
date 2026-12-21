@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, Query
 from analytics.history_cache import HistoryCache
 from api import stats_answers as answers
 from api.dependencies import get_current_user, get_db, get_histories
+from api.stats_filters import MAX_ROUNDS, StatsFilters, stats_filters
+from api.stats_sections import ScoringStats
 from api.stats_schemas import (
     BenchmarkComparisonResponse,
     DashboardResponse,
@@ -17,9 +19,6 @@ from models import User
 
 router = APIRouter(prefix="/me")
 
-MAX_ROUNDS = 500
-
-
 @router.get("/stats/overview", response_model=DashboardResponse)
 async def stats_overview(
     user: User = Depends(get_current_user),
@@ -27,6 +26,15 @@ async def stats_overview(
     histories: HistoryCache = Depends(get_histories),
 ):
     return await answers.dashboard(db, await histories.load(user), user)
+
+
+@router.get("/stats/scoring", response_model=ScoringStats)
+async def stats_scoring(
+    filters: StatsFilters = Depends(stats_filters),
+    user: User = Depends(get_current_user),
+    histories: HistoryCache = Depends(get_histories),
+):
+    return await answers.scoring(await histories.load(user), filters)
 
 
 @router.get("/goal", response_model=GoalReportResponse)

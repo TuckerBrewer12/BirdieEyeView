@@ -5,8 +5,9 @@ import pytest
 from fastapi import HTTPException
 
 from api.main import create_app
-from api.routers import me_stats
-from tests.analytics_builders import par_round
+from api.routers import me_stats, stats
+from api.stats_filters import stats_filters
+from tests.analytics_builders import course, par_round
 from tests.helpers import histories_of, make_mock_database, make_user
 
 
@@ -26,6 +27,7 @@ def test_stats_routes_live_under_me_with_function_name_operation_ids():
         if path.startswith("/api/v1/me/")
     } == {
         "/api/v1/me/stats/overview": "stats_overview",
+        "/api/v1/me/stats/scoring": "stats_scoring",
         "/api/v1/me/goal": "goal",
         "/api/v1/me/benchmark": "benchmark",
         "/api/v1/me/rounds/{round_id}/comparison": "round_comparison",
@@ -73,3 +75,34 @@ async def test_comparison_of_a_round_outside_the_history_is_a_404():
         await me_stats.round_comparison(round_id=uuid4(), user=make_user(uuid4()), histories=histories_of(db))
 
     assert missing.value.status_code == 404
+
+
+@pytest.mark.asyncio
+async def test_scoring_matches_the_analytics_reply_without_raw_scores():
+    user = make_user(uuid4())
+    blue = course(rating=72.0, slope=130, yardage=380)
+    played = [par_round(over=over, round_id=f"r{over}", course_obj=blue, tee_box="Blue") for over in (3, 8, 12)]
+    db = rounds_db(*reversed(played))
+    db.users.get_user = AsyncMock(return_value=user)
+    histories = histories_of(db)
+
+    scoring = (await me_stats.stats_scoring(stats_filters(50, None, None), user, histories)).model_dump()
+    full = (await stats.get_analytics(user.id, 50, None, None, db, user, histories)).model_dump()
+
+    assert scoring["scoring_average"] == full["kpis"]["scoring_average"]
+    assert scoring["score_trend"] == full["score_trend"]
+    assert scoring["scoring_by_yardage"]
+    assert all("raw_scores" not in row for row in scoring["scoring_by_yardage"])
+    assert all(row["raw_scores"] for row in full["scoring_by_yardage"])
+
+
+def test_stats_filters_read_home_all_and_course_ids():
+    course_id = str(uuid4())
+
+    assert stats_filters(20, None, "home").course_id == "home"
+    assert stats_filters(20, None, "all").course_id is None
+    assert stats_filters(20, "ytd", course_id).course_id == course_id
+    assert stats_filters(20, "ytd", None).since.month == 1
+    with pytest.raises(HTTPException) as bad:
+        stats_filters(20, None, "not-a-course")
+    assert bad.value.status_code == 422
