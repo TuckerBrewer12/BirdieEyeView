@@ -7,6 +7,6 @@ export interface UserRepository {
 }
 
 export const userRepository: UserRepository = {
-  getUser: (userId) => api.getUser(userId),
-  updateUser: (userId, changes) => api.updateUser(userId, changes),
+  getUser: () => api.getMe(),
+  updateUser: (_userId, changes) => api.updateMe(changes),
 };

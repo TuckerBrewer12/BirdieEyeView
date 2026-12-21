@@ -11,6 +11,7 @@ from api.input_validation import (
     normalize_handicap_value,
     sanitize_user_text,
 )
+from api.merge_patch import merge_patch
 from models import Course, Hole, Tee
 from models.hole_layout import FRONT_NINE, FULL_ROUND, rated_coverage
 from models.hole import HOLES_PER_ROUND
@@ -356,6 +357,41 @@ class UpdateUserTeeRequest(BaseModel):
         if "name" in self.model_fields_set and self.name is None:
             raise ValueError("name cannot be null.")
         return self
+
+
+class PatchUserTeeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: Optional[UserTeeName] = None
+    slope_rating: Optional[float] = SLOPE_RATING
+    course_rating: Optional[float] = COURSE_RATING
+    hole_yardages: Optional[Dict[str, Optional[int]]] = None
+
+    _normalize_ratings = field_validator("slope_rating", "course_rating", mode="before")(decimal_field)
+
+    @field_validator("hole_yardages", mode="before")
+    @classmethod
+    def _validate_hole_yardages(cls, value: object) -> Optional[dict]:
+        if not isinstance(value, dict):
+            return normalize_hole_yardages(value)
+        cleared = normalize_hole_yardages({hole: 0 for hole, yards in value.items() if yards is None})
+        kept = normalize_hole_yardages({hole: yards for hole, yards in value.items() if yards is not None})
+        if cleared.keys() & kept.keys():
+            raise ValueError("hole_yardages lists a hole more than once.")
+        return {str(hole): None for hole in cleared} | {str(hole): yards for hole, yards in kept.items()}
+
+    @model_validator(mode="after")
+    def _reject_null_name(self):
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("name cannot be null.")
+        return self
+
+    def applied_to(self, hole_yardages: Dict[int, int]) -> UpdateUserTeeRequest:
+        changes = self.model_dump(exclude_unset=True)
+        if self.hole_yardages is not None:
+            current = {str(hole): yards for hole, yards in hole_yardages.items()}
+            changes["hole_yardages"] = merge_patch(current, self.hole_yardages)
+        return UpdateUserTeeRequest.model_validate(changes)
 
 
 class UpdateUserRequest(BaseModel):
