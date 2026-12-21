@@ -185,6 +185,17 @@ describe("useScanReviewViewModel", () => {
     await waitFor(() => expect(result.current.error).toBeNull());
   });
 
+  it("keeps a save in flight going when a course is linked meanwhile", async () => {
+    const { result, scan } = renderReview();
+    scan.save = () => new Promise<string>(() => {});
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.saving).toBe(true));
+
+    act(() => result.current.pickCourse(pebbleBeachSummary));
+
+    expect(result.current.saving).toBe(true);
+  });
+
   it("keeps the card and says why when saving fails, and forgets the failure on reset", async () => {
     const { result, rounds, session } = renderReview();
     rounds.store.saveError = "That round could not be saved.";
