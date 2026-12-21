@@ -1,0 +1,33 @@
+{"area": "kit", "flows": [
+  {"id": "kit.theme", "says": "Colours, tokens and score colours", "api": [], "rules": [
+    {"id": "kit.cn", "test": "brand/cn.test.ts › cn", "web": "done", "ios": "n/a"},
+    {"id": "kit.to-par-text-class", "test": "brand/theme/score.test.ts › toParTextClass", "web": "done", "ios": "todo"},
+    {"id": "kit.score-fill-class", "test": "brand/theme/score.test.ts › scoreFillClass", "web": "done", "ios": "todo"},
+    {"id": "kit.score-on-fill-class", "test": "brand/theme/score.test.ts › scoreOnFillClass", "web": "done", "ios": "todo"},
+    {"id": "kit.score-wash-class", "test": "brand/theme/score.test.ts › scoreWashClass", "web": "done", "ios": "todo"},
+    {"id": "kit.to-par-fill", "test": "brand/theme/score.test.ts › toParFill", "web": "done", "ios": "todo"},
+    {"id": "kit.brand-tokens", "test": "brand/theme/tokens.test.ts › brand tokens", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "kit.charts", "says": "Charts draw the figures they're given", "api": [], "rules": [
+    {"id": "kit.running-to-par-line", "test": "brand/charts/RunningToParLine.test.tsx › RunningToParLine", "web": "done", "ios": "todo"},
+    {"id": "kit.score-mix-bar", "test": "brand/charts/ScoreMixBar.test.tsx › ScoreMixBar", "web": "done", "ios": "todo"},
+    {"id": "kit.score-mix-donut", "test": "brand/charts/ScoreMixDonut.test.tsx › ScoreMixDonut", "web": "done", "ios": "todo"},
+    {"id": "kit.trend-area-chart", "test": "brand/charts/TrendAreaChart.test.tsx › TrendAreaChart", "web": "done", "ios": "todo"},
+    {"id": "kit.chart-scales", "test": "brand/charts/scales.test.ts › chart scales", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "kit.components", "says": "Shared components behave the same on every page", "api": [], "rules": [
+    {"id": "kit.card", "test": "brand/components/Card.test.tsx › Card", "web": "done", "ios": "todo"},
+    {"id": "kit.collapsible", "test": "brand/components/Collapsible.test.tsx › Collapsible", "web": "done", "ios": "todo"},
+    {"id": "kit.line-picker", "test": "brand/components/LinePicker.test.tsx › LinePicker", "web": "done", "ios": "todo"},
+    {"id": "kit.meter", "test": "brand/components/Meter.test.tsx › Meter", "web": "done", "ios": "todo"},
+    {"id": "kit.picker-menu", "test": "brand/components/PickerMenu.test.tsx › PickerMenu", "web": "done", "ios": "todo"},
+    {"id": "kit.progress-ring", "test": "brand/components/ProgressRing.test.tsx › ProgressRing", "web": "done", "ios": "todo"},
+    {"id": "kit.round-preview-row", "test": "brand/components/RoundPreview.test.tsx › RoundPreview list row (no variant)", "web": "done", "ios": "todo"},
+    {"id": "kit.round-preview-history", "test": "brand/components/RoundPreview.test.tsx › RoundPreview history", "web": "done", "ios": "todo"},
+    {"id": "kit.round-preview-highlight", "test": "brand/components/RoundPreview.test.tsx › RoundPreview highlight", "web": "done", "ios": "todo"},
+    {"id": "kit.round-preview-compact", "test": "brand/components/RoundPreview.test.tsx › RoundPreview compact", "web": "done", "ios": "todo"},
+    {"id": "kit.round-preview-summary", "test": "brand/components/RoundPreview.test.tsx › RoundPreview summary", "web": "done", "ios": "todo"},
+    {"id": "kit.search-field", "test": "brand/components/SearchField.test.tsx › SearchField", "web": "done", "ios": "todo"},
+    {"id": "kit.tee-picker", "test": "brand/components/TeePicker.test.tsx › TeePicker", "web": "done", "ios": "todo"}
+  ]}
+]}

@@ -44,6 +44,27 @@
     {"id": "scan.save-once", "says": "Save round is locked while it saves, so a card can't be saved twice", "web": "todo", "ios": "todo"},
     {"id": "scan.phone-photo-view", "says": "On a phone, View on the review shows the card photo above the scores", "web": "todo", "ios": "todo"},
     {"id": "scan.share-fails", "says": "A share that fails or is cancelled ends with no message", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "scan.strokes-to-check", "test": "domain/tests/scan.test.ts › strokesToCheck", "web": "done", "ios": "todo"},
+    {"id": "scan.scan-step-at", "test": "domain/tests/scan.test.ts › scanStepAt", "web": "done", "ios": "todo"},
+    {"id": "scan.card-context", "test": "domain/tests/scan.test.ts › cardContext", "web": "done", "ios": "todo"},
+    {"id": "scan.card-rows", "test": "domain/tests/scan.test.ts › cardRows", "web": "done", "ios": "todo"},
+    {"id": "scan.name-row-of", "test": "domain/tests/scan.test.ts › nameRowOf", "web": "done", "ios": "todo"},
+    {"id": "scan.save-request-from", "test": "pages/scan/tests/scanModel.test.ts › saveRequestFrom", "web": "done", "ios": "todo"},
+    {"id": "scan.today-iso", "test": "pages/scan/tests/scanModel.test.ts › todayIso", "web": "done", "ios": "todo"},
+    {"id": "scan.hole-list", "test": "pages/scan/tests/scanModel.test.ts › holeList", "web": "done", "ios": "todo"},
+    {"id": "scan.ringed-below", "test": "pages/scan/tests/scanModel.test.ts › ringedBelow", "web": "done", "ios": "todo"},
+    {"id": "scan.scan-page-view-model", "test": "pages/scan/tests/useScanPageViewModelTest.tsx › useScanPageViewModel", "web": "done", "ios": "todo"},
+    {"id": "scan.scan-review-view-model", "test": "pages/scan/tests/useScanReviewViewModelTest.tsx › useScanReviewViewModel", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "scan.state-upload-nothing-picked", "test": "ScanPage › upload, nothing picked, light and dark", "web": "done", "ios": "todo"},
+    {"id": "scan.state-chosen-card-ready-to-scan", "test": "ScanPage › a chosen card, ready to scan", "web": "done", "ios": "todo"},
+    {"id": "scan.state-course-picked-ahead-of-scan", "test": "ScanPage › a course picked ahead of the scan", "web": "done", "ios": "todo"},
+    {"id": "scan.state-scanned-card-under-review", "test": "ScanPage › the scanned card under review", "web": "done", "ios": "todo"},
+    {"id": "scan.state-unsure-scores", "test": "ScanPage › a card with scores the scan wasn't sure of, light and dark", "web": "done", "ios": "todo"},
+    {"id": "scan.state-card-linked-to-saved-course", "test": "ScanPage › a card linked to a saved course", "web": "done", "ios": "todo"},
+    {"id": "scan.state-tee-with-course-handicap", "test": "ScanPage › a card whose tee carries a course handicap", "web": "done", "ios": "todo"},
+    {"id": "scan.state-saved-round", "test": "ScanPage › a saved round, light and dark", "web": "done", "ios": "todo"}
   ]},
   {"id": "scan.failed-read", "says": "A read that fails can be tried again, typed in, or reported", "api": ["extract_scan_api_scan_extract_post", "report_failed_scan_api_scan_reports_post"], "behaviour": [
     {"id": "scan.failed-keeps-photo", "test": "ScanPage › a failed scan keeps the photo and says why", "web": "done", "ios": "todo"},
@@ -57,6 +78,14 @@
     {"id": "scan.read-refused-says-why", "says": "A card the server refuses shows the server's own reason", "web": "todo", "ios": "todo"},
     {"id": "scan.read-offline", "says": "A read that can't reach the server keeps the photo and says to try again", "web": "todo", "ios": "todo"},
     {"id": "scan.too-many-reports", "says": "Sending too many reports says to try again later", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "scan.anonymous-report", "test": "data/tests/scanReportRepository.test.ts › anonymous report transport", "web": "done", "ios": "todo"},
+    {"id": "scan.failure-diagnostics", "test": "data/tests/scanReportRepository.test.ts › failure diagnostics", "web": "done", "ios": "todo"},
+    {"id": "scan.failed-scan-reporting", "test": "data/tests/useFailedScanReportTest.tsx › failed scan reporting", "web": "done", "ios": "todo"},
+    {"id": "scan.scan-failure", "test": "pages/scan/tests/scanModel.test.ts › scanFailure", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "scan.state-failed-scan", "test": "ScanPage › a failed scan", "web": "done", "ios": "todo"},
+    {"id": "scan.state-reporting-failed-scan", "test": "ScanPage › reporting a failed scan", "web": "done", "ios": "todo"}
   ]},
   {"id": "scan.waiting", "says": "A read can be cancelled, outlasts leaving the page, and says when it is slow", "api": ["extract_scan_api_scan_extract_post"], "behaviour": [
     {"id": "scan.cancel-read", "test": "ScanPage › a read can be cancelled, back to the same photo with nothing wrong", "web": "done", "ios": "todo"},
@@ -64,6 +93,8 @@
     {"id": "scan.slow-read", "test": "ScanPage › a long read says it's taking longer than usual, and can still be cancelled", "web": "done", "ios": "todo"},
     {"id": "scan.read-survives-leaving", "test": "ScanPage › a scan still running when the golfer leaves is there when they come back", "web": "done", "ios": "todo"},
     {"id": "scan.app-backgrounded", "says": "Leaving the app mid-read and coming back finds the read", "web": "n/a", "ios": "todo"}
+  ], "states": [
+    {"id": "scan.state-card-being-read", "test": "ScanPage › the card being read, light and dark", "web": "done", "ios": "todo"}
   ]},
   {"id": "scan.by-hand", "says": "Type a round in by hand instead of scanning", "api": ["search_courses_api_courses_search_get", "get_course_api_courses__course_id__get", "save_round_api_scan_save_post"], "behaviour": [
     {"id": "scan.hand-blank-card", "test": "ScanPage › entering scores by hand skips the photo and opens a blank card", "web": "done", "ios": "todo"},
@@ -75,5 +106,12 @@
     {"id": "scan.hand-date-saved", "says": "The date picked before typing scores by hand is the one saved", "web": "todo", "ios": "todo"},
     {"id": "scan.hand-nine-holes", "says": "Typing scores by hand on a nine-hole course opens nine holes, and with no course eighteen", "web": "todo", "ios": "todo"},
     {"id": "scan.hand-tees-loading", "says": "The tee field is locked and says so while a picked course's tees load", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "scan.scan-setup-view-model", "test": "pages/scan/tests/useScanSetupViewModelTest.tsx › useScanSetupViewModel", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "scan.state-manual-entry-blank-card", "test": "ScanPage › the blank card hand entry opens", "web": "done", "ios": "todo"},
+    {"id": "scan.state-manual-entry-setup", "test": "ScanPage › manual entry setup", "web": "done", "ios": "todo"},
+    {"id": "scan.state-manual-entry-typed-course", "test": "ScanPage › manual entry under a typed course name", "web": "done", "ios": "todo"},
+    {"id": "scan.state-manual-entry-with-course-picked", "test": "ScanPage › manual entry with a course picked", "web": "done", "ios": "todo"}
   ]}
 ]}
