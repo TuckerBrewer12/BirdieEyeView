@@ -10,6 +10,7 @@ from models.tee import best_yardage_match
 from database.connection import write_transaction
 from database.converters import course_from_rows, course_to_row, tee_yardages_to_rows, tee_to_row, tee_ratings_to_rows
 from database.exceptions import DuplicateError, DuplicateProviderIdError, IntegrityError, NotFoundError
+from database.repositories import course_summaries
 
 _PROVIDER_ID_INDEXES = {"idx_courses_external_master", "idx_courses_external_owner"}
 
@@ -18,11 +19,6 @@ def _duplicate_error(error: asyncpg.UniqueViolationError, message: str) -> Dupli
     if error.constraint_name in _PROVIDER_ID_INDEXES:
         return DuplicateProviderIdError("Course provider ID already in use")
     return DuplicateError(message)
-
-
-def _like_pattern(query: str) -> str:
-    escaped = query.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-    return f"%{escaped}%"
 
 
 async def _course_layout(conn, course_id: UUID, total_holes: Optional[int]) -> Optional[tuple]:
@@ -137,101 +133,41 @@ class CourseRepositoryDB:
     ) -> Optional[Course]:
         async with self._pool.acquire() as conn:
             uid = UUID(user_id) if user_id else None
-
-            if location and user_id:
-                row = await conn.fetchrow(
+            location = location or None
+            contains_location = f"%{location}%" if location else None
+            row = (
+                await conn.fetchrow(
                     """SELECT * FROM courses.courses c
-                       WHERE LOWER(c.name) = LOWER($1) AND LOWER(c.location) = LOWER($2)
+                       WHERE LOWER(c.name) = LOWER($1)
+                         AND ($2::text IS NULL OR LOWER(c.location) = LOWER($2))
                          AND (c.user_id IS NULL OR c.user_id = $3)""",
                     name,
                     location,
                     uid,
                 )
-            elif location:
-                row = await conn.fetchrow(
+                or await conn.fetchrow(
                     """SELECT * FROM courses.courses c
-                       WHERE LOWER(c.name) = LOWER($1) AND LOWER(c.location) = LOWER($2)
-                         AND c.user_id IS NULL""",
-                    name,
-                    location,
-                )
-            elif user_id:
-                row = await conn.fetchrow(
-                    """SELECT * FROM courses.courses c
-                       WHERE LOWER(c.name) = LOWER($1)
-                         AND (c.user_id IS NULL OR c.user_id = $2)""",
-                    name,
+                       WHERE c.name ILIKE $1
+                         AND ($2::text IS NULL OR c.location ILIKE $2)
+                         AND (c.user_id IS NULL OR c.user_id = $3)
+                       LIMIT 1""",
+                    f"%{name}%",
+                    contains_location,
                     uid,
                 )
-            else:
-                row = await conn.fetchrow(
-                    """SELECT * FROM courses.courses c
-                       WHERE LOWER(c.name) = LOWER($1) AND c.user_id IS NULL""",
+                or await conn.fetchrow(
+                    """SELECT *, similarity(name, $1) AS sim
+                       FROM courses.courses
+                       WHERE similarity(name, $1) > 0.4
+                         AND (user_id IS NULL OR user_id = $2)
+                         AND ($3::text IS NULL OR location ILIKE $3)
+                       ORDER BY sim DESC LIMIT 1""",
                     name,
+                    uid,
+                    contains_location,
                 )
-
-            if not row:
-                if location and user_id:
-                    row = await conn.fetchrow(
-                        """SELECT * FROM courses.courses c
-                           WHERE c.name ILIKE $1 AND c.location ILIKE $2
-                             AND (c.user_id IS NULL OR c.user_id = $3)
-                           LIMIT 1""",
-                        f"%{name}%",
-                        f"%{location}%",
-                        uid,
-                    )
-                elif location:
-                    row = await conn.fetchrow(
-                        """SELECT * FROM courses.courses c
-                           WHERE c.name ILIKE $1 AND c.location ILIKE $2
-                             AND c.user_id IS NULL LIMIT 1""",
-                        f"%{name}%",
-                        f"%{location}%",
-                    )
-                elif user_id:
-                    row = await conn.fetchrow(
-                        """SELECT * FROM courses.courses c
-                           WHERE c.name ILIKE $1
-                             AND (c.user_id IS NULL OR c.user_id = $2)
-                           LIMIT 1""",
-                        f"%{name}%",
-                        uid,
-                    )
-                else:
-                    row = await conn.fetchrow(
-                        """SELECT * FROM courses.courses c
-                           WHERE c.name ILIKE $1 AND c.user_id IS NULL LIMIT 1""",
-                        f"%{name}%",
-                    )
-
-            if not row:
-                if user_id:
-                    row = await conn.fetchrow(
-                        """SELECT *, similarity(name, $1) AS sim
-                           FROM courses.courses
-                           WHERE similarity(name, $1) > 0.4
-                             AND (user_id IS NULL OR user_id = $2)
-                             AND ($3::text IS NULL OR location ILIKE $3)
-                           ORDER BY sim DESC LIMIT 1""",
-                        name,
-                        uid,
-                        f"%{location}%" if location else None,
-                    )
-                else:
-                    row = await conn.fetchrow(
-                        """SELECT *, similarity(name, $1) AS sim
-                           FROM courses.courses
-                           WHERE similarity(name, $1) > 0.4 AND user_id IS NULL
-                             AND ($2::text IS NULL OR location ILIKE $2)
-                           ORDER BY sim DESC LIMIT 1""",
-                        name,
-                        f"%{location}%" if location else None,
-                    )
-
-            if not row:
-                return None
-            return await self._assemble(conn, row)
+            )
+            return await self._assemble(conn, row) if row else None
 
     async def find_course_by_external_id(
         self,
@@ -611,29 +547,7 @@ class CourseRepositoryDB:
     ) -> List[CourseSummary]:
         uid = UUID(user_id) if user_id else None
         async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                """SELECT c.id, c.name, c.external_course_id, c.location,
-                          (SELECT CASE WHEN COUNT(h.par)=0 THEN c.par
-                                       WHEN COUNT(*)=COALESCE(c.total_holes,18) AND COUNT(h.par)=COUNT(*) THEN SUM(h.par)
-                                  END FROM courses.holes h WHERE h.course_id=c.id) AS par,
-                          (SELECT COUNT(*) FROM courses.holes h WHERE h.course_id = c.id) AS hole_count,
-                          (SELECT COUNT(*) FROM courses.tees t WHERE t.course_id = c.id) AS tee_count,
-                          ARRAY(
-                              SELECT t.color FROM courses.tees t
-                              WHERE t.course_id = c.id
-                              ORDER BY (SELECT COALESCE(SUM(y.yardage), 0) FROM courses.tee_yardages y
-                                        WHERE y.tee_id = t.id) DESC, lower(t.color)
-                          ) AS tee_colors
-                   FROM (
-                       SELECT * FROM courses.courses
-                       WHERE (name ILIKE $1 ESCAPE '\\' OR location ILIKE $1 ESCAPE '\\')
-                         AND (user_id IS NULL OR user_id = $2)
-                       ORDER BY (user_id IS NULL), name, id LIMIT 20
-                   ) c
-                   ORDER BY (c.user_id IS NULL), c.name, c.id""",
-                _like_pattern(query), uid,
-            )
-            return [_summary_from_row(r) for r in rows]
+            return await course_summaries.search_course_summaries(conn, query, uid)
 
     async def list_course_summaries(
         self,
@@ -644,44 +558,4 @@ class CourseRepositoryDB:
     ) -> List[CourseSummary]:
         uid = UUID(user_id) if user_id else None
         async with self._pool.acquire() as conn:
-            rows = await conn.fetch(
-                """SELECT c.id, c.name, c.external_course_id, c.location,
-                          (SELECT CASE WHEN COUNT(h.par)=0 THEN c.par
-                                       WHEN COUNT(*)=COALESCE(c.total_holes,18) AND COUNT(h.par)=COUNT(*) THEN SUM(h.par)
-                                  END FROM courses.holes h WHERE h.course_id=c.id) AS par,
-                          (SELECT COUNT(*) FROM courses.holes h WHERE h.course_id = c.id) AS hole_count,
-                          (SELECT COUNT(*) FROM courses.tees t WHERE t.course_id = c.id) AS tee_count,
-                          ARRAY(
-                              SELECT t.color FROM courses.tees t
-                              WHERE t.course_id = c.id
-                              ORDER BY (SELECT COALESCE(SUM(y.yardage), 0) FROM courses.tee_yardages y
-                                        WHERE y.tee_id = t.id) DESC, lower(t.color)
-                          ) AS tee_colors
-                   FROM (
-                       SELECT courses.*, played.course_id IS NOT NULL AS played, played.last_played
-                       FROM courses.courses
-                       LEFT JOIN (
-                           SELECT r.course_id, MAX(r.round_date) AS last_played
-                           FROM users.rounds r WHERE r.user_id = $3 GROUP BY r.course_id
-                       ) played ON played.course_id = courses.id
-                       WHERE courses.user_id IS NULL OR courses.user_id = $3
-                   ) c
-                   ORDER BY (NOT c.played AND c.user_id IS NULL), (NOT c.played),
-                            c.last_played DESC NULLS LAST, c.name, c.id
-                   LIMIT $1 OFFSET $2""",
-                limit, offset, uid,
-            )
-            return [_summary_from_row(r) for r in rows]
-
-
-def _summary_from_row(row) -> CourseSummary:
-    return CourseSummary(
-        id=str(row["id"]),
-        name=row["name"],
-        external_course_id=row["external_course_id"],
-        location=row["location"],
-        par=row["par"],
-        hole_count=row["hole_count"],
-        tee_count=row["tee_count"],
-        tee_colors=list(row["tee_colors"] or []),
-    )
+            return await course_summaries.list_course_summaries(conn, limit, offset, uid)
