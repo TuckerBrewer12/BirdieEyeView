@@ -14,8 +14,7 @@ interface RoundScorecardProps {
 }
 
 function RoundScorecard({ round, teeBox, edits, toCheck, action, className }: RoundScorecardProps) {
-  const where = round.course?.location ?? (round.course?.id == null ? "not linked to a course" : null);
-  const courseLine = [courseLabel(round.course?.name), where].filter(Boolean).join(" · ");
+  const courseLine = [courseLabel(round.course?.name), round.course?.location].filter(Boolean).join(" · ");
 
   return (
     <ScorecardCard data-slot="round-scorecard" bar={courseLine} action={action} className={className}>
