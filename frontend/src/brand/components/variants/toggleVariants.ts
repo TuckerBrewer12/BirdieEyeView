@@ -22,7 +22,7 @@ const toggleVariants = cva(
         sm: "h-7 min-w-7 rounded-md px-2.5 text-body-sm has-data-[icon=inline-end]:pr-1.5 has-data-[icon=inline-start]:pl-1.5 [&_svg:not([class*='size-'])]:size-3.5",
       },
     },
-    compoundVariants: [{ variant: "segmented", class: "h-8.5 rounded-full px-3.5 text-body" }],
+    compoundVariants: [{ variant: "segmented", class: "h-segment rounded-full px-3.5 text-body" }],
     defaultVariants: {
       variant: "default",
       size: "default",
