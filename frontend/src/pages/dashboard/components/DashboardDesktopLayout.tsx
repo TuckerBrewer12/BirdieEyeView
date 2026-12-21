@@ -21,7 +21,7 @@ export function DashboardDesktopLayout({ vm }: { vm: DashboardPageViewModel }) {
 
   if (!vm.hasRounds) {
     return (
-      <div className="flex max-w-240 flex-col gap-5">
+      <div className="flex max-w-240 flex-col gap-4">
         {greeting}
         <FirstRoundCard />
       </div>
@@ -29,7 +29,7 @@ export function DashboardDesktopLayout({ vm }: { vm: DashboardPageViewModel }) {
   }
 
   return (
-    <div className="flex max-w-240 flex-col gap-5">
+    <div className="flex max-w-240 flex-col gap-4">
       {greeting}
 
       {vm.lastRound && <LastRoundCard round={vm.lastRound} />}

@@ -14,7 +14,7 @@ def test_secret_key_is_required(monkeypatch):
 @pytest.mark.parametrize(
     ("environment_name", "configured_value", "expected"),
     [
-        ("ACCESS_TOKEN_EXPIRE_MINUTES", "bad", 12 * 60 * 60),
+        ("ACCESS_TOKEN_EXPIRE_MINUTES", "bad", 30 * 24 * 60 * 60),
         ("EMAIL_VERIFICATION_TTL_MINUTES", "1", 5),
         ("PASSWORD_RESET_TTL_MINUTES", "bad", 30),
     ],
