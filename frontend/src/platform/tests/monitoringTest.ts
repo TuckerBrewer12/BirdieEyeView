@@ -5,10 +5,12 @@ import {
   createTransport,
   flush,
   getActiveSpan,
+  getRootSpan,
   init,
+  spanToJSON,
 } from "@sentry/react";
-import { render } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { render, waitFor } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureApiBaseUrl } from "@/lib/apiBase";
 import { createElement } from "react";
 import { BrowserRouter, Route } from "react-router-dom";
@@ -17,6 +19,11 @@ import { monitoringOptions, traceRate } from "../monitoring";
 import { loadMonitoring, whenMonitoring } from "../monitoringLoader";
 
 const DSN = "https://key@o1.ingest.sentry.io/2";
+
+function pageName(): string | undefined {
+  const span = getActiveSpan();
+  return span && spanToJSON(getRootSpan(span)).name;
+}
 
 function captureEnvelopes() {
   const sent: string[] = [];
@@ -100,21 +107,6 @@ describe("traces", () => {
     expect(envelope).not.toContain("839201");
     expect(envelope).not.toContain("golfer");
   });
-
-  it("names the page-load trace by its route pattern, not its ids", async () => {
-    const { sent, transport } = captureEnvelopes();
-    window.history.replaceState(null, "", "/rounds/9f1c");
-    init({ ...monitoringOptions({ VITE_SENTRY_DSN: DSN })!, transport });
-
-    render(
-      createElement(BrowserRouter, null,
-        createElement(MonitoredRoutes, null, createElement(Route, { path: "/rounds/:roundId", element: null }))),
-    );
-    getActiveSpan()?.end();
-    await flush(2000);
-
-    expect(sent.join("\n")).toContain('"name":"/rounds/:roundId"');
-  });
 });
 
 describe("loadMonitoring", () => {
@@ -127,5 +119,19 @@ describe("loadMonitoring", () => {
     await Promise.resolve();
     await Promise.resolve();
     expect(used).toBe(false);
+  });
+
+  it("names the page-load trace by its route pattern once the SDK loads after the first render", async () => {
+    globalThis.fetch = vi.fn(async () => new Response("{}")) as typeof fetch;
+    window.history.replaceState(null, "", "/rounds/9f1c");
+    loadMonitoring({ VITE_SENTRY_DSN: DSN });
+
+    render(
+      createElement(BrowserRouter, null,
+        createElement(MonitoredRoutes, null, createElement(Route, { path: "/rounds/:roundId", element: null }))),
+    );
+    expect(pageName()).toBeUndefined();
+
+    await waitFor(() => expect(pageName()).toBe("/rounds/:roundId"));
   });
 });
