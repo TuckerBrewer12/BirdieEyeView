@@ -94,19 +94,21 @@ export function useScanReviewViewModel(
         return;
       }
       setLinkError(null);
+      resetSave();
       update((current) => ({ ...current, course: link.course }));
       resetSearch();
     },
-    [update, resetSearch],
+    [update, resetSearch, resetSave],
   );
 
   const nameCourse = useCallback(
     (name: string) => {
       setLinkError(null);
+      resetSave();
       update((current) => ({ ...current, course: { status: "named", name } }));
       resetSearch();
     },
-    [update, resetSearch],
+    [update, resetSearch, resetSave],
   );
 
   const changeCourse = useCallback(() => {
