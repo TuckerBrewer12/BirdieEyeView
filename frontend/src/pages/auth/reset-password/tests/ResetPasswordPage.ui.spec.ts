@@ -34,3 +34,11 @@ test("a link with no token goes straight to the expired link step", async ({ res
   await reset.seesHeading("Link expired");
   await reset.askForNewLink();
 });
+
+test("a failure that isn't about the link keeps the form and says why", async ({ reset }) => {
+  const refused = "Too many requests. Please slow down.";
+  await reset.open(RESET_TOKEN, { authErrors: { "reset-password": refused } });
+  await reset.choose("birdie123");
+  await reset.seesError(refused);
+  await reset.seesHeading("New password");
+});
