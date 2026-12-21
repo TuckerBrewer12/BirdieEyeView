@@ -35,8 +35,6 @@ interface PickerMenuProps<T extends string> {
   prefix?: string;
   compactLabel?: string;
   compactIcon?: ReactNode;
-  variant?: "outline" | "ghost";
-  size?: "sm" | "default";
   fill?: boolean;
   className?: string;
 }
@@ -51,8 +49,6 @@ function PickerMenu<T extends string>({
   prefix,
   compactLabel,
   compactIcon,
-  variant = "outline",
-  size = "sm",
   fill = false,
   className,
 }: PickerMenuProps<T>) {
@@ -65,8 +61,6 @@ function PickerMenu<T extends string>({
         <DropdownMenu modal={false}>
           <DropdownMenuTrigger
             aria-label={ariaLabel}
-            variant={variant}
-            size={size}
             disabled={disabled}
             className={cn(fill && "w-full justify-between")}
           >
@@ -89,12 +83,12 @@ function PickerMenu<T extends string>({
             <SheetTrigger
               aria-label={`${ariaLabel}: ${label}`}
               disabled={disabled}
-              render={<Button variant="ghost" size="icon" />}
+              render={<Button variant="outline" size="icon" />}
             >
               {compactIcon}
             </SheetTrigger>
           ) : (
-            <SheetTrigger aria-label={ariaLabel} disabled={disabled} render={<Button variant={variant} size={size} className={cn(fill && "w-full justify-between")} />}>
+            <SheetTrigger aria-label={ariaLabel} disabled={disabled} render={<Button variant="outline" className={cn(fill && "w-full justify-between")} />}>
               {compactLabel ?? label}
               <ChevronDown aria-hidden data-icon="inline-end" className="size-3" />
             </SheetTrigger>
