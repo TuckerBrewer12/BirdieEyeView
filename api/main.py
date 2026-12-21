@@ -168,7 +168,7 @@ def _database_error_response(status_code: int, detail: str):
 
 
 def _add_innermost_body_middleware(app: FastAPI) -> None:
-    app.add_middleware(ETagMiddleware, prefixes=("/api/stats/", "/api/v1/me/stats/", "/api/v1/me/goal", "/api/v1/me/benchmark"))
+    app.add_middleware(ETagMiddleware, prefixes=("/api/stats/", "/api/v1/me/stats/", "/api/v1/me/goal", "/api/v1/me/benchmark", "/api/v1/me/handicap"))
     app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
 
 

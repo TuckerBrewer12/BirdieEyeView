@@ -5,15 +5,21 @@ from pydantic import Field
 from api.achievement_schemas import NotableAchievements
 from api.analytics_schemas import (
     AnalyticsResponse,
+    GirTrendRow,
+    GirVsNonGirRow,
     HeadlineFigure,
     NetScoreTrendRow,
     PeakGame,
+    PuttsPerHole,
+    PuttsTrendRow,
     ScoringByHandicapRow,
     ScoringByParRow,
     ScoringByYardageBucket,
+    ThreePuttsTrendRow,
+    TourShortGame,
 )
 from api.schemas import ResponseModel
-from api.stats_schemas import ParTypeComparison, ScoreMix, ScoreTrendRow
+from api.stats_schemas import HandicapTrendRow, ParTypeComparison, ScoreMix, ScoreTrendRow
 
 
 class ScoringStats(ResponseModel):
@@ -34,6 +40,30 @@ class ScoringStats(ResponseModel):
     scoring_by_handicap: List[ScoringByHandicapRow] = Field(default_factory=list)
     peak_game: Optional[PeakGame] = None
     notable_achievements: NotableAchievements = Field(default_factory=NotableAchievements)
+
+
+class ShortGameStats(ResponseModel):
+    total_rounds: int = 0
+    gir_percentage: Optional[float] = None
+    putts_per_gir: Optional[float] = None
+    scrambling_percentage: Optional[float] = None
+    up_and_down_percentage: Optional[float] = None
+    average_putts: Optional[float] = None
+    average_putts_nine: Optional[float] = None
+    three_putts_per_round: Optional[float] = None
+    three_putt_rate: Optional[float] = None
+    gir_trend: List[GirTrendRow] = Field(default_factory=list)
+    gir_vs_non_gir: List[GirVsNonGirRow] = Field(default_factory=list)
+    putts_trend: List[PuttsTrendRow] = Field(default_factory=list)
+    three_putts_trend: List[ThreePuttsTrendRow] = Field(default_factory=list)
+    putts_per_hole: PuttsPerHole = Field(default_factory=PuttsPerHole)
+    tour_short_game: Optional[TourShortGame] = None
+
+
+class HandicapStats(ResponseModel):
+    handicap_index: Optional[float] = None
+    next_level_handicap: Optional[int] = None
+    handicap_trend: List[HandicapTrendRow] = Field(default_factory=list)
 
 
 def section(model: type[ResponseModel], analytics: AnalyticsResponse) -> ResponseModel:

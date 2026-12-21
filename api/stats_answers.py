@@ -22,7 +22,7 @@ from api.messages import (
     ROUND_NOT_IN_HISTORY,
 )
 from api.stats_filters import StatsFilters
-from api.stats_sections import ScoringStats, section
+from api.stats_sections import HandicapStats, ScoringStats, ShortGameStats, section
 from api.stats_schemas import (
     BenchmarkComparisonResponse, DashboardResponse, GoalReportResponse, PlayedCourseResponse, RoundComparisonResponse,
 )
@@ -56,6 +56,16 @@ async def analytics(
 async def scoring(history: PlayerHistory, filters: StatsFilters) -> ScoringStats:
     full = await analytics(history, filters.limit, filters.course_id, filters.since)
     return await history.answer(("scoring", filters), lambda: section(ScoringStats, full))
+
+
+async def short_game(history: PlayerHistory, filters: StatsFilters) -> ShortGameStats:
+    full = await analytics(history, filters.limit, filters.course_id, filters.since)
+    return await history.answer(("short-game", filters), lambda: section(ShortGameStats, full))
+
+
+async def handicap(history: PlayerHistory, filters: StatsFilters) -> HandicapStats:
+    full = await analytics(history, filters.limit, filters.course_id, filters.since)
+    return await history.answer(("handicap", filters), lambda: section(HandicapStats, full))
 
 
 def require_goal(user: User) -> None:

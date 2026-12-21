@@ -592,6 +592,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/handicap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Handicap */
+        get: operations["handicap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/rounds/{round_id}/comparison": {
         parameters: {
             query?: never;
@@ -635,6 +652,23 @@ export interface paths {
         };
         /** Stats Scoring */
         get: operations["stats_scoring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/stats/short-game": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stats Short Game */
+        get: operations["stats_short_game"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1221,6 +1255,15 @@ export interface components {
             this_month: number | null;
             /** This Month Verdict */
             this_month_verdict: ("good" | "bad" | "neutral") | null;
+        };
+        /** HandicapStats */
+        HandicapStats: {
+            /** Handicap Index */
+            handicap_index: number | null;
+            /** Handicap Trend */
+            handicap_trend: components["schemas"]["HandicapTrendRow"][];
+            /** Next Level Handicap */
+            next_level_handicap: number | null;
         };
         /** HandicapTrendRow */
         HandicapTrendRow: {
@@ -2427,6 +2470,40 @@ export interface components {
         SendFriendRequest: {
             /** Addressee Friend Code */
             addressee_friend_code: string;
+        };
+        /** ShortGameStats */
+        ShortGameStats: {
+            /** Average Putts */
+            average_putts: number | null;
+            /** Average Putts Nine */
+            average_putts_nine: number | null;
+            /** Gir Percentage */
+            gir_percentage: number | null;
+            /** Gir Trend */
+            gir_trend: components["schemas"]["GirTrendRow"][];
+            /** Gir Vs Non Gir */
+            gir_vs_non_gir: components["schemas"]["GirVsNonGirRow"][];
+            /** Putts Per Gir */
+            putts_per_gir: number | null;
+            putts_per_hole: components["schemas"]["PuttsPerHole"];
+            /** Putts Trend */
+            putts_trend: components["schemas"]["PuttsTrendRow"][];
+            /** Scrambling Percentage */
+            scrambling_percentage: number | null;
+            /** Three Putt Rate */
+            three_putt_rate: number | null;
+            /** Three Putts Per Round */
+            three_putts_per_round: number | null;
+            /** Three Putts Trend */
+            three_putts_trend: components["schemas"]["ThreePuttsTrendRow"][];
+            /**
+             * Total Rounds
+             * @default 0
+             */
+            total_rounds: number;
+            tour_short_game: components["schemas"]["TourShortGame"] | null;
+            /** Up And Down Percentage */
+            up_and_down_percentage: number | null;
         };
         /** TeeInput */
         TeeInput: {
@@ -4181,6 +4258,40 @@ export interface operations {
             };
         };
     };
+    handicap: {
+        parameters: {
+            query?: {
+                limit?: number;
+                timeframe?: ("ytd" | "1y") | null;
+                /** @description A course id, "home" or "all". */
+                course_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandicapStats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     round_comparison: {
         parameters: {
             query?: never;
@@ -4253,6 +4364,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ScoringStats"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    stats_short_game: {
+        parameters: {
+            query?: {
+                limit?: number;
+                timeframe?: ("ytd" | "1y") | null;
+                /** @description A course id, "home" or "all". */
+                course_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ShortGameStats"];
                 };
             };
             /** @description Validation Error */
