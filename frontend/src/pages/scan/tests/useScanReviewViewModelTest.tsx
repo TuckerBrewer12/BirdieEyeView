@@ -6,8 +6,12 @@ import { FakeCoursesRepository } from "@/testing/fakes/FakeCoursesRepository";
 import { FakeRoundsRepository } from "@/testing/fakes/FakeRoundsRepository";
 import { FakeScanRepository } from "@/testing/fakes/FakeScanRepository";
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
-import { pebbleBeachCourse, ratedPebbleBeachCourse } from "@/testing/fixtures/roundDetails";
-import { SCANNED_COURSE_NAME, scannedCard, scannedTeeCard, UNSURE_HOLES, unsureCard } from "@/testing/fixtures/scan";
+import { muniNineCourse, pebbleBeachCourse, ratedPebbleBeachCourse } from "@/testing/fixtures/roundDetails";
+import {
+  SCANNED_COURSE_NAME, backNineCard, nineCard, scannedCard, scannedTeeCard, UNSURE_HOLES, unsureCard,
+} from "@/testing/fixtures/scan";
+import { BACK_HOLES, FRONT_HOLES } from "@/domain/course";
+import type { RoundFormat } from "@/domain";
 import type { ScanDto } from "@/types/api";
 import { reviewFromScan } from "../scanModel";
 import { newScanSession, ScanSessionContext, type ScanSession } from "../scanSession";
@@ -15,7 +19,7 @@ import { useScanReviewViewModel, type ScanReviewRepositories } from "../useScanR
 
 const TODAY = "2026-10-15";
 
-function renderReview(card: ScanDto = scannedCard, linkable = pebbleBeachCourse) {
+function renderReview(card: ScanDto = scannedCard, linkable = pebbleBeachCourse, format: RoundFormat = 18) {
   const rounds = new FakeRoundsRepository();
   const scan = new FakeScanRepository({ store: rounds.store });
   const courses = new FakeCoursesRepository([pebbleBeach]);
@@ -27,7 +31,7 @@ function renderReview(card: ScanDto = scannedCard, linkable = pebbleBeachCourse)
   function Wrapper({ children }: { children: ReactNode }) {
     const [session, setSession] = useState<ScanSession>(() => ({
       ...newScanSession(TODAY),
-      review: reviewFromScan(card, TODAY),
+      review: reviewFromScan(card, TODAY, format),
     }));
     sessions.push(session);
     return (
@@ -161,6 +165,86 @@ describe("useScanReviewViewModel", () => {
     await waitFor(() => expect(session().savedRoundId).not.toBeNull());
     expect(scan.saveRequests[0].course_name).toBe("Muni Nine");
     expect(scan.saveRequests[0].course_id).toBeUndefined();
+  });
+
+  it("offers front or back only for a nine, starting on the nine the card's holes are on", () => {
+    expect(renderReview().result.current.nine).toBeNull();
+    expect(renderReview(nineCard, pebbleBeachCourse, 9).result.current.nine).toBe("front");
+    const { result } = renderReview(backNineCard, pebbleBeachCourse, 9);
+    expect(result.current.nine).toBe("back");
+    expect(result.current.round?.holes.map((hole) => hole.hole)).toEqual(BACK_HOLES);
+  });
+
+  it("renumbers the holes onto the nine the golfer picks, and saves that nine", async () => {
+    const { result, scan, session } = renderReview(nineCard, pebbleBeachCourse, 9);
+    const strokes = result.current.round?.holes.map((hole) => hole.strokes);
+
+    act(() => result.current.setNine("back"));
+
+    expect(result.current.nine).toBe("back");
+    expect(result.current.round?.holes.map((hole) => [hole.hole, hole.strokes])).toEqual(
+      BACK_HOLES.map((hole, i) => [hole, strokes?.[i]]),
+    );
+    act(() => result.current.save());
+    await waitFor(() => expect(session().savedRoundId).not.toBeNull());
+    expect(scan.saveRequests[0].nine).toBe("back");
+    expect(scan.saveRequests[0].hole_scores.map((score) => score.hole_number)).toEqual(BACK_HOLES);
+  });
+
+  it("takes a linked eighteen-hole course's pars and yardages for the nine picked", async () => {
+    const yards = Object.fromEntries([...FRONT_HOLES, ...BACK_HOLES].map((hole) => [hole, 300 + hole]));
+    const linkable = { ...pebbleBeachCourse, tees: pebbleBeachCourse.tees.map((tee) => ({ ...tee, hole_yardages: yards })) };
+    const { result } = renderReview(nineCard, linkable, 9);
+    act(() => result.current.pickCourse(pebbleBeachSummary));
+    act(() => result.current.setTeeBox("Blue"));
+    await waitFor(() => expect(result.current.tees.map((tee) => tee.name)).toEqual(["Blue"]));
+
+    act(() => result.current.setNine("back"));
+
+    expect(result.current.round?.holes.map((hole) => [hole.hole, hole.par, hole.yardage])).toEqual(
+      BACK_HOLES.map((hole) => [hole, pebbleBeachCourse.holes[hole - 1].par, 300 + hole]),
+    );
+  });
+
+  it("puts a nine on a linked nine-hole course's own holes, scores and edits kept, with no front or back to pick", async () => {
+    const { result, scan, session } = renderReview(backNineCard, muniNineCourse, 9);
+    const strokes = result.current.round?.holes.map((hole) => hole.strokes);
+    act(() => result.current.setStrokes(12, 8));
+
+    act(() => result.current.pickCourse({ ...pebbleBeachSummary, id: muniNineCourse.id!, name: "Muni Nine", holeCount: 9 }));
+
+    await waitFor(() => expect(result.current.round?.holes.map((hole) => hole.hole)).toEqual(FRONT_HOLES));
+    expect(result.current.nine).toBeNull();
+    expect(result.current.round?.holes.map((hole) => hole.strokes)).toEqual(strokes?.map((s, i) => (i === 2 ? 8 : s)));
+    act(() => result.current.save());
+    await waitFor(() => expect(session().savedRoundId).not.toBeNull());
+    expect(scan.saveRequests[0]).toMatchObject({ course_id: muniNineCourse.id, nine: "front" });
+    expect(scan.saveRequests[0].hole_scores.map((score) => score.hole_number)).toEqual(FRONT_HOLES);
+  });
+
+  it("puts the back nine picked from a card read on both nines onto a linked nine-hole course's holes, edits kept", async () => {
+    const both: ScanDto = {
+      ...scannedCard,
+      round: {
+        ...scannedCard.round,
+        hole_scores: scannedCard.round.hole_scores.map((score) => ({ ...score, strokes: score.hole_number <= 9 ? 4 : 6 })),
+      },
+    };
+    const { result, scan, session } = renderReview(both, muniNineCourse, 9);
+    act(() => result.current.setNine("back"));
+    act(() => result.current.setStrokes(10, 8));
+
+    act(() => result.current.pickCourse({ ...pebbleBeachSummary, id: muniNineCourse.id!, name: "Muni Nine", holeCount: 9 }));
+
+    await waitFor(() => expect(result.current.round?.holes.map((hole) => hole.hole)).toEqual(FRONT_HOLES));
+    const carried = [8, 6, 6, 6, 6, 6, 6, 6, 6];
+    expect(result.current.round?.holes.map((hole) => hole.strokes)).toEqual(carried);
+    act(() => result.current.save());
+    await waitFor(() => expect(session().savedRoundId).not.toBeNull());
+    expect(scan.saveRequests[0].nine).toBe("front");
+    expect(scan.saveRequests[0].hole_scores.map((score) => [score.hole_number, score.strokes])).toEqual(
+      FRONT_HOLES.map((hole, i) => [hole, carried[i]]),
+    );
   });
 
   it("keeps the card and says why when saving fails, and forgets the failure on reset", async () => {

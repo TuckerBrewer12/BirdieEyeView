@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { scanRepository, type ScanRepository } from "@/data/scanRepository";
-import { strokesToCheck, teeOptions, type Round, type TeeChoice } from "@/domain";
+import { scanOnNine, strokesToCheck, teeOptions, type PlayedNine, type Round, type TeeChoice } from "@/domain";
 import { useCourseSearch, type CourseSearch } from "@/data/useCourseSearch";
 import { messageFrom, USER_FACING_ERRORS } from "@/lib/userFacingErrors";
 import type { CourseSummary } from "@/domain/course";
@@ -13,6 +13,8 @@ import {
   scannedTeeOptions,
   todayIso,
   withHoleEdit,
+  onNineHoleLayout,
+  withNine,
   type ScanReviewDraft,
 } from "./scanModel";
 import { newScanSession, useScanSession } from "./scanSession";
@@ -42,6 +44,9 @@ export interface ScanReviewViewModel {
   pickCourse: (course: CourseSummary) => void;
   nameCourse: (name: string) => void;
   changeCourse: () => void;
+
+  nine: PlayedNine | null;
+  setNine: (nine: PlayedNine) => void;
 
   tees: TeeChoice[];
   teeBox: string;
@@ -85,6 +90,12 @@ export function useScanReviewViewModel(
       setSession((current) => (current.review ? { ...current, review: change(current.review) } : current)),
     [setSession],
   );
+
+  const nineHoleCourse = linkedCourse?.total_holes === 9;
+  const playedNine = draft?.nine ?? null;
+  useEffect(() => {
+    if (nineHoleCourse && playedNine === "back") update(onNineHoleLayout);
+  }, [nineHoleCourse, playedNine, update]);
 
   const pickCourse = useCallback(
     (picked: CourseSummary) => {
@@ -135,7 +146,7 @@ export function useScanReviewViewModel(
 
   return {
     round,
-    toCheck: draft ? strokesToCheck(draft.scan, draft.holes) : [],
+    toCheck: draft ? strokesToCheck(scanOnNine(draft.scan, draft.nine), draft.holes) : [],
     setStrokes: (hole, strokes) => update((current) => withHoleEdit(current, hole, { strokes })),
     setPutts: (hole, putts) => update((current) => withHoleEdit(current, hole, { putts })),
     setGir: (hole, gir) => update((current) => withHoleEdit(current, hole, { gir })),
@@ -147,6 +158,9 @@ export function useScanReviewViewModel(
     pickCourse,
     nameCourse,
     changeCourse,
+
+    nine: nineHoleCourse ? null : playedNine,
+    setNine: (nine) => update((current) => withNine(current, nine)),
 
     tees: linkedCourse ? teeOptions(linkedCourse) : scannedTeeOptions(scannedCourse),
     teeBox,

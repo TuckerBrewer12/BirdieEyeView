@@ -1,4 +1,5 @@
 import type { ScanDto } from "@/types/api";
+import { BACK_HOLES, FRONT_HOLES } from "./course";
 import type { HoleEdits, PlayedNine, RoundFormat } from "./round";
 
 export const SCAN_STEPS = ["Finding the course…", "Reading tees…", "Reading scores…", "Double-checking…"] as const;
@@ -69,8 +70,9 @@ export function confirmPlayerLabel(player: number): string {
 
 export const NO_CARD_FACTS: CardFacts = { name: "", holes: 18, writtenAs: "strokes", putts: false, shotsToGreen: false };
 
-export function playedNineOf(holes: RoundFormat): PlayedNine | null {
-  return holes === 9 ? "front" : null;
+export function playedNineOf(holes: RoundFormat, scannedHoles: readonly number[] = []): PlayedNine | null {
+  if (holes !== 9) return null;
+  return scannedHoles.length > 0 && scannedHoles.every((hole) => hole >= 10) ? "back" : "front";
 }
 
 const ROW_WORDS: Record<CardRow, string> = { score: "score", putts: "putts", shots: "shots to green" };
@@ -116,4 +118,66 @@ export function strokesToCheck(scan: ScanDto, edits: HoleEdits = {}): number[] {
     })
     .map((hole) => hole.hole_number)
     .sort((a, b) => a - b);
+}
+
+const NINE_HOLES: Record<PlayedNine, readonly number[]> = { front: FRONT_HOLES, back: BACK_HOLES };
+
+const nineOfHole = (hole: number): PlayedNine => (hole >= 10 ? "back" : "front");
+
+export function scansOneNine(scan: ScanDto): boolean {
+  return new Set(scan.round.hole_scores.map((score) => nineOfHole(score.hole_number))).size === 1;
+}
+
+export function shiftedHoles<T>(byHole: Record<string, T>, shift: number): Record<number, T> {
+  return Object.fromEntries(Object.entries(byHole).map(([hole, value]) => [Number(hole) + shift, value]));
+}
+
+export function renumberedScan(scan: ScanDto, shift: number): ScanDto {
+  const { round, confidence } = scan;
+  const course = round.course;
+  return {
+    ...scan,
+    round: {
+      ...round,
+      hole_scores: round.hole_scores.map((score) => ({ ...score, hole_number: score.hole_number + shift })),
+      course: course && {
+        ...course,
+        holes: course.holes.map((hole) => ({ ...hole, number: hole.number + shift })),
+        tees: course.tees.map((tee) => ({ ...tee, hole_yardages: shiftedHoles(tee.hole_yardages, shift) })),
+      },
+    },
+    confidence: {
+      ...confidence,
+      hole_scores: confidence.hole_scores.map((hole) => ({ ...hole, hole_number: hole.hole_number + shift })),
+    },
+  };
+}
+
+function onlyHoles(scan: ScanDto, holes: readonly number[]): ScanDto {
+  const { round, confidence } = scan;
+  const course = round.course;
+  const kept = (hole: number) => holes.includes(hole);
+  return {
+    ...scan,
+    round: {
+      ...round,
+      hole_scores: round.hole_scores.filter((score) => kept(score.hole_number)),
+      course: course && {
+        ...course,
+        holes: course.holes.filter((hole) => kept(hole.number)),
+        tees: course.tees.map((tee) => ({
+          ...tee,
+          hole_yardages: Object.fromEntries(Object.entries(tee.hole_yardages).filter(([hole]) => kept(Number(hole)))),
+        })),
+      },
+    },
+    confidence: { ...confidence, hole_scores: confidence.hole_scores.filter((hole) => kept(hole.hole_number)) },
+  };
+}
+
+export function scanOnNine(scan: ScanDto, nine: PlayedNine | null): ScanDto {
+  if (!nine) return scan;
+  const holes = NINE_HOLES[nine];
+  const onNine = scan.round.hole_scores.some((score) => holes.includes(score.hole_number));
+  return onlyHoles(onNine ? scan : renumberedScan(scan, nine === "back" ? 9 : -9), holes);
 }

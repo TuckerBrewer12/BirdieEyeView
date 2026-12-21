@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { FRONT_HOLES } from "@/domain/course";
+import { BACK_HOLES, FRONT_HOLES } from "@/domain/course";
+import { courseResponse } from "@/testing/fakes/courseResponses";
 import { pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
-import { SCANNED_COURSE_NAME, nineCard, scannedCard } from "@/testing/fixtures/scan";
+import { BACK_NINE_SCORE, NINE_SCORE, SCANNED_COURSE_NAME, backNineCard, nineCard, scannedCard } from "@/testing/fixtures/scan";
 import { holeList, ringedBelow, scanFailure } from "../present";
 import {
-  reviewCourseFrom, reviewFromScan, reviewFromSetup, saveRequestFrom, todayIso,
-  withHoleEdit,
+  reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
+  withHoleEdit, withNine,
 } from "../scanModel";
 
 const draft = reviewFromScan(scannedCard, "2026-10-15");
@@ -45,7 +46,7 @@ describe("saveRequestFrom", () => {
 
 describe("a nine", () => {
   it("is saved as the front nine only when 9 holes was chosen", () => {
-    expect(saveRequestFrom("user-1", reviewFromScan(nineCard, "2026-10-15", "front")).nine).toBe("front");
+    expect(saveRequestFrom("user-1", reviewFromScan(nineCard, "2026-10-15", 9)).nine).toBe("front");
     expect(saveRequestFrom("user-1", draft)).not.toHaveProperty("nine");
   });
 
@@ -58,6 +59,74 @@ describe("a nine", () => {
     expect(picked.scan.round.hole_scores.map((score) => score.hole_number)).toEqual(FRONT_HOLES);
     expect(picked.scan.round.course?.holes.map((hole) => hole.number)).toEqual(FRONT_HOLES);
     expect(saveRequestFrom("user-1", picked)).toMatchObject({ nine: "front", course_id: pebbleBeachCourse.id });
+  });
+});
+
+describe("front nine or back nine", () => {
+  const holesOf = (sent: { hole_number: number }[]) => sent.map((score) => score.hole_number);
+  const strokesOf = (draft: ReturnType<typeof reviewFromScan>) =>
+    reviewedRound(draft, null).holes.map((hole) => [hole.hole, hole.strokes]);
+
+  it("starts on the nine the scan's holes are on", () => {
+    const back = reviewFromScan(backNineCard, "2026-10-15", 9);
+    expect(back.nine).toBe("back");
+    expect(saveRequestFrom("user-1", back)).toMatchObject({ nine: "back" });
+    expect(holesOf(saveRequestFrom("user-1", back).hole_scores)).toEqual(BACK_HOLES);
+    expect(reviewFromScan(nineCard, "2026-10-15", 9).nine).toBe("front");
+  });
+
+  it("starts on the front nine, and saves only it, when the scan can't say which nine was played", () => {
+    const unknown = reviewFromScan(scannedCard, "2026-10-15", 9);
+    expect(unknown.nine).toBe("front");
+    expect(holesOf(saveRequestFrom("user-1", unknown).hole_scores)).toEqual(FRONT_HOLES);
+    expect(reviewedRound(unknown, null).score).toBe(NINE_SCORE);
+  });
+
+  it("renumbers a scanned nine onto the nine chosen, edits and the card's pars with it, and back again", () => {
+    const front = withHoleEdit(reviewFromScan(nineCard, "2026-10-15", 9), 2, { strokes: 7 });
+    const back = withNine(front, "back");
+
+    const sent = saveRequestFrom("user-1", back);
+    expect(sent.nine).toBe("back");
+    expect(holesOf(sent.hole_scores)).toEqual(BACK_HOLES);
+    expect(sent.hole_scores[1].strokes).toBe(7);
+    expect(sent.course_holes?.map((hole) => [hole.hole_number, hole.par])).toEqual(
+      nineCard.round.course!.holes.map((hole) => [hole.number + 9, hole.par]),
+    );
+    expect(strokesOf(back)).toEqual(strokesOf(front).map(([hole, strokes]) => [hole! + 9, strokes]));
+    expect(withNine(back, "front")).toEqual(front);
+  });
+
+  it("uses a linked eighteen-hole course's pars for the nine chosen", () => {
+    const front = { ...reviewFromScan(nineCard, "2026-10-15", 9), course: { status: "linked" as const, id: pebbleBeachCourse.id, externalId: null, name: "Pebble Beach" } };
+    const back = reviewedRound(withNine(front, "back"), pebbleBeachCourse);
+    expect(back.holes.map((hole) => hole.par)).toEqual(pebbleBeachCourse.holes.slice(9).map((hole) => hole.par));
+    expect(back.par).toBe(pebbleBeachCourse.back_nine_par);
+  });
+
+  it("switches between the scan's own nines when it read both", () => {
+    const front = reviewFromScan(scannedCard, "2026-10-15", 9);
+    const back = withNine(front, "back");
+    expect(reviewedRound(back, null).score).toBe(BACK_NINE_SCORE);
+    expect(back.holes).toEqual(front.holes);
+  });
+});
+
+describe("a round entered by hand on a nine-hole course", () => {
+  const nineHoleCourse = courseResponse({
+    id: "course-nine", name: "Muni Nine", location: null, par: 36,
+    holes: FRONT_HOLES.map((number) => ({ number, par: 4, handicap: number })),
+    tees: [{ color: "Blue", total_yardage: null, hole_yardages: {}, slope_rating: 113, course_rating: 35, course_handicap: 7, front_nine_course_handicap: 7 }],
+  });
+
+  it("counts as a nine with the course's handicap while 18 holes stays chosen", () => {
+    const setup = { course: { id: nineHoleCourse.id, name: "Muni Nine" }, teeBox: "Blue", date: "2026-10-01", holes: 18 as const };
+    let draft = reviewFromSetup(setup, nineHoleCourse);
+    for (const hole of FRONT_HOLES) draft = withHoleEdit(draft, hole, { strokes: 5 });
+
+    const round = reviewedRound(draft, nineHoleCourse);
+    expect(round.playedNine).toBe("front");
+    expect([round.score, round.courseHandicap, round.netScore]).toEqual([45, 7, 38]);
   });
 });
 

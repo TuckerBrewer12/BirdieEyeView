@@ -87,5 +87,16 @@ export type { AnalyticsFilters } from "./analyticsFilters";
 export { averageLine, handicapPointsFrom, moveOf, trendPointsFrom } from "./trend";
 export type { AverageLine, Move, RoundTrendPoint } from "./trend";
 
-export { NO_CARD_FACTS, cardContext, cardRows, nameRowOf, playedNineOf, strokesToCheck } from "./scan";
+export {
+  NO_CARD_FACTS,
+  cardContext,
+  cardRows,
+  nameRowOf,
+  playedNineOf,
+  renumberedScan,
+  scanOnNine,
+  scansOneNine,
+  shiftedHoles,
+  strokesToCheck,
+} from "./scan";
 export type { CardFacts, CardRow, ScoresWrittenAs } from "./scan";

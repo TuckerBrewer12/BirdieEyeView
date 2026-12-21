@@ -15,6 +15,7 @@ import {
   FieldLabel,
   Input,
   PageTitle,
+  PlayedNinePicker,
   RoundScorecard,
 } from "@/brand";
 import { formatCourseName } from "@/domain/course";
@@ -94,6 +95,7 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
                 />
               </Field>
             </div>
+            {review.nine && <PlayedNinePicker nine={review.nine} onChange={review.setNine} />}
           </CardContent>
         </Card>
       </div>

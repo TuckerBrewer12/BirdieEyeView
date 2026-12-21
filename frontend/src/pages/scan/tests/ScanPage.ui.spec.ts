@@ -1,12 +1,14 @@
 import { test } from "./ScanPage.robot";
-import { FRONT_HOLES } from "../../../domain/course";
+import { BACK_HOLES, FRONT_HOLES } from "../../../domain/course";
 import { SCAN_SLOW_AFTER_MS } from "../../../domain/scan";
 import { strokesToPar, toParLabel } from "../../../domain/score";
-import { pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
+import { muniNineCourse, pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
 import {
+  BACK_NINE_SCORE,
   NINE_SCORE,
   SCANNED_COURSE_NAME,
   SECOND_PLAYER_SCORE,
+  backNineCard,
   cardPlayers,
   nineCard,
   scannedCard,
@@ -469,6 +471,38 @@ test("a card scanned as 9 holes tells the scan so, is checked as one nine, and s
   await scan.seesSavedNine("front");
 });
 
+test("a back-nine card scanned as 9 holes opens on the back nine and saves it", async ({ scan }) => {
+  await scan.open({ scan: backNineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNine("back");
+  await scan.seesHoles(BACK_HOLES);
+  await scan.seesRoundScore(BACK_NINE_SCORE);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine("back");
+  await scan.seesSavedHoles(BACK_HOLES);
+});
+
+test("picking the back nine renumbers a scanned front nine onto holes 10 to 18, and saves the back nine", async ({ scan }) => {
+  await scan.open({ scan: nineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNine("front");
+  await scan.chooseNine("back");
+  await scan.seesHoles(BACK_HOLES);
+  await scan.seesRoundScore(NINE_SCORE);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine("back");
+  await scan.seesSavedHoles(BACK_HOLES);
+  await scan.seesSavedStrokes(10, nineCard.round.hole_scores[0].strokes!);
+});
+
 const PLAYERS_SHOWN = cardPlayers.map(({ player, holes }) => ({ player, strokes: holes.map((hole) => hole.strokes) }));
 
 test("a card whose golfer can't be found asks which player you are, with Player 1 selected, and reads it as it is", async ({
@@ -523,6 +557,7 @@ test("a card scanned as 18 holes saves with no nine", async ({ scan }) => {
   await scan.tapExtract();
   await scan.seesScanNote("no putts recorded");
   await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNoNineChoice();
   await scan.tapSave();
   await scan.seesSaved();
   await scan.seesSavedNine(null);
@@ -543,4 +578,64 @@ test("9 holes entered by hand opens a card of nine and saves as the front nine",
   await scan.seesSaved();
   await scan.seesSavedNine("front");
   await scan.seesSavedStrokes(1, 5);
+});
+
+test("9 holes entered by hand can be the back nine", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseManualEntry();
+  await scan.searchSetupCourse("Muni Nine");
+  await scan.keepTypedCourse("Muni Nine");
+  await scan.chooseHoles(9);
+  await scan.startEntering();
+  await scan.seesBlankCard();
+  await scan.seesNine("front");
+  await scan.chooseNine("back");
+  await scan.seesHoles(BACK_HOLES);
+  await scan.typeStrokes(10, 5);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine("back");
+  await scan.seesSavedHoles(BACK_HOLES);
+  await scan.seesSavedStrokes(10, 5);
+});
+
+test("a back nine linked to a nine-hole course goes onto its holes, with no front or back to pick, and saves as the nine", async ({
+  scan,
+}) => {
+  await scan.open({ scan: backNineCard, fullCourses: [muniNineCourse] });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNine("back");
+  await scan.searchCourse("Muni");
+  await scan.pickCourse("Muni Nine");
+  await scan.seesLinkedCourse("Muni Nine");
+  await scan.seesNoNineChoice();
+  await scan.seesHoles(FRONT_HOLES);
+  await scan.seesRoundScore(BACK_NINE_SCORE);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedCourse(muniNineCourse.id!);
+  await scan.seesSavedNine("front");
+  await scan.seesSavedHoles(FRONT_HOLES);
+});
+
+test("the back nine picked from a card read on both nines keeps its scores when a nine-hole course is linked", async ({ scan }) => {
+  await scan.open({ scan: scannedCard, fullCourses: [muniNineCourse] });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.chooseNine("back");
+  await scan.typeStrokes(10, 8);
+  await scan.searchCourse("Muni");
+  await scan.pickCourse("Muni Nine");
+  await scan.seesNoNineChoice();
+  await scan.seesHoles(FRONT_HOLES);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine("front");
+  await scan.seesSavedStrokes(1, 8);
+  await scan.seesSavedStrokes(2, scannedCard.round.hole_scores[10].strokes!);
 });

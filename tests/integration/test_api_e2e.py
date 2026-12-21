@@ -1772,6 +1772,161 @@ def test_a_nine_on_a_tee_rated_only_for_18_holes_counts_with_a_rating_derived_fr
     }
 
 
+BACK_NINE_STROKES = {n: PARS[n] + 1 for n in BACK_NINE}
+
+
+def printed_nine_card(holes) -> str:
+    return "\n".join([
+        card_row("Hole", [*holes, "Total"]), "|---|" + "---|" * 10,
+        card_row("Par", [*(PARS[n] for n in BACK_NINE), 36]), card_row("Blue", [400] * 9 + [3600]),
+        card_row("Tucker", [*BACK_NINE_STROKES.values(), 45]),
+    ])
+
+
+def scan_printed_nine(api, golfer, holes=BACK_NINE, course_id: str | None = None) -> dict:
+    response = scan_ocr_text(api, golfer, "my name is Tucker. no putts recorded. 9 holes played",
+                             card=printed_nine_card(holes), course_id=course_id)
+    assert response.status_code == 200, response.text
+    return response.json()["round"]
+
+
+def rated_links(api) -> str:
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Rated Links", total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", hole_yardages={n: 300 + n for n in PARS}, ratings=[
+            TeeRating(hole_numbers=FULL_ROUND, course_rating=72.0, slope_rating=113),
+            TeeRating(hole_numbers=FRONT_NINE, course_rating=36.0, slope_rating=113),
+            TeeRating(hole_numbers=BACK_NINE, course_rating=37.0, slope_rating=113),
+        ])],
+    )]))
+    return course_id
+
+
+def count_courses(api) -> int:
+    async def count():
+        conn = await asyncpg.connect(api.url)
+        try:
+            return await conn.fetchval("SELECT count(*) FROM courses.courses")
+        finally:
+            await conn.close()
+
+    return asyncio.run(count())
+
+
+def test_a_back_nine_card_returns_holes_10_to_18_and_saves_on_a_known_18_hole_course(api):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    course_id = rated_links(api)
+
+    front = scan_printed_nine(api, alice, holes=FRONT_NINE)
+    unknown = scan_printed_nine(api, alice)
+    known = scan_printed_nine(api, alice, course_id=course_id)
+
+    assert strokes_by_hole(front["hole_scores"]) == dict(zip(FRONT_NINE, BACK_NINE_STROKES.values()))
+    assert strokes_by_hole(unknown["hole_scores"]) == BACK_NINE_STROKES
+    assert [(h["number"], h["par"]) for h in unknown["course"]["holes"]] == [(n, PARS[n]) for n in BACK_NINE]
+    assert unknown["course"]["tees"][0]["hole_yardages"] == {str(n): 400 for n in BACK_NINE}
+    assert strokes_by_hole(known["hole_scores"]) == BACK_NINE_STROKES
+    assert [(t["course_rating"], t["course_handicap"], t["hole_yardages"]) for t in known["course"]["tees"]] == [
+        (37.0, 8, {str(n): 300 + n for n in BACK_NINE})
+    ]
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "date": "2026-10-06", "nine": "back",
+        "hole_scores": known["hole_scores"],
+    })
+
+    assert saved.status_code == 200, saved.text
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert (detail["intended_holes"], detail["total_score"], detail["par"]) == (list(BACK_NINE), 45, 36)
+    assert [h["hole_number"] for h in detail["hole_scores"]] == list(BACK_NINE)
+    assert (detail["course_handicap"], detail["net_score"]) == (8, 37)
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    assert [row["holes"] for row in listed] == [9]
+
+
+def test_a_back_nine_on_an_unknown_course_saves_its_pars_without_creating_a_course_or_keeping_a_tee(api):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    scanned = scan_printed_nine(api, alice)
+    courses_before = count_courses(api)
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_name": "Back Links", "tee_box": "Blue", "date": "2026-10-07", "nine": "back",
+        "hole_scores": scanned["hole_scores"],
+        "course_holes": [{"hole_number": h["number"], "par": h["par"], "handicap": h["handicap"]}
+                         for h in scanned["course"]["holes"]],
+        "all_tees": [{"color": t["color"], "hole_yardages": t["hole_yardages"]} for t in scanned["course"]["tees"]],
+    })
+
+    assert saved.status_code == 200, saved.text
+    assert count_courses(api) == courses_before
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert (detail["course"], detail["course_name_played"], detail["tee_box"]) == (None, "Back Links", None)
+    assert (detail["intended_holes"], detail["total_score"], detail["par"]) == (list(BACK_NINE), 45, 36)
+    assert {h["hole_number"]: h["par"] for h in detail["hole_scores"]} == {n: PARS[n] for n in BACK_NINE}
+    assert all(h["yardage"] is None for h in detail["hole_scores"])
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    assert [(row["holes"], row["course_name"], row["tee_box"]) for row in listed] == [(9, "Back Links", None)]
+    analytics = api.client.get(f"/api/stats/analytics/{alice['id']}", headers=alice["headers"]).json()
+    assert analytics["handicap_trend"][0]["differential"] == 17.5
+
+    front = scan_printed_nine(api, alice, holes=FRONT_NINE)
+    new_course = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_name": "Front Links", "tee_box": "Blue", "date": "2026-10-08", "nine": "front",
+        "hole_scores": front["hole_scores"],
+        "course_holes": [{"hole_number": h["number"], "par": h["par"]} for h in front["course"]["holes"]],
+        "all_tees": [{"color": t["color"], "hole_yardages": t["hole_yardages"]} for t in front["course"]["tees"]],
+    })
+    assert new_course.status_code == 200, new_course.text
+    assert count_courses(api) == courses_before + 1
+
+
+def test_switching_the_nine_saves_the_holes_on_the_nine_chosen(api):
+    alice = api.user("alice@example.com")
+    course_id = rated_links(api)
+    front = scan_printed_nine(api, alice, holes=FRONT_NINE, course_id=course_id)
+
+    def save(nine: str, holes) -> dict:
+        renumbered = [{**h, "hole_number": n} for h, n in zip(front["hole_scores"], holes)]
+        response = api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": course_id, "tee_box": "Blue", "date": "2026-10-09", "nine": nine, "hole_scores": renumbered,
+        })
+        assert response.status_code == 200, response.text
+        return api.client.get(f"/api/rounds/{response.json()['id']}", headers=alice["headers"]).json()
+
+    back = save("back", BACK_NINE)
+    again = save("front", FRONT_NINE)
+
+    assert back["intended_holes"] == list(BACK_NINE)
+    assert {h["hole_number"]: (h["strokes"], h["par"], h["yardage"]) for h in back["hole_scores"]} == {
+        n: (BACK_NINE_STROKES[n], PARS[n], 300 + n) for n in BACK_NINE
+    }
+    assert again["intended_holes"] == list(FRONT_NINE)
+    assert [h["hole_number"] for h in again["hole_scores"]] == list(FRONT_NINE)
+
+
+def test_a_round_entered_by_hand_on_a_nine_hole_course_without_choosing_nine_holes_is_a_nine(api):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    course_id = nine_hole_course(api, alice)
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "date": "2026-10-10",
+        "hole_scores": [{"hole_number": n, "strokes": p + 1} for n, p in NINE_PARS.items()],
+    })
+
+    assert saved.status_code == 200, saved.text
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    blue = detail["course"]["tees"][0]
+    assert (detail["intended_holes"], detail["course_handicap"]) == (list(FRONT_NINE), blue["course_handicap"])
+    assert detail["course_handicap"] is not None
+    eighteen = api.client.get(f"/api/rounds/{save_round(api, alice, custom_course(api, alice))}",
+                              headers=alice["headers"]).json()
+    assert eighteen["intended_holes"] == list(FULL_ROUND)
+
+
 def test_a_named_golfers_nine_on_a_split_out_in_card_is_read(api, scan_providers):
     alice = api.user("alice@example.com")
 

@@ -424,3 +424,71 @@ def test_only_stroke_issues_lower_confidence_on_the_affected_hole(note_kind, str
     assert first["fields"]["green_in_regulation"]["final_confidence"] == 0.8
     assert second["fields"]["strokes"]["level"] == "high"
     assert confidence["overall"] == pytest.approx((0.5 if strokes is None else 1.0) - 0.04)
+
+
+BACK_PARS = [4, 4, 3, 5, 4, 4, 3, 5, 4]
+BACK_STROKES = [5, 5, 4, 6, 5, 5, 4, 6, 5]
+
+
+def played_holes(parsed: ParsedScorecardRows, course: Course | None = None) -> dict:
+    hole_scores = assemble_scan(parsed, course=course, to_par_scoring=False).round["hole_scores"]
+    return {h["hole_number"]: h["strokes"] for h in hole_scores}
+
+
+def test_a_positional_read_of_a_printed_back_nine_is_aligned_to_holes_10_to_18_before_the_nine_is_chosen():
+    parsed = ParsedScorecardRows(
+        hole_numbers=list(range(10, 19)), par_row=BACK_PARS + [None] * 9, score_row=BACK_STROKES + [None] * 9,
+        tee_rows=[ParsedTeeRow(label="Blue", yardages=[400] * 9 + [None] * 9)], nine_holes_played=True,
+    )
+
+    result = assemble_scan(parsed, course=None, to_par_scoring=False).round
+
+    assert {h["hole_number"]: h["strokes"] for h in result["hole_scores"]} == dict(zip(range(10, 19), BACK_STROKES))
+    assert [(h["number"], h["par"]) for h in result["course"]["holes"]] == list(zip(range(10, 19), BACK_PARS))
+    assert result["course"]["tees"][0]["hole_yardages"] == {str(n): 400 for n in range(10, 19)}
+
+
+def test_a_printed_back_nine_read_for_eighteen_holes_keeps_todays_positions():
+    parsed = ParsedScorecardRows(hole_numbers=list(range(10, 19)), score_row=BACK_STROKES + [None] * 9)
+
+    assert played_holes(parsed) == dict(zip(range(1, 19), BACK_STROKES + [None] * 9))
+
+
+def test_a_back_nine_card_read_from_plain_text_returns_holes_10_to_18():
+    text = "\n".join([
+        "Hole 10 11 12 13 14 15 16 17 18 In",
+        "Par " + " ".join(map(str, BACK_PARS)) + " 36",
+        "Tucker " + " ".join(map(str, BACK_STROKES)) + " 45",
+    ])
+
+    parsed = parse_mistral_scorecard_rows(text, user_context="my name is Tucker. no putts recorded. 9 holes played")
+
+    assert parsed.extraction_mode == "positional"
+    assert played_holes(parsed) == dict(zip(range(10, 19), BACK_STROKES))
+
+
+def test_a_card_without_readable_hole_numbers_is_read_as_the_front_nine():
+    text = "Tucker " + " ".join(map(str, BACK_STROKES)) + " 45"
+
+    parsed = parse_mistral_scorecard_rows(text, user_context="my name is Tucker. no putts recorded. 9 holes played")
+
+    assert parsed.hole_numbers == []
+    assert played_holes(parsed) == dict(zip(range(1, 10), BACK_STROKES))
+
+
+@pytest.mark.parametrize("front, back", [([4] * 9, [5] * 9), ([4] * 3 + [None] * 6, [None] * 6 + [5] * 3)])
+def test_equal_scores_on_both_nines_leave_the_nine_unknown_instead_of_front(front, back):
+    parsed = ParsedScorecardRows(score_row=front + back, nine_holes_played=True)
+    nine_hole_course = Course(total_holes=9, holes=[Hole(number=n, par=4) for n in range(1, 10)])
+
+    assert list(played_holes(parsed)) == list(range(1, 19))
+    assert list(played_holes(parsed, nine_hole_course)) == list(range(1, 10))
+
+
+def test_more_scores_on_one_nine_still_choose_that_nine():
+    assert list(played_holes(ParsedScorecardRows(score_row=[None] * 10 + [5] * 8, nine_holes_played=True))) == list(
+        range(10, 19)
+    )
+    assert list(played_holes(ParsedScorecardRows(score_row=[4] * 9 + [5] * 8, nine_holes_played=True))) == list(
+        range(1, 10)
+    )

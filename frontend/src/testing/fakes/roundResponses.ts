@@ -37,8 +37,16 @@ function holeHandicap(round: StoredRound, hole: StoredHole): number | null {
   return round.course?.holes.find((h) => h.number === hole.hole_number)?.handicap ?? hole.handicap_played;
 }
 
+function intendedHoles(round: StoredRound): number[] | null {
+  if (round.intended_holes) return round.intended_holes;
+  const layout = round.course?.holes.length ?? 0;
+  if (layout === 9) return holeNumbers(1, 9);
+  if (layout === 18 || new Set(round.hole_scores.map((h) => h.hole_number)).size === 18) return holeNumbers(1, 18);
+  return null;
+}
+
 function playedNine(round: StoredRound): { first: number; last: number } | null {
-  const intended = round.intended_holes;
+  const intended = intendedHoles(round);
   if (intended?.length !== 9) return null;
   return { first: intended[0], last: intended[8] };
 }
@@ -226,7 +234,7 @@ export function roundResponse(round: StoredRound): RoundDto {
     ...figured,
     course: round.course ? courseResponse(round.course) : null,
     hole_scores: holes,
-    intended_holes: round.intended_holes ?? null,
+    intended_holes: intendedHoles(round),
     course_handicap: handicap,
     net_score: handicap != null && figured.total_score != null ? figured.total_score - handicap : null,
     worst_stretch: worstStretch(round),
@@ -234,10 +242,8 @@ export function roundResponse(round: StoredRound): RoundDto {
 }
 
 function roundFormat(round: StoredRound): 9 | 18 | null {
-  if (round.intended_holes) return round.intended_holes.length === 9 ? 9 : 18;
-  const courseHoles = round.course?.holes.length ?? 0;
-  if (courseHoles === 9 || courseHoles === 18) return courseHoles;
-  return new Set(round.hole_scores.map((h) => h.hole_number)).size === 18 ? 18 : null;
+  const intended = intendedHoles(round);
+  return intended ? (intended.length === 9 ? 9 : 18) : null;
 }
 
 export function listRanks(rounds: StoredRound[]): { best: number | null; worst: number | null }[] {

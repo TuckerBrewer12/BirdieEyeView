@@ -118,13 +118,37 @@ def score_breakdown_rows_are_trusted(hole_scores: List[Dict]) -> bool:
     )
 
 
-def _played_nine(parsed: ParsedScorecardRows) -> tuple[int, ...]:
+_HOLE_ROWS = (
+    "par_row", "handicap_row", "score_row", "putts_row", "gir_row",
+    "shots_to_green_row", "raw_putts_row", "raw_shots_to_green_row",
+)
+
+
+def _on_printed_back_nine(values: list) -> list:
+    return [None] * HOLES_PER_NINE + list(values[:HOLES_PER_NINE]) if values else values
+
+
+def _aligned_to_printed_holes(parsed: ParsedScorecardRows) -> ParsedScorecardRows:
+    if parsed.extraction_mode != "positional" or tuple(parsed.hole_numbers) != BACK_NINE:
+        return parsed
+    return parsed.model_copy(update={
+        **{name: _on_printed_back_nine(getattr(parsed, name)) for name in _HOLE_ROWS},
+        "tee_rows": [
+            tee.model_copy(update={"yardages": _on_printed_back_nine(tee.yardages)}) for tee in parsed.tee_rows
+        ],
+    })
+
+
+def _played_nine(parsed: ParsedScorecardRows) -> Optional[tuple[int, ...]]:
     scores = parsed.score_row
 
     def scored(nine: tuple[int, ...]) -> int:
         return sum(1 for n in nine if n <= len(scores) and scores[n - 1] is not None)
 
-    return BACK_NINE if scored(BACK_NINE) > scored(FRONT_NINE) else FRONT_NINE
+    front, back = scored(FRONT_NINE), scored(BACK_NINE)
+    if front == back:
+        return None
+    return BACK_NINE if back > front else FRONT_NINE
 
 
 def assemble_scan(
@@ -141,7 +165,10 @@ def assemble_scan(
 
     known_course = course is not None
     if parsed.nine_holes_played:
-        hole_numbers = _played_nine(parsed)
+        parsed = _aligned_to_printed_holes(parsed)
+    played_nine = _played_nine(parsed) if parsed.nine_holes_played else None
+    if played_nine is not None:
+        hole_numbers = played_nine
     else:
         hole_numbers = (course.get_expected_holes() or FULL_ROUND) if course is not None else FULL_ROUND
     hole_count = max(hole_numbers)

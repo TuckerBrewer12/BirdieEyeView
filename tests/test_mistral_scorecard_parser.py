@@ -149,6 +149,29 @@ def test_a_named_golfers_back_nine_on_a_split_card_is_read_when_nine_holes_were_
     assert nine.score_row[9:18] == [4, 5, 3, 5, 4, 5, 3, 6, 4]
 
 
+def _back_nine_table(*golfers: tuple[str, list[str]]) -> str:
+    def row(label, values):
+        return "| " + " | ".join([label, *values]) + " |"
+    return "\n".join([
+        row("Hole", [*map(str, range(10, 19)), "In"]), "|---|" + "---|" * 10,
+        row("Par", ["4", "4", "3", "5", "4", "4", "3", "5", "4", "36"]),
+        *(row(name, values) for name, values in golfers),
+    ])
+
+
+def test_a_table_printed_only_for_the_back_nine_is_read_onto_holes_10_to_18_when_nine_holes_were_played():
+    card = _back_nine_table(("Sam", SAM_NINE), ("Tucker", TUCKER_NINE))
+
+    named = parse_mistral_scorecard_rows(card, user_context="my name is Tucker. no putts recorded. 9 holes played")
+    chosen = parse_mistral_scorecard_rows(card, user_context=as_chosen_player("no putts recorded. 9 holes played", 1))
+    eighteen = parse_mistral_scorecard_rows(card, user_context="my name is Tucker. no putts recorded")
+
+    assert named.score_row == [None] * 9 + [4, 5, 3, 5, 4, 5, 3, 6, 4]
+    assert named.par_row == [None] * 9 + [4, 4, 3, 5, 4, 4, 3, 5, 4]
+    assert chosen.score_row == [None] * 9 + [5, 4, 4, 6, 5, 5, 4, 5, 4]
+    assert eighteen.extraction_mode == "positional"
+
+
 def test_single_letter_name_does_not_match_tot_substring_row() -> None:
     parsed = parse_mistral_scorecard_rows(
         SAMPLE_SHORT_NAME_AMBIGUOUS,
