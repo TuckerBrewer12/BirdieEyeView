@@ -272,11 +272,14 @@ def user_tee_to_row(ut: UserTee) -> dict[str, Any]:
     }
 
 
-def round_from_summary_row(row: Row) -> Round:
+def round_from_summary_row(row: Row, courses: Optional[dict[Any, Optional[Course]]] = None) -> Round:
     holes = _decoded_json(row["hole_scores"]) or []
+    courses = {} if courses is None else courses
+    if row["course_id"] not in courses:
+        courses[row["course_id"]] = _summary_course(row)
     return Round(
         id=str(row["id"]),
-        course=_summary_course(row),
+        course=courses[row["course_id"]],
         tee_box=row["tee_box_played"],
         date=row["round_date"],
         intended_holes=row.get("intended_holes"),

@@ -76,6 +76,26 @@ async def test_round_summary_reports_completeness_and_format(database_manager):
     assert [(row.is_complete(), len(row.get_intended_holes())) for row in summaries] == [(False, 18), (True, 18)]
 
 
+async def test_round_summaries_on_one_course_share_its_course(database_manager):
+    user, course, _ = await _create_linked_round(database_manager)
+    other = await create_course(database_manager, name="Second Course", external_course_id="round-integration-2")
+    for day, played in ((2, course), (3, other), (4, course), (5, None)):
+        await database_manager.rounds.create_round(
+            Round(course=played, date=datetime(2026, 1, day, tzinfo=timezone.utc), hole_scores=make_complete_scores()),
+            user.id,
+        )
+
+    summaries = await database_manager.rounds.get_round_summaries_for_user(user.id, limit=None)
+
+    by_course = {}
+    for summary in summaries:
+        by_course.setdefault(summary.course.id if summary.course else None, set()).add(id(summary.course))
+    assert {key: len(ids) for key, ids in by_course.items()} == {course.id: 1, other.id: 1, None: 1}
+    assert sorted((s.course.name, s.course.get_par(), len(s.course.holes)) for s in summaries if s.course) == [
+        ("Round Integration", 72, 18), ("Round Integration", 72, 18), ("Round Integration", 72, 18), ("Second Course", 72, 18),
+    ]
+
+
 async def test_rounds_without_a_limit_return_the_full_history(database_manager):
     user, course, _ = await _create_linked_round(database_manager)
     for day in range(2, 24):

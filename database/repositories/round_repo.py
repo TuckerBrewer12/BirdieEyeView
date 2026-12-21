@@ -240,7 +240,8 @@ class RoundRepositoryDB:
                 UUID(user_id), limit, offset,
                 [UUID(c) for c in course_ids] if course_ids is not None else None,
             )
-            return [round_from_summary_row(r) for r in rows]
+            courses: dict = {}
+            return [round_from_summary_row(r, courses) for r in rows]
 
     async def get_rounds_for_user(
         self,
