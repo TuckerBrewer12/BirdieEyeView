@@ -49,6 +49,7 @@ export const palette = {
   blue: { 100: "#dbeafe", 400: "#60a5fa", 600: "#2563eb", 800: "#1e40af" },
   violet: { 100: "#ede9fe", 200: "#ddd6fe", 600: "#7c3aed", 800: "#5b21b6", 900: "#4c1d95" },
   silver: { 300: "#c0c6cc" },
+  cream: { 50: "#fbf8ef" },
 } as const;
 
 const {
@@ -73,6 +74,7 @@ const {
   blue,
   violet,
   silver,
+  cream,
 } = palette;
 
 export interface Alias {
@@ -252,6 +254,12 @@ function refs<T extends ColorTree>(tree: T, path: string[] = []): ColorRefs<T> {
 }
 
 export const color = refs(light);
+
+export const appIcon = {
+  tile: cream[50],
+  frame: fairway[700],
+  birdie: emerald[700],
+} as const;
 
 export const font = {
   sans: '"DM Sans", system-ui, sans-serif',
