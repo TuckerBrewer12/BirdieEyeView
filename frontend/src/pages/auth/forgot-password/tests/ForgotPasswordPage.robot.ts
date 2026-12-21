@@ -21,6 +21,11 @@ export class ForgotPasswordRobot extends AuthScreenRobot {
     return this;
   }
 
+  refuseFromNowOn(message: string): this {
+    if (this.backend) this.backend.authErrors["forgot-password"] = message;
+    return this;
+  }
+
   async sendAgain(): Promise<this> {
     await this.tap("Send again");
     return this;

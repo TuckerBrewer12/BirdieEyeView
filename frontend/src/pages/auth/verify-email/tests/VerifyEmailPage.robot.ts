@@ -6,7 +6,8 @@ export const VERIFY_TOKEN = "verify-token-from-email";
 export class VerifyEmailRobot extends AuthScreenRobot {
   async open(token: string | null = VERIFY_TOKEN, seed: AuthSeed = {}): Promise<this> {
     const path = token == null ? "/verify-email" : `/verify-email?token=${token}`;
-    const heading = token === VERIFY_TOKEN ? "You’re all set" : "Link expired";
+    let heading = token === VERIFY_TOKEN ? "You’re all set" : "Link expired";
+    if (seed.authErrors?.["verify-email"] !== undefined) heading = "Email verification";
     await this.visit(path, heading, { verifyTokens: [VERIFY_TOKEN], ...seed });
     return this;
   }

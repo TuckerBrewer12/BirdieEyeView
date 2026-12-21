@@ -1,4 +1,4 @@
-import { test } from "./VerifyEmailPage.robot";
+import { test, VERIFY_TOKEN } from "./VerifyEmailPage.robot";
 
 test("email verified, light and dark", async ({ verifyEmail }) => {
   await verifyEmail.open();
@@ -15,4 +15,11 @@ test("link without a token", async ({ verifyEmail }) => {
 test("expired link", async ({ verifyEmail }) => {
   await verifyEmail.open("expired-token");
   await verifyEmail.capture("verify-email-failed.png");
+});
+
+test("a failure that isn't about the link", async ({ verifyEmail }) => {
+  const refused = "Too many requests. Please slow down.";
+  await verifyEmail.open(VERIFY_TOKEN, { authErrors: { "verify-email": refused } });
+  await verifyEmail.seesError(refused);
+  await verifyEmail.capture("verify-email-error.png");
 });

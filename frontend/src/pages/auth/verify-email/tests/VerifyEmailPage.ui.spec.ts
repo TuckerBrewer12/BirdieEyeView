@@ -1,5 +1,7 @@
 import { expect } from "@playwright/test";
-import { test } from "./VerifyEmailPage.robot";
+import { test, VERIFY_TOKEN } from "./VerifyEmailPage.robot";
+
+const REFUSED = "Too many requests. Please slow down.";
 
 test("the emailed link verifies the account and Continue goes straight in", async ({ verifyEmail }) => {
   await verifyEmail.open();
@@ -15,4 +17,9 @@ test("a spent or expired link offers a new one", async ({ verifyEmail }) => {
 test("a link with no token offers a new one", async ({ verifyEmail }) => {
   await verifyEmail.open(null);
   await verifyEmail.askForNewLink();
+});
+
+test("a failure that isn't about the link keeps the page and says why", async ({ verifyEmail }) => {
+  await verifyEmail.open(VERIFY_TOKEN, { authErrors: { "verify-email": REFUSED } });
+  await verifyEmail.seesError(REFUSED);
 });
