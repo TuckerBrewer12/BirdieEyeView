@@ -12,8 +12,8 @@ pytestmark = pytest.mark.integration
 __all__ = ["api"]
 
 
-def version(api, user: dict) -> int:
-    async def read() -> int:
+def raw_version(api, user: dict) -> int | None:
+    async def read() -> int | None:
         pool = await asyncpg.create_pool(api.url, min_size=1, max_size=1)
         try:
             return await RoundRepositoryDB(pool, None).get_stats_version(user["id"])
@@ -21,6 +21,10 @@ def version(api, user: dict) -> int:
             await pool.close()
 
     return asyncio.run(read())
+
+
+def version(api, user: dict) -> int:
+    return raw_version(api, user) or 0
 
 
 def sql(api, statement: str, *args) -> None:
@@ -47,7 +51,7 @@ def ok(response, status: int = 200):
 
 def test_every_write_that_feeds_stats_moves_the_players_version(api):
     alice = api.user("alice@example.com")
-    assert version(api, alice) == 0
+    assert raw_version(api, alice) is None
     home = custom_course(api, alice)
     other = custom_course(api, alice, name="Other Links")
     h = alice["headers"]
@@ -127,7 +131,7 @@ def test_deleting_a_player_with_rounds_still_works(api):
 
     sql(api, "DELETE FROM users.users WHERE id = $1", uuid.UUID(alice["id"]))
 
-    assert version(api, alice) == 0
+    assert raw_version(api, alice) is None
 
 
 def test_hole_and_tee_rating_rows_written_on_their_own_move_their_owner(api):
