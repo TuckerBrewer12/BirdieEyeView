@@ -34,7 +34,7 @@ function ColumnBars({ columns, max, "aria-label": ariaLabel, className }: Column
       {labelled && (
         <div aria-hidden className="flex gap-1">
           {columns.map((column) => (
-            <span key={column.key} className="flex-1 text-center text-meta text-muted-foreground">
+            <span key={column.key} className="flex-1 text-center text-label text-muted-foreground">
               {column.label}
             </span>
           ))}

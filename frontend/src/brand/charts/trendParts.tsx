@@ -17,10 +17,42 @@ export function AxisLabel({
       x={x}
       y={y}
       textAnchor={anchor}
-      fontSize={tokens.type.body.size}
-      fontWeight="600"
+      fontSize={tokens.type.label.size}
+      fontWeight="500"
       fontFamily={tokens.font.sans}
       fill={tokens.color.chart.axis}
+      paintOrder="stroke"
+      stroke={tokens.color.card}
+      strokeWidth={tokens.lineWidth.ring}
+      strokeLinejoin="round"
+    >
+      {children}
+    </text>
+  );
+}
+
+export function ValueLabel({
+  x,
+  y,
+  anchor,
+  fill = tokens.color.foreground,
+  children,
+}: {
+  x: number;
+  y: number;
+  anchor: "start" | "middle" | "end";
+  fill?: string;
+  children: ReactNode;
+}) {
+  return (
+    <text
+      x={x}
+      y={y}
+      textAnchor={anchor}
+      fontSize={tokens.type["body-sm"].size}
+      fontWeight="700"
+      fontFamily={tokens.font.sans}
+      fill={fill}
       paintOrder="stroke"
       stroke={tokens.color.card}
       strokeWidth={tokens.lineWidth.ring}
