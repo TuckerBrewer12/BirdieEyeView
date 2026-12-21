@@ -9,6 +9,7 @@ import type {
   CourseSummaryDto,
   DashboardDto,
   FriendshipDto,
+  FriendshipPageDto,
   FriendshipStatusRequestDto,
   GoalReportDto,
   OcrTextDto,
@@ -241,15 +242,15 @@ export const api = {
   getCourseAnalytics: (userId: string, courseId: string) =>
     fetchJSON<CourseAnalyticsDto>(`/stats/course-analytics/${userId}/${courseId}`),
 
-  getFriendships: (status?: FriendshipDto["status"]) => {
+  getFriendships: async (status?: FriendshipDto["status"]) => {
     const params = new URLSearchParams();
     if (status) params.set("status", status);
-    return fetchJSON<FriendshipDto[]>(withQuery("/users/me/friends", params));
+    return (await fetchJSON<FriendshipPageDto>(withQuery("/v1/me/friends", params))).items;
   },
 
   sendFriendRequest: (addresseeFriendCode: string) =>
-    postJSON<FriendshipDto>(`/users/me/friends`, { addressee_friend_code: addresseeFriendCode }),
+    postJSON<FriendshipDto>("/v1/me/friends", { addressee_friend_code: addresseeFriendCode }),
 
   updateFriendshipStatus: (friendshipId: string, status: FriendshipStatusRequestDto["status"]) =>
-    patchJSON<FriendshipDto>(`/users/me/friends/${friendshipId}`, { status }),
+    patchJSON<FriendshipDto>(`/v1/me/friends/${friendshipId}`, { status }),
 };

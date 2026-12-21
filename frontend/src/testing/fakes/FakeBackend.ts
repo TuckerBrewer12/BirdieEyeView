@@ -282,7 +282,7 @@ export class FakeBackend {
       return { status: 200, body: this.user };
     }
 
-    if (/\/api\/users\/me\/friends(\/|$)/.test(path)) {
+    if (/\/api\/v1\/me\/friends(\/|$)/.test(path)) {
       return this.handleFriends(verb, path, parsed.searchParams, body);
     }
 
@@ -523,12 +523,13 @@ export class FakeBackend {
       if (verb === "GET") {
         const status = params.get("status");
         const rows = this.friendships.list();
-        return { status: 200, body: status ? rows.filter((r) => r.status === status) : rows };
+        const items = status ? rows.filter((r) => r.status === status) : rows;
+        return { status: 200, body: { items, next_cursor: null } };
       }
       if (verb === "POST") {
         return { status: 201, body: this.friendships.send(field("addressee_friend_code")) };
       }
-      const friendshipId = path.match(/\/api\/users\/me\/friends\/([^/]+)$/)?.[1];
+      const friendshipId = path.match(/\/api\/v1\/me\/friends\/([^/]+)$/)?.[1];
       if (verb === "PATCH" && friendshipId) {
         const answer = field("status") as FriendshipAnswer;
         return { status: 200, body: this.friendships.respond(friendshipId, answer) };

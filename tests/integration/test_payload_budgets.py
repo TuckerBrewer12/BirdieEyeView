@@ -46,6 +46,7 @@ BUDGETS_KB = {
     "/api/v1/app-version": 1,
     "/api/v1/me": 1,
     "/api/v1/me/tees": 1,
+    "/api/v1/me/friends": 1,
 }
 
 

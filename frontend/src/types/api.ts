@@ -49,6 +49,7 @@ export type BenchmarkShapeDto = Schemas["BenchmarkShape"];
 export type BenchmarkVerdictsDto = Schemas["BenchmarkVerdicts"];
 export type ParTypeComparisonDto = Schemas["ParTypeComparison"];
 export type FriendshipDto = Schemas["FriendshipResponse"];
+export type FriendshipPageDto = Schemas["FriendshipPage"];
 export type FriendshipStatusRequestDto = Schemas["FriendshipStatusRequest"];
 export type UserChangesDto = Schemas["UpdateUserRequest"];
 export type RoundChangesDto = Schemas["UpdateRoundRequest"];

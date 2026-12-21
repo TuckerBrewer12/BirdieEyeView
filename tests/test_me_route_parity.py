@@ -12,6 +12,10 @@ V1_AND_OLD = [
     (("/api/v1/me/tees", "POST"), ("/api/users/{user_id}/tees", "POST")),
     (("/api/v1/me/tees/{tee_id}", "PATCH"), ("/api/users/{user_id}/tees/{tee_id}", "PUT")),
     (("/api/v1/me/tees/{tee_id}", "DELETE"), ("/api/users/{user_id}/tees/{tee_id}", "DELETE")),
+    (("/api/v1/me/friends", "GET"), ("/api/users/me/friends", "GET")),
+    (("/api/v1/me/friends", "POST"), ("/api/users/me/friends", "POST")),
+    (("/api/v1/me/friends/{friendship_id}", "PATCH"), ("/api/users/me/friends/{friendship_id}", "PATCH")),
+    (("/api/v1/me/friends/{friendship_id}", "DELETE"), ("/api/users/me/friends/{friendship_id}", "DELETE")),
 ]
 
 
