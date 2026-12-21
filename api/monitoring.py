@@ -1,12 +1,11 @@
+import ipaddress
 import logging
-import re
 from typing import Literal
 
 import sentry_sdk
 from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger_for_sentry_logs
 
 from api.auth_utils import is_prod_like_runtime
-from api.request_context import REQUEST_ID_TAG, NO_REQUEST, current_request_id
 from config import env_float, env_str
 
 # Sentry 2.x keeps query strings and Referer URLs even without PII; email links carry tokens there.
@@ -17,11 +16,8 @@ SCAN_OUTCOME_TAG = "scan.outcome"
 SCAN_FAILURE_CATEGORY_TAG = "scan.failure_category"
 SCAN_FAILURE_STAGE_TAG = "scan.failure_stage"
 RAW_URL_LOGGERS = ("uvicorn.access", "httpx", "httpcore")
-PERSONAL_LOG_FIELDS = ("ip", "ua", "filename", "email")
-REDACTED = "[redacted]"
+MASKED_IP = "[ip]"
 PARAMETER_PREFIX = "sentry.message.parameter."
-_PLACEHOLDER = re.compile(r"%(?:\([^)]*\))?[-#0 +]*(?:\*|\d+)?(?:\.(?:\*|\d+))?[diouxXeEfFgGcrsa%]")
-_PERSONAL_FIELD_BEFORE = re.compile(r"\b(?:" + "|".join(PERSONAL_LOG_FIELDS) + r")=$")
 
 
 def _drop_query(data) -> None:
@@ -46,55 +42,35 @@ def without_url_secrets(event, _hint):
     return event
 
 
-def personal_parameter_positions(template: str) -> set[int]:
-    positions, index = set(), 0
-    for match in _PLACEHOLDER.finditer(template):
-        if match.group() == "%%":
-            continue
-        if _PERSONAL_FIELD_BEFORE.search(template[: match.start()]):
-            positions.add(index)
-        index += 1
-    return positions
-
-
-def redact_parameters(template: str, params: list) -> tuple[list, str | None]:
-    positions = personal_parameter_positions(template)
-    if not positions:
-        return params, None
-    redacted = [REDACTED if i in positions else value for i, value in enumerate(params)]
+def is_ip_address(value) -> bool:
     try:
-        return redacted, template % tuple(redacted)
+        ipaddress.ip_address(value)
+    except ValueError:
+        return False
+    return isinstance(value, str)
+
+
+def masked_ip_message(template: str, params: list) -> tuple[list, str | None]:
+    masked = [MASKED_IP if is_ip_address(value) else value for value in params]
+    if masked == params:
+        return params, None
+    try:
+        return masked, template % tuple(masked)
     except (TypeError, ValueError):
-        return redacted, None
+        return masked, template
 
 
-def without_personal_log_fields(log, _hint):
-    attributes = log.setdefault("attributes", {})
-    template = attributes.get("sentry.message.template")
-    if isinstance(template, str):
-        keys = sorted(
-            (key for key in attributes if key.startswith(PARAMETER_PREFIX) and key[len(PARAMETER_PREFIX):].isdigit()),
-            key=lambda key: int(key[len(PARAMETER_PREFIX):]),
-        )
-        redacted, body = redact_parameters(template, [attributes[key] for key in keys])
-        for key, value in zip(keys, redacted):
-            attributes[key] = value
-        if body is not None:
-            log["body"] = body
-    request_id = current_request_id()
-    if request_id != NO_REQUEST:
-        attributes[REQUEST_ID_TAG] = request_id
+def without_ip_addresses(log, _hint):
+    attributes = log.get("attributes") or {}
+    keys = sorted(
+        (key for key in attributes if key.startswith(PARAMETER_PREFIX) and key.removeprefix(PARAMETER_PREFIX).isdigit()),
+        key=lambda key: int(key.removeprefix(PARAMETER_PREFIX)),
+    )
+    masked, body = masked_ip_message(str(attributes.get("sentry.message.template", "")), [attributes[k] for k in keys])
+    if body is not None:
+        attributes.update(zip(keys, masked))
+        log["body"] = body
     return log
-
-
-def _redact_logentry(event) -> None:
-    entry = event.get("logentry")
-    if not isinstance(entry, dict) or not isinstance(entry.get("message"), str):
-        return
-    redacted, formatted = redact_parameters(entry["message"], list(entry.get("params") or []))
-    entry["params"] = redacted
-    if formatted is not None:
-        entry["formatted"] = formatted
 
 
 def is_plain_error_log(event) -> bool:
@@ -104,7 +80,10 @@ def is_plain_error_log(event) -> bool:
 def scrubbed_event(event, hint):
     if is_plain_error_log(event):
         return None
-    _redact_logentry(event)
+    entry = event.get("logentry") or {}
+    entry["params"], formatted = masked_ip_message(str(entry.get("message", "")), list(entry.get("params") or []))
+    if formatted is not None:
+        entry["formatted"] = formatted
     return without_url_secrets(event, hint)
 
 
@@ -143,7 +122,7 @@ def init_monitoring(transport=None) -> None:
             env_float("SENTRY_TRACES_SAMPLE_RATE", 0.1 if is_prod_like_runtime() else 1.0)
         ),
         enable_logs=True,
-        before_send_log=without_personal_log_fields,
+        before_send_log=without_ip_addresses,
         integrations=[LoggingIntegration(level=None, event_level=logging.ERROR, sentry_logs_level=logging.INFO)],
         before_send=scrubbed_event,
         before_send_transaction=without_url_secrets,
