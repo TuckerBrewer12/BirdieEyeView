@@ -47,6 +47,13 @@ CourseLocation = Annotated[str, sanitized_text("location", 140)]
 UserTeeName = Annotated[str, sanitized_text("name", 60)]
 
 
+def normalize_hole_number(raw_hole, field: str = "hole_yardages") -> int:
+    hole = normalize_whole_number(raw_hole, f"{field} hole number")
+    if hole is None or not 1 <= hole <= HOLES_PER_ROUND:
+        raise ValueError(f"{field} hole number must be between 1 and 18.")
+    return hole
+
+
 def normalize_hole_yardages(value, field: str = "hole_yardages") -> Optional[Dict[int, int]]:
     if value is None:
         return None
@@ -55,9 +62,7 @@ def normalize_hole_yardages(value, field: str = "hole_yardages") -> Optional[Dic
     out: Dict[int, int] = {}
     seen = set()
     for raw_hole, raw_yards in value.items():
-        hole = normalize_whole_number(raw_hole, f"{field} hole number")
-        if hole is None or not 1 <= hole <= HOLES_PER_ROUND:
-            raise ValueError(f"{field} hole number must be between 1 and 18.")
+        hole = normalize_hole_number(raw_hole, field)
         if hole in seen:
             raise ValueError(f"{field} lists hole {hole} more than once.")
         seen.add(hole)
@@ -374,9 +379,11 @@ class PatchUserTeeRequest(BaseModel):
     def _validate_hole_yardages(cls, value: object) -> Optional[dict]:
         if not isinstance(value, dict):
             return normalize_hole_yardages(value)
-        checked = normalize_hole_yardages({hole: 0 if yards is None else yards for hole, yards in value.items()}) or {}
-        removed = normalize_hole_yardages({hole: 0 for hole, yards in value.items() if yards is None}) or {}
-        return {str(hole): None if hole in removed else yards for hole, yards in checked.items()}
+        kept = normalize_hole_yardages({hole: yards for hole, yards in value.items() if yards is not None}) or {}
+        removed = {normalize_hole_number(hole) for hole, yards in value.items() if yards is None}
+        if removed & kept.keys():
+            raise ValueError("hole_yardages lists a hole more than once.")
+        return {str(hole): None for hole in removed} | {str(hole): yards for hole, yards in kept.items()}
 
     @model_validator(mode="after")
     def _reject_null_name(self):
