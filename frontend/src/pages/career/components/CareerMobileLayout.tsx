@@ -47,7 +47,6 @@ export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerL
           <ToggleGroup
             data-slot="milestone-tabs"
             aria-label="Milestones"
-            size="sm"
             value={[group]}
             onValueChange={(values) => {
               const next = MILESTONE_GROUPS.find((option) => option === values[0]);
