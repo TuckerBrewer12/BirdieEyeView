@@ -17,7 +17,6 @@ import type {
   RoundComparisonDto,
   RoundDto,
   RoundPageDto,
-  RoundSummaryDto,
   SaveScanDto,
   SaveScanRequestDto,
   ScanDto,
@@ -68,7 +67,6 @@ async function requestJSON<T>(path: string, options: RequestOptions = {}): Promi
 const fetchJSON = <T>(path: string) => requestJSON<T>(path);
 const postJSON = <T>(path: string, body: unknown, fallback?: string) =>
   requestJSON<T>(path, { method: "POST", body, fallback });
-const putJSON = <T>(path: string, body: unknown) => requestJSON<T>(path, { method: "PUT", body });
 const patchJSON = <T>(path: string, body: unknown) => requestJSON<T>(path, { method: "PATCH", body });
 
 function withQuery(path: string, params: URLSearchParams): string {
@@ -186,13 +184,13 @@ export const api = {
     fetchJSON<RoundDto>(`/v1/me/rounds/${roundId}`),
 
   updateRound: (roundId: string, changes: RoundChangesDto) =>
-    putJSON<RoundDto>(`/rounds/${roundId}`, changes),
+    patchJSON<RoundDto>(`/v1/me/rounds/${roundId}`, changes),
 
   linkCourse: (roundId: string, courseId: string) =>
-    postJSON<RoundSummaryDto>(`/rounds/${roundId}/link-course`, { course_id: courseId }),
+    postJSON<RoundDto>(`/v1/me/rounds/${roundId}/link-course`, { course_id: courseId }),
 
   deleteRound: async (roundId: string): Promise<void> => {
-    await send(`/rounds/${roundId}`, { method: "DELETE", fallback: USER_FACING_ERRORS.deleteRound });
+    await send(`/v1/me/rounds/${roundId}`, { method: "DELETE", fallback: USER_FACING_ERRORS.deleteRound });
   },
 
   getCourses: (userId?: string, limit = 50, offset = 0) => {

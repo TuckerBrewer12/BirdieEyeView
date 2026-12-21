@@ -8,8 +8,11 @@ from api.dependencies import get_current_user, get_db, get_histories
 from api.messages import ROUND_NOT_FOUND
 from api.pagination import PageCursor
 from api import stats_answers
+from api.request_models import LinkCourseRequest, PatchRoundRequest
 from api.round_responses import round_detail
 from api.round_schemas import RoundPage, RoundResponse
+from api.routers.rounds import apply_round_edits, link_round_to_course
+from api.stats_answers import warm_stats_afterwards
 from database.db_manager import DatabaseManager
 from models import User
 
@@ -41,3 +44,38 @@ async def get_my_round(
     if round_ is None:
         raise HTTPException(404, ROUND_NOT_FOUND)
     return round_detail(round_, history.handicap_index)
+
+
+@router.patch("/{round_id}", response_model=RoundResponse, dependencies=[Depends(warm_stats_afterwards)])
+async def update_my_round(
+    round_id: UUID,
+    patch: PatchRoundRequest,
+    user: User = Depends(get_current_user),
+    db: DatabaseManager = Depends(get_db),
+    histories: HistoryCache = Depends(get_histories),
+):
+    return await apply_round_edits(round_id, patch, db, user, histories)
+
+
+@router.delete("/{round_id}", status_code=204, dependencies=[Depends(warm_stats_afterwards)])
+async def delete_my_round(
+    round_id: UUID,
+    user: User = Depends(get_current_user),
+    db: DatabaseManager = Depends(get_db),
+):
+    if not await db.rounds.delete_round(str(round_id), user_id=str(user.id)):
+        raise HTTPException(404, ROUND_NOT_FOUND)
+
+
+@router.post(
+    "/{round_id}/link-course", response_model=RoundResponse, dependencies=[Depends(warm_stats_afterwards)]
+)
+async def link_my_round_to_course(
+    round_id: UUID,
+    req: LinkCourseRequest,
+    user: User = Depends(get_current_user),
+    db: DatabaseManager = Depends(get_db),
+    histories: HistoryCache = Depends(get_histories),
+):
+    linked = await link_round_to_course(round_id, req, db, user)
+    return round_detail(linked, (await histories.load(user)).handicap_index)

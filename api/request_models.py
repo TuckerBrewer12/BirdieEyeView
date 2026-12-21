@@ -412,3 +412,11 @@ class ScanExtractRequest(MultipartRequest):
 class ScanReportRequest(MultipartRequest):
     file: UploadFile
     metadata: str
+
+
+class PatchRoundRequest(UpdateRoundRequest):
+    @model_validator(mode="after")
+    def _keep_hole_scores(self):
+        if "hole_scores" in self.model_fields_set and self.hole_scores is None:
+            raise ValueError("hole_scores can't be removed; delete the round instead.")
+        return self
