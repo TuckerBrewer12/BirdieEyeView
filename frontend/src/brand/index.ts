@@ -61,7 +61,7 @@ export {
 export { Field, FieldLabel, FieldError } from "./components/Field";
 export { Checkbox, Input } from "./components/Input";
 export { LoadingState } from "./components/LoadingState";
-export { EmptyNote } from "./components/EmptyNote";
+export { EmptyNote, EmptyCard } from "./components/EmptyNote";
 export { IconBadge } from "./components/IconBadge";
 export type { IconBadgeProps, IconBadgeTone } from "./components/IconBadge";
 export { ScoreKindLabel } from "./components/ScoreKindLabel";
