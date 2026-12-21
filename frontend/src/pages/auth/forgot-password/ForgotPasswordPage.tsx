@@ -35,7 +35,6 @@ export function ForgotPasswordPage() {
             Didn’t get it?{" "}
             <Button
               variant="link"
-              size="inline"
               className="font-semibold"
               disabled={viewModel.submitting}
               onClick={viewModel.sendAgain}
