@@ -23,6 +23,7 @@ from sentry_sdk.transport import Transport
 from api import auth_utils
 from services import auth_tokens
 from api import scan_uploads
+from api import stats_answers
 from api.routers import auth, courses, scan, scan_reports
 from services.golfcourse_api_service import CourseProviderUnavailable
 from services import scan_ocr
@@ -125,6 +126,7 @@ def api(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("SECRET_KEY", "e2e-only-secret-key-not-used-anywhere-else-0123")
     monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setattr(stats_answers, "WARM_PAUSE_SECONDS", 0)
     for limit in ("REGISTER_RATE_LIMIT_MAX_ATTEMPTS", "REGISTER_RATE_LIMIT_PER_EMAIL_ATTEMPTS",
                   "LOGIN_REQUEST_RATE_LIMIT_MAX_ATTEMPTS", "FORGOT_PASSWORD_RATE_LIMIT_MAX_ATTEMPTS"):
         monkeypatch.setenv(limit, "1000")

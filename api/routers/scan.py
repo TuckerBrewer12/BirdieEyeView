@@ -15,6 +15,7 @@ from api.messages import (
 )
 from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_optional_current_user, get_db
+from api.stats_answers import warm_stats_afterwards
 from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
 from api.request_models import SaveRoundRequest, ScanExtractRequest, ScanOcrRequest
@@ -239,7 +240,7 @@ async def extract_scan(
         )
 
 
-@router.post("/save", response_model=SaveScanResponse)
+@router.post("/save", response_model=SaveScanResponse, dependencies=[Depends(warm_stats_afterwards)])
 async def save_round(
     req: SaveRoundRequest,
     db: DatabaseManager = Depends(get_db),
