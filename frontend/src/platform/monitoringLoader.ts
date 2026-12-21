@@ -1,5 +1,3 @@
-import { useEffect, useState } from "react";
-
 type Monitoring = typeof import("./monitoring");
 
 export interface MonitoringEnv {
@@ -22,10 +20,4 @@ export function loadMonitoring(env: MonitoringEnv): void {
 
 export function whenMonitoring(use: (loaded: Monitoring) => void): void {
   void monitoring.then((loaded) => loaded && use(loaded));
-}
-
-export function useMonitoringStarted(): boolean {
-  const [started, setStarted] = useState(false);
-  useEffect(() => whenMonitoring(() => setStarted(true)), []);
-  return started;
 }
