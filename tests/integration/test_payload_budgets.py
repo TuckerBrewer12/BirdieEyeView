@@ -44,6 +44,8 @@ BUDGETS_KB = {
     "/api/stats/compare/{user_id}/{round_id}": 2,
     "/api/stats/course-analytics/{user_id}/{course_id}": 39,
     "/api/v1/app-version": 1,
+    "/api/v1/me": 1,
+    "/api/v1/me/tees": 1,
 }
 
 

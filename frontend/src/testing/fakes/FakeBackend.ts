@@ -414,12 +414,12 @@ export class FakeBackend {
       return { status: 200, body: this.store.getCourseAnalytics(courseId) };
     }
 
-    if (verb === "GET" && /\/api\/users\/[^/]+$/.test(path)) {
+    if (verb === "GET" && /\/api\/v1\/me$/.test(path)) {
       if (this.profileError) return { status: 404, body: { detail: this.profileError } };
       return { status: 200, body: this.currentProfile() };
     }
 
-    if (verb === "PATCH" && /\/api\/users\/[^/]+$/.test(path)) {
+    if (verb === "PATCH" && /\/api\/v1\/me$/.test(path)) {
       if (this.updateUserError) return { status: 400, body: { detail: this.updateUserError } };
       const changes = (body ?? {}) as UserChangesDto;
       const homeCourseId = changes.home_course_id;

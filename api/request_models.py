@@ -11,6 +11,7 @@ from api.input_validation import (
     normalize_handicap_value,
     sanitize_user_text,
 )
+from api.merge_patch import merge_patch
 from models import Course, Hole, Tee
 from models.hole_layout import FRONT_NINE, FULL_ROUND, rated_coverage
 from models.hole import HOLES_PER_ROUND
@@ -46,6 +47,13 @@ CourseLocation = Annotated[str, sanitized_text("location", 140)]
 UserTeeName = Annotated[str, sanitized_text("name", 60)]
 
 
+def normalize_hole_number(raw_hole, field: str = "hole_yardages") -> int:
+    hole = normalize_whole_number(raw_hole, f"{field} hole number")
+    if hole is None or not 1 <= hole <= HOLES_PER_ROUND:
+        raise ValueError(f"{field} hole number must be between 1 and 18.")
+    return hole
+
+
 def normalize_hole_yardages(value, field: str = "hole_yardages") -> Optional[Dict[int, int]]:
     if value is None:
         return None
@@ -54,9 +62,7 @@ def normalize_hole_yardages(value, field: str = "hole_yardages") -> Optional[Dic
     out: Dict[int, int] = {}
     seen = set()
     for raw_hole, raw_yards in value.items():
-        hole = normalize_whole_number(raw_hole, f"{field} hole number")
-        if hole is None or not 1 <= hole <= HOLES_PER_ROUND:
-            raise ValueError(f"{field} hole number must be between 1 and 18.")
+        hole = normalize_hole_number(raw_hole, field)
         if hole in seen:
             raise ValueError(f"{field} lists hole {hole} more than once.")
         seen.add(hole)
@@ -356,6 +362,42 @@ class UpdateUserTeeRequest(BaseModel):
         if "name" in self.model_fields_set and self.name is None:
             raise ValueError("name cannot be null.")
         return self
+
+
+class PatchUserTeeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    name: Optional[UserTeeName] = None
+    slope_rating: Optional[float] = SLOPE_RATING
+    course_rating: Optional[float] = COURSE_RATING
+    hole_yardages: Optional[Dict[str, Optional[int]]] = None
+
+    _normalize_ratings = field_validator("slope_rating", "course_rating", mode="before")(decimal_field)
+
+    @field_validator("hole_yardages", mode="before")
+    @classmethod
+    def _validate_hole_yardages(cls, value: object) -> Optional[dict]:
+        if not isinstance(value, dict):
+            return normalize_hole_yardages(value)
+        kept = normalize_hole_yardages({hole: yards for hole, yards in value.items() if yards is not None}) or {}
+        removed = {normalize_hole_number(hole) for hole, yards in value.items() if yards is None}
+        if removed & kept.keys():
+            raise ValueError("hole_yardages lists a hole more than once.")
+        return {str(hole): None for hole in removed} | {str(hole): yards for hole, yards in kept.items()}
+
+    @model_validator(mode="after")
+    def _reject_null_name(self):
+        if "name" in self.model_fields_set and self.name is None:
+            raise ValueError("name cannot be null.")
+        return self
+
+    def changes(self) -> Dict:
+        merged_later = {"hole_yardages"} if self.hole_yardages is not None else set()
+        return self.model_dump(exclude_unset=True, exclude=merged_later)
+
+    def merged_yardages(self, current: Dict[int, int]) -> Dict[int, int]:
+        merged = merge_patch({str(hole): yards for hole, yards in current.items()}, self.hole_yardages)
+        return normalize_hole_yardages(merged) or {}
 
 
 class UpdateUserRequest(BaseModel):

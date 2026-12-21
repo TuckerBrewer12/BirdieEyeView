@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, model_validator
 
-from api.schemas import ResponseModel
+from api.schemas import Page, ResponseModel
 
 
 class UserResponse(ResponseModel):
@@ -67,3 +67,7 @@ class FriendshipResponse(BaseModel):
     addressee_email: Optional[str] = None
     friend_handicap_index: Optional[float] = None
     friend_last_played: Optional[str] = None
+
+
+class UserTeePage(Page[UserTeeResponse]):
+    pass

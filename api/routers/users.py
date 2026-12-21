@@ -2,7 +2,7 @@ import logging
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from typing import List, Optional
+from typing import Callable, Dict, List, Optional
 from database.db_manager import DatabaseManager
 from database.exceptions import (
     AlreadyFriendsError, ConflictError, DuplicateError, FriendRequestBlockedError, IntegrityError, NotFoundError,
@@ -27,7 +27,7 @@ from api.request_models import (
     UpdateUserTeeRequest,
 )
 from api.user_schemas import FriendshipResponse, UserResponse, UserTeeResponse
-from models import User
+from models import User, UserTee
 from services import user_tee_service
 from services.user_tee_service import TeeOutsideCourseLayout
 
@@ -113,10 +113,18 @@ async def update_user_tee(
     db: DatabaseManager = Depends(get_db),
     user: User = Depends(get_self),
 ):
+    return await save_tee_changes(db, user, tee_id, req.model_dump(exclude_unset=True))
+
+
+async def save_tee_changes(
+    db: DatabaseManager,
+    user: User,
+    tee_id: UUID,
+    changes: dict,
+    merge_yardages: Optional[Callable[[Dict[int, int]], Dict[int, int]]] = None,
+) -> UserTee:
     try:
-        tee = await user_tee_service.update_user_tee(
-            db, str(user.id), str(tee_id), req.model_dump(exclude_unset=True)
-        )
+        tee = await user_tee_service.update_user_tee(db, str(user.id), str(tee_id), changes, merge_yardages)
     except TeeOutsideCourseLayout:
         raise HTTPException(422, USER_TEE_OUTSIDE_COURSE) from None
     except NotFoundError:

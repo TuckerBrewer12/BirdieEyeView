@@ -105,3 +105,19 @@ async def test_delete_user_tee_is_owner_scoped(database_manager):
 
     assert deleted_by_other is False
     assert deleted_by_owner is True
+
+
+async def test_update_user_tee_merges_against_the_locked_row(database_manager):
+    owner, _, user_tee = await _create_owned_tee(database_manager)
+    await database_manager.user_tees.update_user_tee(user_tee.id, user_id=owner.id, hole_yardages={1: 400, 2: 390})
+
+    updated = await database_manager.user_tees.update_user_tee(
+        user_tee.id,
+        user_id=owner.id,
+        merge=lambda locked: {"hole_yardages": {**locked.hole_yardages, 3: 160}},
+    )
+
+    assert updated is not None
+    assert updated.hole_yardages == {1: 400, 2: 390, 3: 160}
+    stored = await database_manager.user_tees.get_user_tee(user_tee.id, user_id=owner.id)
+    assert stored is not None and stored.hole_yardages == {1: 400, 2: 390, 3: 160}

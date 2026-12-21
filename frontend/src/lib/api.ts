@@ -208,11 +208,9 @@ export const api = {
   getCourse: (courseId: string) =>
     fetchJSON<CourseDto>(`/courses/${courseId}`),
 
-  getUser: (userId: string) =>
-    fetchJSON<UserDto>(`/users/${userId}`),
+  getMe: () => fetchJSON<UserDto>("/v1/me"),
 
-  updateUser: (userId: string, changes: UserChangesDto) =>
-    patchJSON<UserDto>(`/users/${userId}`, changes),
+  updateMe: (changes: UserChangesDto) => patchJSON<UserDto>("/v1/me", changes),
 
   getGoalReport: (userId: string, limit = 50) =>
     fetchJSON<GoalReportDto>(`/stats/${userId}/goal-report?limit=${limit}`),
