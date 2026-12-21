@@ -195,6 +195,8 @@
   --brand-size-icon-md: 18px;
   --brand-size-icon-lg: 22px;
   --brand-size-badge-sm: 26px;
+  --brand-size-nav-lift: 26px;
+  --brand-size-nav-featured-icon: 26px;
   --brand-size-sparkline-card: 150px;
   --brand-size-sparkline-mini: 44px;
   --brand-size-hole-w: 30px;
@@ -458,6 +460,8 @@
   --spacing-icon-md: var(--brand-size-icon-md);
   --spacing-icon-lg: var(--brand-size-icon-lg);
   --spacing-badge-sm: var(--brand-size-badge-sm);
+  --spacing-nav-lift: var(--brand-size-nav-lift);
+  --spacing-nav-featured-icon: var(--brand-size-nav-featured-icon);
   --spacing-sparkline-card: var(--brand-size-sparkline-card);
   --spacing-sparkline-mini: var(--brand-size-sparkline-mini);
   --spacing-hole-w: var(--brand-size-hole-w);
