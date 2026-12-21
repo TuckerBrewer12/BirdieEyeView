@@ -15,7 +15,7 @@
   "next": "Courses/rounds previews larger (boxes 38, 41)",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-21T10:49:22Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-21T11:10:39Z",
   "stages": [
     {
       "id": "followup",
@@ -44,8 +44,8 @@
     {
       "id": "fix",
       "label": "CI + bots",
-      "status": "running",
-      "detail": "Waiting on CI and the new baseline"
+      "status": "done",
+      "detail": "8 baselines refreshed (RoundPreview preview and dashboard screens showing recent rounds only). CI green, ready, all 5 bots pass."
     }
   ],
   "checks": [
@@ -53,6 +53,16 @@
       "name": "lint + typecheck + vitest",
       "status": "pass",
       "detail": "local"
+    },
+    {
+      "name": "CI",
+      "status": "pass",
+      "detail": "all jobs green on fd8f025"
+    },
+    {
+      "name": "review bots",
+      "status": "pass",
+      "detail": "Brand Kit, Code Review, UI Test Checker, MVVM, No Comments"
     }
   ],
   "screenshots": [
