@@ -1,4 +1,4 @@
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 from database.db_manager import DatabaseManager
 from models import Course, UserTee
@@ -14,6 +14,20 @@ class TeeOutsideCourseLayout(ValueError):
 def _check_yardages(layout: Optional[tuple], yardages: Dict) -> None:
     if layout and any(int(hole) not in layout for hole in yardages):
         raise TeeOutsideCourseLayout("Tee yardages must be for the linked course's holes")
+
+
+def _locked_yardage_merge(
+    merge_yardages: Optional[Callable[[Dict[int, int]], Dict[int, int]]], layout: Optional[tuple]
+) -> Optional[Callable[[UserTee], Dict[str, Any]]]:
+    if merge_yardages is None:
+        return None
+
+    def merged(locked: UserTee) -> Dict[str, Any]:
+        yardages = merge_yardages(locked.hole_yardages)
+        _check_yardages(layout, yardages)
+        return {"hole_yardages": yardages}
+
+    return merged
 
 
 async def create_user_tee(
@@ -36,7 +50,11 @@ async def create_user_tee(
 
 
 async def update_user_tee(
-    db: DatabaseManager, user_id: str, tee_id: str, updates: Dict[str, Any]
+    db: DatabaseManager,
+    user_id: str,
+    tee_id: str,
+    updates: Dict[str, Any],
+    merge_yardages: Optional[Callable[[Dict[int, int]], Dict[int, int]]] = None,
 ) -> Optional[UserTee]:
     existing = await db.user_tees.get_user_tee(tee_id, user_id=user_id)
     if existing is None:
@@ -51,5 +69,6 @@ async def update_user_tee(
         user_id=user_id,
         rating_layout=layout,
         rate_coverage=bool(RATING_FIELDS & updates.keys()),
+        merge=_locked_yardage_merge(merge_yardages, layout),
         **updates,
     )

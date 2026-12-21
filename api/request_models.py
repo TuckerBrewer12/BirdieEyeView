@@ -391,12 +391,13 @@ class PatchUserTeeRequest(BaseModel):
             raise ValueError("name cannot be null.")
         return self
 
-    def applied_to(self, hole_yardages: Dict[int, int]) -> UpdateUserTeeRequest:
-        changes = self.model_dump(exclude_unset=True)
-        if self.hole_yardages is not None:
-            current = {str(hole): yards for hole, yards in hole_yardages.items()}
-            changes["hole_yardages"] = merge_patch(current, self.hole_yardages)
-        return UpdateUserTeeRequest.model_validate(changes)
+    def changes(self) -> Dict:
+        merged_later = {"hole_yardages"} if self.hole_yardages is not None else set()
+        return self.model_dump(exclude_unset=True, exclude=merged_later)
+
+    def merged_yardages(self, current: Dict[int, int]) -> Dict[int, int]:
+        merged = merge_patch({str(hole): yards for hole, yards in current.items()}, self.hole_yardages)
+        return normalize_hole_yardages(merged) or {}
 
 
 class UpdateUserRequest(BaseModel):

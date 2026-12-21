@@ -1,10 +1,9 @@
 from typing import Optional
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 
 from api.dependencies import get_current_user, get_db
-from api.messages import USER_TEE_NOT_FOUND
 from api.request_models import (
     CreateUserTeeRequest, FriendshipStatusRequest, PatchUserTeeRequest, SendFriendRequest, UpdateUserRequest,
 )
@@ -52,13 +51,8 @@ async def update_my_tee(
     db: DatabaseManager = Depends(get_db),
     me: User = Depends(get_current_user),
 ):
-    yardages = {}
-    if patch.hole_yardages is not None:
-        tee = await db.user_tees.get_user_tee(str(tee_id), user_id=str(me.id))
-        if tee is None:
-            raise HTTPException(404, USER_TEE_NOT_FOUND)
-        yardages = tee.hole_yardages
-    return await users.update_user_tee(tee_id=tee_id, req=patch.applied_to(yardages), db=db, user=me)
+    merge = patch.merged_yardages if patch.hole_yardages is not None else None
+    return await users.save_tee_changes(db, me, tee_id, patch.changes(), merge)
 
 
 @router.delete("/tees/{tee_id}", status_code=204)
