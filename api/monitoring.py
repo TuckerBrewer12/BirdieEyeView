@@ -14,7 +14,6 @@ URL_HEADERS = {"referer"}
 QUERY_FIELDS = ("http.query", "http.fragment")
 SCAN_PATH_PREFIX = "/api/scan/"
 SCAN_OUTCOME_TAG = "scan.outcome"
-# Uvicorn access lines carry raw query strings (email tokens); httpx lines carry outbound URLs. Traces cover both.
 NOISY_LOGGERS = ("uvicorn.access", "httpx", "httpcore")
 PERSONAL_LOG_FIELDS = ("ip", "ua", "filename", "email")
 REDACTED = "[redacted]"
