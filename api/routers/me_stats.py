@@ -7,7 +7,7 @@ from analytics.history_cache import HistoryCache
 from api import stats_answers as answers
 from api.dependencies import get_current_user, get_db, get_histories
 from api.stats_filters import MAX_ROUNDS, StatsFilters, stats_filters
-from api.stats_sections import ScoringStats
+from api.stats_sections import HandicapStats, ScoringStats, ShortGameStats
 from api.stats_schemas import (
     BenchmarkComparisonResponse,
     DashboardResponse,
@@ -35,6 +35,24 @@ async def stats_scoring(
     histories: HistoryCache = Depends(get_histories),
 ):
     return await answers.scoring(await histories.load(user), filters)
+
+
+@router.get("/stats/short-game", response_model=ShortGameStats)
+async def stats_short_game(
+    filters: StatsFilters = Depends(stats_filters),
+    user: User = Depends(get_current_user),
+    histories: HistoryCache = Depends(get_histories),
+):
+    return await answers.short_game(await histories.load(user), filters)
+
+
+@router.get("/handicap", response_model=HandicapStats)
+async def handicap(
+    filters: StatsFilters = Depends(stats_filters),
+    user: User = Depends(get_current_user),
+    histories: HistoryCache = Depends(get_histories),
+):
+    return await answers.handicap(await histories.load(user), filters)
 
 
 @router.get("/goal", response_model=GoalReportResponse)

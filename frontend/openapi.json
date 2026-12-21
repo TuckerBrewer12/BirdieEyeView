@@ -2385,6 +2385,46 @@
         "title": "HandicapChange",
         "type": "object"
       },
+      "HandicapStats": {
+        "properties": {
+          "handicap_index": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handicap Index"
+          },
+          "handicap_trend": {
+            "items": {
+              "$ref": "#/components/schemas/HandicapTrendRow"
+            },
+            "title": "Handicap Trend",
+            "type": "array"
+          },
+          "next_level_handicap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Level Handicap"
+          }
+        },
+        "required": [
+          "handicap_index",
+          "next_level_handicap",
+          "handicap_trend"
+        ],
+        "title": "HandicapStats",
+        "type": "object"
+      },
       "HandicapTrendRow": {
         "properties": {
           "differential": {
@@ -6745,6 +6785,163 @@
         "title": "SendFriendRequest",
         "type": "object"
       },
+      "ShortGameStats": {
+        "properties": {
+          "average_putts": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Putts"
+          },
+          "average_putts_nine": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average Putts Nine"
+          },
+          "gir_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gir Percentage"
+          },
+          "gir_trend": {
+            "items": {
+              "$ref": "#/components/schemas/GirTrendRow"
+            },
+            "title": "Gir Trend",
+            "type": "array"
+          },
+          "gir_vs_non_gir": {
+            "items": {
+              "$ref": "#/components/schemas/GirVsNonGirRow"
+            },
+            "title": "Gir Vs Non Gir",
+            "type": "array"
+          },
+          "putts_per_gir": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Putts Per Gir"
+          },
+          "putts_per_hole": {
+            "$ref": "#/components/schemas/PuttsPerHole"
+          },
+          "putts_trend": {
+            "items": {
+              "$ref": "#/components/schemas/PuttsTrendRow"
+            },
+            "title": "Putts Trend",
+            "type": "array"
+          },
+          "scrambling_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scrambling Percentage"
+          },
+          "three_putt_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Three Putt Rate"
+          },
+          "three_putts_per_round": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Three Putts Per Round"
+          },
+          "three_putts_trend": {
+            "items": {
+              "$ref": "#/components/schemas/ThreePuttsTrendRow"
+            },
+            "title": "Three Putts Trend",
+            "type": "array"
+          },
+          "total_rounds": {
+            "default": 0,
+            "title": "Total Rounds",
+            "type": "integer"
+          },
+          "tour_short_game": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TourShortGame"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "up_and_down_percentage": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Up And Down Percentage"
+          }
+        },
+        "required": [
+          "total_rounds",
+          "gir_percentage",
+          "putts_per_gir",
+          "scrambling_percentage",
+          "up_and_down_percentage",
+          "average_putts",
+          "average_putts_nine",
+          "three_putts_per_round",
+          "three_putt_rate",
+          "gir_trend",
+          "gir_vs_non_gir",
+          "putts_trend",
+          "three_putts_trend",
+          "putts_per_hole",
+          "tour_short_game"
+        ],
+        "title": "ShortGameStats",
+        "type": "object"
+      },
       "TeeInput": {
         "additionalProperties": false,
         "properties": {
@@ -10408,6 +10605,94 @@
         ]
       }
     },
+    "/api/v1/me/handicap": {
+      "get": {
+        "operationId": "handicap",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timeframe",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ytd",
+                    "1y"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Timeframe"
+            }
+          },
+          {
+            "description": "A course id, \"home\" or \"all\".",
+            "in": "query",
+            "name": "course_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A course id, \"home\" or \"all\".",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HandicapStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Handicap",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
     "/api/v1/me/rounds/{round_id}/comparison": {
       "get": {
         "operationId": "round_comparison",
@@ -10565,6 +10850,94 @@
           }
         ],
         "summary": "Stats Scoring",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/v1/me/stats/short-game": {
+      "get": {
+        "operationId": "stats_short_game",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "timeframe",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "ytd",
+                    "1y"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Timeframe"
+            }
+          },
+          {
+            "description": "A course id, \"home\" or \"all\".",
+            "in": "query",
+            "name": "course_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A course id, \"home\" or \"all\".",
+              "title": "Course Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ShortGameStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Stats Short Game",
         "tags": [
           "stats"
         ]

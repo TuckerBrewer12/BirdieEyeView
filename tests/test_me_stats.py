@@ -7,6 +7,8 @@ from fastapi import HTTPException
 from api.main import create_app
 from api.routers import me_stats, stats
 from api.stats_filters import stats_filters
+from api.analytics_schemas import AnalyticsKpis, AnalyticsResponse
+from api.stats_sections import HandicapStats, ScoringStats, ShortGameStats
 from tests.analytics_builders import course, par_round
 from tests.helpers import histories_of, make_mock_database, make_user
 
@@ -28,6 +30,8 @@ def test_stats_routes_live_under_me_with_function_name_operation_ids():
     } == {
         "/api/v1/me/stats/overview": "stats_overview",
         "/api/v1/me/stats/scoring": "stats_scoring",
+        "/api/v1/me/stats/short-game": "stats_short_game",
+        "/api/v1/me/handicap": "handicap",
         "/api/v1/me/goal": "goal",
         "/api/v1/me/benchmark": "benchmark",
         "/api/v1/me/rounds/{round_id}/comparison": "round_comparison",
@@ -106,3 +110,27 @@ def test_stats_filters_read_home_all_and_course_ids():
     with pytest.raises(HTTPException) as bad:
         stats_filters(20, None, "not-a-course")
     assert bad.value.status_code == 422
+
+
+def test_the_three_sections_carry_every_analytics_figure_once():
+    figures = (set(AnalyticsKpis.model_fields) | set(AnalyticsResponse.model_fields)) - {"kpis"}
+    sections = [set(model.model_fields) for model in (ScoringStats, ShortGameStats, HandicapStats)]
+
+    assert set().union(*sections) == figures
+    assert sections[0] & sections[1] == {"total_rounds"}
+    assert not sections[2] & (sections[0] | sections[1])
+
+
+@pytest.mark.asyncio
+async def test_short_game_and_handicap_use_the_same_filters_as_scoring():
+    user = make_user(uuid4())
+    played = [par_round(over=over, round_id=f"r{over}") for over in (3, 8, 12)]
+    db = rounds_db(*reversed(played))
+    histories = histories_of(db)
+
+    short_game = await me_stats.stats_short_game(stats_filters(2, None, None), user, histories)
+    handicap = await me_stats.handicap(stats_filters(2, None, None), user, histories)
+
+    assert short_game.total_rounds == 2
+    assert [row.round_id for row in short_game.putts_trend] == ["r8", "r12"]
+    assert len(handicap.handicap_trend) == 2
