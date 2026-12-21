@@ -172,8 +172,8 @@ export const api = {
   saveScan: (request: SaveScanRequestDto) =>
     postJSON<SaveScanDto>("/scan/save", request, USER_FACING_ERRORS.saveRound),
 
-  getDashboard: (userId: string) =>
-    fetchJSON<DashboardDto>(`/stats/dashboard/${userId}`),
+  getDashboard: () =>
+    fetchJSON<DashboardDto>("/v1/me/stats/overview"),
 
   getRoundsForUser: (userId: string, limit = 100, offset = 0) =>
     fetchJSON<RoundSummaryDto[]>(`/rounds/user/${userId}?limit=${limit}&offset=${offset}`),
@@ -214,8 +214,8 @@ export const api = {
   updateUser: (userId: string, changes: UserChangesDto) =>
     patchJSON<UserDto>(`/users/${userId}`, changes),
 
-  getGoalReport: (userId: string, limit = 50) =>
-    fetchJSON<GoalReportDto>(`/stats/${userId}/goal-report?limit=${limit}`),
+  getGoalReport: (limit = 20) =>
+    fetchJSON<GoalReportDto>(`/v1/me/goal?limit=${limit}`),
 
   cloneCourse: (courseId: string, userId: string) =>
     postJSON<CourseSummaryDto>(`/courses/${courseId}/clone?user_id=${encodeURIComponent(userId)}`, {}),
@@ -227,18 +227,18 @@ export const api = {
     return fetchJSON<AnalyticsDto>(withQuery(`/stats/analytics/${userId}`, params));
   },
 
-  getBenchmarkComparison: (userId: string, target: BenchmarkTarget, limit = 20) => {
+  getBenchmarkComparison: (target: BenchmarkTarget, limit = 20) => {
     const params = new URLSearchParams({ against: target.against, limit: String(limit) });
     if (target.against === "handicap") params.set("handicap", String(target.handicap));
     if (target.against === "friend") params.set("friend_id", target.friendId);
-    return fetchJSON<BenchmarkComparisonDto>(withQuery(`/stats/${userId}/benchmark`, params));
+    return fetchJSON<BenchmarkComparisonDto>(withQuery("/v1/me/benchmark", params));
   },
 
   getPlayedCourses: (userId: string) =>
     fetchJSON<PlayedCourseDto[]>(`/stats/${userId}/played-courses`),
 
-  getRoundComparison: (userId: string, roundId: string) =>
-    fetchJSON<RoundComparisonDto>(`/stats/compare/${userId}/${roundId}`),
+  getRoundComparison: (roundId: string) =>
+    fetchJSON<RoundComparisonDto>(`/v1/me/rounds/${roundId}/comparison`),
 
   getCourseAnalytics: (userId: string, courseId: string) =>
     fetchJSON<CourseAnalyticsDto>(`/stats/course-analytics/${userId}/${courseId}`),

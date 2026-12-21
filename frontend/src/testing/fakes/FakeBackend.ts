@@ -235,7 +235,7 @@ export class FakeBackend {
     if (this.scanHold && method.toUpperCase() === "POST" && url.includes("/api/scan/extract")) {
       await this.scanHold;
     }
-    if (this.goalReportHold && method.toUpperCase() === "GET" && url.includes("/goal-report")) {
+    if (this.goalReportHold && method.toUpperCase() === "GET" && url.includes("/api/v1/me/goal")) {
       await this.goalReportHold;
     }
     return this.handle(method, url, body);
@@ -439,7 +439,7 @@ export class FakeBackend {
       return { status: 200, body: this.profile };
     }
 
-    if (verb === "GET" && /\/api\/stats\/dashboard\/[^/]+$/.test(path)) {
+    if (verb === "GET" && path === "/api/v1/me/stats/overview") {
       if (!this.dashboard) {
         return { status: 404, body: { detail: "Dashboard data failed to load." } };
       }
@@ -456,14 +456,14 @@ export class FakeBackend {
       return { status: 200, body: this.playedCourses };
     }
 
-    if (verb === "GET" && /\/api\/stats\/[^/]+\/goal-report$/.test(path)) {
+    if (verb === "GET" && path === "/api/v1/me/goal") {
       if (!this.goalReport) {
         return { status: 404, body: { detail: "No goal report." } };
       }
       return { status: 200, body: this.goalReport };
     }
 
-    if (verb === "GET" && /\/api\/stats\/[^/]+\/benchmark$/.test(path)) {
+    if (verb === "GET" && path === "/api/v1/me/benchmark") {
       const params = parsed.searchParams;
       const against = params.get("against");
       const key =
@@ -477,7 +477,7 @@ export class FakeBackend {
       return { status: 200, body: found };
     }
 
-    if (verb === "GET" && /\/api\/stats\/compare\//.test(path)) {
+    if (verb === "GET" && /\/api\/v1\/me\/rounds\/[^/]+\/comparison$/.test(path)) {
       return { status: 200, body: this.store.getRoundComparison() };
     }
 

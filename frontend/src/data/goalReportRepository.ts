@@ -6,5 +6,5 @@ export interface GoalReportRepository {
 }
 
 export const goalReportRepository: GoalReportRepository = {
-  getGoalReport: (userId, limit = 20) => api.getGoalReport(userId, limit),
+  getGoalReport: (_userId, limit = 20) => api.getGoalReport(limit),
 };

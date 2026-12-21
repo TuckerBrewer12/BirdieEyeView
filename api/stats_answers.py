@@ -3,8 +3,11 @@ import logging
 from datetime import date
 from typing import List, Optional
 
-from fastapi import BackgroundTasks, Depends
+from uuid import UUID
 
+from fastapi import BackgroundTasks, Depends, HTTPException
+
+from analytics import benchmarks, round_comparison
 from analytics import dashboard as dash
 from analytics.goals import goal_report
 from analytics.history_cache import HistoryCache
@@ -14,7 +17,13 @@ from api.analytics_schemas import AnalyticsResponse
 from api.dashboard_responses import dashboard_response
 from api.dependencies import get_current_user, get_db, get_histories
 from api.goal_responses import goal_report_response
-from api.stats_schemas import DashboardResponse, GoalReportResponse, PlayedCourseResponse
+from api.messages import (
+    FORBIDDEN, FRIEND_ID_IS_REQUIRED, NO_BENCHMARK_FOR_THAT_HANDICAP, NO_ROUNDS_FOUND, NO_SCORING_GOAL,
+    ROUND_NOT_IN_HISTORY,
+)
+from api.stats_schemas import (
+    BenchmarkComparisonResponse, DashboardResponse, GoalReportResponse, PlayedCourseResponse, RoundComparisonResponse,
+)
 from database.db_manager import DatabaseManager
 from models import User
 
@@ -42,6 +51,11 @@ async def analytics(
     )
 
 
+def require_goal(user: User) -> None:
+    if user.scoring_goal is None and user.scoring_goal_nine is None:
+        raise HTTPException(400, NO_SCORING_GOAL)
+
+
 async def goal(history: PlayerHistory, user: User, limit: int) -> GoalReportResponse:
     def work_out() -> GoalReportResponse:
         rounds = history.window(limit=limit).rounds
@@ -50,6 +64,45 @@ async def goal(history: PlayerHistory, user: User, limit: int) -> GoalReportResp
         return goal_report_response(report)
 
     return await history.answer(("goal", limit), work_out)
+
+
+async def benchmark(
+    db: DatabaseManager,
+    histories: HistoryCache,
+    user: User,
+    against: str,
+    handicap: Optional[int],
+    friend_id: Optional[UUID],
+    limit: int,
+) -> BenchmarkComparisonResponse:
+    history = await histories.load(user)
+    rounds = history.window(limit=limit).rounds
+    if against == "handicap":
+        if handicap is None or benchmarks.handicap_benchmark(handicap) is None:
+            raise HTTPException(422, NO_BENCHMARK_FOR_THAT_HANDICAP)
+        return await history.answer(
+            ("benchmark", handicap, limit),
+            lambda: BenchmarkComparisonResponse.model_validate(benchmarks.handicap_comparison(rounds, handicap)),
+        )
+    if friend_id is None:
+        raise HTTPException(422, FRIEND_ID_IS_REQUIRED)
+    if not await db.friendships.are_friends(str(user.id), str(friend_id)):
+        raise HTTPException(403, FORBIDDEN)
+    friend_rounds = (await histories.load(await db.users.get_user(str(friend_id)))).window(limit=limit).rounds
+    return BenchmarkComparisonResponse.model_validate(benchmarks.friend_comparison(rounds, friend_rounds))
+
+
+async def comparison(history: PlayerHistory, round_id: UUID) -> RoundComparisonResponse:
+    rounds = history.rounds
+    if not rounds:
+        raise HTTPException(404, NO_ROUNDS_FOUND)
+    round_index = next((i for i, r in enumerate(rounds) if str(r.id) == str(round_id)), None)
+    if round_index is None:
+        raise HTTPException(404, ROUND_NOT_IN_HISTORY)
+    return await history.answer(
+        ("comparison", round_index),
+        lambda: RoundComparisonResponse.model_validate(round_comparison.round_vs_average(rounds, round_index)),
+    )
 
 
 async def played_courses(db: DatabaseManager, history: PlayerHistory, user: User) -> List[PlayedCourseResponse]:

@@ -44,6 +44,10 @@ BUDGETS_KB = {
     "/api/stats/compare/{user_id}/{round_id}": 2,
     "/api/stats/course-analytics/{user_id}/{course_id}": 39,
     "/api/v1/app-version": 1,
+    "/api/v1/me/stats/overview": 22,
+    "/api/v1/me/goal?limit=20": 3,
+    "/api/v1/me/benchmark?against=handicap&handicap=10&limit=20": 1,
+    "/api/v1/me/rounds/{round_id}/comparison": 2,
 }
 
 
