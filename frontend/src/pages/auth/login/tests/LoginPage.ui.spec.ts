@@ -26,6 +26,7 @@ test("an unverified account can ask for the link again", async ({ login }) => {
   await login.seesError("Email not verified");
   await login.tapResend();
   await login.seesNotice(AUTH_MESSAGES.verificationSent);
+  await login.doesNotSeeError("Email not verified");
   expect(login.backend?.verificationResends).toEqual(["new@example.com"]);
 });
 

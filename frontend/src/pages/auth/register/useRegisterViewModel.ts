@@ -1,7 +1,7 @@
 import { useCallback, useState } from "react";
 import { messageFrom } from "@/lib/userFacingErrors";
 import type { AuthActions } from "../authActions";
-import { hasErrors, newPasswordErrors, type NewPasswordErrors } from "../authModel";
+import { hasErrors, isEmailTaken, newPasswordErrors, type NewPasswordErrors } from "../authModel";
 import { useRegister } from "../useRegister";
 
 export interface RegisterViewModel {
@@ -16,6 +16,7 @@ export interface RegisterViewModel {
 
   fieldErrors: NewPasswordErrors;
   error: string | null;
+  emailTaken: boolean;
   submitting: boolean;
   submit: (onRegistered: (email: string, message: string) => void) => void;
 }
@@ -63,6 +64,7 @@ export function useRegisterViewModel(auth: Pick<AuthActions, "register">): Regis
     },
     fieldErrors,
     error: register.error ? messageFrom(register.error, "Registration failed") : null,
+    emailTaken: isEmailTaken(register.error),
     submitting: register.isPending,
     submit,
   };

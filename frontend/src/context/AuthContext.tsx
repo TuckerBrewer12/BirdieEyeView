@@ -8,6 +8,7 @@ import {
   parseJsonResponse,
   USER_FACING_ERRORS,
 } from "@/lib/userFacingErrors";
+import { AuthRequestError, retryAfterSeconds } from "@/pages/auth/authModel";
 import type { AuthUserDto, MessageDto } from "@/types/api";
 import { AuthContext, type AuthState } from "./auth";
 
@@ -44,7 +45,11 @@ async function callAuth<T>(path: string, body: object): Promise<T> {
     body: JSON.stringify(body),
   }, USER_FACING_ERRORS.account);
   if (!res.ok) {
-    throw new Error(await getUserFacingError(res, USER_FACING_ERRORS.account));
+    throw new AuthRequestError(
+      await getUserFacingError(res, USER_FACING_ERRORS.account),
+      res.status,
+      retryAfterSeconds(res.headers.get("Retry-After")),
+    );
   }
   return parseJsonResponse<T>(res, USER_FACING_ERRORS.account);
 }

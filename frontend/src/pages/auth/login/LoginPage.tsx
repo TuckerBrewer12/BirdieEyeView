@@ -66,7 +66,7 @@ export function LoginPage() {
           }
         />
 
-        <Button type="submit" size="lg" className="mt-1" disabled={viewModel.submitting}>
+        <Button type="submit" size="lg" className="mt-1" disabled={viewModel.submitting || viewModel.locked}>
           {viewModel.submitting ? "Signing in…" : "Sign in"}
         </Button>
 

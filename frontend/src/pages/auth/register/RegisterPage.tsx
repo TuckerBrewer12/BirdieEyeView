@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { AuthCard, Button, Field, FieldLabel, Input } from "@/brand";
 import { useAuth } from "@/context/auth";
 import { AuthLink } from "../components/AuthLink";
@@ -30,7 +30,18 @@ export function RegisterPage() {
           );
         }}
       >
-        <AuthNotice tone="error">{viewModel.error}</AuthNotice>
+        <AuthNotice
+          tone="error"
+          action={
+            viewModel.emailTaken ? (
+              <AuthLink to="/forgot-password" state={{ email: viewModel.email.trim() }}>
+                Reset password
+              </AuthLink>
+            ) : null
+          }
+        >
+          {viewModel.error}
+        </AuthNotice>
 
         <Field>
           <FieldLabel htmlFor="register-name">Name</FieldLabel>
@@ -78,6 +89,17 @@ export function RegisterPage() {
         <Button type="submit" size="lg" className="mt-1" disabled={viewModel.submitting}>
           {viewModel.submitting ? "Creating account…" : "Create account"}
         </Button>
+
+        {viewModel.emailTaken && (
+          <Button
+            variant="outline"
+            size="lg"
+            nativeButton={false}
+            render={<Link to="/login" state={{ email: viewModel.email.trim() }} />}
+          >
+            Sign in instead
+          </Button>
+        )}
       </form>
     </AuthCard>
   );
