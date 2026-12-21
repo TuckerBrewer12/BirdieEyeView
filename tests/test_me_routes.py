@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from types import SimpleNamespace
 from typing import Any, Mapping
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -7,7 +8,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from api.dependencies import get_current_user, get_db
+from api.dependencies import get_current_user, get_db, get_histories
 from api.routers import me
 from models import UserTee
 from tests.helpers import make_mock_database, make_user
@@ -218,3 +219,18 @@ def test_removing_someone_elses_friendship_is_not_found(api):
 
     assert response.status_code == 404
     db.friendships.remove.assert_awaited_once_with(str(friendship_id), str(caller.id))
+
+
+def test_accepted_friends_carry_their_handicap(api):
+    client, db, caller = api
+    friend = make_user(uuid4())
+    db.friendships.list_for_user = AsyncMock(return_value=[_friendship(caller, friend.id, status="accepted")])
+    db.users.get_user = AsyncMock(return_value=friend)
+    histories = SimpleNamespace(load=AsyncMock(return_value=SimpleNamespace(handicap_index=8.4, newest_first=[])))
+    client.app.dependency_overrides[get_histories] = lambda: histories
+
+    response = client.get("/api/v1/me/friends")
+
+    assert response.status_code == 200
+    assert response.json()["items"][0]["friend_handicap_index"] == 8.4
+    histories.load.assert_awaited_once_with(friend)
