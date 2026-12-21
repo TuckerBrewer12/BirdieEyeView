@@ -83,8 +83,6 @@ export function RoundsPage({ userId }: RoundsPageProps) {
             onChange={viewModel.selectSort}
             prefix="Sort"
             compactIcon={<ArrowUpDown />}
-            variant="ghost"
-            size="default"
             className="order-3 md:order-6 md:ml-auto"
           />
           {(linkInline || viewModel.searchOpen) && (
@@ -121,7 +119,6 @@ export function RoundsPage({ userId }: RoundsPageProps) {
               value={viewModel.course}
               options={viewModel.courseOptions}
               onChange={viewModel.setCourse}
-              size="default"
               className="shrink-0 md:order-5"
             />
           </div>

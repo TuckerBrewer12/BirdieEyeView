@@ -103,7 +103,7 @@ export function HoleScoreShapes({ round, numbered = false }: HoleScoreShapesProp
           {nine.holes.map((hole) =>
             numbered ? (
               <div key={hole.hole} className="flex flex-col items-center gap-hair">
-                <span className="text-caption font-semibold text-muted-foreground">{hole.hole}</span>
+                <span className="text-label font-semibold text-muted-foreground">{hole.hole}</span>
                 <HoleShape hole={hole} />
               </div>
             ) : (

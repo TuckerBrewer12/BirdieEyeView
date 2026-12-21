@@ -506,7 +506,7 @@ export const chart = {
     dotLast: 4,
     dotHover: 6,
     stroke: 2,
-    lastLift: 8,
+    lastLift: 12,
   },
   running: {
     width: 380,
@@ -591,6 +591,7 @@ export const chart = {
     countTicks: 3,
     panelGap: 28,
     countFloor: 4,
+    referenceLift: 6,
     windowMin: 5,
   },
   tooltipFlip: 0.65,
