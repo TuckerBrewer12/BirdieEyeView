@@ -550,12 +550,7 @@ def _tee_rows(rows: List[_TableRow], col_map: Dict[int, int], min_scores: int) -
 
 
 def _forced_anchor(
-    rows: List[_TableRow],
-    col_map: Dict[int, int],
-    line_idx: int,
-    exact: bool,
-    min_scores: int,
-    diag: List[str],
+    rows: List[_TableRow], col_map: Dict[int, int], line_idx: int, exact: bool, min_scores: int, diag: List[str]
 ) -> Optional[int]:
     # OCR multi-line cells and differing row counts between front/back can shift rows by up to ±4.
     window = range(line_idx, line_idx + 1) if exact else range(max(0, line_idx - 4), line_idx + 5)
@@ -573,13 +568,9 @@ def _forced_anchor(
 
 
 def _named_anchor(
-    rows: List[_TableRow],
-    col_map: Dict[int, int],
-    player_name: Optional[str],
-    preferred_name: str,
-    min_scores: int,
-    diag: List[str],
+    rows: List[_TableRow], col_map: Dict[int, int], player_name: str, min_scores: int, diag: List[str]
 ) -> Optional[int]:
+    preferred_name = player_name.lower().strip()
     name_rows = 0
     for i, (_label, cells, raw_idx) in enumerate(rows):
         if not row_matches_name(cells, col_map, preferred_name):
@@ -699,7 +690,7 @@ def _extract_2d_from_raw_lines(
     if forced_anchor_line_idx is not None and forced_anchor_line_idx >= 0:
         anchor = _forced_anchor(rows, col_map, forced_anchor_line_idx, exact_anchor, min_scores, diag)
     if anchor is None and preferred_name:
-        anchor = _named_anchor(rows, col_map, player_name, preferred_name, min_scores, diag)
+        anchor = _named_anchor(rows, col_map, player_name or "", min_scores, diag)
         if anchor is not None:
             parsed.player_row_found = True
         elif require_name_match:
