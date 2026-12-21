@@ -15,7 +15,7 @@
   "next": "Round detail (117 ms at 10.6 ms RTT, about 10 trips) is the slowest GET and goes with #967. After that, the floor is the 2–3 trips of session and user lookup on every signed-in request",
   "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
   "startedAt": "2026-12-21T09:19:56Z",
-  "finishedAt": "2026-12-21T09:29:09Z",
+  "finishedAt": "2026-12-21T09:59:27Z",
   "stages": [
     {
       "id": "followup",
@@ -44,8 +44,8 @@
     {
       "id": "fix",
       "label": "CI and bots",
-      "status": "running",
-      "detail": "Waiting for CI"
+      "status": "ok",
+      "detail": "CI green; Backend Rules and No Comments bots passed; Code Review Bot raised one finding (composite rows decoded as tuples), answered with evidence that asyncpg 0.31 returns named Records and the integration job passed, so no change. Thread left open for Tucker. Marked ready"
     }
   ],
   "checks": [
