@@ -1,9 +1,8 @@
 # Review bots
 
 On every non-draft PR the Brand Kit, MVVM, UI Test Checker, Backend Rules
-and Code Review bots leave inline comments and open a second PR that
-implements the finding, targeting the original PR's branch. The Code Review
-Bot runs on every PR, whatever it touches, and looks only for bugs: each
+and Code Review bots leave inline comments. They don't open fix PRs on
+their own; reply `/fix` on a comment to get one. The Code Review Bot runs on every PR, whatever it touches, and looks only for bugs: each
 finding names the input or sequence that goes wrong. It skips generated files
 (`openapi.json`, `api.gen.ts`, `tokens.gen.css`, `package-lock.json`) and
 leaves the repo's own rules to the other bots. The Frontend coverage bot is separate: it posts one
@@ -42,23 +41,22 @@ runs the bots.
 
 A later commit does not re-open the same finding. The bot that left the
 comment rechecks it: ✅ if the latest commit fixed it, ❌ if it is still
-there. New issues introduced by that commit are still reported and still
-get a fix PR.
+there. New issues introduced by that commit are still reported.
 
 When the fix is a local line edit (swap a token class, a hex, a size), the
 comment includes a GitHub **commit suggestion**. Accept it on the comment to
 apply the change immediately. Findings that need new files or a view-model
-API still open a fix PR.
+API describe the fix instead; reply `/fix` for a PR.
 
 From a finding you can:
 
 1. **Commit the suggestion** on the comment — the fast path for token swaps
    and other one-line edits.
-2. **Merge the fix PR** — for findings that need new files or a view-model
-   change. It lands as one commit on the original branch.
-3. **Discuss in Conductor** — every comment has a link that opens a Grok chat
+2. **Discuss in Conductor** — every comment has a link that opens a Grok chat
    already seeded with the file and the finding.
-4. **Reply `/fix`** — open (or retry) a fix PR.
+3. **Reply `/fix`** — open a fix PR for that finding, for changes that need
+   new files or a view-model change. It lands as one commit on the original
+   branch when merged.
 
 Fix PRs are labelled `skip-bots` and live on `bot-fix/pr-<n>/…` branches so
 they do not re-trigger the review bots. GitHub does not run CI on PRs opened
