@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "data"))
 
-from api.auth_utils import hash_password
+from services.auth_tokens import hash_password
 from database.connection import DatabasePool
 from database.db_manager import DatabaseManager
 from load_player_data import load_data
