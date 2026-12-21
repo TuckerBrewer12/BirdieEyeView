@@ -93,7 +93,7 @@ function isGlance(code) {
 function riskOf(files) {
   const code = files.filter((file) => !isTest(file.filename) && !DOCS.test(file.filename));
   const names = files.map((file) => file.filename);
-  const scanChanged = code.some((file) => SCAN.test(file.filename)) && movedShare(code) < MOVED_SHARE;
+  const scanChanged = code.some((file) => SCAN.test(file.filename)) && movedShare(code.filter((file) => SCAN.test(file.filename))) < MOVED_SHARE;
   if (scanChanged || names.some((name) => !isTest(name) && HIGH.some((pattern) => pattern.test(name)))) return "risk:high";
   if (!code.length) return "risk:low";
   const areas = areasOf(code.map((file) => file.filename));
