@@ -1,6 +1,6 @@
 import json
 import asyncpg
-from typing import List, Optional
+from typing import Any, Callable, Dict, List, Optional
 from uuid import UUID
 
 from models import UserTee
@@ -107,7 +107,14 @@ class UserTeeRepositoryDB:
             raise IntegrityError("Invalid user tee reference or value") from error
 
     async def update_user_tee(
-        self, tee_id: str, *, user_id: Optional[str] = None, rating_layout=None, rate_coverage: bool = False, **fields
+        self,
+        tee_id: str,
+        *,
+        user_id: Optional[str] = None,
+        rating_layout=None,
+        rate_coverage: bool = False,
+        merge: Optional[Callable[[UserTee], Dict[str, Any]]] = None,
+        **fields,
     ) -> Optional[UserTee]:
         allowed = {
             "name",
@@ -120,7 +127,7 @@ class UserTeeRepositoryDB:
             "ratings",
         }
         updates = {k: v for k, v in fields.items() if k in allowed}
-        if not updates:
+        if not updates and merge is None:
             return await self.get_user_tee(tee_id, user_id=user_id)
 
         values = [UUID(tee_id)]
@@ -135,6 +142,8 @@ class UserTeeRepositoryDB:
                 if not row:
                     raise NotFoundError(f"UserTee {tee_id} not found")
                 tee = (await user_tees_from_rows(conn, [row]))[0]
+                if merge is not None:
+                    updates |= {k: v for k, v in merge(tee).items() if k in allowed}
                 error = tee.update_fields(**updates)
                 if error is None and rate_coverage:
                     error = tee.update_fields(

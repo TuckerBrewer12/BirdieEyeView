@@ -85,7 +85,9 @@ def test_patching_a_tee_merges_hole_yardages_by_hole(api):
     response = client.patch(f"/api/v1/me/tees/{tee.id}", json={"hole_yardages": {"02": None, "3": 160}})
 
     assert response.status_code == 200
-    assert _kwargs(db.user_tees.update_user_tee)["hole_yardages"] == {1: 350, 3: 160}
+    merge = _kwargs(db.user_tees.update_user_tee)["merge"]
+    assert merge(tee) == {"hole_yardages": {1: 350, 3: 160}}
+    assert merge(tee.model_copy(update={"hole_yardages": {2: 410, 4: 520}})) == {"hole_yardages": {3: 160, 4: 520}}
 
 
 def test_patching_a_tee_without_yardages_changes_only_what_was_sent(api):
@@ -98,7 +100,7 @@ def test_patching_a_tee_without_yardages_changes_only_what_was_sent(api):
 
     assert response.status_code == 200
     assert _kwargs(db.user_tees.update_user_tee) == {
-        "user_id": str(caller.id), "rating_layout": None, "rate_coverage": True, "slope_rating": None,
+        "user_id": str(caller.id), "rating_layout": None, "rate_coverage": True, "merge": None, "slope_rating": None,
     }
 
 
