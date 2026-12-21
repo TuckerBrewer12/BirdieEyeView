@@ -31,7 +31,7 @@ export function AnalyticsPage({ userId }: AnalyticsPageProps) {
       <Alert tone="danger">
         <AlertDescription>{vm.loadError ?? "Could not load your analytics."}</AlertDescription>
         <AlertAction>
-          <Button variant="outline" size="xs" onClick={vm.retry}>
+          <Button variant="outline" size="sm" onClick={vm.retry}>
             Retry
           </Button>
         </AlertAction>

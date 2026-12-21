@@ -49,7 +49,7 @@ export function CourseDetailPage({ userId }: { userId: string }) {
 
   return (
     <div className="flex flex-col gap-3.5 pb-6 md:gap-4">
-      <Button variant="outline" size="toolbar" className="self-start" onClick={() => void navigate("/courses")}>
+      <Button variant="outline" size="lg" className="self-start" onClick={() => void navigate("/courses")}>
         <ChevronLeft data-icon="inline-start" />
         Courses
       </Button>
@@ -115,7 +115,7 @@ export function CourseDetailPage({ userId }: { userId: string }) {
             <Alert tone="danger" data-slot="record-error">
               <AlertDescription>{viewModel.recordError}</AlertDescription>
               <AlertAction>
-                <Button variant="outline" size="xs" onClick={viewModel.retryRecord}>
+                <Button variant="outline" size="sm" onClick={viewModel.retryRecord}>
                   Retry
                 </Button>
               </AlertAction>

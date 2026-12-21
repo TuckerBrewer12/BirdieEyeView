@@ -48,10 +48,20 @@ The app logs:
 Error monitoring (Sentry, [monitoring.py](api/monitoring.py)) is on when `SENTRY_DSN` is set on the backend service, and off otherwise:
 - Every unhandled exception, including a `DatabaseFaultError`, is reported once from the app-wide catch-all; 4xx answers are not.
 - It sends the exception, stack trace with source lines, route, status, `environment` (`APP_ENV`, else Railway's environment name) and `release` (`RAILWAY_GIT_COMMIT_SHA`).
-- It sends no personal data: no request bodies, cookies or auth headers (filtered), user or IP, local variables, or log lines (the logging integration is off, because log lines carry IP addresses). Database breadcrumbs carry SQL text without parameter values.
+- It sends no request bodies, cookies or auth headers (filtered), user or IP, or local variables. Database breadcrumbs carry SQL text without parameter values.
+- Log lines at INFO and above go to Sentry Logs. An ERROR line that carries an exception (`logger.exception`) also opens an issue; a plain error line stays a log, so a 500 opens one issue, not one per log line. Any log parameter that is an IP address is replaced with `[ip]` in both (`without_ip_addresses`, `scrubbed_event`). User agents stay, as Sentry keeps them by default. `uvicorn.access` and `httpx` lines stay out, because they carry raw query strings and outbound URLs.
+- Every response carries `X-Request-ID` ([asgi-correlation-id](https://github.com/snok/asgi-correlation-id); a valid incoming UUID is kept). The same id is the `transaction_id` tag on Sentry events and the third field of each stdout log line. Sentry logs link to their request through the trace instead.
 - No URL secrets: `without_url_secrets` drops query strings, trims URLs to their path and drops `Referer` from both error events and traces, and removes query fields from breadcrumbs and spans. Email links carry their token in the query string, and SDK 2.x keeps those even with personal data off.
 - `SENTRY_TRACES_SAMPLE_RATE` sets the share of requests traced: 0.1 in production by default, 1.0 elsewhere.
 - Sentry derives a rough location from the address that sends the event: on Railway that's the server, not the golfer.
+
+The web app reports to Sentry ([monitoring.ts](frontend/src/platform/monitoring.ts)) when `VITE_SENTRY_DSN` is set at build time on the frontend service:
+- Uncaught errors and React render errors, page loads and route changes (named by route, such as `/rounds/:roundId`), and `console.warn`/`console.error` lines as Sentry logs.
+- Calls to the API carry `sentry-trace`/`baggage`, so a page's trace continues into the backend's.
+- `release` is `RAILWAY_GIT_COMMIT_SHA` and `environment` is Railway's environment name, both read at build time, so the web app and the backend share a release.
+- `VITE_SENTRY_TRACES_SAMPLE_RATE` sets the share of page loads traced (default 1.0). An API call from a traced page is traced on the backend too.
+- It sends the signed-in user's id only. It sends no IP, cookies, headers, request or response bodies, and no query strings from page URLs, breadcrumbs or spans (`dataCollection`).
+- With `SENTRY_AUTH_TOKEN` set on the frontend service (an org token with release and source map scopes), the build uploads source maps to `birdieeyeview-frontend`, links the release to its commit and records a deploy. The maps are never written to `dist`, so they are not served. An upload failure prints a warning and never fails the build.
 
 Recommended:
 - Ship logs to a central destination (CloudWatch/Datadog/ELK/SIEM).

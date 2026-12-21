@@ -25,7 +25,7 @@ function ColumnBars({ columns, max, "aria-label": ariaLabel, className }: Column
             key={column.key}
             className={cn(
               "min-h-1 flex-1 rounded-t-xs rounded-b-px",
-              column.marked ? "bg-score-bogey-base" : "bg-input",
+              column.marked ? "bg-score-bogey-base" : "bg-chart-bar",
             )}
             style={{ height: `${top > 0 ? (Math.max(0, column.value) / top) * 100 : 0}%` }}
           />

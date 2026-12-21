@@ -16,7 +16,7 @@ export default function CardPreview() {
           <CardTitle>Pebble Beach Golf Links</CardTitle>
           <CardDescription>Pebble Beach, CA</CardDescription>
           <CardAction>
-            <Button variant="outline" size="xs">Link</Button>
+            <Button variant="outline" size="sm">Link</Button>
           </CardAction>
         </CardHeader>
         <CardContent>Four tees · Par 72</CardContent>
@@ -26,8 +26,8 @@ export default function CardPreview() {
         <CardHeader>
           <CardTitle>Player profile</CardTitle>
           <CardAction wrap className="flex gap-2">
-            <Button variant="outline" size="xs">Average</Button>
-            <Button variant="outline" size="xs">vs 15 handicap</Button>
+            <Button variant="outline" size="sm">Average</Button>
+            <Button variant="outline" size="sm">vs 15 handicap</Button>
           </CardAction>
         </CardHeader>
       </Card>
