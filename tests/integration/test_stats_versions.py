@@ -147,3 +147,39 @@ def test_hole_and_tee_rating_rows_written_on_their_own_move_their_owner(api):
     }
 
     assert [name for name, (statement, arg) in edits.items() if not moves(api, alice, lambda s=statement, a=arg: sql(api, s, a))] == []
+
+
+def test_stats_pages_show_each_change_straight_after_it_is_made(api):
+    alice = api.user("alice@example.com")
+    h = alice["headers"]
+    course = custom_course(api, alice)
+    first = save_round(api, alice, course, over=10, date="2026-10-01")
+    pages = {
+        "dashboard": f"/api/stats/dashboard/{alice['id']}",
+        "analytics": f"/api/stats/analytics/{alice['id']}",
+        "course": f"/api/stats/course-analytics/{alice['id']}/{course}",
+        "comparison": f"/api/stats/compare/{alice['id']}/{first}",
+    }
+
+    def read():
+        return {name: ok(api.client.get(url, headers=h)).json() for name, url in pages.items()}
+
+    before = read()
+    assert read() == before
+    second = save_round(api, alice, course, over=2, date="2026-10-02")
+    after_save = read()
+    ok(api.client.put(f"/api/rounds/{second}", headers=h, json={"hole_scores": [{"hole_number": 1, "strokes": 3}]}))
+    after_edit = read()
+    ok(api.client.delete(f"/api/rounds/{second}", headers=h), 204)
+    after_delete = read()
+
+    assert (before["dashboard"]["total_rounds"], after_save["dashboard"]["total_rounds"], after_save["dashboard"]["best_round"],
+            after_edit["dashboard"]["best_round"], after_save["analytics"]["kpis"]["total_rounds"]) == (1, 2, 74, 72, 2)
+    assert all(after_edit[name] != after_save[name] for name in ("dashboard", "analytics", "course"))
+    assert after_delete == before
+
+    ok(api.client.patch(f"/api/users/{alice['id']}", headers=h, json={"scoring_goal": 85}))
+    goal = ok(api.client.get(f"/api/stats/{alice['id']}/goal-report", headers=h)).json()
+    ok(api.client.patch(f"/api/users/{alice['id']}", headers=h, json={"scoring_goal": 75}))
+    assert ok(api.client.get(f"/api/stats/{alice['id']}/goal-report", headers=h)).json()["scoring_goal"] == 75
+    assert goal["scoring_goal"] == 85

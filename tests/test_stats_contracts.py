@@ -9,7 +9,7 @@ from fastapi import HTTPException
 from api.routers import stats
 from models.hole_layout import FRONT_NINE
 from tests.analytics_builders import course, par_round, round_
-from tests.helpers import make_mock_database, make_round_summary, make_user
+from tests.helpers import histories_of, make_mock_database, make_round_summary, make_user
 
 
 def summary(score, *, complete=True, holes=18, putts=30, gir=9):
@@ -34,7 +34,7 @@ async def test_dashboard_totals_complete_rounds_by_format(monkeypatch):
     ])
     db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
 
-    dashboard = await stats.get_dashboard(user=make_user(user_id), db=db)
+    dashboard = await stats.get_dashboard(user=make_user(user_id), db=db, histories=histories_of(db))
 
     assert (dashboard.scoring_average, dashboard.best_round) == (85.0, 80)
     assert (dashboard.scoring_average_nine, dashboard.best_round_nine, dashboard.average_putts_nine) == (40.0, 40, 15.0)
@@ -62,8 +62,8 @@ async def test_empty_and_populated_analytics_have_the_same_keys():
     user = make_user(user_id)
     played = [par_round(round_id="r1")]
 
-    empty = (await stats.get_analytics(user_id, 50, None, None, analytics_db(user, []), user)).model_dump()
-    populated = (await stats.get_analytics(user_id, 50, None, None, analytics_db(user, played), user)).model_dump()
+    empty = (await stats.get_analytics(user_id, 50, None, None, analytics_db(user, []), user, histories_of(analytics_db(user, [])))).model_dump()
+    populated = (await stats.get_analytics(user_id, 50, None, None, analytics_db(user, played), user, histories_of(analytics_db(user, played)))).model_dump()
 
     assert_same_keys(empty, populated)
     assert "scoring_by_yardage" in empty
@@ -81,7 +81,7 @@ async def test_analytics_kpis_use_complete_rounds_by_format_and_every_opportunit
                           round_id="b")
     rounds = [full, nine, partial, one_of_one, zero_of_nine]
 
-    result = (await stats.get_analytics(user_id, 50, None, None, analytics_db(user, rounds), user)).model_dump()
+    result = (await stats.get_analytics(user_id, 50, None, None, analytics_db(user, rounds), user, histories_of(analytics_db(user, rounds)))).model_dump()
 
     kpis = result["kpis"]
     assert (kpis["scoring_average"], kpis["scoring_average_nine"]) == (80.0, 36.0)
@@ -94,7 +94,7 @@ async def test_home_filter_without_a_home_course_matches_nothing():
     user = make_user(user_id)
     db = analytics_db(user, [par_round(round_id="elsewhere")])
 
-    result = (await stats.get_analytics(user_id, 50, "home", None, db, user)).model_dump()
+    result = (await stats.get_analytics(user_id, 50, "home", None, db, user, histories_of(db))).model_dump()
 
     assert result["kpis"]["total_rounds"] == 0
 
@@ -106,7 +106,7 @@ async def test_achievements_use_the_full_history():
     old_best = par_round(over=-1, round_id="old", date=datetime(2020, 1, 1, tzinfo=timezone.utc))
     db = analytics_db(user, [old_best])
 
-    result = (await stats.get_analytics(user_id, 5, None, "ytd", db, user)).model_dump()
+    result = (await stats.get_analytics(user_id, 5, None, "ytd", db, user, histories_of(db))).model_dump()
 
     assert result["kpis"]["total_rounds"] == 0
     assert result["notable_achievements"]["scoring_records"]["lifetime"]["lowest_round"] == 71
@@ -115,7 +115,7 @@ async def test_achievements_use_the_full_history():
 @pytest.mark.asyncio
 async def test_goal_report_without_any_goal_is_a_400():
     with pytest.raises(HTTPException) as missing_goal:
-        await stats.get_goal_report(limit=50, user=make_user(uuid4()), db=make_mock_database())
+        await stats.get_goal_report(limit=50, user=make_user(uuid4()), histories=histories_of(make_mock_database()))
 
     assert missing_goal.value.status_code == 400
 
@@ -129,7 +129,7 @@ async def test_round_comparison_finds_an_old_round_and_compares_it_with_earlier_
     target = history[1]
     db.rounds.get_rounds_for_user = AsyncMock(return_value=list(reversed(history)))
 
-    result = (await stats.get_round_comparison(round_id=target.id, user=make_user(user_id), db=db)).model_dump()
+    result = (await stats.get_round_comparison(round_id=target.id, user=make_user(user_id), histories=histories_of(db))).model_dump()
 
     assert db.rounds.get_rounds_for_user.await_args.kwargs["limit"] is None
     assert set(result) == {"windows"}
@@ -148,7 +148,7 @@ async def test_goal_report_works_with_only_a_nine_hole_goal():
         return_value=[par_round(holes=FRONT_NINE, course_obj=course(9), over=6, round_id="nine")]
     )
 
-    report = (await stats.get_goal_report(limit=50, user=user, db=db)).model_dump()
+    report = (await stats.get_goal_report(limit=50, user=user, histories=histories_of(db))).model_dump()
 
     assert report["nine_hole"]["on_track"] is True and report["gap"] is None
 
@@ -160,7 +160,7 @@ async def test_unfiltered_analytics_reads_the_rounds_once_and_pages_from_them():
     newest, older = par_round(over=2, round_id="newest"), par_round(over=9, round_id="older")
     db = analytics_db(user, [older, newest])
 
-    result = (await stats.get_analytics(user_id, 1, None, None, db, user)).model_dump()
+    result = (await stats.get_analytics(user_id, 1, None, None, db, user, histories_of(db))).model_dump()
 
     assert db.rounds.get_rounds_for_user.await_count == 1
     assert db.rounds.get_rounds_for_user.await_args.kwargs["limit"] is None
@@ -169,22 +169,17 @@ async def test_unfiltered_analytics_reads_the_rounds_once_and_pages_from_them():
 
 
 @pytest.mark.asyncio
-async def test_dashboard_reads_the_summaries_and_the_history_together():
+async def test_dashboard_reads_the_rounds_once_until_they_change():
     user = make_user(uuid4())
-    started = []
-    both_started = asyncio.Event()
-
-    async def read(name):
-        started.append(name)
-        if len(started) == 2:
-            both_started.set()
-        await both_started.wait()
-        return []
-
     db = make_mock_database()
-    db.rounds.get_round_summaries_for_user = lambda *_args, **_kwargs: read("summaries")
-    db.rounds.get_rounds_for_user = lambda *_args, **_kwargs: read("history")
+    db.rounds.get_round_summaries_for_user = AsyncMock(return_value=[])
+    db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
+    histories = histories_of(db)
 
-    await asyncio.wait_for(stats.get_dashboard(user=user, db=db), timeout=2)
+    first = await stats.get_dashboard(user=user, db=db, histories=histories)
+    again = await stats.get_dashboard(user=user, db=db, histories=histories)
+    db.rounds.get_stats_version.return_value = 1
+    await stats.get_dashboard(user=user, db=db, histories=histories)
 
-    assert sorted(started) == ["history", "summaries"]
+    assert again is first
+    assert (db.rounds.get_rounds_for_user.await_count, db.rounds.get_round_summaries_for_user.await_count) == (2, 2)

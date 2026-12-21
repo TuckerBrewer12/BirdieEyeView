@@ -15,7 +15,8 @@ from api.messages import (
     USER_TEE_INVALID, USER_TEE_NAME_TAKEN, USER_TEE_NOT_FOUND, USER_TEE_OUTSIDE_COURSE, USERS_ARE_ALREADY_FRIENDS,
 )
 from api.course_access import load_linkable_course
-from api.dependencies import get_current_user, get_db, get_self
+from analytics.history_cache import HistoryCache
+from api.dependencies import get_current_user, get_db, get_histories, get_self
 from api.friendship_responses import friendship_list, friendship_response
 from api.request_models import (
     CreateUserTeeRequest,
@@ -193,7 +194,8 @@ async def list_friendships(
     status: Optional[str] = Query(None, pattern="^(pending|accepted|declined|blocked)$"),
     db: DatabaseManager = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    histories: HistoryCache = Depends(get_histories),
 ):
     viewer = str(current_user.id)
     rows = await db.friendships.list_for_user(viewer, status=status)
-    return await friendship_list(db, rows, viewer)
+    return await friendship_list(db, histories, rows, viewer)

@@ -13,8 +13,8 @@ from api.messages import (
 )
 from api.course_access import load_linkable_course, require_own_filter
 from api.course_responses import course_detail, course_summary, external_summaries, summary_list
-from api.dependencies import get_db, get_optional_current_user, get_current_user
-from analytics.player_history import PlayerHistory
+from api.dependencies import get_db, get_histories, get_optional_current_user, get_current_user
+from analytics.history_cache import HistoryCache
 from api.input_validation import sanitize_search_query
 from api.request_models import CreateCourseRequest, UpdateCourseRequest
 from api.course_schemas import CourseResponse, CourseSummaryResponse
@@ -78,8 +78,8 @@ async def search_courses(
     return external_summaries(items, EXTERNAL_RESULT_LIMIT)
 
 
-async def _handicap_index(db: DatabaseManager, user: Optional[User]) -> Optional[float]:
-    return (await PlayerHistory.load(db.rounds, user)).handicap_index if user else None
+async def _handicap_index(histories: HistoryCache, user: Optional[User]) -> Optional[float]:
+    return (await histories.load(user)).handicap_index if user else None
 
 
 @router.get("/{course_id}", response_model=CourseResponse)
@@ -87,13 +87,14 @@ async def get_course(
     course_id: UUID,
     db: DatabaseManager = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
+    histories: HistoryCache = Depends(get_histories),
 ):
     course, index = await asyncio.gather(
         load_linkable_course(
             db, course_id, str(current_user.id) if current_user else None,
             missing_detail=COURSE_NOT_FOUND, missing_status=404,
         ),
-        _handicap_index(db, current_user),
+        _handicap_index(histories, current_user),
     )
     return course_detail(course, index)
 
