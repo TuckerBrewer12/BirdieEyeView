@@ -113,6 +113,27 @@ describe("useAnalyticsPageViewModel", () => {
     expect(result.current.analytics?.roundCount).toBe(0);
   });
 
+  it("offers Scan only when the player has no rounds anywhere, not while a course's empty figures are still up", async () => {
+    const { repository, result } = await loaded();
+
+    act(() => result.current.setCourse(PRESIDIO.id));
+    act(() => result.current.setLimit(20));
+    await waitFor(() => expect(repository.requests).toContainEqual({ ...DEFAULT_FILTERS, courseId: PRESIDIO.id, limit: 20 }));
+    await waitFor(() => expect(result.current.showEmpty).toBe(true));
+    expect(result.current.offerScan).toBe(false);
+
+    repository.hold();
+    act(() => result.current.setCourse(DEFAULT_FILTERS.courseId));
+    await waitFor(() => expect(repository.requests).toContainEqual({ ...DEFAULT_FILTERS, limit: 20 }));
+    expect(result.current.showEmpty).toBe(true);
+    expect(result.current.filtered).toBe(false);
+    expect(result.current.offerScan).toBe(false);
+
+    act(() => repository.finish());
+    await waitFor(() => expect(result.current.showEmpty).toBe(false));
+    expect(result.current.offerScan).toBe(false);
+  });
+
   it("surfaces a failed load, and loads again on retry", async () => {
     const { repository, result } = await loaded(golfer, (repo) => {
       repo.loadError = new Error("Analytics failed to load.");

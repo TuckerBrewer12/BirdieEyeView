@@ -43,7 +43,7 @@ export function AnalyticsPage({ userId }: AnalyticsPageProps) {
         <EmptyCard
           icon={<ChartNoAxesColumn />}
           title={vm.filtered ? undefined : EMPTY_COPY.title}
-          action={vm.filtered ? undefined : <Button render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button>}
+          action={vm.offerScan ? <Button render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button> : undefined}
         >
           {emptyMessage(vm.filtered)}
         </EmptyCard>
