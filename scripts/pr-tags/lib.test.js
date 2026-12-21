@@ -41,11 +41,10 @@ test("logo, sign-in, migrations, dependencies, config and scan changes are high 
   }
 });
 
-test("warns about migrations, scan output and removed API fields", () => {
+test("warns about migrations and scan output, and leaves breaking-api to the API contract check", () => {
   assert.deepEqual(warningsOf([file("database/schema.sql", ["ALTER TABLE x"])]), ["warn:migration"]);
   assert.deepEqual(warningsOf([file("services/scan_assembly.py", ["return merge(a, b)"])]), ["warn:scan-output"]);
-  assert.deepEqual(warningsOf([file("frontend/openapi.json", ['  "par": {'], ['  "course_par": {'])]), ["breaking-api"]);
-  assert.deepEqual(warningsOf([file("frontend/openapi.json", ['  "code": {'])]), []);
+  assert.deepEqual(warningsOf([file("frontend/openapi.json", ['  "par": {'], ['  "course_par": {'])]), []);
 });
 
 test("tags a lane PR with its type, areas and level", () => {
@@ -54,7 +53,7 @@ test("tags a lane PR with its type, areas and level", () => {
     ["type:design", "frontend", "user-facing", "risk:glance"]);
 });
 
-test("only adds or removes the labels it owns and never removes breaking-api", () => {
+test("only adds or removes the labels it owns", () => {
   const changes = labelChanges(["agent", "lane:api", "risk:low", "safe-to-merge", "breaking-api"], ["type:api", "risk:review"]);
   assert.deepEqual(changes, { add: ["type:api", "risk:review"], remove: ["risk:low", "safe-to-merge"] });
 });

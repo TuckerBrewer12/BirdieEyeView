@@ -10,10 +10,9 @@ const COLORS = {
   "type:api": "0969da", "type:backend": "8250df", "type:cleanup": "1a7f37", "type:design": "bf3989", "type:speed": "1b7c83", "type:infra": "6e7781",
   frontend: "ddf4ff", backend: "fbefff", api: "ddf4ff", "user-facing": "ffebe9", ci: "eaeef2", docs: "eaeef2",
   "risk:low": "2da44e", "risk:glance": "a2eeef", "risk:review": "d4a72c", "risk:high": "cf222e",
-  "warn:migration": "b60205", "warn:scan-output": "b60205", "breaking-api": "b60205",
+  "warn:migration": "b60205", "warn:scan-output": "b60205",
 };
 const MANAGED = new Set([...Object.keys(COLORS), "safe-to-merge", "needs-human-review"]);
-MANAGED.delete("breaking-api");
 
 const TEST = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[jt]sx?$|-snapshots\/|(^|\/)conftest\.py$/;
 const DOCS = /^(?!\.(claude|codex|github)\/|docs\/adr\/)(docs\/|.*\.md$)/;
@@ -103,21 +102,11 @@ function riskOf(files) {
   return "risk:review";
 }
 
-function removesApiFields(files) {
-  const spec = files.find((file) => file.filename.endsWith("openapi.json"));
-  if (!spec || spec.patch === undefined) return false;
-  const keys = (lines) => lines.map((line) => line.match(/^\s*"([^"]+)":/)).filter(Boolean).map((match) => match[1]);
-  const { added, removed } = changedLines([spec]);
-  const kept = new Set(keys(added));
-  return keys(removed).some((key) => !kept.has(key));
-}
-
 function warningsOf(files) {
   const code = files.filter((file) => !isTest(file.filename));
   return [
     code.some((file) => MIGRATION.test(file.filename)) && "warn:migration",
     code.some((file) => SCAN.test(file.filename)) && movedShare(code.filter((file) => !DOCS.test(file.filename))) < MOVED_SHARE && "warn:scan-output",
-    removesApiFields(files) && "breaking-api",
   ].filter(Boolean);
 }
 
