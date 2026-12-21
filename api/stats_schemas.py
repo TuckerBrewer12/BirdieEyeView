@@ -25,6 +25,8 @@ class HandicapChange(ResponseModel):
 
 class WhsRound(ResponseModel):
     round_index: int
+    round_id: Optional[str] = None
+    date: Optional[datetime] = None
     course_name: Optional[str] = None
     course_rating: Optional[float] = None
     slope_rating: Optional[float] = None

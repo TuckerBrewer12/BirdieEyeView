@@ -2546,8 +2546,12 @@ export interface components {
             course_name: string | null;
             /** Course Rating */
             course_rating: number | null;
+            /** Date */
+            date: string | null;
             /** Differential */
             differential: number | null;
+            /** Round Id */
+            round_id: string | null;
             /** Round Index */
             round_index: number;
             /** Score */

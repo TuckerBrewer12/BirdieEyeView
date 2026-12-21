@@ -122,6 +122,18 @@ async def test_the_dashboards_breakdown_and_change_add_up_to_the_index_shown(gol
     assert len(counting) == whs.count_used
 
 
+@pytest.mark.asyncio
+async def test_each_breakdown_row_names_its_round_and_when_it_was_played(golfer):
+    user, rounds, db = golfer
+    dashboard = await stats_router.get_dashboard(user=user, db=db, histories=histories_of(db))
+    played_on = {r.id: r.date for r in rounds}
+    rows = dashboard.whs.rows
+    assert rows
+    assert all(row.round_id in played_on and row.date == played_on[row.round_id] for row in rows)
+    assert len({row.round_id for row in rows}) == len(rows)
+    assert [row.date for row in rows] == sorted((row.date for row in rows), reverse=True)
+
+
 def test_the_trend_reads_the_20_rounds_ending_with_each_round():
     course = Course(
         id="c", name="C", par=72,
