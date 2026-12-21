@@ -22,7 +22,7 @@ export function DashboardMobileLayout({ vm }: { vm: DashboardPageViewModel }) {
 
   if (!vm.hasRounds) {
     return (
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-3">
         {greeting}
         <FirstRoundCard compact />
       </div>
@@ -30,7 +30,7 @@ export function DashboardMobileLayout({ vm }: { vm: DashboardPageViewModel }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-3">
       {greeting}
 
       {vm.lastRound && <LastRoundCard compact round={vm.lastRound} />}
