@@ -7,6 +7,9 @@ import { MotionGlobalConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider'
+import { startMonitoring } from './platform/monitoring'
+
+const rootOptions = startMonitoring(import.meta.env)
 
 function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   const message = (error instanceof Error ? error.message : String(error || "")).toLowerCase();
@@ -37,7 +40,7 @@ MotionGlobalConfig.skipAnimations = navigator.webdriver
 
 void SplashScreen.hide()
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, rootOptions).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>

@@ -35,6 +35,15 @@ function dropBrandHarnessFromBuilds(): Plugin {
 if (process.env.VITEST) process.env.TZ = 'America/Los_Angeles'
 
 export default defineConfig({
+  define: {
+    __SENTRY_DEBUG__: false,
+    'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(
+      process.env.VITE_SENTRY_RELEASE || process.env.RAILWAY_GIT_COMMIT_SHA || '',
+    ),
+    'import.meta.env.VITE_SENTRY_ENVIRONMENT': JSON.stringify(
+      process.env.VITE_SENTRY_ENVIRONMENT || process.env.RAILWAY_ENVIRONMENT_NAME || '',
+    ),
+  },
   plugins: [
     dropBrandHarnessFromBuilds(),
     react(),

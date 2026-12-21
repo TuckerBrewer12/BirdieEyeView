@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate, useLocation, useNavigationType } from "react-router-dom";
+import { BrowserRouter, Route, Navigate, useLocation, useNavigationType } from "react-router-dom";
 import { Suspense, useEffect } from "react";
 import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/auth";
@@ -29,6 +29,7 @@ import {
   SocialPage,
 } from "./app/signedInPages";
 import { BrandHarness } from "./brand/BrandHarness";
+import { MonitoredRoutes, identifyUser } from "./platform/monitoring";
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -41,9 +42,9 @@ function ScrollToTop() {
 
 function BrandRoutes() {
   return (
-    <Routes>
+    <MonitoredRoutes>
       <Route path="/__brand__/:story" element={<BrandHarness />} />
-    </Routes>
+    </MonitoredRoutes>
   );
 }
 
@@ -74,6 +75,7 @@ function SignedOutRedirect({ signedOutByUser }: { signedOutByUser: boolean }) {
 function AppRoutes() {
   const { userId, loading, signedOutByUser } = useAuth();
   const location = useLocation();
+  useEffect(() => identifyUser(userId), [userId]);
 
   if (loading) {
     return (
@@ -85,7 +87,7 @@ function AppRoutes() {
 
   if (!userId) {
     return (
-      <Routes>
+      <MonitoredRoutes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
@@ -94,16 +96,16 @@ function AppRoutes() {
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="/verify-pending" element={<VerifyPendingPage />} />
         <Route path="*" element={<SignedOutRedirect signedOutByUser={signedOutByUser} />} />
-      </Routes>
+      </MonitoredRoutes>
     );
   }
 
   if (location.pathname === "/verify-email") {
     return (
-      <Routes>
+      <MonitoredRoutes>
         <Route path="/verify-email" element={<VerifyEmailPage />} />
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      </MonitoredRoutes>
     );
   }
 
@@ -111,7 +113,7 @@ function AppRoutes() {
     <AppLayout>
       <Suspense fallback={null}>
         <PreloadSignedInPages />
-        <Routes>
+        <MonitoredRoutes>
           <Route path="/" element={<DashboardPage userId={userId} />} />
           <Route path="/rounds" element={<RoundsPage userId={userId} />} />
           <Route path="/rounds/:roundId" element={<RoundDetailPage userId={userId} />} />
@@ -125,7 +127,7 @@ function AppRoutes() {
           <Route path="/inbox" element={<FriendsInboxPage userId={userId} />} />
           <Route path="/settings" element={<SettingsPage userId={userId} />} />
           <Route path="*" element={<Navigate to={returnPathFrom(location.state) ?? "/"} replace />} />
-        </Routes>
+        </MonitoredRoutes>
       </Suspense>
     </AppLayout>
   );
