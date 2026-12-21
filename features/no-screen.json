@@ -1,0 +1,11 @@
+{
+  "verify_email_from_link_api_auth_verify_email_get": "The emailed link opens the web app, which posts the token instead",
+  "create_course_api_courses_post": "No screen creates a course yet",
+  "update_course_api_courses__course_id__put": "No screen edits a course yet",
+  "clone_course_api_courses__course_id__clone_post": "The web client has the call, but no screen uses it",
+  "remove_friendship_api_users_me_friends__friendship_id__delete": "No screen removes a friend yet",
+  "get_user_tees_api_users__user_id__tees_get": "No screen manages saved tees yet",
+  "create_user_tee_api_users__user_id__tees_post": "No screen manages saved tees yet",
+  "update_user_tee_api_users__user_id__tees__tee_id__put": "No screen manages saved tees yet",
+  "delete_user_tee_api_users__user_id__tees__tee_id__delete": "No screen manages saved tees yet"
+}

@@ -1,0 +1,18 @@
+{"area": "dashboard", "flows": [
+  {"id": "dashboard.home", "says": "See the last round, the handicap and the goal at a glance", "api": ["get_dashboard_api_stats_dashboard__user_id__get", "get_goal_report_api_stats__user_id__goal_report_get"], "behaviour": [
+    {"id": "dashboard.leads-with-last-round", "test": "DashboardPage › leads with the last round", "web": "done", "ios": "todo"},
+    {"id": "dashboard.phone-leads-with-last-round", "test": "DashboardPage › on a phone › leads with the last round", "web": "done", "ios": "todo"},
+    {"id": "dashboard.handicap-sheet", "test": "DashboardPage › handicap sheet opens and closes", "web": "done", "ios": "todo"},
+    {"id": "dashboard.phone-handicap-breakdown", "test": "DashboardPage › on a phone › the handicap opens its breakdown from the bottom", "web": "done", "ios": "todo"},
+    {"id": "dashboard.last-round-opens", "test": "DashboardPage › the last round opens it", "web": "done", "ios": "todo"},
+    {"id": "dashboard.best-round-opens", "test": "DashboardPage › the best round opens it", "web": "done", "ios": "todo"},
+    {"id": "dashboard.recent-round-opens", "test": "DashboardPage › tapping a recent round opens it", "web": "done", "ios": "todo"},
+    {"id": "dashboard.see-all", "test": "DashboardPage › see all opens the round list", "web": "done", "ios": "todo"},
+    {"id": "dashboard.goal-opens-profile", "test": "DashboardPage › on a phone › tapping the goal card opens Profile", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "dashboard.first-round", "says": "A new golfer is pointed to a first scan", "api": ["get_dashboard_api_stats_dashboard__user_id__get"], "behaviour": [
+    {"id": "dashboard.new-golfer-offered-scan", "test": "DashboardPage › a new golfer is offered a first scan instead of empty figures", "web": "done", "ios": "todo"},
+    {"id": "dashboard.first-round-opens-scan", "test": "DashboardPage › the first-round card opens Scan", "web": "done", "ios": "todo"},
+    {"id": "dashboard.phone-new-golfer", "test": "DashboardPage › on a phone › a new golfer is offered a first scan, which opens Scan", "web": "done", "ios": "todo"}
+  ]}
+]}

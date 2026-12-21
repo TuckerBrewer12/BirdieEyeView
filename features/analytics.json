@@ -1,0 +1,35 @@
+{"area": "analytics", "flows": [
+  {"id": "analytics.filters", "says": "Narrow the stats by course and round count", "api": ["get_analytics_api_stats_analytics__user_id__get", "get_played_courses_api_stats__user_id__played_courses_get"], "behaviour": [
+    {"id": "analytics.opens-default", "test": "AnalyticsPage › opens on Scoring over the last 50 rounds at every course", "web": "done", "ios": "todo"},
+    {"id": "analytics.pick-course", "test": "AnalyticsPage › picking a course loads that course's figures", "web": "done", "ios": "todo"},
+    {"id": "analytics.home-course", "test": "AnalyticsPage › picking the home course asks for it", "web": "done", "ios": "todo"},
+    {"id": "analytics.pick-count", "test": "AnalyticsPage › picking a round count loads it", "web": "done", "ios": "todo"},
+    {"id": "analytics.no-rounds", "test": "AnalyticsPage › a course with no rounds says so, and picking every course brings the figures back", "web": "done", "ios": "todo"},
+    {"id": "analytics.failed-retry", "test": "AnalyticsPage › a failed load can be retried", "web": "done", "ios": "todo"},
+    {"id": "analytics.phone-course-sheet", "test": "AnalyticsPage › on a phone › picking a course from the sheet loads that course", "web": "done", "ios": "todo"},
+    {"id": "analytics.phone-count-sheet", "test": "AnalyticsPage › on a phone › picking a round count from the sheet loads it", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "analytics.sections", "says": "Read each section's cards and trends", "api": ["get_analytics_api_stats_analytics__user_id__get"], "behaviour": [
+    {"id": "analytics.trend-net", "test": "AnalyticsPage › the score trend switches to net", "web": "done", "ios": "todo"},
+    {"id": "analytics.trend-kinds", "test": "AnalyticsPage › the score trend counts the kinds of hole turned on, on gross and net", "web": "done", "ios": "todo"},
+    {"id": "analytics.trend-score-off", "test": "AnalyticsPage › the score can be turned off, leaving the counts", "web": "done", "ios": "todo"},
+    {"id": "analytics.slider-holds", "test": "AnalyticsPage › a trend's rounds slider holds across tabs", "web": "done", "ios": "todo"},
+    {"id": "analytics.section-tabs", "test": "AnalyticsPage › each section tab opens its cards", "web": "done", "ios": "todo"},
+    {"id": "analytics.phone-section-tabs", "test": "AnalyticsPage › on a phone › each section tab opens its cards", "web": "done", "ios": "todo"},
+    {"id": "analytics.approach-par", "test": "AnalyticsPage › Approach opens on par 4s and switches par type", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "analytics.profile", "says": "Hold the game up against a level or a friend", "api": ["get_benchmark_comparison_api_stats__user_id__benchmark_get", "list_friendships_api_users_me_friends_get"], "behaviour": [
+    {"id": "analytics.lab-opens-profile", "test": "AnalyticsPage › The Lab's address opens Profile", "web": "done", "ios": "todo"},
+    {"id": "analytics.profile-next-level", "test": "AnalyticsPage › Profile holds the shape up against the next level, then the one picked", "web": "done", "ios": "todo"},
+    {"id": "analytics.profile-strokes", "test": "AnalyticsPage › Profile shows where to find the strokes and the peak game", "web": "done", "ios": "todo"},
+    {"id": "analytics.profile-friend", "test": "AnalyticsPage › Profile compares with a friend, and says when one has too few rounds", "web": "done", "ios": "todo"},
+    {"id": "analytics.social-compare", "test": "AnalyticsPage › Social's Compare opens Profile already set against that friend", "web": "done", "ios": "todo"},
+    {"id": "analytics.profile-retry", "test": "AnalyticsPage › a failed Profile load can be retried", "web": "done", "ios": "todo"},
+    {"id": "analytics.phone-profile-friend", "test": "AnalyticsPage › on a phone › Profile compares with a friend from the sheet", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "analytics.goal", "says": "Pick a goal", "api": ["get_goal_report_api_stats__user_id__goal_report_get", "update_user_api_users__user_id__patch"], "behaviour": [
+    {"id": "analytics.goal-saves", "test": "AnalyticsPage › picking a goal saves it", "web": "done", "ios": "todo"},
+    {"id": "analytics.goal-fails", "test": "AnalyticsPage › a goal that doesn't save says why", "web": "done", "ios": "todo"},
+    {"id": "analytics.phone-goal", "test": "AnalyticsPage › on a phone › Profile saves a goal picked from the sheet", "web": "done", "ios": "todo"}
+  ]}
+]}

@@ -1,0 +1,19 @@
+{"area": "courses", "flows": [
+  {"id": "courses.find", "says": "Find a course and see the golfer's record there", "api": ["list_courses_api_courses_get", "search_courses_api_courses_search_get"], "behaviour": [
+    {"id": "courses.search-matches", "test": "CoursesPage › search keeps matching courses and hides the rest", "web": "done", "ios": "todo"},
+    {"id": "courses.record-on-each", "test": "CoursesPage › each course carries the golfer's record there, searched or not", "web": "done", "ios": "todo"},
+    {"id": "courses.opens-page", "test": "CoursesPage › tapping a course opens its page and back returns to the list", "web": "done", "ios": "todo"},
+    {"id": "courses.url-and-back", "test": "CourseDetailPage › opening a course URL and back returns to the list", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "courses.course-page", "says": "Read a course's card and how the golfer plays it", "api": ["get_course_api_courses__course_id__get", "get_course_analytics_api_stats_course_analytics__user_id___course_id__get", "get_rounds_for_user_api_rounds_user__user_id__get"], "behaviour": [
+    {"id": "courses.longest-tee", "test": "CourseDetailPage › the scorecard reads off the longest tee until another is picked", "web": "done", "ios": "todo"},
+    {"id": "courses.played-average", "test": "CourseDetailPage › a course played shows the golfer's average row and record", "web": "done", "ios": "todo"},
+    {"id": "courses.not-played-offers-scan", "test": "CourseDetailPage › a course not played offers to scan a round there, with the course picked ahead", "web": "done", "ios": "todo"},
+    {"id": "courses.record-retry", "test": "CourseDetailPage › a record that didn't load says so, and Retry shows it", "web": "done", "ios": "todo"},
+    {"id": "courses.recent-round-opens", "test": "CourseDetailPage › tapping a recent round opens its detail", "web": "done", "ios": "todo"},
+    {"id": "courses.best-round-opens", "test": "CourseDetailPage › the best round in the record opens that round", "web": "done", "ios": "todo"},
+    {"id": "courses.performance", "test": "CourseDetailPage › my performance shows the trend and the hole charts, and orders the holes hardest first", "web": "done", "ios": "todo"},
+    {"id": "courses.hover-hole", "test": "CourseDetailPage › hovering a hole in greens and putts shows its GIR and putts", "web": "done", "ios": "n/a"},
+    {"id": "courses.tap-hole", "says": "Tapping a hole in greens and putts shows its GIR and putts", "web": "n/a", "ios": "todo"}
+  ]}
+]}

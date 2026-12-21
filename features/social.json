@@ -1,0 +1,22 @@
+{"area": "social", "flows": [
+  {"id": "social.add-friend", "says": "Share a friend code and send a request with one", "api": ["get_user_api_users__user_id__get", "send_friend_request_api_users_me_friends_post"], "behaviour": [
+    {"id": "social.copy-code", "test": "SocialPage › Copy puts the golfer's own code on the clipboard", "web": "done", "ios": "todo"},
+    {"id": "social.settings-copy-code", "test": "SettingsPage › Copy puts the friend code on the clipboard", "web": "done", "ios": "todo"},
+    {"id": "social.copy-refused", "test": "SettingsPage › a copy the browser refuses says so", "web": "done", "ios": "todo"},
+    {"id": "social.send-code", "test": "SocialPage › sending a friend code adds the request to the inbox's sent tab", "web": "done", "ios": "todo"},
+    {"id": "social.unknown-code", "test": "SocialPage › an unknown friend code shows the server's reason and keeps the code", "web": "done", "ios": "todo"},
+    {"id": "social.blank-code", "test": "SocialPage › a blank friend code asks for one and leaves the field empty", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "social.requests", "says": "Answer friend requests and see the ones sent", "api": ["list_friendships_api_users_me_friends_get", "update_friendship_status_api_users_me_friends__friendship_id__patch"], "behaviour": [
+    {"id": "social.accept", "test": "FriendsInboxPage › accepting a request makes them a friend on the social page", "web": "done", "ios": "todo"},
+    {"id": "social.decline", "test": "FriendsInboxPage › declining a request closes it without making a friend", "web": "done", "ios": "todo"},
+    {"id": "social.accept-fails", "test": "FriendsInboxPage › a failed accept shows the server's reason and leaves the request answerable", "web": "done", "ios": "todo"},
+    {"id": "social.sent-tab", "test": "FriendsInboxPage › the sent tab lists requests the golfer sent, with no answer buttons", "web": "done", "ios": "todo"},
+    {"id": "social.phone-answers", "test": "FriendsInboxPage › on a phone › a request's answers sit under it", "web": "done", "ios": "todo"},
+    {"id": "social.answer-clears-count", "test": "SocialPage › answering the open request clears the Requests count", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "social.friends", "says": "See friends and compare with one", "api": ["list_friendships_api_users_me_friends_get"], "behaviour": [
+    {"id": "social.friend-row", "test": "SocialPage › each friend shows their index and last round, and Compare opens Profile against them", "web": "done", "ios": "todo"},
+    {"id": "social.phone-friend-row", "test": "SocialPage › on a phone › the code sits under the field, and a friend's row opens Profile against them", "web": "done", "ios": "todo"}
+  ]}
+]}

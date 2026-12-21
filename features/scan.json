@@ -1,0 +1,60 @@
+{"area": "scan", "flows": [
+  {"id": "scan.photo-to-round", "says": "Scan a card photo, check what was read, and save it as a round", "api": ["prefetch_ocr_api_scan_ocr_post", "extract_scan_api_scan_extract_post", "search_courses_api_courses_search_get", "get_course_api_courses__course_id__get", "save_round_api_scan_save_post", "get_user_api_users__user_id__get"], "behaviour": [
+    {"id": "scan.read-then-review", "test": "ScanPage › a picked card is read, then comes back to check", "web": "done", "ios": "todo"},
+    {"id": "scan.save-opens-round", "test": "ScanPage › a checked card saves as a round, and opens it", "web": "done", "ios": "todo"},
+    {"id": "scan.scan-another", "test": "ScanPage › after a save, Scan another opens a fresh card", "web": "done", "ios": "todo"},
+    {"id": "scan.saved-not-shown", "test": "ScanPage › a round that saved but can't be shown still says so, and makes way for the next card", "web": "done", "ios": "todo"},
+    {"id": "scan.failed-save-stays", "test": "ScanPage › a failed save stays on the card and says why", "web": "done", "ios": "todo"},
+    {"id": "scan.linked-course-saved", "test": "ScanPage › a course linked on the review is the one the round is saved against", "web": "done", "ios": "todo"},
+    {"id": "scan.clean-scan", "test": "ScanPage › a clean scan has nothing to check", "web": "done", "ios": "todo"},
+    {"id": "scan.unsure-scores-ringed", "test": "ScanPage › scores the scan wasn't sure of are ringed until they're typed over, and saved as typed", "web": "done", "ios": "todo"},
+    {"id": "scan.typed-scores-saved", "test": "ScanPage › typed strokes and putts change the round being checked, and are what gets saved", "web": "done", "ios": "todo"},
+    {"id": "scan.keep-card-name", "test": "ScanPage › the card's course name can be kept without linking a course", "web": "done", "ios": "todo"},
+    {"id": "scan.card-tee-saved", "test": "ScanPage › a tee picked from the card's tees is the one saved", "web": "done", "ios": "todo"},
+    {"id": "scan.typed-tee-saved", "test": "ScanPage › a tee typed in when the card has none is the one saved", "web": "done", "ios": "todo"},
+    {"id": "scan.course-page-scan", "test": "ScanPage › a course's Scan a round opens the upload with that course picked, and the read uses it", "web": "done", "ios": "todo"},
+    {"id": "scan.course-picked-ahead", "test": "ScanPage › a course can be picked ahead of the scan, and cleared", "web": "done", "ios": "todo"},
+    {"id": "scan.start-over", "test": "ScanPage › starting over from the review goes back to an empty upload", "web": "done", "ios": "todo"},
+    {"id": "scan.rows-order-asked", "test": "ScanPage › a card with putts and shots to green asks for its rows' order", "web": "done", "ios": "todo"},
+    {"id": "scan.scan-told-card-context", "test": "ScanPage › the scan is told the golfer's name, the scores to par, and the card's rows in order", "web": "done", "ios": "todo"},
+    {"id": "scan.name-row-follows", "test": "ScanPage › Name goes back beside the score when its row comes off the card, as the note says", "web": "done", "ios": "todo"},
+    {"id": "scan.another-photo", "test": "ScanPage › another photo takes the picked one's place", "web": "done", "ios": "todo"},
+    {"id": "scan.saved-shares-image", "test": "ScanPage › a saved round shows its score against par, and shares as an image", "web": "done", "ios": "todo"},
+    {"id": "scan.nine-holes", "says": "A nine-hole card scans and saves as a nine-hole round", "web": "todo", "ios": "todo"},
+    {"id": "scan.photo-too-large", "says": "A photo over 20 MB is refused before upload and says why", "web": "todo", "ios": "todo"},
+    {"id": "scan.file-type-refused", "says": "A file type the server refuses says why", "web": "todo", "ios": "todo"},
+    {"id": "scan.heic-pdf", "says": "A HEIC photo or a PDF card scans like a JPEG", "web": "todo", "ios": "todo"},
+    {"id": "scan.session-runs-out", "says": "A session that runs out mid-scan keeps the card through signing in again", "web": "todo", "ios": "todo"},
+    {"id": "scan.camera", "says": "The camera takes the card photo with the document scanner", "web": "n/a", "ios": "todo"},
+    {"id": "scan.camera-refused", "says": "Refused camera or photo access says how to allow it", "web": "n/a", "ios": "todo"},
+    {"id": "scan.camera-cancelled", "says": "Cancelling the document camera goes back to the upload", "web": "n/a", "ios": "todo"},
+    {"id": "scan.consent", "says": "A consent sheet comes before the first card is sent for AI reading", "web": "n/a", "ios": "todo"},
+    {"id": "scan.offline", "says": "A card picked with no network is sent once the network is back", "web": "n/a", "ios": "todo"},
+    {"id": "scan.share-sheet", "says": "The saved round image opens the share sheet", "web": "n/a", "ios": "todo"}
+  ]},
+  {"id": "scan.failed-read", "says": "A read that fails can be tried again, typed in, or reported", "api": ["extract_scan_api_scan_extract_post", "report_failed_scan_api_scan_reports_post"], "behaviour": [
+    {"id": "scan.failed-keeps-photo", "test": "ScanPage › a failed scan keeps the photo and says why", "web": "done", "ios": "todo"},
+    {"id": "scan.failed-reads-again", "test": "ScanPage › a failed scan reads the same photo again", "web": "done", "ios": "todo"},
+    {"id": "scan.failed-type-instead", "test": "ScanPage › after a failed scan the scores can be typed in instead", "web": "done", "ios": "todo"},
+    {"id": "scan.failed-another-photo", "test": "ScanPage › a failed read offers another photo from its banner, which clears it", "web": "done", "ios": "todo"},
+    {"id": "scan.report-says-why", "test": "ScanPage › a failed scan can be reported, and the report says why it failed", "web": "done", "ios": "todo"},
+    {"id": "scan.report-stays-sent", "test": "ScanPage › a sent report still shows as sent after leaving the page", "web": "done", "ios": "todo"},
+    {"id": "scan.report-not-stored", "test": "ScanPage › a report that can't be stored says so, and can be sent again", "web": "done", "ios": "todo"},
+    {"id": "scan.new-photo-clears-report", "test": "ScanPage › a new photo clears the report with the failed read", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "scan.waiting", "says": "A read can be cancelled, outlasts leaving the page, and says when it is slow", "api": ["extract_scan_api_scan_extract_post"], "behaviour": [
+    {"id": "scan.cancel-read", "test": "ScanPage › a read can be cancelled, back to the same photo with nothing wrong", "web": "done", "ios": "todo"},
+    {"id": "scan.cancel-then-read", "test": "ScanPage › after a cancel, the same photo reads again", "web": "done", "ios": "todo"},
+    {"id": "scan.slow-read", "test": "ScanPage › a long read says it's taking longer than usual, and can still be cancelled", "web": "done", "ios": "todo"},
+    {"id": "scan.read-survives-leaving", "test": "ScanPage › a scan still running when the golfer leaves is there when they come back", "web": "done", "ios": "todo"},
+    {"id": "scan.app-backgrounded", "says": "Leaving the app mid-read and coming back finds the read", "web": "n/a", "ios": "todo"}
+  ]},
+  {"id": "scan.by-hand", "says": "Type a round in by hand instead of scanning", "api": ["search_courses_api_courses_search_get", "get_course_api_courses__course_id__get", "save_round_api_scan_save_post"], "behaviour": [
+    {"id": "scan.hand-blank-card", "test": "ScanPage › entering scores by hand skips the photo and opens a blank card", "web": "done", "ios": "todo"},
+    {"id": "scan.hand-back-to-scan", "test": "ScanPage › going back to scanning from manual entry brings back the drop zone", "web": "done", "ios": "todo"},
+    {"id": "scan.hand-score-saved", "test": "ScanPage › a score typed by hand is the one that gets saved", "web": "done", "ios": "todo"},
+    {"id": "scan.hand-course-tee-saved", "test": "ScanPage › a course and a tee chosen before entering scores by hand are the ones saved", "web": "done", "ios": "todo"},
+    {"id": "scan.hand-typed-name-kept", "test": "ScanPage › a typed course name and tee are kept when the search finds nothing", "web": "done", "ios": "todo"},
+    {"id": "scan.hand-name-editable", "test": "ScanPage › a typed course name can be edited, and a picked course changed", "web": "done", "ios": "todo"}
+  ]}
+]}
