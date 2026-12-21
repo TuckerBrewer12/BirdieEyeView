@@ -1,5 +1,6 @@
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";
 import { cn } from "@/brand/cn";
+import { focusRing } from "./variants/focusRing";
 
 interface SliderProps {
   value: number;
@@ -27,7 +28,7 @@ function Slider({ value, onValueChange, min, max, valueLabel, className, "aria-l
             <SliderPrimitive.Indicator className="rounded-full bg-primary" />
             <SliderPrimitive.Thumb
               aria-label={ariaLabel}
-              className="size-5 rounded-full border-2 border-primary bg-card shadow-sm outline-none focus-visible:outline-solid focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-foreground"
+              className={cn("size-5 rounded-full border-2 border-primary bg-card shadow-sm outline-none", focusRing)}
             />
           </SliderPrimitive.Track>
         </SliderPrimitive.Control>
