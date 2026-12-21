@@ -53,6 +53,13 @@ not re-prove that logic.
 method, the locator belongs on the robot. Specs should look like an
 Android robot test: `await rounds.open(…); await rounds.tapChip("Best");`.
 
+**A server figure with no screen showing it.** A change in `analytics/` or
+an `api/*_responses.py` file that changes a number, flag or state a page
+shows (a goal ring's fill, a handicap, a verdict) needs a page screenshot
+spec whose `FakeBackend` seed shows the new value or state. Anchor on the
+backend line. Skip changes no page reads, and refactors that keep every
+returned value the same.
+
 **A missing file.** A new page with no `tests/` folder, robot, screenshot
 spec, or UI test. Anchor on the new page file.
 

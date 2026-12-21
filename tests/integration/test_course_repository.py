@@ -35,6 +35,45 @@ async def test_find_course_by_name_matches_exact_and_fuzzy_names(database_manage
     assert fuzzy.id == course.id
 
 
+@pytest.mark.parametrize(
+    ("name", "location", "searcher", "expected"),
+    [
+        ("lakeside dunes", None, "owner", "owned"),
+        ("lakeside dunes", "carmel, ca", "owner", "owned"),
+        ("lakeside dunes", "carmel, ca", None, None),
+        ("lakeside dunes", "carmel, ca", "outsider", None),
+        ("Dunes", None, "owner", "owned"),
+        ("Dunes", "Carmel", "owner", "owned"),
+        ("Dunes", "Carmel", None, None),
+        ("Park", "Carmel", "owner", None),
+        ("Lakesyde Dunes", None, "owner", "owned"),
+        ("Lakesyde Dunes", "Carmel", "owner", "owned"),
+        ("Lakesyde Dunes", "Carmel", "outsider", None),
+        ("lakeside park", None, None, "master"),
+        ("Lakeside Park", None, "outsider", "master"),
+        ("Lakeside Park", "Monterey, CA", "owner", "master"),
+    ],
+)
+async def test_find_course_by_name_tries_exact_then_contains_then_similar_within_the_searchers_courses(
+    database_manager, name, location, searcher, expected
+):
+    owner = await create_user(database_manager, email="lakeside-owner@example.com")
+    outsider = await create_user(database_manager, email="lakeside-outsider@example.com")
+    courses = {
+        "master": await create_course(
+            database_manager, name="Lakeside Park", location="Monterey, CA", external_course_id=None
+        ),
+        "owned": await create_course(
+            database_manager, name="Lakeside Dunes", location="Carmel, CA", external_course_id=None, user_id=owner.id
+        ),
+    }
+    searchers = {"owner": owner.id, "outsider": outsider.id, None: None}
+
+    found = await database_manager.courses.find_course_by_name(name, location, searchers[searcher])
+
+    assert (found.id if found else None) == (courses[expected].id if expected else None)
+
+
 async def test_search_courses_matches_location(database_manager):
     course = await create_course(
         database_manager,

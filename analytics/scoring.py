@@ -50,6 +50,7 @@ def score_trend(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
     results: List[Dict[str, Any]] = []
     for index, round_obj in enumerate(rounds, start=1):
         complete = round_obj.is_complete()
+        counts = round_obj.get_score_counts()
         course_name = (
             round_obj.course.name if round_obj.course else round_obj.course_name_played
         )
@@ -57,7 +58,7 @@ def score_trend(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
             {
                 "round_index": index,
                 "round_id": round_obj.id,
-                "score_counts": {kind: round_obj.get_score_counts().get(kind, 0) for kind in SCORE_KINDS},
+                "score_counts": {kind: counts.get(kind, 0) for kind in SCORE_KINDS},
                 "par": round_obj.get_par(),
                 "total_score": round_obj.calculate_total_score() if complete else None,
                 "to_par": round_obj.total_to_par() if complete else None,

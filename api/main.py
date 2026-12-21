@@ -10,15 +10,22 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
+from api.etags import ETagMiddleware
+from api import stats_answers
+from api.dependencies import app_histories
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Receive, Scope, Send
 
+from asgi_correlation_id import CorrelationIdFilter, CorrelationIdMiddleware
+
 logging.basicConfig(
     level=logging.INFO,
-    format="%(levelname)s [%(name)s] %(message)s",
+    format="%(levelname)s [%(name)s] [%(correlation_id)s] %(message)s",
 )
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(CorrelationIdFilter(default_value="-"))
 
 from api.messages import (
     AUTOMATED_TRAFFIC_LIMIT, CHANGES_INVALID, ENDPOINT_RATE_EXCEEDED, ITEM_CONFLICT, ITEM_NOT_FOUND,
@@ -37,7 +44,7 @@ from api.auth_utils import get_access_token_cookie_name
 from services.auth_tokens import decode_access_token
 from config import env_bool, env_float, env_int, env_str
 from api.dependencies import client_ip
-from api.monitoring import init_monitoring
+from api.monitoring import init_monitoring, record_scan_failure
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
 from api.schemas import ErrorResponse
@@ -105,9 +112,19 @@ async def lifespan(app: FastAPI):
 
         retry_task = asyncio.create_task(_retry_db_until_ready())
 
+    warming = None
+    if app.state.db_manager is not None:
+        warming = asyncio.create_task(
+            stats_answers.warm_signed_in_players(app.state.db_manager, app_histories(app.state, app.state.db_manager))
+        )
+
     try:
         yield
     finally:
+        if warming is not None:
+            warming.cancel()
+            with suppress(asyncio.CancelledError):
+                await warming
         if retry_task is not None:
             retry_task.cancel()
             with suppress(asyncio.CancelledError):
@@ -175,6 +192,11 @@ def _database_error_response(status_code: int, detail: str):
     return respond
 
 
+def _add_innermost_body_middleware(app: FastAPI) -> None:
+    app.add_middleware(ETagMiddleware, prefixes=("/api/stats/",))
+    app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
+
+
 def create_app() -> FastAPI:
     init_monitoring()
     app = FastAPI(
@@ -183,8 +205,7 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
-    # Added first so it sits innermost: CORS answers preflights before it and stamps headers on the compressed response.
-    app.add_middleware(_GZipOutsideAuthMiddleware, minimum_size=1024)
+    _add_innermost_body_middleware(app)
 
     allowed_hosts = parse_allowed_hosts()
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts)
@@ -196,6 +217,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
 
     traffic_monitor = SecurityTrafficMonitor(
@@ -401,6 +423,8 @@ def create_app() -> FastAPI:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 
+    app.add_middleware(CorrelationIdMiddleware)
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error_response(request: Request, exc: StarletteHTTPException):
         if error_code(exc.detail) is None:
@@ -426,6 +450,7 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(ScanExtractionError)
     async def scan_failure_response(_request: Request, exc: ScanExtractionError):
+        record_scan_failure(exc.failure["category"], exc.failure["stage"])
         return JSONResponse(status_code=exc.status_code, content={**_error_body(exc.detail), "failure": exc.failure})
 
     from api.routers import auth, courses, users, rounds, stats, scan, scan_reports

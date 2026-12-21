@@ -141,11 +141,10 @@ def test_list_row_preserves_historical_par_without_inventing_coverage():
         "tee_box_played": "Blue",
         "round_date": date(2026, 4, 18),
         "course_name_played": None,
+        "course_holes": json.dumps([{"number": 1, "par": 4}]),
         "hole_scores": json.dumps([
-            {"hole_number": 1, "strokes": 4, "putts": 2,
-             "green_in_regulation": True, "par_played": 5, "course_par": 4},
-            {"hole_number": 2, "strokes": 4, "putts": 1,
-             "green_in_regulation": False, "par_played": 3, "course_par": None},
+            {"hole_number": 1, "strokes": 4, "putts": 2, "green_in_regulation": True, "par_played": 5},
+            {"hole_number": 2, "strokes": 4, "putts": 1, "green_in_regulation": False, "par_played": 3},
         ]),
     }
     round_ = round_from_summary_row(row)
@@ -169,10 +168,12 @@ def test_list_row_without_a_course_or_holes():
     assert round_.calculate_total_score() is None
 
 
-def test_a_round_with_no_putts_anywhere_reads_its_total_without_fingerprinting_the_holes(monkeypatch):
-    round_ = Round(hole_scores=[HoleScore(hole_number=n, strokes=4) for n in range(1, 19)])
+def test_a_round_without_stored_totals_never_fingerprints_its_holes(monkeypatch):
     monkeypatch.setattr(Round, "_stat_fingerprint", lambda self, field: pytest.fail("fingerprint built"))
+    round_ = Round(hole_scores=[HoleScore(hole_number=n, strokes=4) for n in range(1, 19)])
 
+    assert round_.update_field("notes", "Windy") is None
+    assert round_.update_hole_score(3, strokes=5) is None
     assert round_.get_total_putts() is None
     assert round_.get_total_gir() is None
 

@@ -159,7 +159,7 @@ def _scoring_records(complete: List[Round], eighteen: List[Round], nine: List[Ro
     }
     if lifetime:
         highest, highest_round = _best_round(eighteen, total, lower=False)
-        lowest_9, lowest_9_round = _lowest_nine_holes(complete + [r for r in eighteen if r not in complete])
+        lowest_9, lowest_9_round = _lowest_nine_holes(complete)
         most_eagles, eagle_round = _best_round(_with_pars(complete), eagles, lower=False)
         values.update(highest_round=highest, lowest_9_holes=lowest_9, most_eagles_in_round=most_eagles)
         events.update(
