@@ -7,6 +7,9 @@ import { MotionGlobalConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider'
+import { loadMonitoring } from './platform/monitoringLoader'
+
+loadMonitoring(import.meta.env)
 
 function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   const message = (error instanceof Error ? error.message : String(error || "")).toLowerCase();
