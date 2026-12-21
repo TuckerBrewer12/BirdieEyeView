@@ -89,6 +89,7 @@ export function useAnalyticsPageViewModel(
   const filtered = isFiltered(filters);
   const [settledFiltered, setSettledFiltered] = useState(filtered);
   if (data && !isPlaceholderData && settledFiltered !== filtered) setSettledFiltered(filtered);
+  const emptyAtCourse = isPlaceholderData ? settledFiltered : filtered;
 
   return {
     loading: isPending,
@@ -96,8 +97,8 @@ export function useAnalyticsPageViewModel(
     retry: () => void refetch(),
     analytics,
     showEmpty,
-    offerScan: showEmpty && !filtered && !isPlaceholderData,
-    emptyAtCourse: isPlaceholderData ? settledFiltered : filtered,
+    offerScan: showEmpty && !filtered && !emptyAtCourse,
+    emptyAtCourse,
     filters,
     setLimit: (limit) => setFilters((current) => ({ ...current, limit })),
     setCourse: (courseId) => setFilters((current) => ({ ...current, courseId })),
