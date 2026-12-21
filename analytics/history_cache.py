@@ -32,6 +32,10 @@ class HistoryCache:
         self._kept: "OrderedDict[str, Tuple[Key, PlayerHistory]]" = OrderedDict()
         self._loading: Dict[str, asyncio.Lock] = {}
 
+    @property
+    def rounds_kept(self) -> int:
+        return self._rounds_kept
+
     async def load(self, user: Optional[User]) -> PlayerHistory:
         if user is None or user.id is None:
             return await PlayerHistory.load(self.source, user)

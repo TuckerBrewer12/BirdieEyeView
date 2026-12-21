@@ -134,3 +134,20 @@ async def test_a_history_keeps_only_its_most_recent_answers():
     await history.answer(ANSWERS_KEPT, lambda: worked.append(ANSWERS_KEPT))
 
     assert worked == [0]
+
+
+@pytest.mark.asyncio
+async def test_an_answer_asked_for_while_it_is_being_worked_out_waits_for_that_work():
+    history, worked, release = PlayerHistory(None, []), [], asyncio.Event()
+
+    async def slow():
+        worked.append("slow")
+        await release.wait()
+        return "slow answer"
+
+    asked = [asyncio.ensure_future(history.answer(("slow",), slow)) for _ in range(2)]
+    await asyncio.sleep(0)
+    release.set()
+
+    assert await asyncio.gather(*asked) == ["slow answer", "slow answer"]
+    assert worked == ["slow"]

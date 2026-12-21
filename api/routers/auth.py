@@ -2,7 +2,7 @@ import logging
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 
 from api.messages import (
@@ -35,7 +35,9 @@ from services.auth_tokens import (
     hash_password_async,
     verify_password_async,
 )
-from api.dependencies import bearer_scheme, client_ip, get_current_user, get_db, request_token
+from api.dependencies import bearer_scheme, client_ip, get_current_user, get_db, get_histories, request_token
+from analytics.history_cache import HistoryCache
+from api.stats_answers import warm, warm_stats_afterwards
 from api.login_rate_limiter import InMemoryLoginRateLimiter
 from api.security import SlidingWindowRateLimiter
 from config import env_int
@@ -165,7 +167,14 @@ async def resend_verification(req: ResendVerificationRequest, request: Request, 
 
 
 @router.post("/login", response_model=AuthUserResponse)
-async def login(req: LoginRequest, request: Request, response: Response, db: DatabaseManager = Depends(get_db)):
+async def login(
+    req: LoginRequest,
+    request: Request,
+    response: Response,
+    background: BackgroundTasks,
+    db: DatabaseManager = Depends(get_db),
+    histories: HistoryCache = Depends(get_histories),
+):
     request_ip = client_ip(request)
     check_rate_limit(
         auth_request_rate_limiter, f"login:req:ip:{request_ip}",
@@ -196,6 +205,7 @@ async def login(req: LoginRequest, request: Request, response: Response, db: Dat
     login_rate_limiter.register_success(ip_key)
     login_rate_limiter.register_success(email_key)
     set_auth_cookie(response, token)
+    background.add_task(warm, db, histories, str(auth_user["id"]))
     logger.info("Auth login success: user_id=%s ip=%s", auth_user["id"], request_ip)
     return AuthUserResponse(
         user_id=auth_user["id"],
@@ -255,7 +265,7 @@ async def reset_password(req: ResetPasswordRequest, request: Request, db: Databa
     return MessageResponse(message=PASSWORD_RESET_COMPLETE)
 
 
-@router.get("/me", response_model=AuthUserResponse)
+@router.get("/me", response_model=AuthUserResponse, dependencies=[Depends(warm_stats_afterwards)])
 async def me(current_user: User = Depends(get_current_user)):
     return AuthUserResponse(
         user_id=str(current_user.id),

@@ -73,7 +73,23 @@ async def warm(db: DatabaseManager, histories: HistoryCache, user_id: str) -> No
             await asyncio.sleep(WARM_PAUSE_SECONDS)
             await analytics(history, limit)
     except Exception:
-        logger.warning("Warming stats after a write failed", exc_info=True)
+        logger.warning("Warming stats failed", exc_info=True)
+
+
+async def warm_signed_in_players(db: DatabaseManager, histories: HistoryCache) -> None:
+    try:
+        players, rounds = [], 0
+        for user_id, count in await db.users.get_signed_in_players():
+            if rounds + count > histories.rounds_kept:
+                break
+            players.insert(0, user_id)
+            rounds += count
+    except Exception:
+        logger.warning("Listing signed-in players to warm failed", exc_info=True)
+        return
+    for user_id in players:
+        await warm(db, histories, user_id)
+        await asyncio.sleep(WARM_PAUSE_SECONDS)
 
 
 def warm_stats_afterwards(

@@ -4,6 +4,8 @@ import uuid
 import asyncpg
 import pytest
 
+from api import stats_answers
+from api.dependencies import app_histories
 from database.repositories.round_repo import RoundRepositoryDB
 from tests.integration.test_api_e2e import PASSWORD, _create_master_course, api, custom_course, save_round
 
@@ -211,3 +213,31 @@ def test_a_write_works_the_pages_out_ahead_and_unchanged_pages_come_back_as_304(
     assert [r.status_code for r in again] == [304] * len(pages)
     save_round(api, alice, course, date="2026-10-02")
     assert ok(api.client.get(pages[0], headers={**h, "If-None-Match": first[0].headers["etag"]})).json()["total_rounds"] == 2
+
+
+def test_signing_in_opening_the_app_and_restarting_work_the_dashboard_out_ahead(api, monkeypatch):
+    alice = api.user("alice@example.com")
+    save_round(api, alice, custom_course(api, alice))
+    reads = []
+    loads = RoundRepositoryDB.get_rounds_for_user
+
+    async def counted(self, user_id, **kwargs):
+        reads.append(user_id)
+        return await loads(self, user_id, **kwargs)
+
+    monkeypatch.setattr(RoundRepositoryDB, "get_rounds_for_user", counted)
+    dashboard = f"/api/stats/dashboard/{alice['id']}"
+
+    state = api.client.app.state
+    for opened in (lambda: api.login("alice@example.com"), lambda: api.client.get("/api/auth/me", headers=alice["headers"])):
+        state.histories, before = None, len(reads)
+        ok(opened())
+        warmed = len(reads) - before
+        ok(api.client.get(dashboard, headers=alice["headers"]))
+        assert (warmed, len(reads) - before) == (1, 1)
+
+    state.histories = None
+    api.client.portal.call(stats_answers.warm_signed_in_players, state.db_manager, app_histories(state, state.db_manager))
+    assert reads == [alice["id"]] * 3
+    ok(api.client.get(dashboard, headers=alice["headers"]))
+    assert len(reads) == 3

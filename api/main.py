@@ -11,6 +11,8 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
 from api.etags import ETagMiddleware
+from api import stats_answers
+from api.dependencies import app_histories
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
@@ -105,9 +107,19 @@ async def lifespan(app: FastAPI):
 
         retry_task = asyncio.create_task(_retry_db_until_ready())
 
+    warming = None
+    if app.state.db_manager is not None:
+        warming = asyncio.create_task(
+            stats_answers.warm_signed_in_players(app.state.db_manager, app_histories(app.state, app.state.db_manager))
+        )
+
     try:
         yield
     finally:
+        if warming is not None:
+            warming.cancel()
+            with suppress(asyncio.CancelledError):
+                await warming
         if retry_task is not None:
             retry_task.cancel()
             with suppress(asyncio.CancelledError):
