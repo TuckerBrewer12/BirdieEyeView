@@ -1,4 +1,14 @@
-import { captureException, close, createTransport, flush, init, spanToJSON, startSpan } from "@sentry/react";
+import {
+  browserTracingIntegration,
+  captureException,
+  close,
+  createTransport,
+  flush,
+  getActiveSpan,
+  init,
+  spanToJSON,
+  startSpan,
+} from "@sentry/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { configureApiBaseUrl } from "@/lib/apiBase";
 import { createElement } from "react";
@@ -93,6 +103,21 @@ describe("route names", () => {
     createElement(Route, { key: "round", path: "/rounds/:roundId", element: null }),
     createElement(Route, { key: "rest", path: "*", element: null }),
   ]);
+
+  it("sends a page-load trace without the page's query string", async () => {
+    const { sent, transport } = captureEnvelopes();
+    window.history.replaceState(null, "", "/verify-pending?email=golfer%40example.com&code=839201");
+    init({ ...monitoringOptions({ VITE_SENTRY_DSN: DSN })!, transport, integrations: [browserTracingIntegration()] });
+
+    getActiveSpan()?.end();
+    await flush(2000);
+
+    const envelope = sent.join("\n");
+    expect(envelope).toContain('"pageload"');
+    expect(envelope).toContain("/verify-pending");
+    expect(envelope).not.toContain("839201");
+    expect(envelope).not.toContain("golfer");
+  });
 
   it("names a page by its route pattern, not its ids", () => {
     expect(routeName(routes, { pathname: "/rounds/9f1c" })).toBe("/rounds/:roundId");
