@@ -594,7 +594,7 @@ export const chart = {
     referenceLift: 6,
     windowMin: 5,
   },
-  tooltipFlip: 0.65,
+  tooltipGap: 12,
   holes: {
     width: px(size["chart-wide"]),
     minWidth: px(size["chart-flow"]),
