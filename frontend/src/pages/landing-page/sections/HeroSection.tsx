@@ -39,7 +39,7 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
           </Button>
           <p className="text-center text-sm text-muted-foreground md:hidden">
             or{" "}
-            <Button variant="link" size="inline" className="font-semibold" render={<Link to="/register" />}>
+            <Button variant="link" className="font-semibold" render={<Link to="/register" />}>
               sign up free
             </Button>
           </p>

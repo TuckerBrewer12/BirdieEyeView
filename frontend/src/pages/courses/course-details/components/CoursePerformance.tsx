@@ -55,7 +55,6 @@ export function CoursePerformance({
           </CardTitle>
           <CardAction>
             <ToggleGroup
-              size="sm"
               aria-label="Order holes"
               value={[holeOrder]}
               onValueChange={(values: string[]) => pickHoleOrder(values[0])}

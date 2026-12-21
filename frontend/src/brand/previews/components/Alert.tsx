@@ -34,7 +34,7 @@ export default function AlertPreview() {
       <Alert tone="danger">
         <AlertDescription>We couldn&apos;t load your rounds.</AlertDescription>
         <AlertAction>
-          <Button size="xs" variant="outline">
+          <Button size="sm" variant="outline">
             Retry
           </Button>
         </AlertAction>
