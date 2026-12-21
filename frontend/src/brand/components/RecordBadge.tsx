@@ -1,6 +1,7 @@
 import { Popover } from "@base-ui/react/popover";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/brand/cn";
+import { tokens } from "@/brand/theme";
 
 type RecordBadgeTone = "good" | "bad";
 type RecordBadgeSize = "sm" | "md" | "lg";
@@ -11,7 +12,7 @@ const TONE: Record<RecordBadgeTone, string> = {
 };
 
 const SIZE: Record<RecordBadgeSize, string> = {
-  sm: "size-6.5 [&_svg]:size-3.5",
+  sm: "size-badge-sm [&_svg]:size-3.5",
   md: "size-7 [&_svg]:size-3.5",
   lg: "size-8 [&_svg]:size-4",
 };
@@ -50,7 +51,12 @@ function RecordBadge({ icon: Icon, tone, label, detail, size = "md", className }
         <Icon aria-hidden />
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Positioner side="top" sideOffset={8} collisionPadding={12} className="z-50">
+        <Popover.Positioner
+          side="top"
+          sideOffset={tokens.popover.offset}
+          collisionPadding={tokens.popover.edge}
+          className="z-50"
+        >
           <Popover.Popup
             data-slot="record-badge-detail"
             className="max-w-60 rounded-xl border border-border bg-card px-3 py-2.5 text-body-sm text-card-foreground shadow-card outline-none"
