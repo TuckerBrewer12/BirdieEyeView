@@ -28,7 +28,7 @@ export function ForgotPasswordPage() {
             If <span className="font-semibold text-foreground">{viewModel.sentTo}</span> has an account, we’ve
             sent a link to reset the password. It can take a minute.
           </p>
-          <Button size="lg" nativeButton={false} render={<Link to="/login" state={backToSignIn} />}>
+          <Button variant="outline" size="lg" nativeButton={false} render={<Link to="/login" state={backToSignIn} />}>
             Back to sign in
           </Button>
           <p className="text-center text-sm text-muted-foreground">
