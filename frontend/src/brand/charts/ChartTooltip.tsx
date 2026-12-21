@@ -35,14 +35,21 @@ function PlacedTooltip({ at, size, className, children }: Omit<ChartTooltipProps
     const tip = ref.current;
     const box = tip?.offsetParent;
     if (!tip || !(box instanceof HTMLElement)) return;
-    setPlace(
-      placeTooltip(
-        { width: box.clientWidth, height: box.clientHeight },
-        { width: tip.offsetWidth, height: tip.offsetHeight },
-        { x, y },
-        tokens.chart.tooltipGap,
-      ),
-    );
+    const measure = () =>
+      setPlace(
+        placeTooltip(
+          { width: box.clientWidth, height: box.clientHeight },
+          { width: tip.offsetWidth, height: tip.offsetHeight },
+          { x, y },
+          tokens.chart.tooltipGap,
+        ),
+      );
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(tip);
+    observer.observe(box);
+    return () => observer.disconnect();
   }, [x, y]);
 
   return (
