@@ -44,7 +44,8 @@ export class FakeRoundsRepository implements RoundsRepository {
   }
 
   async linkCourse(roundId: string, courseId: string): Promise<RoundSummary> {
-    return RoundModel.fromSummary(this.store.linkCourse(roundId, courseId));
+    this.store.linkCourse(roundId, courseId);
+    return RoundModel.fromDto(this.store.getRound(roundId));
   }
 
   async getCourse(courseId: string): Promise<CourseDto> {

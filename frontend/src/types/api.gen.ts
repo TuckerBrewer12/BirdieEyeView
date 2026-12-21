@@ -586,6 +586,25 @@ export interface paths {
         get: operations["get_my_round"];
         put?: never;
         post?: never;
+        /** Delete My Round */
+        delete: operations["delete_my_round"];
+        options?: never;
+        head?: never;
+        /** Update My Round */
+        patch: operations["update_my_round"];
+        trace?: never;
+    };
+    "/api/v1/me/rounds/{round_id}/link-course": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Link My Round To Course */
+        post: operations["link_my_round_to_course"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1740,6 +1759,17 @@ export interface components {
             par: 3 | 4 | 5;
             /** Verdict */
             verdict: ("ahead" | "even" | "behind") | null;
+        };
+        /** PatchRoundRequest */
+        PatchRoundRequest: {
+            /** Course Name Played */
+            course_name_played?: string | null;
+            /** Hole Scores */
+            hole_scores?: components["schemas"]["HoleScoreUpdate"][] | null;
+            /** Notes */
+            notes?: string | null;
+            /** Tee Box */
+            tee_box?: string | null;
         };
         /** PeakGame */
         PeakGame: {
@@ -4054,6 +4084,105 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    delete_my_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    update_my_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PatchRoundRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    link_my_round_to_course: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinkCourseRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {

@@ -19,7 +19,7 @@ export function useLinkCourse(
       repository.linkCourse(roundId, courseId),
     onSuccess: (updated) => {
       queryClient.setQueryData<RoundSummary[]>(queryKeys.rounds(userId), (prev) =>
-        prev?.map((r) => (r.id === updated.id ? updated : r)),
+        prev?.map((r) => (r.id === updated.id ? { ...updated, bestRank: r.bestRank, worstRank: r.worstRank } : r)),
       );
       void roundsChanged(queryClient, userId);
     },

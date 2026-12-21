@@ -117,15 +117,15 @@ const CALLS: Call[] = [
         tee_box: "Blue",
         notes: "Windy",
       }),
-    method: "PUT",
-    url: "/api/rounds/r1",
+    method: "PATCH",
+    url: "/api/v1/me/rounds/r1",
     body: { hole_scores: [{ hole_number: 3, strokes: 5, putts: null }], tee_box: "Blue", notes: "Windy" },
   },
   {
     name: "linkCourse",
     call: () => api.linkCourse("r1", "c1"),
     method: "POST",
-    url: "/api/rounds/r1/link-course",
+    url: "/api/v1/me/rounds/r1/link-course",
     body: { course_id: "c1" },
   },
   { name: "getCourses", call: () => api.getCourses(), method: "GET", url: "/api/courses?limit=50&offset=0" },
@@ -313,7 +313,7 @@ describe("deleteRound", () => {
 
     await expect(api.deleteRound("r1")).resolves.toBeUndefined();
     expect(transport.last).toMatchObject({
-      url: "/api/rounds/r1",
+      url: "/api/v1/me/rounds/r1",
       method: "DELETE",
       credentials: "include",
       body: undefined,

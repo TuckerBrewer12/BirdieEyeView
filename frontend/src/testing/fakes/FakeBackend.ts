@@ -343,24 +343,16 @@ export class FakeBackend {
       return { status: 200, body: { items: this.store.getRoundsForUser(), next_cursor: null } };
     }
 
-    const myRoundMatch = path.match(/\/api\/v1\/me\/rounds\/([^/]+)$/);
-    if (verb === "GET" && myRoundMatch) {
-      try {
-        return { status: 200, body: this.store.getRound(myRoundMatch[1]) };
-      } catch (err) {
-        return { status: 404, body: { detail: err instanceof Error ? err.message : "Round not found." } };
-      }
-    }
-
-    if (verb === "POST" && /\/api\/rounds\/[^/]+\/link-course/.test(path)) {
-      const roundId = path.match(/\/api\/rounds\/([^/]+)\/link-course/)?.[1];
+    if (verb === "POST" && /\/api\/v1\/me\/rounds\/[^/]+\/link-course/.test(path)) {
+      const roundId = path.match(/\/api\/v1\/me\/rounds\/([^/]+)\/link-course/)?.[1];
       const courseId =
         typeof body === "object" && body !== null && "course_id" in body
           ? String((body as { course_id: unknown }).course_id)
           : "";
       if (!roundId) return { status: 404, body: { detail: "Round not found." } };
       try {
-        return { status: 200, body: this.store.linkCourse(roundId, courseId) };
+        this.store.linkCourse(roundId, courseId);
+        return { status: 200, body: this.store.getRound(roundId) };
       } catch (err) {
         const detail = err instanceof Error ? err.message : "Could not link course.";
         const status = this.store.linkError ? 400 : 404;
@@ -368,10 +360,17 @@ export class FakeBackend {
       }
     }
 
-    const roundMatch = path.match(/\/api\/rounds\/([^/]+)$/);
+    const roundMatch = path.match(/\/api\/v1\/me\/rounds\/([^/]+)$/);
     if (roundMatch) {
       const roundId = roundMatch[1];
-      if (verb === "PUT") {
+      if (verb === "GET") {
+        try {
+          return { status: 200, body: this.store.getRound(roundId) };
+        } catch (err) {
+          return { status: 404, body: { detail: err instanceof Error ? err.message : "Round not found." } };
+        }
+      }
+      if (verb === "PATCH") {
         try {
           return {
             status: 200,

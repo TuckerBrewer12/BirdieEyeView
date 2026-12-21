@@ -14,7 +14,7 @@ from api.dependencies import get_current_user, get_db, get_histories, get_self
 from api.stats_answers import warm_stats_afterwards
 from api.request_models import LinkCourseRequest, UpdateRoundRequest
 from api.round_schemas import RoundResponse, RoundSummaryResponse
-from models import User
+from models import Round, User
 from api.round_responses import round_detail, round_summary, round_list
 from analytics.history_cache import HistoryCache
 from services.round_service import link_course
@@ -75,24 +75,26 @@ async def update_round(
     histories: HistoryCache = Depends(get_histories),
 ):
     await _check_round_ownership(round_id, current_user, db)
+    return await apply_round_edits(round_id, req, db, current_user, histories)
+
+
+async def apply_round_edits(
+    round_id: UUID, req: UpdateRoundRequest, db: DatabaseManager, user: User, histories: HistoryCache
+) -> RoundResponse:
     hole_changes = {
         hs.hole_number: hs.model_dump(include=hs.model_fields_set) for hs in (req.hole_scores or [])
     }
     fields = {column: getattr(req, name) for name, column in ROUND_FIELDS.items() if name in req.model_fields_set}
     try:
-        updated = await db.rounds.edit_round(
-            str(round_id), user_id=str(current_user.id), hole_changes=hole_changes, fields=fields
-        )
-        if not updated:
-            raise HTTPException(404, ROUND_NOT_FOUND)
-        return round_detail(updated, (await histories.load(current_user)).handicap_index)
-    except HTTPException:
-        raise
+        updated = await db.rounds.edit_round(str(round_id), user_id=str(user.id), hole_changes=hole_changes, fields=fields)
     except NotFoundError:
         raise HTTPException(404, ROUND_NOT_FOUND) from None
     except IntegrityError:
         logger.warning("Update round rejected", exc_info=True)
         raise HTTPException(422, ROUND_CHANGES_INVALID) from None
+    if not updated:
+        raise HTTPException(404, ROUND_NOT_FOUND)
+    return round_detail(updated, (await histories.load(user)).handicap_index)
 
 
 @router.post("/{round_id}/link-course", response_model=RoundSummaryResponse, dependencies=[Depends(warm_stats_afterwards)])
@@ -103,14 +105,15 @@ async def link_course_to_round(
     current_user: User = Depends(get_current_user),
 ):
     await _check_round_ownership(round_id, current_user, db)
+    return round_summary(await link_round_to_course(round_id, req, db, current_user))
+
+
+async def link_round_to_course(round_id: UUID, req: LinkCourseRequest, db: DatabaseManager, user: User) -> Round:
     try:
         course = await load_linkable_course(
-            db, req.course_id, str(current_user.id), missing_detail=COURSE_NOT_FOUND, missing_status=404
+            db, req.course_id, str(user.id), missing_detail=COURSE_NOT_FOUND, missing_status=404
         )
-        updated = await link_course(db, str(round_id), course, str(current_user.id))
-        return round_summary(updated)
-    except HTTPException:
-        raise
+        return await link_course(db, str(round_id), course, str(user.id))
     except NotFoundError:
         raise HTTPException(404, ROUND_NOT_FOUND) from None
     except IntegrityError:
