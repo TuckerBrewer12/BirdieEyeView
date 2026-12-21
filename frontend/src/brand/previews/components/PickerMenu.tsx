@@ -28,8 +28,6 @@ export default function PickerMenuPreview() {
         onChange={setSort}
         prefix="Sort"
         compactIcon={<ArrowUpDown />}
-        variant="ghost"
-        size="default"
       />
       <PickerMenu
         aria-label="Course"
@@ -38,11 +36,10 @@ export default function PickerMenuPreview() {
         value="all"
         options={courses}
         onChange={() => {}}
-        size="default"
       />
       <div className="flex w-80 gap-2">
-        <PickerMenu aria-label="Rounds" label="Last 50 rounds" value="all" options={courses} onChange={() => {}} size="default" fill />
-        <PickerMenu aria-label="Course" label="All courses" value="all" options={courses} onChange={() => {}} size="default" fill />
+        <PickerMenu aria-label="Rounds" label="Last 50 rounds" value="all" options={courses} onChange={() => {}} fill />
+        <PickerMenu aria-label="Course" label="All courses" value="all" options={courses} onChange={() => {}} fill />
       </div>
       <PickerMenu aria-label="Scoring goal" label="Break 90" value="all" options={courses} onChange={() => {}} disabled />
     </>
