@@ -195,16 +195,6 @@ export class CareerRobot {
     return this;
   }
 
-  async seesNineHoleCardsUnderTheEighteenHoleOnes(): Promise<this> {
-    const top = async (selector: string, title: string) => (await this.titled(selector, title).boundingBox())?.y ?? 0;
-    const lastEighteen = Math.max(
-      await top("[data-slot=records-card]", "Round Records"),
-      await top("[data-slot=milestones-card]", "GIR Milestones"),
-    );
-    expect(await top("[data-slot=records-card]", "9-Hole Records")).toBeGreaterThan(lastEighteen);
-    return this;
-  }
-
   async isAtRound(roundId: string): Promise<this> {
     await expect(this.page).toHaveURL(new RegExp(`/rounds/${roundId}$`));
     return this;

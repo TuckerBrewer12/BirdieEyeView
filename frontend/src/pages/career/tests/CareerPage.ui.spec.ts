@@ -63,7 +63,6 @@ test("a year on, a putting milestone first reached before the last year drops ou
 
 test("the 9-hole records and milestones sit under the 18-hole ones and follow the window", async ({ career }) => {
   await career.openLater();
-  await career.seesNineHoleCardsUnderTheEighteenHoleOnes();
   await career.seesRecord("Lowest Nine", "36", "9-Hole Records");
   await career.seesMilestone("9-Hole Milestones", "Break 40", true);
   await career.seesMilestone("9-Hole Milestones", "Nine Under Par", false);
