@@ -211,7 +211,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
             size="icon-sm"
             aria-label={`Hole ${hole.hole} green: ${GIR_WORD.get(hole.gir)}`}
             onClick={() => edits.onGirChange(hole.hole, NEXT_GIR.get(hole.gir) ?? null)}
-            className="mx-auto"
+            className="mx-auto size-8 max-w-full"
           >
             <HitMark hit={hole.gir} className="size-3" />
           </Button>
