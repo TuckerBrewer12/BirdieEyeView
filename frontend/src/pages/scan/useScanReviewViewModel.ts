@@ -56,6 +56,14 @@ export interface ScanReviewViewModel {
   reset: () => void;
 }
 
+const saveKeys = new WeakMap<ScanReviewDraft, string>();
+
+function saveKeyFor(draft: ScanReviewDraft): string {
+  const key = saveKeys.get(draft) ?? crypto.randomUUID();
+  saveKeys.set(draft, key);
+  return key;
+}
+
 export function useScanReviewViewModel(
   userId: string,
   repositories: ScanReviewRepositories = defaultRepositories,
@@ -120,10 +128,10 @@ export function useScanReviewViewModel(
   const save = useCallback(() => {
     if (!draft || saving) return;
     setLinkError(null);
-    saveScan(saveRequestFrom(userId, draft))
+    saveScan({ request: saveRequestFrom(draft), idempotencyKey: saveKeyFor(draft) })
       .then((roundId) => setSession({ ...newScanSession(), savedRoundId: roundId }))
       .catch(() => undefined);
-  }, [draft, saving, saveScan, userId, setSession]);
+  }, [draft, saving, saveScan, setSession]);
 
   const reset = useCallback(() => {
     setLinkError(null);

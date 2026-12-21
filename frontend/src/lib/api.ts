@@ -17,8 +17,7 @@ import type {
   RoundComparisonDto,
   RoundDto,
   RoundPageDto,
-  SaveScanDto,
-  SaveScanRequestDto,
+  CreateRoundDto,
   ScanDto,
   ScanReportDto,
   ScanReportErrorDto,
@@ -43,14 +42,15 @@ interface RequestOptions {
   method?: Method;
   body?: unknown;
   fallback?: string;
+  headers?: Record<string, string>;
 }
 
-async function send(path: string, { method = "GET", body, fallback }: RequestOptions = {}): Promise<Response> {
+async function send(path: string, { method = "GET", body, fallback, headers = {} }: RequestOptions = {}): Promise<Response> {
   const hasBody = body !== undefined;
   const res = await fetchWithUserFacingError(apiUrl(`/api${path}`), {
     method,
     credentials: "include",
-    headers: withApiHeaders(hasBody ? { "Content-Type": "application/json" } : {}),
+    headers: withApiHeaders(hasBody ? { ...headers, "Content-Type": "application/json" } : headers),
     ...(hasBody && { body: JSON.stringify(body) }),
   }, fallback);
   if (!res.ok) {
@@ -168,8 +168,13 @@ export const api = {
     return report;
   },
 
-  saveScan: (request: SaveScanRequestDto) =>
-    postJSON<SaveScanDto>("/scan/save", request, USER_FACING_ERRORS.saveRound),
+  createRound: (request: CreateRoundDto, idempotencyKey: string) =>
+    requestJSON<RoundDto>("/v1/me/rounds", {
+      method: "POST",
+      body: request,
+      fallback: USER_FACING_ERRORS.saveRound,
+      headers: { "Idempotency-Key": idempotencyKey },
+    }),
 
   getDashboard: (userId: string) =>
     fetchJSON<DashboardDto>(`/stats/dashboard/${userId}`),

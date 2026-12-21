@@ -224,11 +224,11 @@ const CALLS: Call[] = [
     body: { status: "accepted" },
   },
   {
-    name: "saveScan",
-    call: () => api.saveScan({ user_id: "u1", course_id: "c1", hole_scores: [{ hole_number: 1, strokes: 4 }] }),
+    name: "createRound",
+    call: () => api.createRound({ course_id: "c1", hole_scores: [{ hole_number: 1, strokes: 4 }] }, "key-1"),
     method: "POST",
-    url: "/api/scan/save",
-    body: { user_id: "u1", course_id: "c1", hole_scores: [{ hole_number: 1, strokes: 4 }] },
+    url: "/api/v1/me/rounds",
+    body: { course_id: "c1", hole_scores: [{ hole_number: 1, strokes: 4 }] },
   },
 ];
 
@@ -267,6 +267,13 @@ describe("each endpoint", () => {
     expect(transport.last.headers.get("X-App-Version")).toBe("0.0.0");
   });
 
+  it("sends the Idempotency-Key with a new round", async () => {
+    await api.createRound({ hole_scores: [{ hole_number: 1, strokes: 4 }] }, "key-1");
+
+    expect(transport.last.headers.get("Idempotency-Key")).toBe("key-1");
+    expect(transport.last.headers.get("Content-Type")).toBe("application/json");
+  });
+
   it("sends no Authorization header without a session", async () => {
     setSessionToken(null);
 
@@ -278,7 +285,7 @@ describe("each endpoint", () => {
 
 describe("when a request fails", () => {
   const OWN_WORDS: Record<string, string> = {
-    saveScan: USER_FACING_ERRORS.saveRound,
+    createRound: USER_FACING_ERRORS.saveRound,
   };
   const wordingOf = (c: Call) => OWN_WORDS[c.name] ?? USER_FACING_ERRORS.request;
 

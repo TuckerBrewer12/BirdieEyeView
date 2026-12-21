@@ -1384,6 +1384,170 @@
         "title": "CreateCourseRequest",
         "type": "object"
       },
+      "CreateRoundRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "all_tees": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TeeInput"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "All Tees"
+          },
+          "course_holes": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CourseHoleInput"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Holes"
+          },
+          "course_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Id"
+          },
+          "course_location": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Location"
+          },
+          "course_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Name"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "external_course_id": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Course Id"
+          },
+          "hole_scores": {
+            "items": {
+              "$ref": "#/components/schemas/HoleScoreInput"
+            },
+            "maxItems": 18,
+            "minItems": 1,
+            "title": "Hole Scores",
+            "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          },
+          "tee_box": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tee Box"
+          },
+          "tee_course_rating": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tee Course Rating"
+          },
+          "tee_slope_rating": {
+            "anyOf": [
+              {
+                "maximum": 155.0,
+                "minimum": 55.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tee Slope Rating"
+          },
+          "tee_yardages": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tee Yardages"
+          }
+        },
+        "required": [
+          "hole_scores"
+        ],
+        "title": "CreateRoundRequest",
+        "type": "object"
+      },
       "CreateUserTeeRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1737,7 +1901,9 @@
                   "NOT_AUTHENTICATED",
                   "INVALID_OR_EXPIRED_TOKEN",
                   "FORBIDDEN",
-                  "INVALID_CURSOR"
+                  "INVALID_CURSOR",
+                  "IDEMPOTENCY_KEY_REUSED",
+                  "IDEMPOTENCY_KEY_IN_USE"
                 ],
                 "type": "string"
               },
@@ -10187,6 +10353,63 @@
           }
         ],
         "summary": "List My Rounds",
+        "tags": [
+          "rounds"
+        ]
+      },
+      "post": {
+        "operationId": "create_my_round",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "Idempotency-Key",
+            "required": true,
+            "schema": {
+              "maxLength": 255,
+              "minLength": 1,
+              "title": "Idempotency-Key",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRoundRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RoundResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create My Round",
         "tags": [
           "rounds"
         ]

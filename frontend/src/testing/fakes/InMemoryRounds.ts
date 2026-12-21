@@ -5,7 +5,7 @@ import type {
   RoundComparisonDto,
   RoundDto,
   RoundSummaryDto,
-  SaveScanRequestDto,
+  CreateRoundDto,
 } from "../../types/api";
 import type { UpdateRoundBody } from "../../pages/rounds/roundsRepository";
 import { emptyCourseAnalytics } from "../fixtures/courseAnalytics";
@@ -74,7 +74,7 @@ export class InMemoryRounds {
   deleteError: string | null;
   searchError: string | null;
   saveError: string | null;
-  savedScans: SaveScanRequestDto[] = [];
+  savedScans: CreateRoundDto[] = [];
   coursesError: string | null;
   roundsError: string | null;
   roundError: string | null;
@@ -155,7 +155,11 @@ export class InMemoryRounds {
     return roundResponse(this.find(roundId));
   }
 
-  saveScan(body: SaveScanRequestDto): string {
+  createRound(body: CreateRoundDto): RoundDto {
+    return roundResponse(this.find(this.saveScan(body)));
+  }
+
+  saveScan(body: CreateRoundDto): string {
     if (this.saveError) throw new Error(this.saveError);
     const id = `scanned-${this.stored.size + 1}`;
     const linked = body.course_id

@@ -7,10 +7,12 @@ from analytics.history_cache import HistoryCache
 from api.dependencies import get_current_user, get_db, get_histories
 from api.messages import ROUND_NOT_FOUND
 from api.pagination import PageCursor
-from api.request_models import LinkCourseRequest, PatchRoundRequest
+from api.idempotency import IdempotentCreate, idempotent_create
+from api.request_models import CreateRoundRequest, LinkCourseRequest, PatchRoundRequest
 from api.round_responses import round_detail, round_list
 from api.round_schemas import RoundPage, RoundResponse
 from api.routers.rounds import apply_round_edits, link_round_to_course
+from api.routers.scan import save_typed_round
 from api.stats_answers import warm_stats_afterwards
 from database.db_manager import DatabaseManager
 from models import User
@@ -26,6 +28,23 @@ async def list_my_rounds(
 ):
     fetched = await db.rounds.get_round_summaries_for_user(str(user.id), limit=page.limit + 1, offset=page.offset)
     return page.page(fetched, round_list(fetched[: page.limit]))
+
+
+@router.post("", response_model=RoundResponse, status_code=201, dependencies=[Depends(warm_stats_afterwards)])
+async def create_my_round(
+    req: CreateRoundRequest,
+    create: IdempotentCreate = Depends(idempotent_create),
+    user: User = Depends(get_current_user),
+    db: DatabaseManager = Depends(get_db),
+    histories: HistoryCache = Depends(get_histories),
+):
+    saved = await save_typed_round(req, db, user)
+    round_, history = await asyncio.gather(
+        db.rounds.get_round(str(saved.id), user_id=str(user.id)), histories.load(user)
+    )
+    if round_ is None:
+        raise HTTPException(404, ROUND_NOT_FOUND)
+    return await create.reply(201, round_detail(round_, history.handicap_index))
 
 
 @router.get("/{round_id}", response_model=RoundResponse)

@@ -11,7 +11,7 @@ const draft = reviewFromScan(scannedCard, "2026-10-15");
 
 describe("saveRequestFrom", () => {
   it("keeps the card's name, and its scores, when no course is linked", () => {
-    const sent = saveRequestFrom("user-1", draft);
+    const sent = saveRequestFrom(draft);
     expect(sent.course_id).toBeUndefined();
     expect(sent.course_name).toBe(SCANNED_COURSE_NAME);
     expect(sent.hole_scores.map((score) => score.strokes)).toEqual(
@@ -21,14 +21,14 @@ describe("saveRequestFrom", () => {
 
   it("sends the golfer's edits over what the scan read", () => {
     const edited = withHoleEdit(withHoleEdit(draft, 2, { strokes: 7 }), 2, { putts: 3, gir: false });
-    const hole = saveRequestFrom("user-1", edited).hole_scores[1];
+    const hole = saveRequestFrom(edited).hole_scores[1];
     expect(hole).toMatchObject({ hole_number: 2, strokes: 7, putts: 3, green_in_regulation: false });
   });
 
   it("links a provider's course by its provider id, under its name", () => {
     const picked = reviewCourseFrom({ ...pebbleBeachSummary, id: "external:9", source: "external", externalId: "ext-9" });
     if ("error" in picked) throw new Error(picked.error);
-    const sent = saveRequestFrom("user-1", { ...draft, course: picked.course });
+    const sent = saveRequestFrom({ ...draft, course: picked.course });
     expect(sent.course_id).toBeUndefined();
     expect(sent.external_course_id).toBe("ext-9");
     expect(sent.course_name).toBe(pebbleBeachSummary.name);
@@ -37,7 +37,7 @@ describe("saveRequestFrom", () => {
   it("starts a blank card on a typed course name as named, not linked", () => {
     const blank = reviewFromSetup({ course: { id: null, name: "Muni Nine" }, teeBox: "", date: "2026-10-01" }, null);
     expect(blank.course).toEqual({ status: "named", name: "Muni Nine" });
-    expect(saveRequestFrom("user-1", blank).course_name).toBe("Muni Nine");
+    expect(saveRequestFrom(blank).course_name).toBe("Muni Nine");
   });
 });
 

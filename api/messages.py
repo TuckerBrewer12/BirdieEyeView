@@ -14,6 +14,8 @@ ITEM_NOT_FOUND = "That item no longer exists."
 ITEM_CONFLICT = "That conflicts with something already saved."
 CHANGES_INVALID = "Those changes aren't valid."
 INVALID_CURSOR = "That page link has expired. Start again from the first page."
+IDEMPOTENCY_KEY_REUSED = "That Idempotency-Key was already used for a different request."
+IDEMPOTENCY_KEY_IN_USE = "That request is still being saved. Try again in a moment."
 
 ERROR_CODES = {
     EMAIL_NOT_VERIFIED: "EMAIL_NOT_VERIFIED",
@@ -21,6 +23,8 @@ ERROR_CODES = {
     INVALID_OR_EXPIRED_TOKEN: "INVALID_OR_EXPIRED_TOKEN",
     FORBIDDEN: "FORBIDDEN",
     INVALID_CURSOR: "INVALID_CURSOR",
+    IDEMPOTENCY_KEY_REUSED: "IDEMPOTENCY_KEY_REUSED",
+    IDEMPOTENCY_KEY_IN_USE: "IDEMPOTENCY_KEY_IN_USE",
 }
 
 ACCOUNT_CREATED = "Account created. Check your email to verify your account before signing in."

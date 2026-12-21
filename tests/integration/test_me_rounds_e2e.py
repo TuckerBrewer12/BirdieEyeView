@@ -1,3 +1,6 @@
+import asyncio
+
+import asyncpg
 import pytest
 
 from tests.integration.test_api_e2e import api, custom_course, save_round
@@ -62,3 +65,57 @@ def test_linking_returns_the_round_detail_and_delete_removes_it(api):
     assert api.client.delete(url, headers=alice["headers"]).status_code == 204
     assert api.client.get(url, headers=alice["headers"]).status_code == 404
     assert api.client.delete(url, headers=alice["headers"]).status_code == 404
+
+
+def _typed_round(course: str, strokes: int = 5) -> dict:
+    return {"course_id": course, "tee_box": "Blue", "date": "2026-10-05",
+            "hole_scores": [{"hole_number": n, "strokes": strokes} for n in range(1, 19)]}
+
+
+def test_a_retried_create_returns_the_first_reply_and_saves_once(api):
+    alice = api.user("alice@example.com")
+    body = _typed_round(custom_course(api, alice))
+    headers = {**alice["headers"], "Idempotency-Key": "save-1"}
+
+    first = api.client.post("/api/v1/me/rounds", headers=headers, json=body)
+    again = api.client.post("/api/v1/me/rounds", headers=headers, json=body)
+
+    assert (first.status_code, again.status_code) == (201, 201), first.text
+    assert again.json() == first.json() and first.json()["total_score"] == 90
+    assert again.headers["Idempotent-Replayed"] == "true"
+    assert len(api.client.get("/api/v1/me/rounds", headers=alice["headers"]).json()["items"]) == 1
+
+
+def test_a_key_belongs_to_one_request_and_a_failed_one_frees_it(api):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    course = custom_course(api, alice)
+    post = lambda who, body: api.client.post(
+        "/api/v1/me/rounds", headers={**who["headers"], "Idempotency-Key": "k"}, json=body)
+
+    assert post(alice, {"hole_scores": []}).status_code == 422
+    assert post(alice, _typed_round(course)).status_code == 201
+    reused = post(alice, _typed_round(course, strokes=4))
+    assert (reused.status_code, reused.json()["code"]) == (422, "IDEMPOTENCY_KEY_REUSED")
+    assert post(bob, _typed_round(custom_course(api, bob))).status_code == 201
+    unkeyed = api.client.post("/api/v1/me/rounds", headers=alice["headers"], json=_typed_round(course))
+    assert unkeyed.status_code == 422
+
+
+def test_a_key_is_kept_for_a_day(api):
+    alice = api.user("alice@example.com")
+    course = custom_course(api, alice)
+    post = lambda body: api.client.post(
+        "/api/v1/me/rounds", headers={**alice["headers"], "Idempotency-Key": "daily"}, json=body)
+    assert post(_typed_round(course)).status_code == 201
+
+    asyncio.run(_age_keys(api.url, hours=25))
+
+    assert post(_typed_round(course, strokes=4)).status_code == 201
+
+
+async def _age_keys(url: str, hours: int) -> None:
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("UPDATE users.idempotency_keys SET created_at = created_at - make_interval(hours => $1)", hours)
+    finally:
+        await conn.close()

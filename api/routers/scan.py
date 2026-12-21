@@ -19,13 +19,13 @@ from api.stats_answers import warm_stats_afterwards
 from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
 from api.monitoring import record_scan_outcome, scan_step
-from api.request_models import SaveRoundRequest, ScanExtractRequest, ScanOcrRequest
+from api.request_models import CreateRoundRequest, SaveRoundRequest, ScanExtractRequest, ScanOcrRequest
 from analytics.player_history import PlayerHistory
 from analytics.handicap import tee_course_handicap
 from api.scan_errors import ScanExtractionError
 from api.scan_uploads import check_upload_name, prepared_upload
 from api.scan_schemas import OcrTextResponse, SaveScanResponse, ScanResponse
-from models import User
+from models import Round, User
 from services.mistral_scorecard_parser import parse_mistral_scorecard_rows
 from services.scan_assembly import assemble_scan, scan_confidence
 from services.scan_ocr import LOG_SENSITIVE_OCR_DEBUG, MAX_OCR_TEXT_CHARS, OcrTextTooLong, read_scorecard
@@ -252,6 +252,11 @@ async def save_round(
     db: DatabaseManager = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    saved = await save_typed_round(req, db, current_user)
+    return {"id": saved.id, "total_score": saved.calculate_total_score()}
+
+
+async def save_typed_round(req: CreateRoundRequest, db: DatabaseManager, current_user: User) -> Round:
     user_id = str(current_user.id)
     logger.info(
         "Scan save request received: user_id=%s course_id=%s external_course_id=%s course_name=%s",
@@ -268,8 +273,7 @@ async def save_round(
         )
     try:
         service = ScanService(db)
-        saved = await service.save_reviewed_scan(req.to_reviewed_scan(user_id, course))
-        return {"id": saved.id, "total_score": saved.calculate_total_score()}
+        return await service.save_reviewed_scan(req.to_reviewed_scan(user_id, course))
     except ScanSaveRejected as exc:
         raise HTTPException(422, " ".join(exc.reasons)) from None
     except ValueError:

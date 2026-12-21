@@ -141,10 +141,9 @@ class CourseHoleInput(BaseModel):
     _normalize_numbers = field_validator("hole_number", "par", "handicap", mode="before")(whole_number_field)
 
 
-class SaveRoundRequest(BaseModel):
+class CreateRoundRequest(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
-    user_id: str = Field(default="", deprecated="Ignored: rounds are saved to the signed-in golfer.")
     course_id: Optional[str] = None
     external_course_id: Optional[ExternalCourseId] = Field(default=None, max_length=100)
     course_name: Optional[
@@ -227,6 +226,10 @@ class SaveRoundRequest(BaseModel):
             )
             for color, slope, rating, yardages in tees
         ]
+
+
+class SaveRoundRequest(CreateRoundRequest):
+    user_id: str = Field(default="", deprecated="Ignored: rounds are saved to the signed-in golfer.")
 
 
 class HoleInput(BaseModel):
