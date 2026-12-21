@@ -116,6 +116,16 @@ export class DashboardRobot {
     return this;
   }
 
+  async seesScoreMixLegendInsideItsCard(): Promise<this> {
+    const card = this.page.locator("[data-slot=score-mix-card]").locator("visible=true");
+    const legend = card.locator("[data-slot=score-mix-donut] ul");
+    await expect(legend).toBeVisible();
+    const [cardBox, legendBox] = await Promise.all([card.boundingBox(), legend.boundingBox()]);
+    expect(legendBox!.x + legendBox!.width).toBeLessThanOrEqual(cardBox!.x + cardBox!.width);
+    expect(await legend.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
+    return this;
+  }
+
   async openHandicapSheet(): Promise<this> {
     await this.page.getByRole("button", { name: /^Handicap/ }).locator("visible=true").click();
     return this;

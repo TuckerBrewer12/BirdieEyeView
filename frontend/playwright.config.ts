@@ -64,6 +64,7 @@ export default defineConfig({
       testMatch: "**/*.screenshot.spec.ts",
       retries: process.env.CI ? 1 : 0,
       testIgnore: ["**/brand/**", "**/tests/screenshots/**"],
+      grepInvert: /@desktop/,
       use: {
         ...devices["iPhone 14"],
         browserName: "chromium",
