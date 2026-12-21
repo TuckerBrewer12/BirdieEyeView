@@ -106,7 +106,7 @@ function warningsOf(files) {
   const code = files.filter((file) => !isTest(file.filename));
   return [
     code.some((file) => MIGRATION.test(file.filename)) && "warn:migration",
-    code.some((file) => SCAN.test(file.filename)) && movedShare(code.filter((file) => !DOCS.test(file.filename))) < MOVED_SHARE && "warn:scan-output",
+    code.some((file) => SCAN.test(file.filename)) && movedShare(code.filter((file) => SCAN.test(file.filename))) < MOVED_SHARE && "warn:scan-output",
   ].filter(Boolean);
 }
 
