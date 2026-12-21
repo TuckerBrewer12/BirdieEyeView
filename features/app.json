@@ -45,5 +45,12 @@
   {"id": "app.cache", "says": "Pages show a change made elsewhere without a reload", "api": [], "rules": [
     {"id": "app.player-cache", "test": "data/tests/playerCacheTest.ts › playerCache", "web": "done", "ios": "todo"},
     {"id": "app.update-user", "test": "data/tests/useUpdateUserTest.tsx › useUpdateUser", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "app.monitoring", "says": "Errors and page loads reach monitoring, without the golfer's address or the page's query", "api": [], "rules": [
+    {"id": "app.monitoring-options", "test": "platform/tests/monitoringTest.ts › monitoringOptions", "web": "done", "ios": "todo"},
+    {"id": "app.trace-rate", "test": "platform/tests/monitoringTest.ts › traceRate", "web": "done", "ios": "todo"},
+    {"id": "app.monitoring-scrubbing", "test": "platform/tests/monitoringTest.ts › scrubbing", "web": "done", "ios": "todo"},
+    {"id": "app.monitoring-traces", "test": "platform/tests/monitoringTest.ts › traces", "web": "done", "ios": "todo"},
+    {"id": "app.load-monitoring", "test": "platform/tests/monitoringTest.ts › loadMonitoring", "web": "done", "ios": "n/a"}
   ]}
 ]}
