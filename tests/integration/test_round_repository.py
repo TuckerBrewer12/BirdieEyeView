@@ -3,12 +3,14 @@ from uuid import UUID, uuid4
 
 import pytest
 
-from models import HoleScore, Round
+from models import FRONT_NINE, HoleScore, Round, Tee, TeeRating
 from tests.integration.helpers import (
     create_course,
     create_round,
     create_user,
+    create_user_tee,
     make_complete_scores,
+    make_course,
 )
 
 
@@ -206,3 +208,63 @@ async def test_a_rounds_played_par_and_stroke_index_survive_the_database(databas
     stored = await database_manager.rounds.get_round(saved.id, user_id=user.id)
 
     assert [(hs.par_played, hs.handicap_played) for hs in stored.hole_scores] == [(4, 19 - n) for n in range(1, 19)]
+
+
+async def _rounds_read_one_at_a_time_and_in_bulk(database_manager, user):
+    bulk = await database_manager.rounds.get_rounds_for_user(user.id, limit=None)
+    single = [await database_manager.rounds.get_round(round_.id, user_id=user.id) for round_ in bulk]
+    return single, bulk
+
+
+async def test_a_round_reads_the_same_alone_and_in_a_users_history(database_manager):
+    user = await create_user(database_manager, email="round-owner@example.com")
+    course = await database_manager.courses.create_course(
+        make_course(name="Rated Integration", external_course_id="rated-integration").model_copy(
+            update={
+                "tees": [
+                    Tee(
+                        color="Blue",
+                        slope_rating=125,
+                        course_rating=72.1,
+                        hole_yardages={n: 350 + n * 5 for n in range(18, 0, -1)},
+                        ratings=[TeeRating(hole_numbers=FRONT_NINE, course_rating=36.2, slope_rating=124)],
+                    )
+                ]
+            }
+        )
+    )
+    user_tee = await create_user_tee(database_manager, user_id=user.id, course_id=course.id)
+    blue = await database_manager.rounds.create_round(
+        Round(course=course, tee_box="Blue", hole_scores=make_complete_scores()), user.id
+    )
+    custom = await database_manager.rounds.create_round(
+        Round(course=course, hole_scores=make_complete_scores()), user.id, user_tee_id=user_tee.id
+    )
+    unlinked = await create_round(database_manager, user_id=user.id, course_name_played="Unlinked Integration")
+    async with database_manager._pool.acquire() as conn:
+        tee_id = await conn.fetchval("SELECT tee_id FROM users.rounds WHERE id = $1", UUID(blue.id))
+        await conn.execute("UPDATE users.rounds SET tee_box_played = NULL WHERE id = $1", UUID(blue.id))
+
+    single, bulk = await _rounds_read_one_at_a_time_and_in_bulk(database_manager, user)
+
+    assert tee_id is not None
+    assert {round_.id for round_ in bulk} == {blue.id, custom.id, unlinked.id}
+    assert [round_.model_dump_json() for round_ in single] == [round_.model_dump_json() for round_ in bulk]
+    by_id = {round_.id: round_ for round_ in single}
+    assert by_id[blue.id].tee_box == "Blue"
+    assert by_id[blue.id].get_tee().get_rating(FRONT_NINE).course_rating == 36.2
+    assert list(by_id[blue.id].get_tee().hole_yardages) == list(range(1, 19))
+    assert by_id[custom.id].user_tee.id == user_tee.id
+    assert by_id[unlinked.id].course is None and by_id[unlinked.id].course_name_played == "Unlinked Integration"
+
+
+async def test_an_edited_round_reads_back_as_it_is_stored(database_manager):
+    user, _, saved = await _create_linked_round(database_manager)
+
+    edited = await database_manager.rounds.edit_round(
+        saved.id, user_id=user.id, hole_changes={1: {"strokes": 6}}, fields={"notes": "Edited"}
+    )
+
+    stored = await database_manager.rounds.get_round(saved.id, user_id=user.id)
+    assert edited.model_dump_json() == stored.model_dump_json()
+    assert (edited.notes, edited.calculate_total_score()) == ("Edited", 74)

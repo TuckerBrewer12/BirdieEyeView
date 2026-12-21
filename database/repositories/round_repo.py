@@ -31,6 +31,66 @@ ROUND_FIELDS = frozenset(ROUND_FIELD_MAP) | {
 }
 
 
+def _group_by(rows, key: str) -> dict:
+    grouped: dict = defaultdict(list)
+    for row in rows:
+        grouped[row[key]].append(row)
+    return grouped
+
+
+async def _load_hole_scores(conn, round_ids: list) -> dict:
+    rows = await conn.fetch(
+        "SELECT * FROM users.hole_scores WHERE round_id = ANY($1::uuid[]) ORDER BY hole_number",
+        round_ids,
+    )
+    return _group_by(rows, "round_id")
+
+
+async def _load_courses(conn, course_ids: set) -> dict:
+    if not course_ids:
+        return {}
+    ids = list(course_ids)
+    course_rows = await conn.fetch("SELECT * FROM courses.courses WHERE id = ANY($1::uuid[])", ids)
+    hole_rows = await conn.fetch(
+        "SELECT * FROM courses.holes WHERE course_id = ANY($1::uuid[]) ORDER BY hole_number", ids
+    )
+    tee_rows = await conn.fetch("SELECT * FROM courses.tees WHERE course_id = ANY($1::uuid[])", ids)
+    tee_ids = [tee["id"] for tee in tee_rows]
+    yardage_rows, rating_rows = [], []
+    if tee_ids:
+        yardage_rows = await conn.fetch(
+            "SELECT * FROM courses.tee_yardages WHERE tee_id = ANY($1::uuid[]) ORDER BY hole_number", tee_ids
+        )
+        rating_rows = await conn.fetch("SELECT * FROM courses.tee_ratings WHERE tee_id = ANY($1::uuid[])", tee_ids)
+    holes_by_course = _group_by(hole_rows, "course_id")
+    tees_by_course = _group_by(tee_rows, "course_id")
+    yardages_by_tee = _group_by(yardage_rows, "tee_id")
+    ratings_by_tee = _group_by(rating_rows, "tee_id")
+    return {
+        row["id"]: course_from_rows(
+            row, holes_by_course[row["id"]], tees_by_course[row["id"]], yardages_by_tee, ratings_by_tee
+        )
+        for row in course_rows
+    }
+
+
+async def _load_user_tees(conn, user_tee_ids: set) -> dict:
+    if not user_tee_ids:
+        return {}
+    ids = list(user_tee_ids)
+    rows = await conn.fetch("SELECT * FROM users.user_tees WHERE id = ANY($1::uuid[])", ids)
+    rating_rows = await conn.fetch("SELECT * FROM users.user_tee_ratings WHERE tee_id = ANY($1::uuid[])", ids)
+    ratings = _group_by(rating_rows, "tee_id")
+    return {row["id"]: user_tee_from_row(row, ratings[row["id"]]) for row in rows}
+
+
+async def _load_tee_colors(conn, tee_ids: set) -> dict:
+    if not tee_ids:
+        return {}
+    rows = await conn.fetch("SELECT id, color FROM courses.tees WHERE id = ANY($1::uuid[])", list(tee_ids))
+    return {row["id"]: row["color"] for row in rows}
+
+
 class RoundRepositoryDB:
     def __init__(self, pool: asyncpg.Pool, course_repo: CourseRepositoryDB):
         self._pool = pool
@@ -58,12 +118,6 @@ class RoundRepositoryDB:
                 raise IntegrityError("Custom tee is missing, inaccessible or belongs to another course")
         return course
 
-    async def _resolve_tee_color(self, conn, tee_id: UUID) -> Optional[str]:
-        if not tee_id:
-            return None
-        row = await conn.fetchrow("SELECT color FROM courses.tees WHERE id = $1", tee_id)
-        return row["color"] if row else None
-
     async def _resolve_tee_id(self, conn, course_id: UUID, tee_color: str) -> Optional[UUID]:
         row = await conn.fetchrow(
             """SELECT id FROM courses.tees
@@ -81,119 +135,27 @@ class RoundRepositoryDB:
         return {r["hole_number"]: r["id"] for r in rows}
 
     async def _assemble_round(self, conn, round_row) -> Round:
-        score_rows = await conn.fetch(
-            """SELECT * FROM users.hole_scores
-               WHERE round_id = $1 ORDER BY hole_number""",
-            round_row["id"],
-        )
+        return (await self._assemble_rounds(conn, [round_row]))[0]
 
-        course = None
-        if round_row["course_id"]:
-            course = await self._course_repo.get_course(str(round_row["course_id"]), connection=conn)
-
-        tee_color = round_row["tee_box_played"]
-        if not tee_color:
-            tee_color = await self._resolve_tee_color(conn, round_row["tee_id"])
-
-        user_tee = None
-        if round_row["user_tee_id"]:
-            ut_row = await conn.fetchrow(
-                "SELECT * FROM users.user_tees WHERE id = $1",
-                round_row["user_tee_id"],
-            )
-            if ut_row:
-                ratings = await conn.fetch("SELECT * FROM users.user_tee_ratings WHERE tee_id = $1", ut_row["id"])
-                user_tee = user_tee_from_row(ut_row, ratings)
-
-        return round_from_rows(round_row, score_rows, course, tee_color, user_tee)
-
-    async def _get_rounds_bulk(self, conn, round_rows) -> List[Round]:
+    async def _assemble_rounds(self, conn, round_rows) -> List[Round]:
         if not round_rows:
             return []
-
-        round_ids = [r["id"] for r in round_rows]
-        course_ids = list({r["course_id"] for r in round_rows if r["course_id"]})
-        ut_ids = list({r["user_tee_id"] for r in round_rows if r["user_tee_id"]})
-        tee_id_lookup = list({r["tee_id"] for r in round_rows if not r["tee_box_played"] and r["tee_id"]})
-
-        score_rows = await conn.fetch(
-            "SELECT * FROM users.hole_scores WHERE round_id = ANY($1::uuid[]) ORDER BY hole_number",
-            round_ids,
+        scores_by_round = await _load_hole_scores(conn, [row["id"] for row in round_rows])
+        courses_by_id = await _load_courses(conn, {row["course_id"] for row in round_rows if row["course_id"]})
+        user_tees_by_id = await _load_user_tees(conn, {row["user_tee_id"] for row in round_rows if row["user_tee_id"]})
+        tee_colors_by_id = await _load_tee_colors(
+            conn, {row["tee_id"] for row in round_rows if row["tee_id"] and not row["tee_box_played"]}
         )
-        scores_by_round: dict = defaultdict(list)
-        for s in score_rows:
-            scores_by_round[str(s["round_id"])].append(s)
-
-        courses_by_id: dict = {}
-        if course_ids:
-            c_rows = await conn.fetch("SELECT * FROM courses.courses WHERE id = ANY($1::uuid[])", course_ids)
-            h_rows = await conn.fetch(
-                "SELECT * FROM courses.holes WHERE course_id = ANY($1::uuid[]) ORDER BY hole_number", course_ids
+        return [
+            round_from_rows(
+                row,
+                scores_by_round[row["id"]],
+                courses_by_id.get(row["course_id"]),
+                row["tee_box_played"] or tee_colors_by_id.get(row["tee_id"]),
+                user_tees_by_id.get(row["user_tee_id"]),
             )
-            t_rows = await conn.fetch("SELECT * FROM courses.tees WHERE course_id = ANY($1::uuid[])", course_ids)
-            tee_ids = [t["id"] for t in t_rows]
-            y_rows = (
-                await conn.fetch("SELECT * FROM courses.tee_yardages WHERE tee_id = ANY($1::uuid[])", tee_ids)
-                if tee_ids
-                else []
-            )
-            rating_rows = (
-                await conn.fetch(
-                    "SELECT * FROM courses.tee_ratings WHERE tee_id = ANY($1::uuid[])",
-                    tee_ids,
-                )
-                if tee_ids
-                else []
-            )
-            ratings_by_tee = defaultdict(list)
-            for rating in rating_rows:
-                ratings_by_tee[rating["tee_id"]].append(rating)
-
-            holes_by_course: dict = defaultdict(list)
-            for h in h_rows:
-                holes_by_course[str(h["course_id"])].append(h)
-            tees_by_course: dict = defaultdict(list)
-            for t in t_rows:
-                tees_by_course[str(t["course_id"])].append(t)
-            yardages_by_tee: dict = defaultdict(list)
-            for y in y_rows:
-                yardages_by_tee[str(y["tee_id"])].append(y)
-
-            for c_row in c_rows:
-                cid = str(c_row["id"])
-                ctees = tees_by_course[cid]
-                courses_by_id[cid] = course_from_rows(
-                    c_row,
-                    holes_by_course[cid],
-                    ctees,
-                    {t["id"]: yardages_by_tee[str(t["id"])] for t in ctees},
-                    ratings_by_tee,
-                )
-
-        user_tees_by_id: dict = {}
-        if ut_ids:
-            ut_rows = await conn.fetch("SELECT * FROM users.user_tees WHERE id = ANY($1::uuid[])", ut_ids)
-            ut_ratings = await conn.fetch("SELECT * FROM users.user_tee_ratings WHERE tee_id = ANY($1::uuid[])", ut_ids)
-            ut_ratings_by_id = defaultdict(list)
-            for rating in ut_ratings:
-                ut_ratings_by_id[rating["tee_id"]].append(rating)
-            for r in ut_rows:
-                user_tees_by_id[str(r["id"])] = user_tee_from_row(r, ut_ratings_by_id[r["id"]])
-
-        tee_colors_by_id: dict = {}
-        if tee_id_lookup:
-            tc_rows = await conn.fetch("SELECT id, color FROM courses.tees WHERE id = ANY($1::uuid[])", tee_id_lookup)
-            tee_colors_by_id = {str(r["id"]): r["color"] for r in tc_rows}
-
-        rounds = []
-        for row in round_rows:
-            rid = str(row["id"])
-            cid = str(row["course_id"]) if row["course_id"] else None
-            tee_color = row["tee_box_played"] or (tee_colors_by_id.get(str(row["tee_id"])) if row["tee_id"] else None)
-            user_tee = user_tees_by_id.get(str(row["user_tee_id"])) if row["user_tee_id"] else None
-            rounds.append(round_from_rows(row, scores_by_round[rid], courses_by_id.get(cid), tee_color, user_tee))
-
-        return rounds
+            for row in round_rows
+        ]
 
     async def get_round_owner_id(self, round_id: str) -> Optional[str]:
         try:
@@ -315,7 +277,7 @@ class RoundRepositoryDB:
                    LIMIT ${n} OFFSET ${n + 1}""",
                 *params,
             )
-            return await self._get_rounds_bulk(conn, rows)
+            return await self._assemble_rounds(conn, rows)
 
     async def create_round(
         self,
