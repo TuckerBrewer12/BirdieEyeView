@@ -63,6 +63,32 @@ test("a failed save stays on the card and says why", async ({ scan }) => {
   await scan.seesSavedRounds(0);
 });
 
+test("a failed save is cleared once a course is linked on the review", async ({ scan }) => {
+  const message = "Select or enter the course for this round.";
+  await scan.open({ saveError: message, fullCourses: [pebbleBeachCourse] });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.tapSave();
+  await scan.seesSaveFailed(message);
+  await scan.searchCourse("Pebble");
+  await scan.pickCourse("Pebble Beach");
+  await scan.seesLinkedCourse("Pebble Beach");
+  await scan.seesNoSaveFailure(message);
+});
+
+test("a failed save is cleared once the card's course name is kept", async ({ scan }) => {
+  const message = "Select or enter the course for this round.";
+  await scan.open({ saveError: message });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.tapSave();
+  await scan.seesSaveFailed(message);
+  await scan.keepCardName(SCANNED_COURSE_NAME);
+  await scan.seesNoSaveFailure(message);
+});
+
 test("a course linked on the review is the one the round is saved against", async ({ scan }) => {
   await scan.open({ fullCourses: [pebbleBeachCourse] });
   await scan.chooseScorecard();

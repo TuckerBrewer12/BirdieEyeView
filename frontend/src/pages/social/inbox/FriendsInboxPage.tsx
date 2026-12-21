@@ -90,7 +90,6 @@ export function FriendsInboxPage({ userId }: FriendsInboxPageProps) {
       <div className="flex max-w-2xl flex-col gap-4 pb-6">
         <Button
           variant="linkMuted"
-          size="inline"
           className="self-start"
           onClick={() => void navigate("/social")}
         >

@@ -18,7 +18,7 @@ from api.dependencies import get_current_user, get_optional_current_user, get_db
 from api.stats_answers import warm_stats_afterwards
 from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
-from api.monitoring import record_scan_outcome
+from api.monitoring import record_scan_outcome, scan_step
 from api.request_models import SaveRoundRequest, ScanExtractRequest, ScanOcrRequest
 from analytics.player_history import PlayerHistory
 from analytics.handicap import tee_course_handicap
@@ -162,14 +162,16 @@ async def extract_scan(
 
             failure_stage = "parse"
             t_parse_start = time.perf_counter()
-            parsed_rows = parse_mistral_scorecard_rows(markdown_text, user_context=user_context)
+            with scan_step("parse"):
+                parsed_rows = parse_mistral_scorecard_rows(markdown_text, user_context=user_context)
             diagnostics.extend(parsed_rows.diagnostics)
             failure_stage = "assembly"
-            assembly = assemble_scan(
-                parsed_rows,
-                course=course_model,
-                to_par_scoring=to_par_scoring,
-            )
+            with scan_step("assembly"):
+                assembly = assemble_scan(
+                    parsed_rows,
+                    course=course_model,
+                    to_par_scoring=to_par_scoring,
+                )
             round_data = assembly.round
             fields_needing_review = assembly.warnings + [
                 SCAN_REVIEW_NOTES[note.kind].format(hole=note.hole) for note in assembly.notes

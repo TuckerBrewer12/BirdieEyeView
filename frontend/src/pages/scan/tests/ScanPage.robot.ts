@@ -289,6 +289,11 @@ export class ScanRobot {
     return this;
   }
 
+  async seesNoSaveFailure(message: string): Promise<this> {
+    await expect(this.page.getByRole("alert").filter({ hasText: message })).toHaveCount(0);
+    return this;
+  }
+
   async seesScanFailed(): Promise<this> {
     await expect(this.page.getByRole("alert")).toContainText("Couldn't read this card.");
     await expect(this.page.getByText(CARD_NAME)).toBeVisible();

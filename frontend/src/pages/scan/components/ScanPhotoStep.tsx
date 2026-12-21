@@ -58,7 +58,6 @@ function ScanFailed({ step, action }: { step: PhotoStep; action: ReactNode }) {
         <strong className="block font-semibold md:inline">{title}</strong> {detail}{" "}
         <Button
           variant="link"
-          size="inline"
           className="font-semibold text-current underline"
           onClick={() => step.setMode("manual")}
         >
@@ -156,7 +155,7 @@ export function ScanPhotoStepPhone({
         action={
           <PhotoSourceSheet
             title="Retake scorecard photo"
-            trigger={<Button variant="link" size="inline" className="font-semibold text-current underline" />}
+            trigger={<Button variant="link" className="font-semibold text-current underline" />}
             onFile={step.pickPhoto}
             pickNative={pickNative}
             accept={ACCEPT}
