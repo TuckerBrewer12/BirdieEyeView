@@ -28,7 +28,7 @@ export interface UpdateRequest {
 }
 
 export interface RoundsRepository {
-  getRoundsForUser(userId: string, limit?: number): Promise<RoundSummary[]>;
+  getMyRounds(limit?: number): Promise<RoundSummary[]>;
   getRound(roundId: string): Promise<RoundDetail>;
   saveRound(round: RoundDetail, edits: RoundEdits): Promise<RoundDetail>;
   deleteRound(roundId: string): Promise<void>;
@@ -73,9 +73,8 @@ export function updateRequestFrom(round: RoundDetail, edits: RoundEdits): Update
 }
 
 export const roundsRepository: RoundsRepository = {
-  getRoundsForUser: async (userId, limit = 100) =>
-    (await api.getRoundsForUser(userId, limit)).map(RoundModel.fromSummary),
-  getRound: async (roundId) => RoundModel.detailFromDto(await api.getRound(roundId)),
+  getMyRounds: async (limit = 100) => (await api.getMyRounds(limit)).items.map(RoundModel.fromSummary),
+  getRound: async (roundId) => RoundModel.detailFromDto(await api.getMyRound(roundId)),
   saveRound: async (round, edits) => {
     const { linkCourseId, body } = updateRequestFrom(round, edits);
     if (linkCourseId) await api.linkCourse(round.id, linkCourseId);

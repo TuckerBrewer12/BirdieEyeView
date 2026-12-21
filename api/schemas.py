@@ -1,10 +1,11 @@
-from typing import Literal, Optional
+from typing import Generic, List, Literal, Optional, TypeVar
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
 from api.messages import ERROR_CODES
 
 
+T = TypeVar("T")
 ErrorCode = Literal[tuple(ERROR_CODES.values())]
 
 
@@ -26,3 +27,10 @@ class ResponseModel(BaseModel):
 
 class AppVersionResponse(BaseModel):
     oldest_supported: str
+
+
+class Page(BaseModel, Generic[T]):
+    model_config = ConfigDict(json_schema_serialization_defaults_required=True)
+
+    items: List[T]
+    next_cursor: Optional[str] = None

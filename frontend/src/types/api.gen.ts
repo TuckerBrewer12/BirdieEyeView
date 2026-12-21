@@ -558,6 +558,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/rounds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List My Rounds */
+        get: operations["list_my_rounds"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/rounds/{round_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get My Round */
+        get: operations["get_my_round"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -958,7 +992,7 @@ export interface components {
              * Code
              * @default null
              */
-            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN") | null;
+            code: ("EMAIL_NOT_VERIFIED" | "NOT_AUTHENTICATED" | "INVALID_OR_EXPIRED_TOKEN" | "FORBIDDEN" | "INVALID_CURSOR") | null;
             /** Detail */
             detail: string;
         };
@@ -1874,6 +1908,13 @@ export interface components {
         RoundMilestones: {
             lifetime: components["schemas"]["LifetimeRoundMilestones"];
             one_year: components["schemas"]["OneYearRoundMilestones"];
+        };
+        /** RoundPage */
+        RoundPage: {
+            /** Items */
+            items: components["schemas"]["RoundSummaryResponse"][];
+            /** Next Cursor */
+            next_cursor: string | null;
         };
         /** RoundResponse */
         RoundResponse: {
@@ -3967,6 +4008,69 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AppVersionResponse"];
+                };
+            };
+        };
+    };
+    list_my_rounds: {
+        parameters: {
+            query?: {
+                limit?: number;
+                cursor?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundPage"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_my_round: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                round_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RoundResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };

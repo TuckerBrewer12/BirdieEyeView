@@ -16,6 +16,7 @@ import type {
   RoundChangesDto,
   RoundComparisonDto,
   RoundDto,
+  RoundPageDto,
   RoundSummaryDto,
   SaveScanDto,
   SaveScanRequestDto,
@@ -175,11 +176,14 @@ export const api = {
   getDashboard: (userId: string) =>
     fetchJSON<DashboardDto>(`/stats/dashboard/${userId}`),
 
-  getRoundsForUser: (userId: string, limit = 100, offset = 0) =>
-    fetchJSON<RoundSummaryDto[]>(`/rounds/user/${userId}?limit=${limit}&offset=${offset}`),
+  getMyRounds: (limit = 100, cursor?: string) => {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (cursor) params.set("cursor", cursor);
+    return fetchJSON<RoundPageDto>(withQuery("/v1/me/rounds", params));
+  },
 
-  getRound: (roundId: string) =>
-    fetchJSON<RoundDto>(`/rounds/${roundId}`),
+  getMyRound: (roundId: string) =>
+    fetchJSON<RoundDto>(`/v1/me/rounds/${roundId}`),
 
   updateRound: (roundId: string, changes: RoundChangesDto) =>
     putJSON<RoundDto>(`/rounds/${roundId}`, changes),

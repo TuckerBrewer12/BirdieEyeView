@@ -4,7 +4,7 @@ from typing import List, Optional, Tuple
 from pydantic import Field
 
 from api.course_schemas import CourseResponse
-from api.schemas import ResponseModel
+from api.schemas import Page, ResponseModel
 from models import UserTee
 from models.hole_score import ScoreKind
 
@@ -110,3 +110,7 @@ class RoundResponse(RoundFigures):
     course_handicap: Optional[int] = None
     net_score: Optional[int] = None
     worst_stretch: Optional[WorstStretch] = None
+
+
+class RoundPage(Page[RoundSummaryResponse]):
+    pass

@@ -97,18 +97,18 @@ interface Call {
 const CALLS: Call[] = [
   { name: "getDashboard", call: () => api.getDashboard("u1"), method: "GET", url: "/api/stats/dashboard/u1" },
   {
-    name: "getRoundsForUser",
-    call: () => api.getRoundsForUser("u1"),
+    name: "getMyRounds",
+    call: () => api.getMyRounds(),
     method: "GET",
-    url: "/api/rounds/user/u1?limit=100&offset=0",
+    url: "/api/v1/me/rounds?limit=100",
   },
   {
-    name: "getRoundsForUser, a later page",
-    call: () => api.getRoundsForUser("u1", 20, 40),
+    name: "getMyRounds, a later page",
+    call: () => api.getMyRounds(20, "eyJvIjogMjB9"),
     method: "GET",
-    url: "/api/rounds/user/u1?limit=20&offset=40",
+    url: "/api/v1/me/rounds?limit=20&cursor=eyJvIjogMjB9",
   },
-  { name: "getRound", call: () => api.getRound("r1"), method: "GET", url: "/api/rounds/r1" },
+  { name: "getMyRound", call: () => api.getMyRound("r1"), method: "GET", url: "/api/v1/me/rounds/r1" },
   {
     name: "updateRound",
     call: () =>
@@ -270,7 +270,7 @@ describe("each endpoint", () => {
   it("sends no Authorization header without a session", async () => {
     setSessionToken(null);
 
-    await api.getRound("r1");
+    await api.getMyRound("r1");
 
     expect(transport.last.headers.has("Authorization")).toBe(false);
   });
