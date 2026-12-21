@@ -289,3 +289,25 @@ async def test_a_round_reads_its_custom_tee_ratings_alone_and_in_history(databas
 
     assert [round_.id for round_ in bulk] == [saved.id]
     assert [round_.user_tee.get_rating(FRONT_NINE).course_rating for round_ in single + bulk] == [35.9, 35.9]
+
+
+async def test_a_round_summary_reads_its_course_holes_from_the_course(database_manager):
+    user, course, _ = await _create_linked_round(database_manager)
+    await database_manager.rounds.create_round(
+        Round(
+            course=course,
+            date=datetime(2026, 9, 8, tzinfo=timezone.utc),
+            hole_scores=[HoleScore(hole_number=n, strokes=5, par_played=3) for n in range(1, 4)],
+        ),
+        user.id,
+    )
+    await create_round(database_manager, user_id=user.id, course_name_played="Unlinked Integration")
+
+    summaries = await database_manager.rounds.get_round_summaries_for_user(user.id, limit=None)
+
+    linked = [summary for summary in summaries if summary.course is not None]
+    assert [[(hole.number, hole.par) for hole in summary.course.holes] for summary in linked] == [
+        [(n, 4) for n in range(1, 19)]
+    ] * 2
+    assert [score.par_played for score in linked[0].hole_scores] == [3, 3, 3]
+    assert [summary.course for summary in summaries if summary.course_name_played] == [None]

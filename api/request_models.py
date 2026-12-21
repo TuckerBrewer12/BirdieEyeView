@@ -2,6 +2,7 @@ from datetime import datetime
 from typing import Annotated, Dict, Iterable, List, Literal, Optional
 from uuid import UUID
 
+from fastapi import UploadFile
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from api.input_validation import (
@@ -388,3 +389,26 @@ class SendFriendRequest(BaseModel):
 class FriendshipStatusRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     status: Literal["accepted", "declined", "blocked"]
+
+
+class MultipartRequest(BaseModel):
+    @field_validator("*", mode="before")
+    @classmethod
+    def _blank_is_missing(cls, value):
+        return None if value == "" else value
+
+
+class ScanOcrRequest(MultipartRequest):
+    file: UploadFile
+
+
+class ScanExtractRequest(MultipartRequest):
+    file: UploadFile
+    user_context: Optional[str] = None
+    course_id: Optional[str] = None
+    ocr_text: Optional[str] = None
+
+
+class ScanReportRequest(MultipartRequest):
+    file: UploadFile
+    metadata: str

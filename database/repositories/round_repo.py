@@ -229,14 +229,11 @@ class RoundRepositoryDB:
                             'played', hs.played,
                             'putts', hs.putts,
                             'green_in_regulation', hs.green_in_regulation,
-                            'par_played', hs.par_played,
-                            'course_par', ch.par
+                            'par_played', hs.par_played
                         )
                         ORDER BY hs.hole_number
                     ) AS hole_scores
                     FROM users.hole_scores hs
-                    LEFT JOIN courses.holes ch
-                        ON ch.course_id = p.course_id AND ch.hole_number = hs.hole_number
                     WHERE hs.round_id = p.id AND hs.hole_number IS NOT NULL
                 ) holes ON true
                 ORDER BY p.round_date DESC NULLS LAST, p.created_at DESC NULLS LAST, p.id DESC""",
