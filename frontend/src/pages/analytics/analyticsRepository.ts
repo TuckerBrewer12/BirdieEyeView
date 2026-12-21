@@ -25,7 +25,7 @@ export function playedCourseFrom(dto: PlayedCourseDto): PlayedCourse {
 
 export const analyticsRepository: AnalyticsRepository = {
   getAnalytics: (userId, filters) => sharedAnalyticsRepository.getAnalytics(userId, filters),
-  getPlayedCourses: async (userId) => (await api.getPlayedCourses(userId)).map(playedCourseFrom),
+  getPlayedCourses: async () => (await api.getMyCourses()).items.map(playedCourseFrom),
   getUser: (userId) => userRepository.getUser(userId),
   updateUser: (userId, changes) => userRepository.updateUser(userId, changes),
   getGoalReport: (userId, limit) => goalReportRepository.getGoalReport(userId, limit),

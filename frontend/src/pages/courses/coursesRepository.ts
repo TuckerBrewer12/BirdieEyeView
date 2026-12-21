@@ -18,5 +18,5 @@ export const coursesRepository: CoursesRepository = {
   searchCourseList: async (query, userId) =>
     (await api.searchCourses(query, userId, false, true)).map(courseSummaryFrom),
   getCourse: (courseId) => api.getCourse(courseId),
-  getCourseAnalytics: async (userId, courseId) => courseAnalyticsFrom(await api.getCourseAnalytics(userId, courseId)),
+  getCourseAnalytics: async (_userId, courseId) => courseAnalyticsFrom(await api.getMyCourse(courseId)),
 };

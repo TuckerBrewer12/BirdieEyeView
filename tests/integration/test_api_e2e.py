@@ -388,6 +388,26 @@ def test_self_only_stats_refuse_everyone_else_even_an_accepted_friend(api):
     assert api.client.get(f"/api/ai-insights/{alice['id']}", headers=alice["headers"]).status_code == 404
 
 
+def test_my_courses_are_the_signed_in_players_own(api):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    course = custom_course(api, alice)
+    save_round(api, alice, course)
+    get = lambda user, path: api.client.get(path, headers=user["headers"])
+
+    listed = get(alice, "/api/v1/me/courses")
+    assert listed.status_code == 200
+    assert listed.json() == {"items": get(alice, f"/api/stats/{alice['id']}/played-courses").json(), "next_cursor": None}
+    assert [c["id"] for c in listed.json()["items"]] == [course]
+    mine = get(alice, f"/api/v1/me/courses/{course}")
+    assert mine.json() == get(alice, f"/api/stats/course-analytics/{alice['id']}/{course}").json()
+    assert mine.json()["rounds_played"] == 1
+
+    assert get(bob, "/api/v1/me/courses").json() == {"items": [], "next_cursor": None}
+    assert get(bob, f"/api/v1/me/courses/{course}").json()["rounds_played"] == 0
+    assert api.client.get("/api/v1/me/courses").status_code == 401
+    assert get(alice, "/api/v1/me/courses/not-a-uuid").status_code == 422
+
+
 def test_a_gap_filled_nine_hole_rating_covers_only_its_holes(api):
     alice = api.user("alice@example.com")
     assert api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"],

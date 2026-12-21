@@ -38,6 +38,7 @@ export type NotableAchievementsDto = Schemas["NotableAchievements"];
 export type MilestoneEventDto = Schemas["MilestoneEvent"];
 export type MilestoneAchievementDto = Schemas["MilestoneAchievement"];
 export type PlayedCourseDto = Schemas["PlayedCourseResponse"];
+export type MyCoursesDto = Schemas["MyCoursesResponse"];
 export type RoundComparisonDto = Schemas["RoundComparisonResponse"];
 export type PeakGameDto = Schemas["PeakGame"];
 export type PeakImpactDto = Schemas["PeakImpact"];

@@ -408,7 +408,7 @@ export class FakeBackend {
       }
     }
 
-    if (verb === "GET" && /\/api\/stats\/course-analytics\//.test(path)) {
+    if (verb === "GET" && /\/api\/v1\/me\/courses\/[^/]+$/.test(path)) {
       const courseId = path.split("/").pop() ?? "";
       if (this.store.courseAnalyticsError) return { status: 500, body: { detail: this.store.courseAnalyticsError } };
       return { status: 200, body: this.store.getCourseAnalytics(courseId) };
@@ -452,8 +452,8 @@ export class FakeBackend {
       return this.getAnalytics(parsed.searchParams);
     }
 
-    if (verb === "GET" && /\/api\/stats\/[^/]+\/played-courses$/.test(path)) {
-      return { status: 200, body: this.playedCourses };
+    if (verb === "GET" && /\/api\/v1\/me\/courses$/.test(path)) {
+      return { status: 200, body: { items: this.playedCourses, next_cursor: null } };
     }
 
     if (verb === "GET" && /\/api\/stats\/[^/]+\/goal-report$/.test(path)) {
