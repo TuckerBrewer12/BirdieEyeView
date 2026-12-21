@@ -122,7 +122,7 @@ function RoundListRow({ round, onClick, onLinkClick }: Omit<RoundListProps, "var
                   Not linked ·{" "}
                   <Button
                     variant="link"
-                    size="xs"
+                    size="sm"
                     className="h-auto p-0 text-body-sm font-semibold underline underline-offset-3"
                     aria-label={`Link ${courseName} to a saved course`}
                     onClick={onLinkClick}

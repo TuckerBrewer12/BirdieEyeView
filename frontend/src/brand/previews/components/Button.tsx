@@ -37,44 +37,37 @@ function Panel({ theme }: { theme: "Light" | "Dark" }) {
         </div>
       ))}
       <div className="my-1 h-px bg-border" />
-      <div className="text-label font-semibold text-muted-foreground">Sizes · 48 / 40 / 32 / 24</div>
+      <div className="text-label font-semibold text-muted-foreground">Sizes · lg 44 / default 40 / sm 32 · phones never under 40</div>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="lg">Save round</Button>
         <Button>Save</Button>
-        <Button size="sm">Link</Button>
-        <Button size="xs">Undo</Button>
+        <Button size="sm">Edit</Button>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="icon-lg" aria-label="More options">
+        <Button variant="outline" size="icon-lg" aria-label="More actions">
           <Ellipsis />
         </Button>
         <Button variant="outline" size="icon" aria-label="More options">
           <Ellipsis />
         </Button>
-        <Button variant="outline" size="icon-sm" aria-label="More options">
-          <Ellipsis />
-        </Button>
-        <Button variant="ghost" size="icon-xs" aria-label="Add">
+        <Button variant="ghost" size="icon-sm" aria-label="Add">
           <Plus />
         </Button>
       </div>
-      <div className="text-label font-semibold text-muted-foreground">Toolbar · 44, an icon alone on a phone · inline</div>
+      <div className="text-label font-semibold text-muted-foreground">Page header · lg, an icon alone on a phone · link</div>
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" size="toolbar">
+        <Button variant="outline" size="lg">
           <ChevronLeft data-icon="inline-start" />
           Rounds
         </Button>
-        <Button variant="outline" size="toolbar-icon-phone" aria-label="Share">
+        <Button variant="outline" size="icon-lg" className="md:w-auto md:gap-1.5 md:px-5" aria-label="Share">
           <Share />
           <span aria-hidden className="hidden md:inline">
             Share
           </span>
         </Button>
-        <Button variant="outline" size="toolbar-icon" aria-label="More actions">
-          <Ellipsis />
-        </Button>
-        <Button size="toolbar">Save</Button>
-        <Button variant="linkMuted" size="inline">
+        <Button size="lg">Save</Button>
+        <Button variant="linkMuted">
           <ChevronLeft />
           Back to courses
         </Button>
