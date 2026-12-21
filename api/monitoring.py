@@ -14,7 +14,7 @@ URL_HEADERS = {"referer"}
 QUERY_FIELDS = ("http.query", "http.fragment")
 SCAN_PATH_PREFIX = "/api/scan/"
 SCAN_OUTCOME_TAG = "scan.outcome"
-NOISY_LOGGERS = ("uvicorn.access", "httpx", "httpcore")
+RAW_URL_LOGGERS = ("uvicorn.access", "httpx", "httpcore")
 PERSONAL_LOG_FIELDS = ("ip", "ua", "filename", "email")
 REDACTED = "[redacted]"
 PARAMETER_PREFIX = "sentry.message.parameter."
@@ -143,5 +143,5 @@ def init_monitoring(transport=None) -> None:
         transport=transport,
         _experiments={"agent_setup_complete": True},
     )
-    for name in NOISY_LOGGERS:
+    for name in RAW_URL_LOGGERS:
         ignore_logger_for_sentry_logs(name)
