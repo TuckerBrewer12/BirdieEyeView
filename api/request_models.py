@@ -374,11 +374,9 @@ class PatchUserTeeRequest(BaseModel):
     def _validate_hole_yardages(cls, value: object) -> Optional[dict]:
         if not isinstance(value, dict):
             return normalize_hole_yardages(value)
-        cleared = normalize_hole_yardages({hole: 0 for hole, yards in value.items() if yards is None})
-        kept = normalize_hole_yardages({hole: yards for hole, yards in value.items() if yards is not None})
-        if cleared.keys() & kept.keys():
-            raise ValueError("hole_yardages lists a hole more than once.")
-        return {str(hole): None for hole in cleared} | {str(hole): yards for hole, yards in kept.items()}
+        checked = normalize_hole_yardages({hole: 0 if yards is None else yards for hole, yards in value.items()}) or {}
+        removed = normalize_hole_yardages({hole: 0 for hole, yards in value.items() if yards is None}) or {}
+        return {str(hole): None if hole in removed else yards for hole, yards in checked.items()}
 
     @model_validator(mode="after")
     def _reject_null_name(self):

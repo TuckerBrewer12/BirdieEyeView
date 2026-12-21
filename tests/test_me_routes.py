@@ -1,3 +1,4 @@
+from typing import Any, Mapping
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -26,6 +27,11 @@ def api():
 
 def _tee(caller, **fields):
     return UserTee(**{"id": str(uuid4()), "user_id": str(caller.id), "name": "Blue", **fields})
+
+
+def _kwargs(mock: AsyncMock) -> Mapping[str, Any]:
+    assert mock.await_args is not None
+    return mock.await_args.kwargs
 
 
 def test_me_reads_the_signed_in_golfer(api):
@@ -79,7 +85,7 @@ def test_patching_a_tee_merges_hole_yardages_by_hole(api):
     response = client.patch(f"/api/v1/me/tees/{tee.id}", json={"hole_yardages": {"02": None, "3": 160}})
 
     assert response.status_code == 200
-    assert db.user_tees.update_user_tee.await_args.kwargs["hole_yardages"] == {1: 350, 3: 160}
+    assert _kwargs(db.user_tees.update_user_tee)["hole_yardages"] == {1: 350, 3: 160}
 
 
 def test_patching_a_tee_without_yardages_changes_only_what_was_sent(api):
@@ -91,7 +97,7 @@ def test_patching_a_tee_without_yardages_changes_only_what_was_sent(api):
     response = client.patch(f"/api/v1/me/tees/{tee.id}", json={"slope_rating": None})
 
     assert response.status_code == 200
-    assert db.user_tees.update_user_tee.await_args.kwargs == {
+    assert _kwargs(db.user_tees.update_user_tee) == {
         "user_id": str(caller.id), "rating_layout": None, "rate_coverage": True, "slope_rating": None,
     }
 
@@ -104,7 +110,7 @@ def test_null_yardages_clear_every_hole(api):
 
     client.patch(f"/api/v1/me/tees/{tee.id}", json={"hole_yardages": None})
 
-    assert db.user_tees.update_user_tee.await_args.kwargs["hole_yardages"] == {}
+    assert _kwargs(db.user_tees.update_user_tee)["hole_yardages"] == {}
 
 
 def test_patching_someone_elses_tee_is_not_found(api):
@@ -116,7 +122,7 @@ def test_patching_someone_elses_tee_is_not_found(api):
 
     assert response.status_code == 404
     db.user_tees.get_user_tee.assert_awaited_once()
-    assert db.user_tees.get_user_tee.await_args.kwargs == {"user_id": str(caller.id)}
+    assert _kwargs(db.user_tees.get_user_tee) == {"user_id": str(caller.id)}
     db.user_tees.update_user_tee.assert_not_awaited()
 
 

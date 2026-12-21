@@ -32,7 +32,8 @@ async def list_my_tees(
     db: DatabaseManager = Depends(get_db),
     me: User = Depends(get_current_user),
 ):
-    return UserTeePage(items=await users.get_user_tees(course_id=course_id, db=db, user=me))
+    tees = await users.get_user_tees(course_id=course_id, db=db, user=me)
+    return UserTeePage(items=[UserTeeResponse.model_validate(tee) for tee in tees])
 
 
 @router.post("/tees", response_model=UserTeeResponse, status_code=201)
