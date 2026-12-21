@@ -18,6 +18,17 @@
     {"id": "settings.course-search-waits", "says": "The course search waits for two letters, and a failed search shows no results", "web": "todo", "ios": "todo"},
     {"id": "settings.sheet-close-clears", "says": "Closing the home course sheet without a pick clears its search", "web": "todo", "ios": "todo"},
     {"id": "settings.theme-follows-device", "says": "With System picked, the theme changes as soon as the device switches", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "settings.theme-provider", "test": "context/ThemeProvider.test.tsx › ThemeProvider", "web": "done", "ios": "todo"},
+    {"id": "settings.settings-from", "test": "pages/settings/tests/settingsRepository.test.ts › settingsFrom", "web": "done", "ios": "todo"},
+    {"id": "settings.device-preferences-from", "test": "pages/settings/tests/settingsRepository.test.ts › devicePreferencesFrom", "web": "done", "ios": "todo"},
+    {"id": "settings.settings-page-view-model", "test": "pages/settings/tests/useSettingsPageViewModelTest.tsx › useSettingsPageViewModel", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "settings.state-saved-settings-following-device", "test": "SettingsPage › saved settings, following the device", "web": "done", "ios": "todo"},
+    {"id": "settings.state-saved-settings-dark", "test": "SettingsPage › saved settings in dark mode", "web": "done", "ios": "todo"},
+    {"id": "settings.state-no-home-course-searching-for", "test": "SettingsPage › no home course, searching for one", "web": "done", "ios": "todo"},
+    {"id": "settings.state-handicap-that-will-not-save", "test": "SettingsPage › a handicap that will not save", "web": "done", "ios": "todo"},
+    {"id": "settings.state-settings-failed-to-load", "test": "SettingsPage › settings failed to load", "web": "done", "ios": "todo"}
   ]},
   {"id": "settings.unsaved", "says": "Unsaved settings are saved, discarded or kept on purpose", "api": ["update_user_api_users__user_id__patch"], "behaviour": [
     {"id": "settings.failed-save", "test": "SettingsPage › a failed save says why and keeps the edit", "web": "done", "ios": "todo"},
@@ -30,5 +41,10 @@
     {"id": "settings.saving-once", "says": "While saving, Save reads Saving… and Discard is off", "web": "todo", "ios": "todo"},
     {"id": "settings.back-asks", "says": "Going back with unsaved changes asks first, as leaving by a link does", "web": "todo", "ios": "todo"},
     {"id": "settings.close-tab-asks", "says": "Closing or reloading the tab with unsaved changes asks first", "web": "todo", "ios": "n/a"}
+  ], "rules": [
+    {"id": "settings.form-changed", "test": "pages/settings/tests/settingsRepository.test.ts › formChanged", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "settings.state-unsaved-changes", "test": "SettingsPage › unsaved changes", "web": "done", "ios": "todo"},
+    {"id": "settings.state-leaving-with-unsaved-changes", "test": "SettingsPage › leaving with unsaved changes", "web": "done", "ios": "todo"}
   ]}
 ]}

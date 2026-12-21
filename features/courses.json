@@ -8,6 +8,12 @@
     {"id": "courses.no-match", "says": "A search with no matches says no courses were found", "web": "todo", "ios": "todo"},
     {"id": "courses.count-follows-search", "says": "The count beside Courses follows the courses shown", "web": "todo", "ios": "todo"},
     {"id": "courses.search-waits", "says": "Search waits for a pause in typing, and clearing it brings the full list back", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "courses.courses-page-view-model", "test": "pages/courses/tests/useCoursesPageViewModelTest.tsx › useCoursesPageViewModel", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "courses.state-populated-list", "test": "CoursesPage › populated list, light and dark", "web": "done", "ios": "todo"},
+    {"id": "courses.state-empty-list", "test": "CoursesPage › empty list", "web": "done", "ios": "todo"},
+    {"id": "courses.state-load-error", "test": "CoursesPage › load error does not show empty copy", "web": "done", "ios": "todo"}
   ]},
   {"id": "courses.course-page", "says": "Read a course's card and how the golfer plays it", "api": ["get_course_api_courses__course_id__get", "get_course_analytics_api_stats_course_analytics__user_id___course_id__get", "get_rounds_for_user_api_rounds_user__user_id__get"], "behaviour": [
     {"id": "courses.longest-tee", "test": "CourseDetailPage › the scorecard reads off the longest tee until another is picked", "web": "done", "ios": "todo"},
@@ -31,5 +37,22 @@
     {"id": "courses.unplayed-hole-blank", "says": "A hole not played here has blank Avg and Greens cells", "web": "todo", "ios": "todo"},
     {"id": "courses.greens-nines", "says": "Greens and putts gives the Out, In and Total greens", "web": "todo", "ios": "todo"},
     {"id": "courses.trend-point", "says": "Picking a round on the course's score trend shows its score, five-round average and to par", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "courses.course-analytics-from", "test": "domain/tests/courseAnalytics.test.ts › courseAnalyticsFrom", "web": "done", "ios": "todo"},
+    {"id": "courses.nine-from", "test": "pages/courses/course-details/tests/courseDetailModel.test.ts › nineFrom", "web": "done", "ios": "todo"},
+    {"id": "courses.selected-tee", "test": "pages/courses/course-details/tests/courseDetailModel.test.ts › selectedTee", "web": "done", "ios": "todo"},
+    {"id": "courses.tee-line", "test": "pages/courses/course-details/tests/courseDetailModel.test.ts › teeLine", "web": "done", "ios": "todo"},
+    {"id": "courses.record-figures", "test": "pages/courses/course-details/tests/courseDetailModel.test.ts › recordFigures", "web": "done", "ios": "todo"},
+    {"id": "courses.holes-in-order", "test": "pages/courses/course-details/tests/courseDetailModel.test.ts › holesInOrder", "web": "done", "ios": "todo"},
+    {"id": "courses.greens-figures", "test": "pages/courses/course-details/tests/courseDetailModel.test.ts › greensFigures", "web": "done", "ios": "todo"},
+    {"id": "courses.trend-points", "test": "pages/courses/course-details/tests/courseDetailModel.test.ts › trendPoints", "web": "done", "ios": "todo"},
+    {"id": "courses.course-detail-page-view-model", "test": "pages/courses/course-details/tests/useCourseDetailPageViewModelTest.tsx › useCourseDetailPageViewModel", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "courses.state-course-not-played", "test": "CourseDetailPage › a course not played yet, with the golfer's course handicap off the tee, light and dark", "web": "done", "ios": "todo"},
+    {"id": "courses.state-record-did-not-load", "test": "CourseDetailPage › a record that didn't load: an error with Retry in place of the prompt to scan", "web": "done", "ios": "todo"},
+    {"id": "courses.state-course-played-rows", "test": "CourseDetailPage › a course played: the golfer's rows, record and recent rounds, light and dark", "web": "done", "ios": "todo"},
+    {"id": "courses.state-course-played-five-times", "test": "CourseDetailPage › a course played five times: the record stays together beside a longer list of rounds", "web": "done", "ios": "todo"},
+    {"id": "courses.state-course-played-my-performance", "test": "CourseDetailPage › a course played: my performance, light and dark", "web": "done", "ios": "todo"},
+    {"id": "courses.state-missing-course", "test": "CourseDetailPage › missing course", "web": "done", "ios": "todo"}
   ]}
 ]}

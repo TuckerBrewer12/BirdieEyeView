@@ -20,10 +20,20 @@
     {"id": "dashboard.moves", "says": "The handicap shows its move this month, and the scoring average its change over the last 5", "web": "todo", "ios": "todo"},
     {"id": "dashboard.greeting", "says": "The greeting follows the time of day and uses the golfer's first name", "web": "todo", "ios": "todo"},
     {"id": "dashboard.no-score-mix", "says": "Score mix shows a dash until a recent round has hole scores", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "dashboard.dashboard-page-view-model", "test": "pages/dashboard/tests/useDashboardPageViewModelTest.tsx › useDashboardPageViewModel", "web": "done", "ios": "todo"},
+    {"id": "dashboard.dashboard-wording", "test": "pages/dashboard/tests/useDashboardPageViewModelTest.tsx › dashboard wording", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "dashboard.state-populated-dashboard", "test": "DashboardPage › populated dashboard, light and dark", "web": "done", "ios": "todo"},
+    {"id": "dashboard.state-handicap-sheet-open", "test": "DashboardPage › handicap sheet open", "web": "done", "ios": "todo"},
+    {"id": "dashboard.state-score-mix-legend-stacks-inside", "test": "DashboardPage › a narrow desktop window › score mix legend stacks inside its card", "web": "done", "ios": "n/a"},
+    {"id": "dashboard.state-score-mix-legend-sits-under", "test": "DashboardPage › a tablet-width window › score mix legend sits under its donut", "web": "done", "ios": "n/a"}
   ]},
   {"id": "dashboard.first-round", "says": "A new golfer is pointed to a first scan", "api": ["get_dashboard_api_stats_dashboard__user_id__get"], "behaviour": [
     {"id": "dashboard.new-golfer-offered-scan", "test": "DashboardPage › a new golfer is offered a first scan instead of empty figures", "web": "done", "ios": "todo"},
     {"id": "dashboard.first-round-opens-scan", "test": "DashboardPage › the first-round card opens Scan", "web": "done", "ios": "todo"},
     {"id": "dashboard.phone-new-golfer", "test": "DashboardPage › on a phone › a new golfer is offered a first scan, which opens Scan", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "dashboard.state-new-golfer-with-no-rounds", "test": "DashboardPage › a new golfer with no rounds", "web": "done", "ios": "todo"}
   ]}
 ]}

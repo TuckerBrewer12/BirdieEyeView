@@ -1,0 +1,56 @@
+{"area": "domain", "flows": [
+  {"id": "domain.score", "says": "Scores, score kinds and to-par wording", "api": [], "rules": [
+    {"id": "domain.score-mix-from", "test": "domain/tests/score.test.ts › scoreMixFrom", "web": "done", "ios": "todo"},
+    {"id": "domain.score-kind", "test": "domain/tests/score.test.ts › scoreKind", "web": "done", "ios": "todo"},
+    {"id": "domain.strokes-to-par", "test": "domain/tests/score.test.ts › strokesToPar", "web": "done", "ios": "todo"},
+    {"id": "domain.score-kind-label", "test": "domain/tests/score.test.ts › scoreKindLabel", "web": "done", "ios": "todo"},
+    {"id": "domain.to-par-label", "test": "domain/tests/score.test.ts › toParLabel", "web": "done", "ios": "todo"},
+    {"id": "domain.format-average-to-par", "test": "domain/tests/score.test.ts › formatAverageToPar", "web": "done", "ios": "todo"},
+    {"id": "domain.played-score-kinds", "test": "domain/tests/score.test.ts › playedScoreKinds", "web": "done", "ios": "todo"},
+    {"id": "domain.score-kind-count-label", "test": "domain/tests/score.test.ts › scoreKindCountLabel", "web": "done", "ios": "todo"},
+    {"id": "domain.format-average-to-par-tenths", "test": "domain/tests/score.test.ts › formatAverageToParTenths", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "domain.handicap", "says": "Handicaps are read and written the same everywhere", "api": [], "rules": [
+    {"id": "domain.format-handicap-index", "test": "domain/tests/handicap.test.ts › formatHandicapIndex", "web": "done", "ios": "todo"},
+    {"id": "domain.format-course-handicap", "test": "domain/tests/handicap.test.ts › formatCourseHandicap", "web": "done", "ios": "todo"},
+    {"id": "domain.format-handicap-input-value", "test": "domain/tests/handicap.test.ts › formatHandicapInputValue", "web": "done", "ios": "todo"},
+    {"id": "domain.parse-handicap-input", "test": "domain/tests/handicap.test.ts › parseHandicapInput", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "domain.dates-and-numbers", "says": "Dates, counts and figures are written the same everywhere", "api": [], "rules": [
+    {"id": "domain.test-timezone", "test": "domain/tests/date.test.ts › the test timezone", "web": "done", "ios": "n/a"},
+    {"id": "domain.parse-day", "test": "domain/tests/date.test.ts › parseDay", "web": "done", "ios": "todo"},
+    {"id": "domain.iso-day", "test": "domain/tests/date.test.ts › isoDay", "web": "done", "ios": "todo"},
+    {"id": "domain.format-weekday", "test": "domain/tests/date.test.ts › formatWeekday", "web": "done", "ios": "todo"},
+    {"id": "domain.format-day-short", "test": "domain/tests/date.test.ts › formatDayShort", "web": "done", "ios": "todo"},
+    {"id": "domain.format-day", "test": "domain/tests/date.test.ts › formatDay", "web": "done", "ios": "todo"},
+    {"id": "domain.day-parts", "test": "domain/tests/date.test.ts › dayParts", "web": "done", "ios": "todo"},
+    {"id": "domain.plural-noun", "test": "domain/tests/format.test.ts › pluralNoun", "web": "done", "ios": "todo"},
+    {"id": "domain.pluralize", "test": "domain/tests/format.test.ts › pluralize", "web": "done", "ios": "todo"},
+    {"id": "domain.format-percent", "test": "domain/tests/format.test.ts › formatPercent", "web": "done", "ios": "todo"},
+    {"id": "domain.format-one-decimal", "test": "domain/tests/format.test.ts › formatOneDecimal", "web": "done", "ios": "todo"},
+    {"id": "domain.format-whole", "test": "domain/tests/format.test.ts › formatWhole", "web": "done", "ios": "todo"},
+    {"id": "domain.format-file-size", "test": "domain/tests/format.test.ts › formatFileSize", "web": "done", "ios": "todo"},
+    {"id": "domain.format-signed", "test": "domain/tests/format.test.ts › formatSigned", "web": "done", "ios": "todo"},
+    {"id": "domain.format-two-decimals", "test": "domain/tests/format.test.ts › formatTwoDecimals", "web": "done", "ios": "todo"},
+    {"id": "domain.format-count", "test": "domain/tests/format.test.ts › formatCount", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "domain.course", "says": "Courses, tees and holes", "api": [], "rules": [
+    {"id": "domain.tee-and-hole", "test": "domain/tests/course.test.ts › getTee / getHole", "web": "done", "ios": "todo"},
+    {"id": "domain.tee-colors", "test": "domain/tests/course.test.ts › teeColors", "web": "done", "ios": "todo"},
+    {"id": "domain.course-summary-from", "test": "domain/tests/course.test.ts › courseSummaryFrom", "web": "done", "ios": "todo"},
+    {"id": "domain.tee-name-parts", "test": "domain/tests/course.test.ts › teeNameParts", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "domain.round", "says": "Rounds are built from the server, a scan or an edit", "api": [], "rules": [
+    {"id": "domain.round-from-summary", "test": "domain/tests/round.test.ts › Round.fromSummary", "web": "done", "ios": "todo"},
+    {"id": "domain.round-from-dto", "test": "domain/tests/round.test.ts › Round.fromDto", "web": "done", "ios": "todo"},
+    {"id": "domain.round-preview-edits", "test": "domain/tests/round.test.ts › Round.previewEdits", "web": "done", "ios": "todo"},
+    {"id": "domain.round-from-scan", "test": "domain/tests/round.test.ts › Round.fromScan", "web": "done", "ios": "todo"},
+    {"id": "domain.round-line", "test": "domain/tests/roundLine.test.ts › roundLine", "web": "done", "ios": "todo"},
+    {"id": "domain.round-day-and-tee", "test": "domain/tests/roundLine.test.ts › roundDayAndTee", "web": "done", "ios": "todo"}
+  ]},
+  {"id": "domain.trend", "says": "Trends, averages and moves", "api": [], "rules": [
+    {"id": "domain.trend-points-from", "test": "domain/tests/trend.test.ts › trendPointsFrom", "web": "done", "ios": "todo"},
+    {"id": "domain.average-line", "test": "domain/tests/trend.test.ts › averageLine", "web": "done", "ios": "todo"},
+    {"id": "domain.move-of", "test": "domain/tests/trend.test.ts › moveOf", "web": "done", "ios": "todo"}
+  ]}
+]}

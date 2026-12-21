@@ -13,6 +13,15 @@
     {"id": "analytics.filters-keep-figures", "says": "A new course or round count keeps the last figures up until the new ones arrive", "web": "todo", "ios": "todo"},
     {"id": "analytics.slider-resets", "says": "A new course or round count resets each trend's slider to every round", "web": "todo", "ios": "todo"},
     {"id": "analytics.home-course-when-set", "says": "The course menu offers Home course only when one is set", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "analytics.analytics-page-view-model", "test": "pages/analytics/tests/useAnalyticsPageViewModelTest.tsx › useAnalyticsPageViewModel", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "analytics.state-filtered-to-one-course", "test": "AnalyticsPage › filtered to one course", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-course-menu-open", "test": "AnalyticsPage › course menu open", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-course-with-no-rounds", "test": "AnalyticsPage › a course with no rounds", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-no-rounds-yet", "test": "AnalyticsPage › no rounds yet", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-load-failed", "test": "AnalyticsPage › load failed", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-rounds-menu-open", "test": "AnalyticsPage › rounds menu open", "web": "done", "ios": "todo"}
   ]},
   {"id": "analytics.sections", "says": "Read each section's cards and trends", "api": ["get_analytics_api_stats_analytics__user_id__get"], "behaviour": [
     {"id": "analytics.trend-net", "test": "AnalyticsPage › the score trend switches to net", "web": "done", "ios": "todo"},
@@ -30,6 +39,14 @@
     {"id": "analytics.worst-marked", "says": "The three hardest holes and the costliest three-putt rounds are marked", "web": "todo", "ios": "todo"},
     {"id": "analytics.net-no-average", "says": "The average line shows on the gross score trend but not on net", "web": "todo", "ios": "todo"},
     {"id": "analytics.phone-putting-tiles", "says": "On a phone, Putting opens with putts, putts per GIR and three-putt rate", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "analytics.analytics-from", "test": "pages/analytics/tests/analyticsModel.test.ts › analyticsFrom", "web": "done", "ios": "todo"},
+    {"id": "analytics.sections-present", "test": "pages/analytics/tests/analyticsModel.test.ts › present", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "analytics.state-scoring", "test": "AnalyticsPage › scoring, light and dark", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-scoring-with-birdies-doubles-counted", "test": "AnalyticsPage › scoring with birdies and doubles counted each round", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-scoring-with-score-off-doubles", "test": "AnalyticsPage › scoring with the score off, doubles alone", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-each-section", "test": "AnalyticsPage › ${tab} section, light and dark", "web": "done", "ios": "todo"}
   ]},
   {"id": "analytics.profile", "says": "Hold the game up against a level or a friend", "api": ["get_benchmark_comparison_api_stats__user_id__benchmark_get", "list_friendships_api_users_me_friends_get"], "behaviour": [
     {"id": "analytics.lab-opens-profile", "test": "AnalyticsPage › The Lab's address opens Profile", "web": "done", "ios": "todo"},
@@ -46,6 +63,20 @@
     {"id": "analytics.compare-failed", "says": "A comparison that fails to load says so and can try again", "web": "todo", "ios": "todo"},
     {"id": "analytics.compare-no-friends", "says": "Comparing with a friend when there are none says to add friends in Social", "web": "todo", "ios": "todo"},
     {"id": "analytics.compare-unknown-friend", "says": "A Compare link for someone no longer a friend opens against the first friend", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "analytics.goals-list", "test": "domain/tests/benchmark.test.ts › goals", "web": "done", "ios": "todo"},
+    {"id": "analytics.benchmark-comparison", "test": "domain/tests/benchmark.test.ts › benchmark comparison", "web": "done", "ios": "todo"},
+    {"id": "analytics.radar-scale", "test": "domain/tests/benchmark.test.ts › radar scale", "web": "done", "ios": "todo"},
+    {"id": "analytics.friend-options-from", "test": "pages/analytics/tests/profileModel.test.ts › friendOptionsFrom", "web": "done", "ios": "todo"},
+    {"id": "analytics.profile-server-figures", "test": "pages/analytics/tests/profileModel.test.ts › the server's figures", "web": "done", "ios": "todo"},
+    {"id": "analytics.profile-present", "test": "pages/analytics/tests/profileModel.test.ts › profilePresent", "web": "done", "ios": "todo"},
+    {"id": "analytics.profile-view-model", "test": "pages/analytics/tests/useProfileViewModelTest.tsx › useProfileViewModel", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "analytics.state-profile-against-scratch", "test": "AnalyticsPage › profile against scratch", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-profile-against-friend", "test": "AnalyticsPage › profile against a friend", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-profile-friend-too-few-rounds", "test": "AnalyticsPage › profile against a friend with too few rounds", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-profile-failed-to-load", "test": "AnalyticsPage › profile failed to load", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-compare-menu-open", "test": "AnalyticsPage › compare menu open", "web": "done", "ios": "todo"}
   ]},
   {"id": "analytics.goal", "says": "Pick a goal", "api": ["get_goal_report_api_stats__user_id__goal_report_get", "update_user_api_users__user_id__patch"], "behaviour": [
     {"id": "analytics.goal-saves", "test": "AnalyticsPage › picking a goal saves it", "web": "done", "ios": "todo"},
@@ -59,5 +90,11 @@
     {"id": "analytics.goal-attempts", "says": "The Goal card charts the last 12 scores against the goal", "web": "todo", "ios": "todo"},
     {"id": "analytics.goal-report-failed", "says": "A goal report that fails to load says so", "web": "todo", "ios": "todo"},
     {"id": "analytics.peak-no-verdict", "says": "Peak game leaves out the verdict when the server gives none", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "analytics.goal-report", "test": "data/tests/useGoalReportTest.tsx › useGoalReport", "web": "done", "ios": "todo"},
+    {"id": "analytics.goal-standing-from", "test": "pages/analytics/tests/profileModel.test.ts › goalStandingFrom", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "analytics.state-profile-with-no-goal-set", "test": "AnalyticsPage › profile with no goal set", "web": "done", "ios": "todo"},
+    {"id": "analytics.state-goal-menu-open", "test": "AnalyticsPage › goal menu open", "web": "done", "ios": "todo"}
   ]}
 ]}

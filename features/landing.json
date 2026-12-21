@@ -14,6 +14,14 @@
     {"id": "landing.card-facts-sent", "says": "What the visitor says about the card is sent with the scan", "web": "todo", "ios": "n/a"},
     {"id": "landing.clear-photo", "says": "Clearing the chosen photo goes back to the hero photo", "web": "todo", "ios": "n/a"},
     {"id": "landing.reduced-motion", "says": "With reduced motion, the demo holds on its first frame", "web": "todo", "ios": "n/a"}
+  ], "rules": [
+    {"id": "landing.pending-scan", "test": "data/tests/pendingScan.test.ts › pendingScan", "web": "done", "ios": "n/a"},
+    {"id": "landing.scanner-demo-view-model", "test": "pages/landing-page/tests/useScannerDemoViewModelTest.tsx › useScannerDemoViewModel", "web": "done", "ios": "n/a"},
+    {"id": "landing.try-it-yourself-view-model", "test": "pages/landing-page/tests/useTryItYourselfViewModelTest.tsx › useTryItYourselfViewModel", "web": "done", "ios": "n/a"}
+  ], "states": [
+    {"id": "landing.state-landing-page", "test": "LandingPage › landing page, light and dark", "web": "done", "ios": "n/a"},
+    {"id": "landing.state-chosen-card-ready-to-scan", "test": "LandingPage › a chosen card, ready to scan", "web": "done", "ios": "n/a"},
+    {"id": "landing.state-scanned-card", "test": "LandingPage › a scanned card, with the way to keep it", "web": "done", "ios": "n/a"}
   ]},
   {"id": "landing.sign-up", "says": "Get from the landing page to an account", "api": [], "behaviour": [
     {"id": "landing.sign-up-under-round", "test": "LandingPage › Sign up free under the scanned round goes to register", "web": "done", "ios": "n/a"},

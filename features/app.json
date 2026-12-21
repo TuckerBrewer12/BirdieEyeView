@@ -10,6 +10,15 @@
     {"id": "app.new-page-at-top", "says": "A new page opens at the top, and Back returns to where the golfer was", "web": "todo", "ios": "todo"},
     {"id": "app.section-stays-lit", "says": "A page under a section keeps that section lit, and Requests keeps Social lit", "web": "todo", "ios": "todo"},
     {"id": "app.new-release-reloads", "says": "A page that fails to load after a release reloads the app once", "web": "todo", "ios": "n/a"}
+  ], "rules": [
+    {"id": "app.is-current", "test": "app/tests/navigation.test.ts › isCurrent", "web": "done", "ios": "todo"},
+    {"id": "app.navigation-for", "test": "app/tests/navigation.test.ts › navigationFor", "web": "done", "ios": "todo"},
+    {"id": "app.initials-of", "test": "app/tests/navigation.test.ts › initialsOf", "web": "done", "ios": "todo"},
+    {"id": "app.prefetch-page-data", "test": "app/tests/pageData.test.ts › prefetchPageData", "web": "done", "ios": "n/a"},
+    {"id": "app.leave-guard", "test": "app/tests/useLeaveGuard.test.tsx › useLeaveGuard", "web": "done", "ios": "todo"},
+    {"id": "app.lazy-with-preload", "test": "lib/lazyWithPreload.test.tsx › lazyWithPreload", "web": "done", "ios": "n/a"}
+  ], "states": [
+    {"id": "app.state-more-menu-open", "test": "AppShell › More menu › open, light and dark", "web": "done", "ios": "todo"}
   ]},
   {"id": "app.errors", "says": "Errors that aren't one screen's own", "api": [], "behaviour": [
     {"id": "app.no-network", "says": "With no network, a page says so and can try again", "web": "todo", "ios": "todo"},
@@ -20,9 +29,21 @@
     {"id": "app.session-ends-mid-request", "says": "A request refused because the session ended asks the golfer to sign in again", "web": "todo", "ios": "todo"},
     {"id": "app.figures-follow-rounds", "says": "After a round is saved, edited or deleted, the dashboard, analytics, career and courses show it without a reload", "web": "todo", "ios": "todo"},
     {"id": "app.figures-follow-profile", "says": "Saving a goal or a handicap refreshes the dashboard, the goal report and the figures", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "app.api-endpoints", "test": "lib/api.test.ts › each endpoint", "web": "done", "ios": "todo"},
+    {"id": "app.api-request-fails", "test": "lib/api.test.ts › when a request fails", "web": "done", "ios": "todo"},
+    {"id": "app.api-delete-round", "test": "lib/api.test.ts › deleteRound", "web": "done", "ios": "todo"},
+    {"id": "app.message-from", "test": "lib/userFacingErrors.test.ts › messageFrom", "web": "done", "ios": "todo"},
+    {"id": "app.fetch-with-user-facing-error", "test": "lib/userFacingErrors.test.ts › fetchWithUserFacingError", "web": "done", "ios": "todo"},
+    {"id": "app.get-user-facing-error", "test": "lib/userFacingErrors.test.ts › getUserFacingError", "web": "done", "ios": "todo"},
+    {"id": "app.parse-json-response", "test": "lib/userFacingErrors.test.ts › parseJsonResponse", "web": "done", "ios": "todo"}
   ]},
   {"id": "app.accessibility", "says": "Every screen works with Dynamic Type and VoiceOver", "api": [], "behaviour": [
     {"id": "app.dynamic-type", "says": "Every screen lays out at the largest Dynamic Type size", "web": "n/a", "ios": "todo"},
     {"id": "app.voiceover", "says": "Every screen reads in order with VoiceOver", "web": "n/a", "ios": "todo"}
+  ]},
+  {"id": "app.cache", "says": "Pages show a change made elsewhere without a reload", "api": [], "rules": [
+    {"id": "app.player-cache", "test": "data/tests/playerCacheTest.ts › playerCache", "web": "done", "ios": "todo"},
+    {"id": "app.update-user", "test": "data/tests/useUpdateUserTest.tsx › useUpdateUser", "web": "done", "ios": "todo"}
   ]}
 ]}

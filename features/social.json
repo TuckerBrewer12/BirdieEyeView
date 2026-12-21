@@ -10,6 +10,12 @@
     {"id": "social.new-code-clears-result", "says": "Typing a new code clears the last sent note and error", "web": "todo", "ios": "todo"},
     {"id": "social.copy-refused-on-social", "says": "A copy the browser refuses on Social says it couldn't copy", "web": "todo", "ios": "todo"},
     {"id": "social.send-once", "says": "While sending, Send reads Sending… and is off", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "social.send-friend-request", "test": "pages/social/tests/friendsMutationsTest.tsx › useSendFriendRequest", "web": "done", "ios": "todo"},
+    {"id": "social.copy-text", "test": "platform/tests/useCopyTextTest.tsx › useCopyText", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "social.state-request-sent", "test": "SocialPage › request sent", "web": "done", "ios": "todo"},
+    {"id": "social.state-send-error", "test": "SocialPage › send error", "web": "done", "ios": "todo"}
   ]},
   {"id": "social.requests", "says": "Answer friend requests and see the ones sent", "api": ["list_friendships_api_users_me_friends_get", "update_friendship_status_api_users_me_friends__friendship_id__patch"], "behaviour": [
     {"id": "social.accept", "test": "FriendsInboxPage › accepting a request makes them a friend on the social page", "web": "done", "ios": "todo"},
@@ -25,6 +31,17 @@
     {"id": "social.answer-once", "says": "Answering a request turns off only that request's buttons", "web": "todo", "ios": "todo"},
     {"id": "social.request-date", "says": "Each request shows the day it last changed", "web": "todo", "ios": "todo"},
     {"id": "social.blocked-request", "says": "A blocked request shows Blocked and offers no answer", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "social.open-request-count", "test": "data/tests/useOpenRequestCountTest.tsx › useOpenRequestCount", "web": "done", "ios": "todo"},
+    {"id": "social.friends-inbox-page-view-model", "test": "pages/social/inbox/tests/useFriendsInboxPageViewModelTest.tsx › useFriendsInboxPageViewModel", "web": "done", "ios": "todo"},
+    {"id": "social.respond-to-request", "test": "pages/social/tests/friendsMutationsTest.tsx › useRespondToRequest", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "social.state-received-requests", "test": "FriendsInboxPage › received requests, light and dark", "web": "done", "ios": "todo"},
+    {"id": "social.state-sent-requests", "test": "FriendsInboxPage › sent requests", "web": "done", "ios": "todo"},
+    {"id": "social.state-request-accepted", "test": "FriendsInboxPage › request accepted", "web": "done", "ios": "todo"},
+    {"id": "social.state-accept-failed", "test": "FriendsInboxPage › accept failed", "web": "done", "ios": "todo"},
+    {"id": "social.state-empty-inbox", "test": "FriendsInboxPage › empty inbox", "web": "done", "ios": "todo"},
+    {"id": "social.state-inbox-load-error", "test": "FriendsInboxPage › load error does not show empty copy", "web": "done", "ios": "todo"}
   ]},
   {"id": "social.friends", "says": "See friends and compare with one", "api": ["list_friendships_api_users_me_friends_get"], "behaviour": [
     {"id": "social.friend-row", "test": "SocialPage › each friend shows their index and last round, and Compare opens Profile against them", "web": "done", "ios": "todo"},
@@ -34,5 +51,15 @@
     {"id": "social.friend-details", "says": "A friend's row shows handicap only, last round only, or No rounds yet, and a plus index with its plus", "web": "todo", "ios": "todo"},
     {"id": "social.unnamed-person", "says": "A friend or request with no name shows Unknown user", "web": "todo", "ios": "todo"},
     {"id": "social.friend-count", "says": "The header and the Friends title count the friends", "web": "todo", "ios": "todo"}
+  ], "rules": [
+    {"id": "social.friendship-from-dto", "test": "data/tests/friendsModel.test.ts › friendshipFromDto", "web": "done", "ios": "todo"},
+    {"id": "social.friendship-lists", "test": "data/tests/friendsModel.test.ts › friendship lists", "web": "done", "ios": "todo"},
+    {"id": "social.friend-detail", "test": "pages/social/tests/presentTest.ts › friendDetail", "web": "done", "ios": "todo"},
+    {"id": "social.requests-button-and-compare", "test": "pages/social/tests/presentTest.ts › the Requests button and Compare", "web": "done", "ios": "todo"},
+    {"id": "social.social-page-view-model", "test": "pages/social/tests/useSocialPageViewModelTest.tsx › useSocialPageViewModel", "web": "done", "ios": "todo"}
+  ], "states": [
+    {"id": "social.state-friends-list", "test": "SocialPage › friends list, light and dark", "web": "done", "ios": "todo"},
+    {"id": "social.state-no-friends-yet", "test": "SocialPage › no friends yet", "web": "done", "ios": "todo"},
+    {"id": "social.state-friends-load-error", "test": "SocialPage › load error does not show empty copy", "web": "done", "ios": "todo"}
   ]}
 ]}
