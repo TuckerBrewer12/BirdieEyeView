@@ -1,6 +1,6 @@
 import logging
 import time
-from typing import Annotated, Dict, List, Optional
+from typing import Annotated, Any, Awaitable, Callable, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException
 
@@ -256,7 +256,12 @@ async def save_round(
     return {"id": saved.id, "total_score": saved.calculate_total_score()}
 
 
-async def save_typed_round(req: CreateRoundRequest, db: DatabaseManager, current_user: User) -> Round:
+async def save_typed_round(
+    req: CreateRoundRequest,
+    db: DatabaseManager,
+    current_user: User,
+    on_created: Optional[Callable[[str, Any], Awaitable[None]]] = None,
+) -> Round:
     user_id = str(current_user.id)
     logger.info(
         "Scan save request received: user_id=%s course_id=%s external_course_id=%s course_name=%s",
@@ -273,7 +278,7 @@ async def save_typed_round(req: CreateRoundRequest, db: DatabaseManager, current
         )
     try:
         service = ScanService(db)
-        return await service.save_reviewed_scan(req.to_reviewed_scan(user_id, course))
+        return await service.save_reviewed_scan(req.to_reviewed_scan(user_id, course), on_created)
     except ScanSaveRejected as exc:
         raise HTTPException(422, " ".join(exc.reasons)) from None
     except ValueError:

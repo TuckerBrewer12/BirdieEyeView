@@ -41,7 +41,7 @@ async def create_my_round(
     histories: HistoryCache = Depends(get_histories),
 ):
     if create.created_id is None:
-        await create.created(str((await save_typed_round(req, db, user)).id))
+        create.created_id = str((await save_typed_round(req, db, user, on_created=create.keep)).id)
     round_, history = await asyncio.gather(
         db.rounds.get_round(str(create.created_id), user_id=str(user.id)), histories.load(user)
     )

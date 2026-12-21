@@ -120,6 +120,23 @@ def test_a_create_that_fails_after_saving_answers_its_retry_without_saving_again
     assert len(api.client.get("/api/v1/me/rounds", headers=alice["headers"]).json()["items"]) == 1
 
 
+def test_a_create_whose_key_cannot_be_kept_saves_nothing(api, monkeypatch):
+    alice = api.user("alice@example.com")
+    body = _typed_round(custom_course(api, alice))
+    headers = {**alice["headers"], "Idempotency-Key": "unkept"}
+
+    async def fail(*_):
+        raise RuntimeError("keep failed")
+
+    with monkeypatch.context() as patched:
+        patched.setattr("database.repositories.idempotency_repo.IdempotencyRepositoryDB.keep", fail)
+        assert api.client.post("/api/v1/me/rounds", headers=headers, json=body).status_code == 500
+    assert api.client.get("/api/v1/me/rounds", headers=alice["headers"]).json()["items"] == []
+
+    assert api.client.post("/api/v1/me/rounds", headers=headers, json=body).status_code == 201
+    assert len(api.client.get("/api/v1/me/rounds", headers=alice["headers"]).json()["items"]) == 1
+
+
 def test_a_key_is_kept_for_a_day(api):
     alice = api.user("alice@example.com")
     course = custom_course(api, alice)

@@ -31,9 +31,8 @@ class IdempotentCreate:
         self._key = key
         self.created_id = created_id
 
-    async def created(self, created_id: str) -> None:
-        await self._db.idempotency_keys.keep(self._user_id, self._key, created_id)
-        self.created_id = created_id
+    async def keep(self, created_id: str, connection: Any) -> None:
+        await self._db.idempotency_keys.keep(self._user_id, self._key, created_id, connection)
 
     async def reply(self, status_code: int, body: Any) -> Any:
         await self._db.idempotency_keys.finish(self._user_id, self._key, status_code, jsonable_encoder(body))
@@ -65,6 +64,5 @@ async def idempotent_create(
     try:
         yield create
     finally:
-        if create.created_id is None:
-            await db.idempotency_keys.release(user_id, idempotency_key)
+        await db.idempotency_keys.release(user_id, idempotency_key)
 

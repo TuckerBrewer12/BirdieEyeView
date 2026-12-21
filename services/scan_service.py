@@ -1,7 +1,7 @@
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from pydantic import ValidationError
 
@@ -73,7 +73,9 @@ class ScanService:
         self._db = db
         self._course_api = course_api or GolfCourseAPIService()
 
-    async def save_reviewed_scan(self, scan: ReviewedScan) -> Round:
+    async def save_reviewed_scan(
+        self, scan: ReviewedScan, on_created: Optional[Callable[[str, Any], Awaitable[None]]] = None
+    ) -> Round:
         scanned = self._build_scanned_course(scan)
         plan = await self._plan_course(scan, scanned)
 
@@ -85,9 +87,12 @@ class ScanService:
         async with self._db.transaction() as conn:
             course = await self._write_course(plan, scan, conn)
             round_ = self._make_round(scan, course, tee_box, hole_scores)
-            return await self._db.rounds.create_round(
+            created = await self._db.rounds.create_round(
                 round_, scan.user_id, course_id=str(course.id), connection=conn
             )
+            if on_created is not None:
+                await on_created(str(created.id), conn)
+            return created
 
     async def _plan_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
         if scan.course is not None:

@@ -33,12 +33,11 @@ class IdempotencyRepositoryDB:
                 if stored is not None:
                     return stored
 
-    async def keep(self, user_id: str, key: str, created_id: str) -> None:
-        async with self._pool.acquire() as conn:
-            await conn.execute(
-                "UPDATE users.idempotency_keys SET created_id = $3 WHERE user_id = $1 AND key = $2",
-                UUID(user_id), key, UUID(created_id),
-            )
+    async def keep(self, user_id: str, key: str, created_id: str, connection: asyncpg.Connection) -> None:
+        await connection.execute(
+            "UPDATE users.idempotency_keys SET created_id = $3 WHERE user_id = $1 AND key = $2",
+            UUID(user_id), key, UUID(created_id),
+        )
 
     async def finish(self, user_id: str, key: str, status_code: int, response: Any) -> None:
         async with self._pool.acquire() as conn:
@@ -51,6 +50,7 @@ class IdempotencyRepositoryDB:
     async def release(self, user_id: str, key: str) -> None:
         async with self._pool.acquire() as conn:
             await conn.execute(
-                "DELETE FROM users.idempotency_keys WHERE user_id = $1 AND key = $2 AND status_code IS NULL",
+                """DELETE FROM users.idempotency_keys
+               WHERE user_id = $1 AND key = $2 AND status_code IS NULL AND created_id IS NULL""",
                 UUID(user_id), key,
             )
