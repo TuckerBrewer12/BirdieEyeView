@@ -101,6 +101,23 @@ def test_a_key_belongs_to_one_request_and_a_failed_one_frees_it(api):
     assert unkeyed.status_code == 422
 
 
+def test_a_create_that_fails_after_saving_keeps_its_key(api, monkeypatch):
+    alice = api.user("alice@example.com")
+    body = _typed_round(custom_course(api, alice))
+    headers = {**alice["headers"], "Idempotency-Key": "half-done"}
+
+    def fail(*_):
+        raise RuntimeError("reply failed")
+
+    with monkeypatch.context() as patched:
+        patched.setattr("api.routers.me_rounds.round_detail", fail)
+        assert api.client.post("/api/v1/me/rounds", headers=headers, json=body).status_code == 500
+    retried = api.client.post("/api/v1/me/rounds", headers=headers, json=body)
+
+    assert (retried.status_code, retried.json()["code"]) == (409, "IDEMPOTENCY_KEY_IN_USE")
+    assert len(api.client.get("/api/v1/me/rounds", headers=alice["headers"]).json()["items"]) == 1
+
+
 def test_a_key_is_kept_for_a_day(api):
     alice = api.user("alice@example.com")
     course = custom_course(api, alice)

@@ -17,17 +17,21 @@ class IdempotencyRepositoryDB:
             await conn.execute(
                 "DELETE FROM users.idempotency_keys WHERE created_at < NOW() - $1::interval", KEPT_FOR
             )
-            claimed = await conn.fetchval(
-                """INSERT INTO users.idempotency_keys (user_id, key, request_hash) VALUES ($1, $2, $3)
-                   ON CONFLICT DO NOTHING RETURNING key""",
-                UUID(user_id), key, request_hash,
-            )
-            if claimed is not None:
-                return None
-            return await conn.fetchrow(
-                "SELECT request_hash, status_code, response FROM users.idempotency_keys WHERE user_id = $1 AND key = $2",
-                UUID(user_id), key,
-            )
+            while True:
+                claimed = await conn.fetchval(
+                    """INSERT INTO users.idempotency_keys (user_id, key, request_hash) VALUES ($1, $2, $3)
+                       ON CONFLICT DO NOTHING RETURNING key""",
+                    UUID(user_id), key, request_hash,
+                )
+                if claimed is not None:
+                    return None
+                stored = await conn.fetchrow(
+                    """SELECT request_hash, status_code, response FROM users.idempotency_keys
+                       WHERE user_id = $1 AND key = $2""",
+                    UUID(user_id), key,
+                )
+                if stored is not None:
+                    return stored
 
     async def finish(self, user_id: str, key: str, status_code: int, response: Any) -> None:
         async with self._pool.acquire() as conn:

@@ -29,11 +29,13 @@ class IdempotentCreate:
         self._db = db
         self._user_id = user_id
         self._key = key
-        self.finished = False
+        self.written = False
+
+    def wrote(self) -> None:
+        self.written = True
 
     async def reply(self, status_code: int, body: Any) -> Any:
         await self._db.idempotency_keys.finish(self._user_id, self._key, status_code, jsonable_encoder(body))
-        self.finished = True
         return body
 
 
@@ -61,6 +63,6 @@ async def idempotent_create(
     try:
         yield create
     finally:
-        if not create.finished:
+        if not create.written:
             await db.idempotency_keys.release(user_id, idempotency_key)
 

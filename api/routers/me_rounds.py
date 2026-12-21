@@ -41,6 +41,7 @@ async def create_my_round(
     histories: HistoryCache = Depends(get_histories),
 ):
     saved = await save_typed_round(req, db, user)
+    create.wrote()
     round_, history = await asyncio.gather(
         db.rounds.get_round(str(saved.id), user_id=str(user.id)), histories.load(user)
     )
