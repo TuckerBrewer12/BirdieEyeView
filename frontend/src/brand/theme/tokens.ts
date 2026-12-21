@@ -362,6 +362,7 @@ export const size = {
   radar: "28.75rem",
   columns: 104,
   tab: 42,
+  segment: 34,
   "icon-xs": 11,
   "icon-sm": 13,
   "icon-md": 18,
