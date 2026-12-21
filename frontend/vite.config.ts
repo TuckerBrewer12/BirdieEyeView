@@ -13,17 +13,10 @@ const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN && sentryRelease)
 
 function sentrySourceMaps(): Plugin[] {
   return sentryVitePlugin({
-    org: process.env.SENTRY_ORG || 'birdieeyeview',
-    project: process.env.SENTRY_PROJECT || 'birdieeyeview-frontend',
-    authToken: process.env.SENTRY_AUTH_TOKEN,
-    telemetry: false,
-    release: {
-      name: sentryRelease,
-      setCommits: { repo: 'TuckerBrewer12/BirdieEyeView', commit: sentryRelease, ignoreMissing: true, ignoreEmpty: true },
-      deploy: sentryEnvironment ? { env: sentryEnvironment } : false,
-    },
+    org: 'birdieeyeview',
+    project: 'birdieeyeview-frontend',
+    release: { deploy: sentryEnvironment ? { env: sentryEnvironment } : false },
     sourcemaps: { delete: true },
-    bundleSizeOptimizations: { excludeDebugStatements: true },
     errorHandler: (error) => console.warn(`Sentry source map upload skipped: ${error.message}`),
   })
 }
