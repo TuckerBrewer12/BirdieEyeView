@@ -18,10 +18,14 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.types import Receive, Scope, Send
 
+from asgi_correlation_id import CorrelationIdFilter, CorrelationIdMiddleware
+
 logging.basicConfig(
     level=logging.INFO,
-    format="%(levelname)s [%(name)s] %(message)s",
+    format="%(levelname)s [%(name)s] [%(correlation_id)s] %(message)s",
 )
+for _handler in logging.getLogger().handlers:
+    _handler.addFilter(CorrelationIdFilter(default_value="-"))
 
 from api.messages import (
     AUTOMATED_TRAFFIC_LIMIT, CHANGES_INVALID, ENDPOINT_RATE_EXCEEDED, ERROR_CODES, ITEM_CONFLICT, ITEM_NOT_FOUND,
@@ -39,7 +43,7 @@ from api.auth_utils import get_access_token_cookie_name
 from services.auth_tokens import decode_access_token
 from config import env_bool, env_float, env_int, env_str
 from api.dependencies import client_ip
-from api.monitoring import init_monitoring
+from api.monitoring import init_monitoring, record_scan_failure
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
 from api.schemas import ErrorResponse
@@ -188,6 +192,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Request-ID"],
     )
 
     traffic_monitor = SecurityTrafficMonitor(
@@ -393,6 +398,8 @@ def create_app() -> FastAPI:
             response.headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
         return response
 
+    app.add_middleware(CorrelationIdMiddleware)
+
     @app.exception_handler(StarletteHTTPException)
     async def http_error_response(request: Request, exc: StarletteHTTPException):
         code = ERROR_CODES.get(exc.detail) if isinstance(exc.detail, str) else None
@@ -416,6 +423,7 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(ScanExtractionError)
     async def scan_failure_response(_request: Request, exc: ScanExtractionError):
+        record_scan_failure(exc.failure["category"], exc.failure["stage"])
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "failure": exc.failure})
 
     from api.routers import auth, courses, users, rounds, stats, scan, scan_reports

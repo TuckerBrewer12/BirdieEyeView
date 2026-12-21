@@ -89,3 +89,31 @@ def test_readable_scan_is_traced_with_passed_outcome(transactions):
     )
     assert response.status_code == 200
     assert scan_outcomes(transactions) == ["passed"]
+
+
+def scan_steps(events):
+    sentry_sdk.flush()
+    return [
+        span["description"]
+        for event in events
+        for span in event.get("spans") or []
+        if span.get("op") == "scan.step"
+    ]
+
+
+def test_readable_scan_times_each_step(transactions):
+    response = extract(
+        scan_client(), _load_hmb_markdown(),
+        user_context="my name is G. scores written to par. no putts recorded. name on score row.",
+    )
+    assert response.status_code == 200
+    assert scan_steps(transactions) == ["scan.parse", "scan.assembly"]
+
+
+def test_failed_scan_is_tagged_with_its_category_and_stage(transactions):
+    response = extract(scan_client(), "No legible score rows")
+
+    assert response.status_code == 422
+    sentry_sdk.flush()
+    [tags] = [event["tags"] for event in transactions if SCAN_OUTCOME_TAG in (event.get("tags") or {})]
+    assert (tags["scan.failure_category"], tags["scan.failure_stage"]) == ("unreadable_scores", "parse")

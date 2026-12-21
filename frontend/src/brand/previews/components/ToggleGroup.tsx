@@ -14,7 +14,7 @@ function Demo({ label, children }: { label: string; children: ReactNode }) {
 export default function ToggleGroupPreview() {
   return (
     <div className="flex flex-col gap-5">
-      <Demo label="Default · 32 · on the page">
+      <Demo label="Segmented · 40 · pick one of 2 to 4">
         <ToggleGroup aria-label="Range" defaultValue={["last20"]}>
           <ToggleGroupItem value="last5">Last 5</ToggleGroupItem>
           <ToggleGroupItem value="last20">Last 20</ToggleGroupItem>
@@ -22,12 +22,12 @@ export default function ToggleGroupPreview() {
         </ToggleGroup>
       </Demo>
 
-      <Demo label="Compact · 28 · inside a card header">
+      <Demo label="Same size inside a card header">
         <Card>
           <CardHeader className="items-center">
             <CardTitle className="font-semibold">Score trend</CardTitle>
             <CardAction className="self-center">
-              <ToggleGroup aria-label="Score type" size="sm" defaultValue={["gross"]}>
+              <ToggleGroup aria-label="Score type" defaultValue={["gross"]}>
                 <ToggleGroupItem value="gross">Gross</ToggleGroupItem>
                 <ToggleGroupItem value="net">Net</ToggleGroupItem>
               </ToggleGroup>

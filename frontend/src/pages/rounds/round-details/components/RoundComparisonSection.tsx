@@ -19,7 +19,6 @@ export function RoundComparisonSection({ userId, roundId, className }: RoundComp
         </CardTitle>
         <CardAction className="self-center">
           <ToggleGroup
-            size="sm"
             aria-label="Compare with"
             value={[viewModel.window]}
             onValueChange={(values: string[]) => viewModel.pickWindow(values[0])}

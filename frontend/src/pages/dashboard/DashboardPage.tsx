@@ -28,7 +28,7 @@ export function DashboardPage({ userId }: DashboardPageProps) {
           {vm.error?.message ?? "Dashboard data failed to load."}
         </AlertDescription>
         <AlertAction>
-          <Button variant="outline" size="xs" onClick={() => void vm.refetch()}>
+          <Button variant="outline" size="sm" onClick={() => void vm.refetch()}>
             Retry
           </Button>
         </AlertAction>
