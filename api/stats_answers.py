@@ -38,7 +38,7 @@ async def analytics(
 ) -> AnalyticsResponse:
     return await history.answer(
         ("analytics", limit, course_id, since),
-        lambda: analytics_response(history, history.window(limit=limit, course_id=course_id, since=since)),
+        lambda: analytics_response(history, history.window(limit=limit, course_id=course_id, since=since), dash.today()),
     )
 
 
