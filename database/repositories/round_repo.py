@@ -7,10 +7,11 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from models import HoleScore, Round
-from database.converters import round_from_summary_row, round_from_rows, round_to_row, hole_score_to_row, user_tee_from_row, course_from_rows
+from database.converters import round_from_summary_row, round_from_rows, round_to_row, hole_score_to_row, course_from_rows
 from database.connection import write_transaction
 from database.exceptions import DuplicateError, IntegrityError
 from database.repositories.course_repo import CourseRepositoryDB
+from database.repositories.user_tee_repo import user_tees_from_rows
 
 
 ROUND_FIELD_MAP = {
@@ -77,11 +78,8 @@ async def _load_courses(conn, course_ids: set) -> dict:
 async def _load_user_tees(conn, user_tee_ids: set) -> dict:
     if not user_tee_ids:
         return {}
-    ids = list(user_tee_ids)
-    rows = await conn.fetch("SELECT * FROM users.user_tees WHERE id = ANY($1::uuid[])", ids)
-    rating_rows = await conn.fetch("SELECT * FROM users.user_tee_ratings WHERE tee_id = ANY($1::uuid[])", ids)
-    ratings = _group_by(rating_rows, "tee_id")
-    return {row["id"]: user_tee_from_row(row, ratings[row["id"]]) for row in rows}
+    rows = await conn.fetch("SELECT * FROM users.user_tees WHERE id = ANY($1::uuid[])", list(user_tee_ids))
+    return dict(zip([row["id"] for row in rows], await user_tees_from_rows(conn, rows)))
 
 
 async def _load_tee_colors(conn, tee_ids: set) -> dict:
