@@ -91,6 +91,14 @@ def record_scan_outcome(outcome: Literal["passed", "failed"]) -> None:
     sentry_sdk.set_tag(SCAN_OUTCOME_TAG, outcome)
 
 
+def record_scan_failure(category: str, stage: str) -> None:
+    sentry_sdk.set_tags({"scan.failure_category": category, "scan.failure_stage": stage})
+
+
+def scan_step(step: str):
+    return sentry_sdk.start_span(op="scan.step", name=f"scan.{step}")
+
+
 def scan_aware_sampler(default_rate: float):
     def sample(context) -> float:
         path = (context.get("asgi_scope") or {}).get("path") or ""

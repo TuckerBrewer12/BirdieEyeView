@@ -4,7 +4,6 @@ import logging
 import re
 from typing import Callable, Dict, List, Optional, Tuple
 
-import sentry_sdk
 from pydantic import Field
 
 from models.base import BaseGolfModel
@@ -68,7 +67,6 @@ _NAME_ON_ROW_RE = re.compile(r"name on (shots?(?: to green)?|putts?|score)\s+row
 _SIMPLE_ROW_ORDER_RE = re.compile(r"row order:\s*([a-z ,]+?)(?:\.|$)", re.IGNORECASE)
 
 
-@sentry_sdk.trace(op="scan.step", name="scan.parse")
 def parse_mistral_scorecard_rows(
     markdown_text: str,
     *,
