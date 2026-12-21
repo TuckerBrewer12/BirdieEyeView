@@ -1,6 +1,7 @@
 import { lazy, useEffect, type ComponentType } from "react";
 import { useIsFetching } from "@tanstack/react-query";
 import { matchPath } from "react-router-dom";
+import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { hasSessionToken } from "@/lib/sessionToken";
 import { AnalyticsPage as AnalyticsNow } from "@/pages/analytics";
 import { CareerPage as CareerNow } from "@/pages/career";
@@ -93,7 +94,10 @@ export const FriendsInboxPage: Page = import.meta.env.DEV
   ? FriendsInboxNow
   : onDemand("/inbox", () => import("@/pages/social/inbox/FriendsInboxPage").then((m) => m.FriendsInboxPage));
 
+export const AppLayout = lazyWithPreload(() => import("./AppLayout").then((m) => m.AppLayout));
+
 if (!import.meta.env.DEV && hasSessionToken()) {
+  void AppLayout.preload().catch(() => undefined);
   const opened = loaders.find(({ path }) => matchPath(path, window.location.pathname));
   void opened?.load().catch(() => undefined);
 }
