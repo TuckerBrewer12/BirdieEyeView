@@ -7648,6 +7648,18 @@
             ],
             "title": "Course Rating"
           },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
           "differential": {
             "anyOf": [
               {
@@ -7658,6 +7670,17 @@
               }
             ],
             "title": "Differential"
+          },
+          "round_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Round Id"
           },
           "round_index": {
             "title": "Round Index",
@@ -7693,6 +7716,8 @@
         },
         "required": [
           "round_index",
+          "round_id",
+          "date",
           "course_name",
           "course_rating",
           "slope_rating",

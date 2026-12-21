@@ -79,11 +79,13 @@ def whs_breakdown(
     by_index = {d["round_index"]: d for d in differentials}
     score_rows = scoring.score_trend(rounds)
     rows = []
-    for i, score_row in enumerate(score_rows):
+    for i, (round_, score_row) in enumerate(zip(rounds, score_rows)):
         trend = handicap_trend[i] if i < len(handicap_trend) else {}
         diff = by_index.get(score_row["round_index"], {})
         rows.append({
             "round_index": score_row["round_index"],
+            "round_id": score_row["round_id"],
+            "date": round_.date,
             "course_name": score_row.get("course_name"),
             "course_rating": diff.get("course_rating"),
             "slope_rating": diff.get("slope_rating"),

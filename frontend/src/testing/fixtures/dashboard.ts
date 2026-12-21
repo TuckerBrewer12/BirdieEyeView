@@ -67,11 +67,11 @@ export const populatedDashboard: DashboardDto = {
   recent_score_mix: { eagle: 0, birdie: 10, par: 40, bogey: 35, double: 10, triple: 5, quad: 0 },
   whs: {
     rows: [
-      { round_index: 5, course_name: "Muni", course_rating: 72.4, slope_rating: 130, score: 80, differential: 13, used: false },
-      { round_index: 4, course_name: "Half Moon Bay", course_rating: 72.4, slope_rating: 130, score: 78, differential: 11.5, used: false },
-      { round_index: 3, course_name: "Half Moon Bay", course_rating: 72.4, slope_rating: 130, score: 72, differential: 8, used: false },
-      { round_index: 2, course_name: "Blue Rock", course_rating: 72.4, slope_rating: 130, score: 69, differential: 4.1, used: true },
-      { round_index: 1, course_name: "Scanned Scorecard", course_rating: 72.4, slope_rating: 130, score: 85, differential: 18.2, used: false },
+      { round_index: 5, round_id: "round-5", date: "2026-06-22T18:00:00.000Z", course_name: "Muni", course_rating: 72.4, slope_rating: 130, score: 80, differential: 13, used: false },
+      { round_index: 4, round_id: "round-1", date: "2026-06-15T18:00:00.000Z", course_name: "Half Moon Bay", course_rating: 72.4, slope_rating: 130, score: 78, differential: 11.5, used: false },
+      { round_index: 3, round_id: "round-2", date: "2026-05-02T18:00:00.000Z", course_name: "Half Moon Bay", course_rating: 72.4, slope_rating: 130, score: 72, differential: 8, used: false },
+      { round_index: 2, round_id: "round-3", date: "2026-04-18T18:00:00.000Z", course_name: "Blue Rock", course_rating: 72.4, slope_rating: 130, score: 69, differential: 4.1, used: true },
+      { round_index: 1, round_id: "round-4", date: "2026-03-09T18:00:00.000Z", course_name: "Scanned Scorecard", course_rating: 72.4, slope_rating: 130, score: 85, differential: 18.2, used: false },
     ],
     window_size: 5,
     count_used: 1,
