@@ -52,7 +52,6 @@ export function Sparkline({
   const { sparkline } = tokens.chart;
   const { width: W, height: H } = size === "default" ? sparkline : sparkline[size];
   const own = size === "card" || size === "mini" ? sparkline[size] : null;
-  const filled = own != null;
   const pad = own?.pad ?? sparkline.pad;
   const dot = own?.dot ?? sparkline.dot;
   const stroke = own?.stroke ?? sparkline.stroke;
@@ -129,9 +128,7 @@ export function Sparkline({
                   cx={x(end)}
                   cy={y(endValue)}
                   r={dot}
-                  fill={filled ? color : tokens.color.card}
-                  stroke={filled ? "none" : color}
-                  strokeWidth={filled ? 0 : stroke}
+                  fill={color}
                 />
               )}
             </g>
