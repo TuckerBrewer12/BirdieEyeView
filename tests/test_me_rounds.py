@@ -14,19 +14,20 @@ def _rounds(count: int):
 
 
 @pytest.mark.asyncio
-async def test_a_full_page_links_to_the_next_one_and_the_last_page_does_not():
+async def test_pages_come_from_one_list_kept_with_the_golfers_history():
     user = make_user(uuid4())
     db = make_mock_database()
-    db.rounds.get_round_summaries_for_user = AsyncMock(side_effect=[_rounds(3), _rounds(1)])
+    db.rounds.get_round_summaries_for_user = AsyncMock(return_value=_rounds(3))
+    db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
+    histories = histories_of(db)
 
-    first = await me_rounds.list_my_rounds(PageCursor(limit=2, cursor=None), user, db)
-    last = await me_rounds.list_my_rounds(PageCursor(limit=2, cursor=first["next_cursor"]), user, db)
+    first = await me_rounds.list_my_rounds(PageCursor(limit=2, cursor=None), user, db, histories)
+    last = await me_rounds.list_my_rounds(PageCursor(limit=2, cursor=first["next_cursor"]), user, db, histories)
 
     assert len(first["items"]) == 2 and first["next_cursor"]
     assert len(last["items"]) == 1 and last["next_cursor"] is None
-    offsets = [call.kwargs["offset"] for call in db.rounds.get_round_summaries_for_user.await_args_list]
-    assert offsets == [0, 2]
-    assert db.rounds.get_round_summaries_for_user.await_args.args == (str(user.id),)
+    assert {r.id for r in first["items"]}.isdisjoint(r.id for r in last["items"])
+    db.rounds.get_round_summaries_for_user.assert_awaited_once_with(str(user.id), limit=None, offset=0)
 
 
 @pytest.mark.parametrize("cursor", ["not-a-cursor", "eyJvIjogLTF9", "eyJ4IjogMX0", "dHJ1ZQ"])
