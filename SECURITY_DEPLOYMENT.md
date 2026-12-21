@@ -58,7 +58,7 @@ The web app reports to Sentry ([monitoring.ts](frontend/src/platform/monitoring.
 - Calls to the API carry `sentry-trace`/`baggage`, so a page's trace continues into the backend's.
 - `release` is `RAILWAY_GIT_COMMIT_SHA` and `environment` is Railway's environment name, both read at build time, so the web app and the backend share a release.
 - `VITE_SENTRY_TRACES_SAMPLE_RATE` sets the share of page loads traced (default 1.0). An API call from a traced page is traced on the backend too.
-- It sends the signed-in user's id only. It sends no IP, cookies, headers, request or response bodies, and no query strings or fragments, from page URLs, breadcrumbs or spans.
+- It sends the signed-in user's id only. It sends no IP, cookies, headers, request or response bodies, and no query strings from page URLs, breadcrumbs or spans (`dataCollection`).
 
 Recommended:
 - Ship logs to a central destination (CloudWatch/Datadog/ELK/SIEM).
