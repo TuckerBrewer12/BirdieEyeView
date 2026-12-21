@@ -28,16 +28,18 @@ test("load failed", async ({ career }) => {
 });
 
 const PHONE_TABS = [
-  { tab: "Putting", milestone: "Break 30 Putts", file: "putting" },
-  { tab: "GIR", milestone: "9/18 GIR", file: "gir" },
+  { card: "Milestones", tab: "Putting", milestone: "Break 30 Putts", file: "putting" },
+  { card: "Milestones", tab: "GIR", milestone: "9/18 GIR", file: "gir" },
+  { card: "9-Hole Milestones", tab: "Putting", milestone: "Break 14 Putts", file: "nine-hole-putting" },
+  { card: "9-Hole Milestones", tab: "GIR", milestone: "5/9 GIR", file: "nine-hole-gir" },
 ] as const;
 
 test.describe("phone milestones", { tag: "@phone" }, () => {
-  for (const { tab, milestone, file } of PHONE_TABS) {
-    test(`${tab} milestones, light and dark`, async ({ career }) => {
+  for (const { card, tab, milestone, file } of PHONE_TABS) {
+    test(`${card}: ${tab}, light and dark`, async ({ career }) => {
       await career.open();
-      await career.tapMilestoneTab(tab);
-      await career.seesMilestone("Milestones", milestone, true);
+      await career.tapMilestoneTab(tab, card);
+      await career.seesMilestone(card, milestone, true);
       await career.capture(`career-milestones-${file}.png`);
       await career.switchToDark();
       await career.capture(`career-milestones-${file}-dark.png`);
