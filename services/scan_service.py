@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from database.db_manager import DatabaseManager
 from database.exceptions import DuplicateError
 from models import Course, Hole, HoleScore, Round, Tee
+from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND, rated_coverage
 from models.tee import best_yardage_match
 from services.golfcourse_api_service import (
@@ -66,6 +67,7 @@ class _CoursePlan:
     create_owner_id: Optional[str] = None
     create: bool = False
     fill_gaps: bool = False
+    grow: bool = False
     verified_update: Optional[Course] = None
 
 
@@ -135,7 +137,11 @@ class ScanService:
 
     async def _plan_existing(self, course: Course, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
         if course.user_id is not None:
-            return _CoursePlan(course=course, fill_gaps=str(course.user_id) == str(scan.user_id))
+            owned = str(course.user_id) == str(scan.user_id)
+            if owned and self._outgrows(course, scan):
+                grown = course.model_copy(update={"total_holes": HOLES_PER_ROUND, "par": None})
+                return _CoursePlan(course=grown, fill_gaps=True, grow=True)
+            return _CoursePlan(course=course, fill_gaps=owned)
         if not scanned.name:
             scanned = scanned.model_copy(update={"name": course.name})
         if (
@@ -150,6 +156,26 @@ class ScanService:
                 if self._scan_differs_from(course, update):
                     return _CoursePlan(course=course, verified_update=update)
         return _CoursePlan(course=course)
+
+    @staticmethod
+    def _outgrows(course: Course, scan: ReviewedScan) -> bool:
+        if course.total_holes != HOLES_PER_NINE or all(
+            (score.get("hole_number") or 0) <= HOLES_PER_NINE for score in scan.hole_scores
+        ):
+            return False
+        pars = {hole.number: hole.par for hole in scan.course_holes}
+        missing = [n for n in BACK_NINE if pars.get(n) is None]
+        if missing:
+            raise ScanSaveRejected([
+                f"'{course.name}' is saved as a 9-hole course.",
+                f"Add the par for holes {', '.join(map(str, missing))} to save this round there.",
+            ])
+        if any(hole.par is not None and pars.get(hole.number) not in (None, hole.par) for hole in course.holes):
+            raise ScanSaveRejected([
+                f"You already have a 9-hole course named '{course.name}' with different pars.",
+                "Check the pars, or give this course another name.",
+            ])
+        return True
 
     async def _verify_with_provider(self, external_course_id: str, scanned: Course) -> Optional[Course]:
         try:
@@ -383,6 +409,9 @@ class ScanService:
             )
         elif plan.fill_gaps:
             holes = [Hole(number=h.number, par=h.par, handicap=h.handicap) for h in scan.course_holes]
+            if plan.grow:
+                await self._db.courses.grow_to_eighteen(course_id, holes, connection=conn)
+                await self._db.rounds.keep_as_front_nines(course_id, connection=conn)
             numbers = tuple(sorted(h.number for h in scan.course_holes))
             if scan.tees:
                 for t in scan.tees:
@@ -393,7 +422,7 @@ class ScanService:
                     )
             elif holes:
                 await self._db.courses.fill_course_gaps(course_id, holes, connection=conn)
-        return plan.course
+        return await self._db.courses.get_course(course_id, connection=conn) if plan.grow else plan.course
 
     @staticmethod
     def _extract_tee_color_token(value: Optional[str]) -> Optional[str]:

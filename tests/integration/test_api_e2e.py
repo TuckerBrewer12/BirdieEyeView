@@ -1879,6 +1879,93 @@ def test_a_back_nine_on_an_unknown_course_saves_its_pars_without_creating_a_cour
     assert count_courses(api) == courses_before + 1
 
 
+def save_named(api, golfer, holes, *, name="Nine Links", pars=PARS, date="2026-10-20", **fields):
+    return api.client.post("/api/scan/save", headers=golfer["headers"], json={
+        "course_name": name, "tee_box": "Blue", "date": date,
+        "hole_scores": [{"hole_number": n, "strokes": pars[n] + 1} for n in holes],
+        "course_holes": [{"hole_number": n, "par": pars[n], "handicap": n} for n in holes],
+        "tee_yardages": {str(n): 400 for n in holes},
+    } | fields)
+
+
+def nine_links(api, golfer) -> tuple[str, str]:
+    course_id = nine_hole_course(api, golfer)
+    earlier = api.client.post("/api/scan/save", headers=golfer["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "date": "2026-10-10",
+        "hole_scores": [{"hole_number": n, "strokes": p + 1} for n, p in NINE_PARS.items()],
+    })
+    assert earlier.status_code == 200, earlier.text
+    return course_id, earlier.json()["id"]
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_an_eighteen_at_a_course_first_saved_as_a_nine_grows_the_course(api, linked):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    pars = PARS | NINE_PARS
+    course_id, earlier = nine_links(api, alice)
+
+    def round_at(round_id: str) -> dict:
+        return api.client.get(f"/api/rounds/{round_id}", headers=alice["headers"]).json()
+
+    before = round_at(earlier)
+    link = {"course_id": course_id} if linked else {}
+    saved = save_named(api, alice, FULL_ROUND, pars=pars, tee_slope_rating=120, tee_course_rating=71.0, **link)
+
+    assert saved.status_code == 200, saved.text
+    eighteen, after = round_at(saved.json()["id"]), round_at(earlier)
+    course = eighteen["course"]
+    assert (course["id"], course["total_holes"], course["par"]) == (course_id, 18, sum(pars.values()))
+    assert [(h["number"], h["par"], h["handicap"]) for h in course["holes"]] == [(n, pars[n], n) for n in FULL_ROUND]
+    [blue] = course["tees"]
+    assert (blue["course_rating"], blue["slope_rating"], blue["total_yardage"]) == (71.0, 120, 7200)
+    assert (eighteen["intended_holes"], eighteen["total_score"]) == (list(FULL_ROUND), sum(pars.values()) + 18)
+    assert after["intended_holes"] == list(FRONT_NINE)
+    kept = ("total_score", "par", "to_par", "course_handicap", "net_score")
+    assert before["course_handicap"] is not None
+    assert {key: after[key] for key in kept} == {key: before[key] for key in kept}
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    assert [row["holes"] for row in listed] == [18, 9]
+
+
+def test_a_back_nine_at_a_course_first_saved_as_a_nine_fills_in_the_other_nine(api):
+    alice = api.user("alice@example.com")
+    course_id, earlier = nine_links(api, alice)
+
+    saved = save_named(api, alice, BACK_NINE, nine="back")
+
+    assert saved.status_code == 200, saved.text
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert (detail["course"]["id"], detail["course"]["total_holes"]) == (course_id, 18)
+    assert (detail["intended_holes"], detail["par"]) == (list(BACK_NINE), sum(PARS[n] for n in BACK_NINE))
+    first = api.client.get(f"/api/rounds/{earlier}", headers=alice["headers"]).json()
+    assert first["intended_holes"] == list(FRONT_NINE)
+
+
+def test_a_nine_hole_course_does_not_grow_into_a_different_course(api):
+    alice = api.user("alice@example.com")
+    course_id, _ = nine_links(api, alice)
+    pars = PARS | NINE_PARS
+    other = pars | {1: 3 if pars[1] != 3 else 4}
+
+    different = save_named(api, alice, FULL_ROUND, pars=other)
+    unknown = save_named(api, alice, FULL_ROUND, pars=pars, course_holes=[
+        {"hole_number": n, "par": None if n == 12 else pars[n]} for n in FULL_ROUND
+    ])
+
+    assert different.status_code == 422, different.text
+    assert different.json()["detail"] == (
+        "You already have a 9-hole course named 'Nine Links' with different pars. "
+        "Check the pars, or give this course another name."
+    )
+    assert unknown.status_code == 422, unknown.text
+    assert unknown.json()["detail"] == (
+        "'Nine Links' is saved as a 9-hole course. Add the par for holes 12 to save this round there."
+    )
+    course = api.client.get(f"/api/courses/{course_id}", headers=alice["headers"]).json()
+    assert (course["total_holes"], len(course["holes"])) == (9, 9)
+
+
 def test_switching_the_nine_saves_the_holes_on_the_nine_chosen(api):
     alice = api.user("alice@example.com")
     course_id = rated_links(api)
