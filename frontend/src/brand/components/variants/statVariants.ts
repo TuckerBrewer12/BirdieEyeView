@@ -38,7 +38,7 @@ const statValueVariants = cva("flex items-baseline gap-1 leading-none tabular-nu
   },
 });
 
-const statDeltaVariants = cva("inline-flex items-center gap-1 text-body-sm font-bold whitespace-nowrap", {
+const statDeltaVariants = cva("inline-flex items-center gap-0.5 text-body font-bold whitespace-nowrap", {
   variants: {
     tone: {
       good: VERDICT_TEXT.good,
