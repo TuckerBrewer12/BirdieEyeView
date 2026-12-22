@@ -12,16 +12,16 @@ const ALERTS = [
 export default function AlertPreview() {
   return (
     <>
-      <div className="text-label font-semibold text-muted-foreground">Alert · solid (errors by default)</div>
+      <div className="text-label font-semibold text-muted-foreground">Alert · solid (default)</div>
       {ALERTS.map(({ tone, Icon, title, body }) => (
-        <Alert key={tone} tone={tone} variant="solid">
+        <Alert key={tone} tone={tone}>
           <Icon />
           <AlertTitle>{title}</AlertTitle>
           <AlertDescription>{body}</AlertDescription>
         </Alert>
       ))}
 
-      <div className="mt-2 text-label font-semibold text-muted-foreground">Alert · outline (success by default)</div>
+      <div className="mt-2 text-label font-semibold text-muted-foreground">Alert · outline variant</div>
       {ALERTS.map(({ tone, Icon, title, body }) => (
         <Alert key={tone} tone={tone} variant="outline">
           <Icon />
