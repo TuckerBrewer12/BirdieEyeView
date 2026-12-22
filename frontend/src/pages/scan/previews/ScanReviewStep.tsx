@@ -31,6 +31,7 @@ const review: ScanReviewViewModel = {
   setDate: noop,
   today: draft.date,
   saving: false,
+  canSave: true,
   error: null,
   save: noop,
   reset: noop,

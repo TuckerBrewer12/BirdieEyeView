@@ -1962,6 +1962,11 @@ def test_a_nine_hole_course_does_not_grow_into_a_different_course(api):
     assert unknown.json()["detail"] == (
         "'Nine Links' is saved as a 9-hole course. Add the par for holes 12 to save this round there."
     )
+    back = save_named(api, alice, BACK_NINE, nine="back", course_id=course_id)
+    assert back.status_code == 422, back.text
+    assert back.json()["detail"] == (
+        "'Nine Links' is a 9-hole course, so its holes are 1-9. Pick the course again, then save."
+    )
     course = api.client.get(f"/api/courses/{course_id}", headers=alice["headers"]).json()
     assert (course["total_holes"], len(course["holes"])) == (9, 9)
 

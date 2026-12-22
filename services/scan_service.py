@@ -160,9 +160,13 @@ class ScanService:
     @staticmethod
     def _outgrows(course: Course, scan: ReviewedScan) -> bool:
         if course.total_holes != HOLES_PER_NINE or all(
-            (score.get("hole_number") or 0) <= HOLES_PER_NINE for score in scan.hole_scores
+            score.get("hole_number") is None or score["hole_number"] <= HOLES_PER_NINE for score in scan.hole_scores
         ):
             return False
+        if scan.course is not None and scan.intended_holes == BACK_NINE:
+            raise ScanSaveRejected([
+                f"'{course.name}' is a 9-hole course, so its holes are 1-9.", "Pick the course again, then save.",
+            ])
         pars = {hole.number: hole.par for hole in scan.course_holes}
         missing = [n for n in BACK_NINE if pars.get(n) is None]
         if missing:

@@ -66,6 +66,7 @@ export interface ScanReviewViewModel {
   today: string;
 
   saving: boolean;
+  canSave: boolean;
   error: string | null;
   save: () => void;
   reset: () => void;
@@ -106,6 +107,7 @@ export function useScanReviewViewModel(
   useEffect(() => {
     if (nineHoleCourse && playedNine === "back") update(onNineHoleLayout);
   }, [nineHoleCourse, playedNine, update]);
+  const canSave = !saving && !(playedNine === "back" && (linkedQuery.isLoading || nineHoleCourse));
 
   const pickCourse = useCallback(
     (picked: CourseSummary) => {
@@ -139,12 +141,12 @@ export function useScanReviewViewModel(
   }, [draft, update, setSearchQuery]);
 
   const save = useCallback(() => {
-    if (!draft || saving) return;
+    if (!draft || !canSave) return;
     setLinkError(null);
     saveScan(saveRequestFrom(userId, draft))
       .then((roundId) => setSession({ ...newScanSession(), savedRoundId: roundId }))
       .catch(() => undefined);
-  }, [draft, saving, saveScan, userId, setSession]);
+  }, [draft, canSave, saveScan, userId, setSession]);
 
   const reset = useCallback(() => {
     setLinkError(null);
@@ -184,6 +186,7 @@ export function useScanReviewViewModel(
     today: todayIso(),
 
     saving,
+    canSave,
     error: saveError ? messageFrom(saveError, USER_FACING_ERRORS.saveRound) : linkError,
     save,
     reset,

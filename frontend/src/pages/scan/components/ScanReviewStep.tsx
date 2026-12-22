@@ -45,7 +45,7 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
           <Button variant="outline" size="lg" onClick={onStartOver}>
             Start over
           </Button>
-          <Button size="lg" className="flex-1 md:flex-none" disabled={review.saving} onClick={review.save}>
+          <Button size="lg" className="flex-1 md:flex-none" disabled={!review.canSave} onClick={review.save}>
             {review.saving && <Loader2 data-icon="inline-start" className="animate-spin" />}
             Save round
           </Button>

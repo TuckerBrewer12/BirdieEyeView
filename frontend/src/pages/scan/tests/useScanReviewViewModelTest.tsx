@@ -235,6 +235,21 @@ describe("useScanReviewViewModel", () => {
     expect(scan.saveRequests[0].hole_scores.map((score) => score.hole_number)).toEqual(FRONT_HOLES);
   });
 
+  it("holds a back nine's save until the linked course shows which holes it has", async () => {
+    const { result, scan } = renderReview(backNineCard, muniNineCourse, 9);
+    expect(result.current.canSave).toBe(true);
+    act(() => result.current.pickCourse({ ...pebbleBeachSummary, id: muniNineCourse.id!, name: "Muni Nine", holeCount: 9 }));
+
+    expect(result.current.canSave).toBe(false);
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.canSave).toBe(true));
+
+    expect(scan.saveRequests).toEqual([]);
+    act(() => result.current.save());
+    await waitFor(() => expect(scan.saveRequests).toHaveLength(1));
+    expect(scan.saveRequests[0].hole_scores.map((score) => score.hole_number)).toEqual(FRONT_HOLES);
+  });
+
   it("puts the back nine picked from a card read on both nines onto a linked nine-hole course's holes, edits kept", async () => {
     const both: ScanDto = {
       ...scannedCard,
