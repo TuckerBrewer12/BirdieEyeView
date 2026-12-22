@@ -10,12 +10,13 @@ from api.messages import (
     COURSE_NOT_FOUND, FORBIDDEN, ROUND_CHANGES_INVALID, ROUND_HOLES_DONT_MATCH_COURSE, ROUND_NOT_FOUND,
 )
 from api.course_access import load_linkable_course
-from api.dependencies import get_current_user, get_db, get_self
+from api.dependencies import get_current_user, get_db, get_histories, get_self
+from api.stats_answers import warm_stats_afterwards
 from api.request_models import LinkCourseRequest, UpdateRoundRequest
 from api.round_schemas import RoundResponse, RoundSummaryResponse
 from models import User
 from api.round_responses import round_detail, round_summary, round_list
-from analytics.player_history import PlayerHistory
+from analytics.history_cache import HistoryCache
 from services.round_service import link_course
 
 logger = logging.getLogger(__name__)
@@ -53,23 +54,25 @@ async def get_round(
     round_id: UUID,
     db: DatabaseManager = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    histories: HistoryCache = Depends(get_histories),
 ):
     await _check_round_ownership(round_id, current_user, db)
     round_, history = await asyncio.gather(
         db.rounds.get_round(str(round_id)),
-        PlayerHistory.load(db.rounds, current_user),
+        histories.load(current_user),
     )
     if not round_:
         raise HTTPException(404, ROUND_NOT_FOUND)
     return round_detail(round_, history.handicap_index)
 
 
-@router.put("/{round_id}", response_model=RoundResponse)
+@router.put("/{round_id}", response_model=RoundResponse, dependencies=[Depends(warm_stats_afterwards)])
 async def update_round(
     round_id: UUID,
     req: UpdateRoundRequest,
     db: DatabaseManager = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    histories: HistoryCache = Depends(get_histories),
 ):
     await _check_round_ownership(round_id, current_user, db)
     hole_changes = {
@@ -82,7 +85,7 @@ async def update_round(
         )
         if not updated:
             raise HTTPException(404, ROUND_NOT_FOUND)
-        return round_detail(updated, (await PlayerHistory.load(db.rounds, current_user)).handicap_index)
+        return round_detail(updated, (await histories.load(current_user)).handicap_index)
     except HTTPException:
         raise
     except NotFoundError:
@@ -92,7 +95,7 @@ async def update_round(
         raise HTTPException(422, ROUND_CHANGES_INVALID) from None
 
 
-@router.post("/{round_id}/link-course", response_model=RoundSummaryResponse)
+@router.post("/{round_id}/link-course", response_model=RoundSummaryResponse, dependencies=[Depends(warm_stats_afterwards)])
 async def link_course_to_round(
     round_id: UUID,
     req: LinkCourseRequest,
@@ -115,7 +118,7 @@ async def link_course_to_round(
         raise HTTPException(422, ROUND_HOLES_DONT_MATCH_COURSE) from None
 
 
-@router.delete("/{round_id}", status_code=204)
+@router.delete("/{round_id}", status_code=204, dependencies=[Depends(warm_stats_afterwards)])
 async def delete_round(
     round_id: UUID,
     db: DatabaseManager = Depends(get_db),

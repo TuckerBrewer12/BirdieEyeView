@@ -15,6 +15,7 @@ from analytics import achievements
 from analytics import windows
 from api.analytics_responses import _handicap_trend, analytics_response
 from api.routers import stats
+from tests.helpers import histories_of
 from api.analytics_schemas import AnalyticsResponse
 from api.stats_schemas import DashboardResponse, GoalReportResponse, ScoreMix
 from models import Course, Hole, HoleScore, Round
@@ -107,7 +108,7 @@ def season():
 
 async def _analytics(season, limit=50) -> AnalyticsResponse:
     _, db, user = season
-    return await stats.get_analytics(UUID(user.id), limit, None, None, db, user)
+    return await stats.get_analytics(UUID(user.id), limit, None, None, db, user, histories_of(db))
 
 
 @pytest.mark.asyncio
@@ -158,7 +159,7 @@ async def test_records_and_streaks_name_the_round_they_were_set_in(season):
 @pytest.mark.asyncio
 async def test_dashboard_carries_the_trends_analytics_draws_for_the_last_20(season):
     _, db, user = season
-    dashboard = await stats.get_dashboard(user=user, db=db)
+    dashboard = await stats.get_dashboard(user=user, db=db, histories=histories_of(db))
     trends = await _analytics(season, limit=20)
 
     assert isinstance(dashboard, DashboardResponse)
@@ -174,7 +175,7 @@ async def test_dashboard_carries_the_trends_analytics_draws_for_the_last_20(seas
 @pytest.mark.asyncio
 async def test_goal_report_is_typed(season):
     _, db, user = season
-    report = await stats.get_goal_report(limit=20, user=user, db=db)
+    report = await stats.get_goal_report(limit=20, user=user, histories=histories_of(db))
     assert isinstance(report, GoalReportResponse)
     assert report.scoring_goal == 79
     assert report.savers

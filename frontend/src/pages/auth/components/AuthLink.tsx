@@ -12,7 +12,6 @@ export function AuthLink({ to, state, children }: AuthLinkProps) {
   return (
     <Button
       variant="link"
-      size="inline"
       className="font-semibold"
       nativeButton={false}
       render={<Link to={to} state={state} />}

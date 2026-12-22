@@ -43,7 +43,7 @@ export function RoundsPage({ userId }: RoundsPageProps) {
       <Alert tone="danger">
         <AlertDescription>{viewModel.loadError}</AlertDescription>
         <AlertAction>
-          <Button variant="outline" size="xs" onClick={viewModel.retry}>
+          <Button variant="outline" size="sm" onClick={viewModel.retry}>
             Retry
           </Button>
         </AlertAction>
@@ -83,8 +83,6 @@ export function RoundsPage({ userId }: RoundsPageProps) {
             onChange={viewModel.selectSort}
             prefix="Sort"
             compactIcon={<ArrowUpDown />}
-            variant="ghost"
-            size="default"
             className="order-3 md:order-6 md:ml-auto"
           />
           {(linkInline || viewModel.searchOpen) && (
@@ -121,14 +119,12 @@ export function RoundsPage({ userId }: RoundsPageProps) {
               value={viewModel.course}
               options={viewModel.courseOptions}
               onChange={viewModel.setCourse}
-              size="default"
               className="shrink-0 md:order-5"
             />
           </div>
           {viewModel.holesOptions && (
             <ToggleGroup
               aria-label="Holes"
-              size="sm"
               value={[viewModel.holes]}
               onValueChange={(values: string[]) => viewModel.pickHoles(values[0])}
               className="order-6 md:order-5"

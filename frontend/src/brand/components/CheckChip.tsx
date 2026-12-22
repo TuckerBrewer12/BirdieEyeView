@@ -15,7 +15,7 @@ function CheckChip({ checked, onCheckedChange, children, className }: CheckChipP
       data-slot="check-chip"
       data-checked={checked || undefined}
       className={cn(
-        "inline-flex h-9 cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-body text-foreground transition-colors hover:bg-muted",
+        "inline-flex h-10 cursor-pointer items-center gap-2 rounded-lg border border-input bg-card px-3 text-body text-foreground transition-colors hover:bg-muted",
         className,
       )}
     >

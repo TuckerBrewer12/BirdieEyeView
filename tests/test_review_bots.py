@@ -64,7 +64,7 @@ def test_comment_round_trip_metadata(bot_env):
     assert "conductor://prompt=" in body
     assert "agent=cursor" in body
     assert "model=grok-4.6" in body
-    assert "open a PR with this change" in body
+    assert "Reply `/fix` if you want a PR with this change" in body
     meta = findings.parse_metadata(body)
     assert meta is not None
     assert meta["id"] == fid
@@ -556,7 +556,16 @@ def test_post_review_embeds_commit_suggestion(tmp_path, bot_env, monkeypatch):
     assert len(fixable) == 1
     assert "screenshot" in fixable[0]["body"]
     assert "commit suggestion" in review["body"]
-    assert "1 will open as a fix PR" in review["body"]
+    assert "1 has no suggestion" in review["body"]
+
+
+def test_summary_only_offers_fix_for_inline_findings():
+    orphan = {"path": "api/x.py", "line": 99, "body": "Off the diff.", "suggestion": None, "inline": False}
+    summary = post_review.build_summary(
+        staged=[orphan], inline=[], orphans=["- **`api/x.py:99`** — Off the diff."], previous=[], statuses={}
+    )
+    assert "/fix" not in summary
+    assert "could not be anchored" in summary
 
 
 def test_identical_suggestion_is_dropped():

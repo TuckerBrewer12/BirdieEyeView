@@ -13,7 +13,7 @@ export default function AuthCardPreview() {
       footer={
         <p>
           Remembered it?{" "}
-          <Button variant="link" size="inline" className="font-semibold">
+          <Button variant="link" className="font-semibold">
             Back to sign in
           </Button>
         </p>

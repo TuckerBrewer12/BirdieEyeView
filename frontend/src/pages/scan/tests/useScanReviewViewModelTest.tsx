@@ -260,6 +260,39 @@ describe("useScanReviewViewModel", () => {
     );
   });
 
+  it("forgets a failed save once the golfer links a course", async () => {
+    const { result, rounds } = renderReview();
+    rounds.store.saveError = "Select or enter the course for this round.";
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.error).toBe("Select or enter the course for this round."));
+
+    act(() => result.current.pickCourse(pebbleBeachSummary));
+
+    await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
+  it("forgets a failed save once the golfer types a course name", async () => {
+    const { result, rounds } = renderReview();
+    rounds.store.saveError = "Select or enter the course for this round.";
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.error).toBe("Select or enter the course for this round."));
+
+    act(() => result.current.nameCourse("Muni Nine"));
+
+    await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
+  it("keeps a save in flight going when a course is linked meanwhile", async () => {
+    const { result, scan } = renderReview();
+    scan.save = () => new Promise<string>(() => {});
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.saving).toBe(true));
+
+    act(() => result.current.pickCourse(pebbleBeachSummary));
+
+    expect(result.current.saving).toBe(true);
+  });
+
   it("keeps the card and says why when saving fails, and forgets the failure on reset", async () => {
     const { result, rounds, session } = renderReview();
     rounds.store.saveError = "That round could not be saved.";

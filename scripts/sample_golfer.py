@@ -11,6 +11,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from fastapi.encoders import jsonable_encoder
 
 from analytics.best_rounds import best_round
+from analytics.history_cache import HistoryCache
 from api.analytics_responses import analytics_response
 from analytics.player_history import PlayerHistory
 from api.round_responses import round_detail
@@ -153,6 +154,9 @@ def _database(rounds: list[Round]):
             for c in sorted(courses, key=lambda c: c.name)
         ]
 
+    async def get_stats_version(_user_id):
+        return 0
+
     async def are_friends(_a, _b):
         return False
 
@@ -162,6 +166,7 @@ def _database(rounds: list[Round]):
             get_round_summaries_for_user=get_round_summaries_for_user,
             get_rounds_for_user=get_rounds_for_user,
             get_played_courses_for_user=get_played_courses_for_user,
+            get_stats_version=get_stats_version,
         )
         friendships = _Repo(are_friends=are_friends)
 
@@ -177,18 +182,19 @@ def _a_year_on(rounds: list[Round]):
 async def _responses() -> tuple[dict, dict]:
     rounds = _season()
     db = _database(rounds)
+    histories = HistoryCache(db.rounds)
     user_id = UUID(USER.id)
     last_day = max(r.date for r in rounds).date()
     dashboard_module.today = lambda: last_day + timedelta(days=1)
 
-    dashboard = await stats.get_dashboard(user=USER, db=db)
-    analytics = await stats.get_analytics(user_id, 50, None, None, db, USER)
-    goal_report = await stats.get_goal_report(limit=20, user=USER, db=db)
-    played_courses = await stats.get_played_courses(user=USER, db=db)
-    links_analytics = await stats.get_analytics(user_id, 50, HALF_MOON_BAY.id, None, db, USER)
+    dashboard = await stats.get_dashboard(user=USER, db=db, histories=histories)
+    analytics = await stats.get_analytics(user_id, 50, None, None, db, USER, histories)
+    goal_report = await stats.get_goal_report(limit=20, user=USER, histories=histories)
+    played_courses = await stats.get_played_courses(user=USER, db=db, histories=histories)
+    links_analytics = await stats.get_analytics(user_id, 50, HALF_MOON_BAY.id, None, db, USER, histories)
 
     benchmarks = {
-        f"handicap:{handicap}": await stats.get_benchmark_comparison(against="handicap", handicap=handicap, friend_id=None, limit=50, user=USER, db=db)
+        f"handicap:{handicap}": await stats.get_benchmark_comparison(against="handicap", handicap=handicap, friend_id=None, limit=50, user=USER, db=db, histories=histories)
         for handicap in (0, 5, 10, 15, 20, 25)
     }
 

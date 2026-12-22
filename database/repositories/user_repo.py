@@ -1,7 +1,7 @@
 import json
 import secrets
 from datetime import datetime, timezone
-from typing import Optional
+from typing import List, Optional, Tuple
 from uuid import UUID
 
 import asyncpg
@@ -313,6 +313,18 @@ class UserRepositoryDB:
                 UUID(jti),
                 UUID(user_id),
             ))
+
+    async def get_signed_in_players(self) -> List[Tuple[str, int]]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT s.user_id, COUNT(r.id) AS rounds
+                   FROM (SELECT user_id, MAX(created_at) AS signed_in FROM users.sessions
+                         WHERE expires_at > (clock_timestamp() AT TIME ZONE 'UTC') GROUP BY user_id) s
+                   LEFT JOIN users.rounds r ON r.user_id = s.user_id
+                   GROUP BY s.user_id, s.signed_in
+                   ORDER BY s.signed_in DESC"""
+            )
+            return [(str(row["user_id"]), row["rounds"]) for row in rows]
 
     async def end_session(self, jti: str) -> None:
         async with self._pool.acquire() as conn:

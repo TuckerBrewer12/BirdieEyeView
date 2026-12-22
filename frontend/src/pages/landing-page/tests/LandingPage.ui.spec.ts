@@ -1,6 +1,6 @@
 import { test } from "./LandingPage.robot";
 import { UNREAD_CARDS, unreadCardMessage } from "../../../testing/fakes/scanResponses";
-import { NINE_SCORE, SECOND_PLAYER_SCORE, nineCard } from "../../../testing/fixtures/scan";
+import { BACK_NINE_SCORE, NINE_SCORE, SECOND_PLAYER_SCORE, backNineCard, nineCard } from "../../../testing/fixtures/scan";
 
 test("the scanner is on screen without scrolling", async ({ landing }) => {
   await landing.open();
@@ -34,6 +34,63 @@ test("Sign up free under the scanned round goes to register", async ({ landing }
   await landing.seesScannedCard();
   await landing.tapSignUp("Sign up free");
   await landing.goesTo("/register");
+});
+
+test("a scanned round waits through sign in, ready to save", async ({ landing }) => {
+  await landing.open();
+  await landing.chooseScorecard();
+  await landing.tapScan();
+  await landing.seesScannedCard();
+  await landing.tapSignIn();
+  await landing.signIn();
+  await landing.seesScanWaitingToSave();
+  await landing.tapSaveRound();
+  await landing.seesRoundSaved();
+  await landing.seesNoKeptScan();
+});
+
+test("the chosen player's nine waits through sign in and saves as a front nine", async ({ landing }) => {
+  await landing.open({ severalPlayers: true });
+  await landing.chooseScorecard();
+  await landing.chooseHoles(9);
+  await landing.tapScan();
+  await landing.selectPlayer(2);
+  await landing.confirmPlayer(2);
+  await landing.seesScannedCard();
+  await landing.tapSignIn();
+  await landing.signIn();
+  await landing.seesScanWaitingToSave();
+  await landing.seesNinePlayed("Front nine");
+  await landing.tapSaveRound();
+  await landing.seesRoundSaved();
+  await landing.seesNineSaved("front", SECOND_PLAYER_SCORE);
+  await landing.seesNoKeptScan();
+});
+
+test("a back nine waits through sign in and saves as a back nine", async ({ landing }) => {
+  await landing.open({ scan: backNineCard });
+  await landing.chooseScorecard();
+  await landing.chooseHoles(9);
+  await landing.tapScan();
+  await landing.seesScannedCard();
+  await landing.tapSignIn();
+  await landing.signIn();
+  await landing.seesScanWaitingToSave();
+  await landing.seesNinePlayed("Back nine");
+  await landing.tapSaveRound();
+  await landing.seesRoundSaved();
+  await landing.seesNineSaved("back", BACK_NINE_SCORE);
+});
+
+test("scan another forgets the round it was keeping", async ({ landing }) => {
+  await landing.open();
+  await landing.chooseScorecard();
+  await landing.tapScan();
+  await landing.seesScannedCard();
+  await landing.tapScanAnother();
+  await landing.tapSignUp("Sign up");
+  await landing.goesTo("/register");
+  await landing.seesNoKeptScan();
 });
 
 test("a failed scan keeps the photo and says why", async ({ landing }) => {

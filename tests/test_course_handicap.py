@@ -19,7 +19,7 @@ from api.round_responses import round_detail, round_list
 from api.routers import courses, rounds, stats as stats_router
 from api.routers.scan import _add_course_handicaps
 from models import Course, Hole, HoleScore, Round, Tee, User
-from tests.helpers import make_mock_database
+from tests.helpers import histories_of, make_mock_database
 
 PARS = [4, 5, 4, 3, 4, 4, 3, 4, 5, 4, 4, 3, 4, 5, 3, 4, 4, 5]
 
@@ -103,11 +103,11 @@ async def test_the_round_endpoint_and_analytics_net_a_round_off_the_same_index()
     index = player_handicap_index(user, season)
     assert index is not None
 
-    analytics = await stats_router.get_analytics(user_id, 50, None, None, db, user)
+    analytics = await stats_router.get_analytics(user_id, 50, None, None, db, user, histories_of(db))
     trend = {row.round_id: row for row in analytics.net_score_trend}
     for round_ in season:
         db.rounds.get_round = AsyncMock(return_value=round_)
-        detail = await rounds.get_round(UUID(round_.id), db, user)
+        detail = await rounds.get_round(UUID(round_.id), db, user, histories_of(db))
         assert detail.net_score is not None
         assert detail.net_score == trend[round_.id].net_score
         assert detail.course_handicap == trend[round_.id].course_handicap == course_handicap(
@@ -123,11 +123,11 @@ async def test_a_course_sends_the_signed_in_golfers_course_handicap_per_tee():
     db.courses.get_course = AsyncMock(return_value=course)
     db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
 
-    signed_in = await courses.get_course(UUID(course.id), db, user)
+    signed_in = await courses.get_course(UUID(course.id), db, user, histories_of(db))
     assert [t.color for t in signed_in.tees] == ["Blue", "Red", "White"]
     assert [t.course_handicap for t in signed_in.tees] == [12, None, 10]
 
-    signed_out = await courses.get_course(UUID(course.id), db, None)
+    signed_out = await courses.get_course(UUID(course.id), db, None, histories_of(db))
     assert [t.course_handicap for t in signed_out.tees] == [None, None, None]
 
 
@@ -149,7 +149,7 @@ async def test_a_course_and_the_golfers_index_are_read_together():
     db.courses.get_course = lambda *_args, **_kwargs: read("course", course)
     db.rounds.get_rounds_for_user = lambda *_args, **_kwargs: read("index", [])
 
-    await asyncio.wait_for(courses.get_course(UUID(course.id), db, user), timeout=2)
+    await asyncio.wait_for(courses.get_course(UUID(course.id), db, user, histories_of(db)), timeout=2)
 
     assert sorted(started) == ["course", "index"]
 

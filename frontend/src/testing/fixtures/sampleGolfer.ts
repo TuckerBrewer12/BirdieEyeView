@@ -2506,7 +2506,7 @@ export const sampleGolfer = {
       ],
       "holes_played": 18,
       "id": "8d412153-b640-567c-b361-5eb47ecb4efd",
-      "intended_holes": null,
+      "intended_holes": [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18],
       "net_score": 68,
       "nines": {
         "back": {"gir": 5, "par": 36, "putts": 14, "to_par": 0, "yards": 3356},

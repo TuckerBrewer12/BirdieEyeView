@@ -10,7 +10,7 @@
   --muted-foreground: #69756d;
   --border: #e2e5df;
   --border-strong: #c9cec5;
-  --input: var(--border-strong);
+  --input: #858f88;
   --ring: var(--primary);
   --primary: #1f6e3c;
   --primary-hover: #175a30;
@@ -44,6 +44,7 @@
   --chart-axis: var(--foreground-secondary);
   --chart-muted: #e5e7eb;
   --chart-accent: #4ade80;
+  --chart-bar: #c9cec5;
   --sidebar: #1e3d25;
   --sidebar-foreground: #ffffff;
   --score-eagle-base: #a16207;
@@ -188,6 +189,7 @@
   --brand-size-radar: 28.75rem;
   --brand-size-columns: 104px;
   --brand-size-tab: 42px;
+  --brand-size-segment: 34px;
   --brand-size-icon-xs: 11px;
   --brand-size-icon-sm: 13px;
   --brand-size-icon-md: 18px;
@@ -228,6 +230,7 @@
   --muted-foreground: #8e9992;
   --border: #2a312c;
   --border-strong: #3b443e;
+  --input: var(--border-strong);
   --primary: #5dbb7b;
   --primary-hover: #74c98e;
   --primary-foreground: #08130c;
@@ -245,11 +248,14 @@
   --chart-grid: #1e2420;
   --chart-reference: #8e9992;
   --chart-muted: #3b443e;
+  --chart-bar: #3b443e;
 }
 
 @theme inline {
   --breakpoint-sm: 40rem;
   --breakpoint-md: 48rem;
+  --container-legend-row: 6.75rem;
+  --container-legend-pair: 11rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-foreground-secondary: var(--foreground-secondary);
@@ -292,6 +298,7 @@
   --color-chart-axis: var(--chart-axis);
   --color-chart-muted: var(--chart-muted);
   --color-chart-accent: var(--chart-accent);
+  --color-chart-bar: var(--chart-bar);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-score-eagle-base: var(--score-eagle-base);
@@ -443,6 +450,7 @@
   --spacing-radar: var(--brand-size-radar);
   --spacing-columns: var(--brand-size-columns);
   --spacing-tab: var(--brand-size-tab);
+  --spacing-segment: var(--brand-size-segment);
   --spacing-icon-xs: var(--brand-size-icon-xs);
   --spacing-icon-sm: var(--brand-size-icon-sm);
   --spacing-icon-md: var(--brand-size-icon-md);
