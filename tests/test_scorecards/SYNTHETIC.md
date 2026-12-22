@@ -8,8 +8,9 @@ from the real cards so real-card scores stay comparable:
 - they run only with `--suite synthetic`, never in the quick or large suite
 - `synthetic_sources.json` names the course and the page each blank card came from
 
-The images are not in this repository: the cards are the courses' own designs. Put the `syn_*.jpg`
-files in this folder (they are git-ignored) before running:
+The images are not in this repository: the cards are the courses' own designs. They live in the private
+repo `TuckerBrewer12/birdieeyeview-scorecard-eval-private` (`images/`), with the blank cards and the generator.
+Copy the `syn_*.jpg` files into this folder (they are git-ignored) before running:
 
 ```bash
 .venv/bin/python -m scripts.quick_scan_eval --suite synthetic
