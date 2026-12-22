@@ -15,7 +15,7 @@
   "next": "Round detail (106 ms at 10.6 ms RTT after this) is the slowest GET and goes with #967; after that the backend is at one auth trip plus the route's own queries",
   "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
   "startedAt": "2026-12-22T09:20:01Z",
-  "finishedAt": "2026-12-22T09:26:44Z",
+  "finishedAt": "2026-12-22T09:31:59Z",
   "stages": [
     {
       "id": "followup",
@@ -44,8 +44,8 @@
     {
       "id": "fix",
       "label": "CI and bots",
-      "status": "running",
-      "detail": "Waiting for CI"
+      "status": "ok",
+      "detail": "CI green; Code Review, Backend Rules and No Comments bots passed; marked ready"
     }
   ],
   "checks": [
