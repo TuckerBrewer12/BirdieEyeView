@@ -60,6 +60,14 @@ def download_report(store, report_id: UUID, destination: Path) -> Path:
     return directory
 
 
+def what_went_wrong(metadata: dict) -> list[str]:
+    reason, holes = metadata["reason"], metadata["holes"]
+    if reason is None:
+        return [f"Reason: not recorded ({metadata['category']} at {metadata['stage']}, status {metadata['http_status']})"]
+    where = f" ({'hole' if len(holes) == 1 else 'holes'} {', '.join(map(str, holes))})" if holes else ""
+    return [f"Reason: {reason}{where}", f"The golfer saw: {metadata['message']}"]
+
+
 def smoke_check(config: ScanReportStorageConfig, store):
     output = BytesIO()
     with Image.new("RGB", (300, 100), "white") as image:
@@ -134,6 +142,7 @@ def main(argv=None) -> int:
             elif args.command == "download":
                 directory = download_report(store, args.report_id, args.output)
                 print(f"Decrypted report saved to {directory}.")
+                print(*what_went_wrong(json.loads((directory / "metadata.json").read_text())), sep="\n")
             elif args.command == "delete":
                 store.delete(args.report_id)
                 print("Selected report deleted.")

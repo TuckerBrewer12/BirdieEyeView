@@ -45,8 +45,9 @@ from api.messages import (
     ITEM_CONFLICT, ITEM_NOT_FOUND, NOT_AUTHENTICATED, VALUES_INVALID,
     FRIEND_REQUEST_ALREADY_SENT, FRIEND_REQUEST_AWAITING_YOU, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR,
     FRIEND_UNBLOCK_FIRST, USER_TEE_OUTSIDE_COURSE,
-    COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES,
-    SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME, UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS,
+    COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, HOLE_NOT_READ, HOLES_NOT_READ,
+    PLAYER_NAME_NOT_FOUND, PLAYER_NAME_NOT_READ, REPORT_METADATA_INVALID, SCAN_REVIEW_NOTES, SCAN_REVIEW_REASONS,
+    SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME, UNREADABLE_SCORE_ROWS,
 )
 from scripts.quick_scan_eval import SUITE_MANIFEST_PATHS, grade_case, load_cases
 from tests.scan_report_fixtures import pdf_card
@@ -1202,7 +1203,7 @@ def test_mistral_captures_extract_the_expected_scores(api, mistral_capture, case
     case, extract = extract_case(api, mistral_capture, case_id)
     assert extract.status_code == 200, extract.text
     body = extract.json()
-    assert set(body) == {"round", "confidence", "fields_needing_review"}
+    assert set(body) == {"round", "confidence", "fields_needing_review", "review_notes"}
 
     graded = grade_case(case, body["round"]["hole_scores"])
     assert graded.matched_cells >= FIXTURE_MINIMUMS[case_id], graded.mismatches
@@ -1216,8 +1217,11 @@ def test_missing_name_fallback_flags_the_round_for_review(api, mistral_capture):
     body = extract.json()
     assert sum(h["strokes"] is not None for h in body["round"]["hole_scores"]) >= 17
     assert PLAYER_NAME_NOT_READ in body["fields_needing_review"]
+    name_note = {"hole_number": None, "field": None, "message": SCAN_REVIEW_REASONS["player_name_not_read"]}
+    assert name_note in body["review_notes"]
     _case, found = extract_case(api, mistral_capture, "rancho_solano_g")
     assert PLAYER_NAME_NOT_READ not in found.json()["fields_needing_review"]
+    assert name_note not in found.json()["review_notes"]
 
 
 FRONT_NINE_CARD = (MISTRAL_FIXTURES / "front_nine_two_golfers.md").read_text()
@@ -1231,6 +1235,12 @@ def scan_ocr_text(api, golfer, user_context: str, card: str = FRONT_NINE_CARD, c
                            files={"file": ("card.png", png_bytes(), "image/png")},
                            data={"ocr_text": card, "user_context": user_context}
                            | ({"course_id": course_id} if course_id else {}))
+
+
+def scan_failure(reason: str, detail: str, holes: list[int] | None = None) -> dict:
+    return {"detail": detail, "failure": {
+        "category": "unreadable_scores", "stage": "parse", "reason": reason, "holes": holes or [],
+    }}
 
 
 def extract_front_nine(api, golfer, *, nine_holes: bool, course_id: str | None = None) -> dict:
@@ -1283,9 +1293,7 @@ def test_a_card_with_several_players_and_no_name_found_asks_which_player_you_are
 
     no_such_player = scan_ocr_text(api, alice, f"{nine}. I am player 3")
     assert no_such_player.status_code == 422, no_such_player.text
-    assert no_such_player.json() == {
-        "detail": UNREADABLE_SCORE_ROWS, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert no_such_player.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
 def test_a_found_name_or_a_single_player_never_asks_which_player_you_are(api):
@@ -1368,9 +1376,7 @@ def test_a_split_card_offers_its_players_and_refuses_a_player_past_them(api):
         (2, dict.fromkeys(FRONT_NINE, 6) | dict.fromkeys(BACK_NINE, 3)),
     ]
     assert third.status_code == 422, third.text
-    assert third.json() == {
-        "detail": UNREADABLE_SCORE_ROWS, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert third.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
 def nine_hole_card(*rows) -> str:
@@ -1405,9 +1411,7 @@ def test_a_card_whose_rows_cannot_be_split_into_players_is_refused_without_a_cho
     refused = scan_ocr_text(api, alice, "no putts recorded", card=card)
 
     assert refused.status_code == 422, refused.text
-    assert refused.json() == {
-        "detail": SEVERAL_PLAYERS_ENTER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert refused.json() == scan_failure("SEVERAL_PLAYERS_ENTER_NAME", SEVERAL_PLAYERS_ENTER_NAME)
 
 
 def test_a_golfer_who_left_holes_blank_is_offered_and_keeps_everyone_elses_number(api):
@@ -1434,9 +1438,7 @@ def test_a_partly_scored_golfer_at_the_top_is_never_skipped_for_the_next_one(api
     first = scan_ocr_text(api, alice, "no putts recorded. I am player 1", card=card)
 
     assert asked.status_code == 422, asked.text
-    assert asked.json() == {
-        "detail": SEVERAL_PLAYERS_ENTER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert asked.json() == scan_failure("SEVERAL_PLAYERS_ENTER_NAME", SEVERAL_PLAYERS_ENTER_NAME)
     assert first.status_code == 422, first.text
 
 
@@ -1448,13 +1450,9 @@ def test_a_named_golfer_with_no_scores_is_never_skipped_for_the_next_one(api):
     second = scan_ocr_text(api, alice, "no putts recorded. I am player 2", card=card)
 
     assert asked.status_code == 422, asked.text
-    assert asked.json() == {
-        "detail": SEVERAL_PLAYERS_ENTER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert asked.json() == scan_failure("SEVERAL_PLAYERS_ENTER_NAME", SEVERAL_PLAYERS_ENTER_NAME)
     assert second.status_code == 422, second.text
-    assert second.json() == {
-        "detail": UNREADABLE_SCORE_ROWS, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert second.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
 def test_a_split_card_whose_back_table_puts_putts_above_the_score_is_refused(api):
@@ -1474,13 +1472,9 @@ def test_a_split_card_whose_back_table_puts_putts_above_the_score_is_refused(api
     second = scan_ocr_text(api, alice, f"{context}. I am player 2", card=card)
 
     assert asked.status_code == 422, asked.text
-    assert asked.json() == {
-        "detail": SEVERAL_PLAYERS_ENTER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert asked.json() == scan_failure("SEVERAL_PLAYERS_ENTER_NAME", SEVERAL_PLAYERS_ENTER_NAME)
     assert second.status_code == 422, second.text
-    assert second.json() == {
-        "detail": UNREADABLE_SCORE_ROWS, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert second.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
 def test_a_card_with_its_golfers_names_and_no_name_typed_asks_which_player_you_are(api):
@@ -1929,6 +1923,178 @@ def test_a_round_entered_by_hand_on_a_nine_hole_course_without_choosing_nine_hol
     assert eighteen["intended_holes"] == list(FULL_ROUND)
 
 
+GOLFER_ROWS = {"G": range(5, 8), "T": range(9, 12)}
+
+
+def friends_card(*, blanks: dict | None = None, names: bool = True, first_hole: int = 1) -> str:
+    lines = FRONT_NINE_CARD.splitlines()
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines[:14]]
+    rows[0][1:10] = [str(n) for n in range(first_hole, first_hole + 9)]
+    for golfer, (shots_row, _, score_row) in GOLFER_ROWS.items():
+        if names:
+            rows[shots_row][0] = golfer
+        for hole in (blanks or {}).get(golfer, []):
+            rows[score_row][hole] = ""
+    return "\n".join(card_row(row[0], row[1:]) for row in rows)
+
+
+def friends_scan(api, card: str, name: str = "G"):
+    context = FRONT_NINE_CONTEXT.format(holes="9 holes played. ")
+    return scan_ocr_text(api, api.user(f"{uuid.uuid4()}@example.com"), f"my name is {name}. {context}", card=card)
+
+
+def one_golfer_split_card(front: list, back: list) -> str:
+    return "\n".join([
+        card_row("HOLE", [*FRONT_NINE, "OUT"]), card_row("PAR", [4] * 9 + [36]), card_row("Tucker", [*front, 45]), "",
+        card_row("HOLE", [*BACK_NINE, "IN"]), card_row("PAR", [4] * 9 + [36]), card_row("Tucker", [*back, 45]),
+    ])
+
+
+@pytest.mark.parametrize(("golfer", "first_hole", "hole"), [("G", 1, 7), ("T", 1, 3), ("G", 1, 9), ("G", 10, 16)])
+def test_one_unread_hole_in_the_golfers_row_is_named(api, golfer, first_hole, hole):
+    row = {golfer: [hole - first_hole + 1]}
+    failed = friends_scan(api, friends_card(blanks=row, first_hole=first_hole), golfer)
+    neighbour = friends_scan(api, friends_card(blanks=row, first_hole=first_hole), "T" if golfer == "G" else "G")
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=hole), [hole])
+    assert neighbour.status_code == 200, neighbour.text
+
+
+def test_several_unread_holes_get_one_message_and_stay_listed_for_the_report(api):
+    failed = friends_scan(api, friends_card(blanks={"G": [2, 7], "T": [4]}))
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, [2, 7])
+
+
+def test_a_card_with_no_scores_to_read_says_so_whether_or_not_a_name_was_typed(api):
+    everyone = {"G": range(1, 10), "T": range(1, 10)}
+    lines = friends_card(blanks=everyone).splitlines()
+    for rows in GOLFER_ROWS.values():
+        for row in rows:
+            lines[row] = card_row("", [None] * 10)
+    blank = "\n".join(lines)
+
+    named = friends_scan(api, blank)
+    nameless = scan_ocr_text(api, api.user("alice@example.com"), "no putts recorded", card=blank)
+    not_a_card = friends_scan(api, "Thank you for shopping with us")
+
+    for failed in (named, nameless, not_a_card):
+        assert failed.status_code == 422, failed.text
+        assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_an_unread_hole_on_a_split_card_is_named_not_blamed_on_the_name(api):
+    alice = api.user("alice@example.com")
+    unread = lambda *holes: [None if n in holes else 5 for n in range(1, 10)]
+    scan_split = lambda front, back: scan_ocr_text(
+        api, alice, "my name is Tucker. no putts recorded", card=one_golfer_split_card(front, back)
+    )
+
+    front, both = scan_split(unread(7), unread()), scan_split(unread(7), unread(3))
+    back, blank_back = scan_split(unread(), unread(3, 4, 5)), scan_split(unread(), unread(*range(1, 10)))
+
+    assert front.status_code == 422, front.text
+    assert front.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
+    assert both.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, [7, 12])
+    assert back.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, [12, 13, 14])
+    assert blank_back.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, list(range(10, 19)))
+
+
+def test_the_only_golfer_on_a_card_hears_which_hole_without_typing_a_name(api):
+    card = nine_hole_card(("Sam", [5] * 6 + [None] + [5] * 2))
+    alone = scan_ocr_text(api, api.user("alice@example.com"), "no putts recorded", card=card)
+
+    assert alone.status_code == 422, alone.text
+    assert alone.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
+
+
+@pytest.mark.parametrize(("rows", "context"), [
+    pytest.param([("Tucker", [5] * 8)], "no putts recorded", id="a cell dropped from the row"),
+    pytest.param([("Tucker", [5] * 8 + [None])], "no putts recorded", id="a cell dropped and the row padded"),
+    pytest.param(
+        [("Tucker", [4, None, 6, 4, 7, 3, 5, 6, None])], "no putts recorded",
+        id="a cell dropped and the row padded beside a blank hole",
+    ),
+    pytest.param([("Tucker", [5] * 8 + [40])], "no putts recorded", id="the total slid under hole 9"),
+    pytest.param(
+        [("Tucker", [5] * 3 + [None] + [5] * 5), ("Tucker", [6] * 4 + [None] + [6] * 4)], "no putts recorded", id="two rows match",
+    ),
+    pytest.param(
+        [("Tucker", [2] * 9), ("Sam", [5] * 7 + [None, 5])],
+        "name on putts row. row order: putts, score", id="the score row is a neighbour's",
+    ),
+    pytest.param(
+        [("Tucker", [5] * 9), ("", [6] * 9), ("", [7] * 7 + [None, 7])],
+        "name on shots to green row. row order: shots to green, putts, score", id="the rows don't add up to one golfer",
+    ),
+    pytest.param(
+        [("Tucker", [3] * 9), ("", [2] * 9), ("Sam", [5] * 7 + [None, 5])],
+        "name on shots to green row. row order: shots to green, putts, score", id="a neighbour's row that happens to add up",
+    ),
+    pytest.param(
+        [("Tucker", [3] * 9), ("", [2] * 9), ("", [5] * 3 + [6] * 4 + [None, 6])],
+        "name on shots to green row. row order: shots to green, putts, score", id="only a few holes add up",
+    ),
+    pytest.param(
+        [
+            ("Tucker", [None] * 3 + [3] * 6), ("", [5] * 3 + [2] * 2 + [None] * 3 + [2]),
+            ("", [5] * 5 + [None] * 3 + [5]),
+        ],
+        "name on shots to green row. row order: shots to green, putts, score",
+        id="half the holes only add up if unread shots to green count as zero",
+    ),
+    pytest.param(
+        [("Tucker", [5, 5, None, 5, 5, 5, 5, 5, 40])], "no putts recorded", id="a hole blank and the total slid under hole 9",
+    ),
+])
+def test_no_hole_is_named_unless_the_row_is_surely_the_golfers(api, rows, context):
+    failed = scan_ocr_text(
+        api, api.user("alice@example.com"), f"my name is Tucker. {context}", card=nine_hole_card(*rows)
+    )
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_golfer_named_on_the_card_is_not_told_to_enter_their_name(api):
+    front = nine_hole_card(("Tucker", [5] * 5), ("Sam", [6] * 9))
+    back = "\n".join([card_row("HOLE", BACK_NINE), card_row("PAR", [4] * 9), card_row("Tucker", [5] * 5)])
+    failed = scan_ocr_text(
+        api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=f"{front}\n\n{back}"
+    )
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_scores_to_par_on_a_card_without_pars_are_not_blamed_on_the_name(api):
+    card = "\n".join([card_row("HOLE", FRONT_NINE), card_row("", [1, 0, 1, 2, 1, 0, 1, 1, 2])])
+    failed = scan_ocr_text(
+        api, api.user("alice@example.com"), "my name is Tucker. scores written to par. no putts recorded", card=card
+    )
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_golfers_name_signed_below_the_scores_does_not_hide_which_hole_was_unread(api):
+    signed = nine_hole_card(("Tucker", [5] * 6 + [None] + [5] * 2)) + "\n| Tucker |\n" + card_row("Tucker", [None] * 9)
+    failed = scan_ocr_text(api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=signed)
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
+
+
+def test_an_unread_hole_in_another_golfers_row_is_never_named(api):
+    card = nine_hole_card(("Sam", [5] * 7 + [None, 5]))
+    failed = scan_ocr_text(api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=card)
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("PLAYER_NAME_NOT_FOUND", PLAYER_NAME_NOT_FOUND)
+
+
 def test_a_named_golfers_nine_on_a_split_out_in_card_is_read(api, scan_providers):
     alice = api.user("alice@example.com")
 
@@ -1975,13 +2141,11 @@ def test_scan_error_message_matches_what_was_detected(api, scan_providers):
 
     nobody = extract(EAGLE_VINES_WITH_INITIALS, "Zed")
     assert nobody.status_code == 422, nobody.text
-    assert nobody.json() == {"detail": UNCLEAR_PLAYER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"}}
+    assert nobody.json() == scan_failure("PLAYER_NAME_NOT_FOUND", PLAYER_NAME_NOT_FOUND)
 
     unreadable = extract(INCOMPLETE_FULL_ROW, "Tucker")
     assert unreadable.status_code == 422, unreadable.text
-    assert unreadable.json() == {
-        "detail": UNREADABLE_SCORE_ROWS, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert unreadable.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
 @pytest.fixture
@@ -2038,6 +2202,14 @@ def test_scan_keeps_hole_identity_and_only_reports_complete_par(api, scan_markdo
     assert len(response.json()["round"]["hole_scores"]) == 18
 
 
+def review_note(hole: int, field: str, reason: str) -> dict:
+    return {"hole_number": hole, "field": field, "message": SCAN_REVIEW_REASONS[reason]}
+
+
+def notes_on_the_front(body: dict) -> list:
+    return [note for note in body["review_notes"] if note["hole_number"] in FRONT_NINE]
+
+
 def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_markdown):
     state, _ = scan_markdown
     state["text"] = scan_table([-4] + [1] * 17, [4] * 18)
@@ -2047,6 +2219,7 @@ def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_ma
     body = response.json()
     assert body["round"]["hole_scores"][0]["strokes"] is None
     assert "Hole 1 score couldn't be read; check it" in body["fields_needing_review"]
+    assert body["review_notes"] == [review_note(1, "strokes", "strokes_misread")]
     assert body["confidence"]["hole_scores"][0]["fields"]["strokes"]["level"] == "very_low"
 
     state["text"] = "\n".join([
@@ -2063,6 +2236,7 @@ def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_ma
     body = response.json()
     assert body["round"]["hole_scores"][0]["strokes"] == 3
     assert "Hole 1 score sign corrected (birdie vs bogey disambiguated)" in body["fields_needing_review"]
+    assert notes_on_the_front(body) == [review_note(1, "strokes", "sign_corrected")]
     assert body["confidence"]["hole_scores"][0]["fields"]["strokes"]["level"] == "high"
     assert body["confidence"]["hole_scores"][1]["fields"]["strokes"]["level"] == "high"
 
@@ -2074,7 +2248,22 @@ def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_ma
     body = response.json()
     assert body["round"]["hole_scores"][0]["strokes"] == 6
     assert "Hole 1 score breakdown conflicts with total strokes" in body["fields_needing_review"]
+    assert notes_on_the_front(body) == [review_note(1, "strokes", "breakdown_conflict")]
     assert body["confidence"]["hole_scores"][0]["fields"]["strokes"]["level"] == "medium"
+
+
+def test_doubtful_putts_and_shots_to_green_come_with_their_own_note(api):
+    card = nine_hole_card(
+        ("Tucker", [4, 4, 4, 4, 3, 4, 4, 4, 4]), ("", [2, 2, 2, 2, 4, 2, 2, 2, 2]), ("", [2, 2, 5, 2, 1, 2, 2, 2, 2]),
+    )
+    context = "my name is Tucker. 9 holes played. name on score row. row order: score, putts, shots to green"
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), context, card=card)
+
+    assert scanned.status_code == 200, scanned.text
+    assert scanned.json()["review_notes"] == [
+        review_note(3, "shots_to_green", "shots_exceed_strokes"), review_note(5, "putts", "putts_exceed_strokes"),
+    ]
 
 
 @pytest.mark.parametrize("route", ["ocr", "extract"])
@@ -2090,7 +2279,9 @@ def test_scan_rejects_oversized_ocr_at_both_boundaries(api, scan_markdown, route
     assert response.status_code == 422, response.text[:300]
     expected = {"detail": "This file has more text than a scorecard. Try a photo of just the card."}
     if route == "extract":
-        expected["failure"] = {"category": "unreadable_scores", "stage": "ocr"}
+        expected["failure"] = {
+            "category": "unreadable_scores", "stage": "ocr", "reason": "OCR_TEXT_TOO_LONG", "holes": [],
+        }
     assert response.json() == expected
     assert len(calls["merge"]) == (0 if source == "provider" else 1)
 
@@ -2960,9 +3151,63 @@ def test_failed_scan_reports_are_anonymous_and_validated(api):
     assert (saved.status_code, saved.json()) == (200, {"status": "saved"})
     [report] = store.reports
     assert {f.name for f in dataclasses.fields(report)} == {
-        "image", "media_type", "retry_key", "category", "stage", "http_status", "schema_version"}
+        "image", "media_type", "retry_key", "category", "stage", "http_status", "schema_version",
+        "reason", "holes", "message"}
     assert (report.image, report.media_type, str(report.retry_key), report.category) == (
         image, "image/png", key, "unreadable_scores")
+    assert (report.reason, report.holes, report.message) == (None, (), None)
+
+
+@pytest.mark.parametrize(("card", "name", "reason"), [
+    (lambda: friends_card(blanks={"G": [7]}), "G", "HOLE_NOT_READ"),
+    (lambda: friends_card(blanks={"G": [1, 5, 9]}), "G", "HOLES_NOT_READ"),
+    (lambda: nine_hole_card(("Sam", [5] * 9)), "Zed", "PLAYER_NAME_NOT_FOUND"),
+    (lambda: nine_hole_card(("", [None] * 9)), "G", "UNREADABLE_SCORE_ROWS"),
+])
+def test_a_failed_scans_report_keeps_its_reason_and_the_message_the_golfer_saw(api, card, name, reason):
+    failed = friends_scan(api, card(), name)
+    failure = failed.json()["failure"]
+    assert failure["reason"] == reason
+    store = MemoryReportStore()
+    api.client.app.dependency_overrides[scan_reports.get_scan_report_store] = lambda: store
+
+    saved = api.client.post("/api/scan/reports", files={"file": ("card.png", png_bytes(), "image/png")},
+                            data={"metadata": report_metadata(**failure)})
+
+    assert (saved.status_code, saved.json()) == (200, {"status": "saved"})
+    [report] = store.reports
+    assert (report.reason, list(report.holes)) == (reason, failure["holes"])
+    assert report.message == failed.json()["detail"]
+    assert name not in str(report.message).split()
+
+
+@pytest.mark.parametrize("extra", [
+    {"reason": "TUCKERS_PRIVATE_NOTE"},
+    {"reason": "HOLE_NOT_READ", "holes": [19]},
+    {"reason": "HOLE_NOT_READ", "holes": [0]},
+    {"reason": "HOLE_NOT_READ", "holes": ["7"]},
+    {"reason": "HOLE_NOT_READ", "holes": [True]},
+    {"reason": "HOLE_NOT_READ", "holes": ["Tuckers private note"]},
+    {"reason": "HOLE_NOT_READ", "holes": []},
+    {"reason": "HOLE_NOT_READ", "holes": [4, 7]},
+    {"reason": "HOLES_NOT_READ", "holes": [7]},
+    {"reason": "HOLES_NOT_READ", "holes": [7, 7]},
+    {"reason": "HOLES_NOT_READ", "holes": [7, 4]},
+    {"reason": "PLAYER_NAME_NOT_FOUND", "holes": [7]},
+    {"holes": [7]},
+    {"reason": "HOLE_NOT_READ", "holes": [7], "category": "network_error"},
+    {"message": "Tuckers private note"},
+    {"reason": "PLAYER_NAME_NOT_FOUND", "message": "Tuckers private note"},
+])
+def test_a_report_takes_only_a_known_reason_and_real_holes(api, extra):
+    store = MemoryReportStore()
+    api.client.app.dependency_overrides[scan_reports.get_scan_report_store] = lambda: store
+
+    refused = api.client.post("/api/scan/reports", files={"file": ("card.png", png_bytes(), "image/png")},
+                              data={"metadata": report_metadata(**extra)})
+
+    assert (refused.status_code, refused.json()) == (422, {"detail": REPORT_METADATA_INVALID})
+    assert store.reports == []
 
 
 def test_scan_uploads_are_rejected_before_ocr(api, scan_providers):

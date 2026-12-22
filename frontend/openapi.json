@@ -6189,6 +6189,13 @@
             "title": "Fields Needing Review",
             "type": "array"
           },
+          "review_notes": {
+            "items": {
+              "$ref": "#/components/schemas/ScanReviewNote"
+            },
+            "title": "Review Notes",
+            "type": "array"
+          },
           "round": {
             "$ref": "#/components/schemas/ScannedRound"
           }
@@ -6196,9 +6203,52 @@
         "required": [
           "round",
           "confidence",
-          "fields_needing_review"
+          "fields_needing_review",
+          "review_notes"
         ],
         "title": "ScanResponse",
+        "type": "object"
+      },
+      "ScanReviewNote": {
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "enum": [
+                  "strokes",
+                  "putts",
+                  "shots_to_green"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "hole_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hole Number"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hole_number",
+          "field",
+          "message"
+        ],
+        "title": "ScanReviewNote",
         "type": "object"
       },
       "ScannedCourse": {

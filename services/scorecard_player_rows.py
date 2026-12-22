@@ -73,7 +73,7 @@ def _stat_of_row(cells: List[str], col_map: Dict[int, int]) -> Optional[str]:
 
 
 
-def _labels_a_golfer(cells: List[str], col_map: Dict[int, int]) -> bool:
+def labels_a_golfer(cells: List[str], col_map: Dict[int, int]) -> bool:
     return _label_has_name_text(cells, col_map) and _stat_of_row(cells, col_map) is None
 
 
@@ -250,7 +250,7 @@ def _player_rows(
 def _is_blank_golfer_row(cells: List[str], col_map: Dict[int, int]) -> bool:
     values = extract_values_by_col_map(cells, col_map, parse_fn=parse_int_cell)
     return (
-        _labels_a_golfer(cells, col_map)
+        labels_a_golfer(cells, col_map)
         and identify_row_label(cells, first_data_column(col_map)) == "score_candidate"
         and all(value is None for value in values.values())
     )
@@ -262,7 +262,7 @@ def _has_yardage_values(cells: List[str], col_map: Dict[int, int]) -> bool:
 
 
 def _named_rows(rows: List[Tuple[int, List[str]]], col_map: Dict[int, int]) -> List[int]:
-    return [n for n, (_, cells) in enumerate(rows) if _labels_a_golfer(cells, col_map)]
+    return [n for n, (_, cells) in enumerate(rows) if labels_a_golfer(cells, col_map)]
 
 
 def _layout_fits(

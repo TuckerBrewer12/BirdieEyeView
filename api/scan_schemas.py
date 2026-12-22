@@ -3,7 +3,7 @@ from typing import Dict, List, Literal, Optional
 from pydantic import BaseModel, Field
 
 from api.schemas import ResponseModel
-from services.scan_assembly import ConfidenceLevel
+from services.scan_assembly import ConfidenceLevel, ScanNoteField
 
 
 class ScannedHole(ResponseModel):
@@ -70,10 +70,17 @@ class ScanConfidence(ResponseModel):
     hole_scores: List[HoleConfidence] = Field(default_factory=list)
 
 
+class ScanReviewNote(ResponseModel):
+    hole_number: Optional[int] = None
+    field: Optional[ScanNoteField] = None
+    message: str
+
+
 class ScanResponse(ResponseModel):
     round: ScannedRound
     confidence: ScanConfidence
     fields_needing_review: List[str] = Field(default_factory=list)
+    review_notes: List[ScanReviewNote] = Field(default_factory=list)
 
 
 class ScanPlayerHole(BaseModel):

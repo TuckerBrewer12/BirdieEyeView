@@ -9,7 +9,9 @@ import {
   twoGolfersNine,
   UNSURE_HOLES,
   unsureCard,
+  unsureNineCard,
 } from "../../../testing/fixtures/scan";
+import { UNREAD_HOLE, unreadCardMessage } from "../../../testing/fakes/scanResponses";
 
 test("upload, nothing picked, light and dark", async ({ scan }) => {
   await scan.open();
@@ -50,6 +52,14 @@ test("a failed scan", async ({ scan }) => {
   await scan.tapExtract();
   await scan.seesScanFailed();
   await scan.capture("scan-failed.png");
+});
+
+test("a failed scan that names the hole it couldn't read", async ({ scan }) => {
+  await scan.open({ unreadCard: UNREAD_HOLE });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesWholeFailure(unreadCardMessage(UNREAD_HOLE));
+  await scan.capture("scan-failed-hole.png");
 });
 
 test("choosing which player you are, light and dark", async ({ scan }) => {
@@ -107,6 +117,17 @@ test("a card with scores the scan wasn't sure of, light and dark", async ({ scan
   await scan.capture("scan-review-to-check.png");
   await scan.switchToDark();
   await scan.capture("scan-review-dark.png");
+});
+
+test("a nine with reasons to check, moved to the back nine", async ({ scan }) => {
+  await scan.open({ scan: unsureNineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.chooseNine("back");
+  await scan.seesScoresToCheck([13]);
+  await scan.capture("scan-review-nine-to-check.png");
 });
 
 test("a card linked to a saved course", async ({ scan }) => {

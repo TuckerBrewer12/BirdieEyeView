@@ -8,7 +8,7 @@ import { FakeScanRepository } from "@/testing/fakes/FakeScanRepository";
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { muniNineCourse, pebbleBeachCourse, ratedPebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import {
-  SCANNED_COURSE_NAME, backNineCard, nineCard, scannedCard, scannedTeeCard, UNSURE_HOLES, unsureCard,
+  SCANNED_COURSE_NAME, backNineCard, nineCard, scannedCard, scannedTeeCard, UNSURE_HOLES, unsureCard, unsureNineCard,
 } from "@/testing/fixtures/scan";
 import { BACK_HOLES, FRONT_HOLES } from "@/domain/course";
 import type { RoundFormat } from "@/domain";
@@ -67,6 +67,19 @@ describe("useScanReviewViewModel", () => {
 
     expect(result.current.toCheck).toEqual([11]);
     expect(result.current.round?.holes.find((hole) => hole.hole === 4)?.strokes).toBe(5);
+  });
+
+  it("moves a nine's reasons to the back nine with its holes, corrections kept", () => {
+    const { result } = renderReview(unsureNineCard, pebbleBeachCourse, 9);
+    expect(result.current.notes.map((note) => note.hole)).toEqual([null, 2, 4]);
+
+    act(() => result.current.setStrokes(4, 5));
+    act(() => result.current.setNine("back"));
+
+    expect(result.current.notes.map((note) => note.hole)).toEqual([null, 11]);
+    act(() => result.current.setPutts(11, 2));
+    expect(result.current.notes.map((note) => note.hole)).toEqual([null]);
+    expect(result.current.toCheck).toEqual([]);
   });
 
   it("previews typed strokes, putts and greens on the round", () => {

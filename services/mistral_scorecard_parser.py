@@ -25,13 +25,16 @@ from services.scorecard_table import (
     CIRCLED_TO_DIGIT,
     HANDICAP_RE,
     INT_RE,
+    TO_PAR_TOKEN_RE,
     extract_values_by_col_map,
     first_data_column,
     identify_row_label,
     par_row_evidence,
     parse_int_cell,
+    parse_to_par_cell,
     split_pipe_row,
 )
+from services.scorecard_unread_holes import find_unread_holes, name_on_card
 
 logger = logging.getLogger(__name__)
 
@@ -61,19 +64,27 @@ class ParsedScorecardRows(BaseGolfModel):
     nine_holes_played: bool = False
     player_choices: int = 0
     several_players: bool = False
+    unread_holes: List[int] = Field(default_factory=list)
+    name_not_found: bool = False
     markdown: str = ""
     extraction_mode: str = "positional"
 
 
 _NAME_RE = re.compile(r"\bmy name is\s+([a-z0-9][a-z0-9 '.\-]{0,40})\b", re.IGNORECASE)
 _ROW_NAME_RE = re.compile(r"\b(?:scan|read|use)\s+([a-z0-9][a-z0-9 '\-]{1,40})\s+row\b", re.IGNORECASE)
-_TO_PAR_TOKEN_RE = re.compile(r"[+\-−]?\d+|[①②③④⑤⑥⑦⑧⑨❶❷❸❹❺❻❼❽❾➀➁➂➃➄➅➆➇➈⓿⓪]|[eE]")
 _NAME_ON_ROW_RE = re.compile(r"name on (shots?(?: to green)?|putts?|score)\s+row", re.IGNORECASE)
 _SIMPLE_ROW_ORDER_RE = re.compile(r"row order:\s*([a-z ,]+?)(?:\.|$)", re.IGNORECASE)
 _NINE_HOLES_PLAYED_RE = re.compile(
     r"\b(?:(?:9|nine)[ -]holes? played|played (?:9|nine) holes?|(?:9|nine)[ -]hole round)\b", re.IGNORECASE
 )
 _CHOSEN_PLAYER_RE = re.compile(r"\bi am player (\d{1,2})\b", re.IGNORECASE)
+
+
+def _golfers_on_card(text: str, halves: List[Tuple[List[str], Dict[int, int]]], row_hints: dict) -> bool:
+    if halves:
+        return card_players(halves, row_hints, []) != []
+    lines = _normalize_lines(text)
+    return _extract_score_row(lines, None, _extract_tee_rows(lines), _extract_handicap_row(lines)[0])[0] is not None
 
 
 def as_chosen_player(user_context: Optional[str], player: int) -> str:
@@ -152,6 +163,15 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
         result.markdown = text
         result.diagnostics = diag + [d for d in result.diagnostics if d not in diag]
         _apply_field_suppression(result, row_hints_2d)
+        return _with_what_went_wrong(result)
+
+    def _with_what_went_wrong(result: ParsedScorecardRows) -> ParsedScorecardRows:
+        if player_choices or any(value is not None for value in result.score_row):
+            return result
+        if player_name_2d and not name_on_card(halves or [(raw_lines, {})], player_name_2d):
+            result.name_not_found = _golfers_on_card(text, halves, row_hints_2d)
+        else:
+            result.unread_holes = find_unread_holes(halves, player_name_2d, chosen_player, row_hints_2d)
         return result
 
     def _extract_half(
@@ -319,7 +339,7 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
         parsed.warnings.append("Could not detect player score row")
         diag.append("positional pass: no score row found")
         _apply_field_suppression(parsed, row_hints)
-        return parsed
+        return _with_what_went_wrong(parsed)
     parsed.player_row_found = bool(parsed.player_name)
     diag.append(f"positional pass: score row at text line {anchor_idx}")
 
@@ -538,24 +558,6 @@ def _merge_parsed_halves(
     return merged
 
 
-def _parse_to_par_cell(cell: str) -> Optional[int]:
-    normalized = cell.replace("−", "-")
-    tokens = _TO_PAR_TOKEN_RE.findall(normalized)
-    for tok in tokens:
-        if tok in CIRCLED_TO_DIGIT:
-            digit = int(CIRCLED_TO_DIGIT[tok])
-            return -digit if digit > 0 else 0
-        if tok in {"E", "e"}:
-            return 0
-        try:
-            n = int(tok)
-            if -9 <= n <= 9:
-                return n
-        except ValueError:
-            continue
-    return None
-
-
 def _col_map_to_18_list(d: Dict[int, Optional[int]]) -> List[Optional[int]]:
     out: List[Optional[int]] = [None] * 18
     for hole_num, val in d.items():
@@ -732,7 +734,7 @@ def _extract_2d_from_raw_lines(
     )
 
     if row_hints.get("score_to_par"):
-        score_parse_fn: Callable[[str], Optional[int]] = _parse_to_par_cell
+        score_parse_fn: Callable[[str], Optional[int]] = parse_to_par_cell
         parsed.score_to_par_hint = True
     else:
         score_parse_fn = lambda c: parse_int_cell(c, max_abs=15)
@@ -741,7 +743,7 @@ def _extract_2d_from_raw_lines(
 
     raw_score_vals = list(score_dict.values())
     if not row_hints.get("score_to_par") and any(v is not None and v <= 0 for v in raw_score_vals):
-        score_dict = extract_values_by_col_map(anchor_cells, col_map, parse_fn=_parse_to_par_cell)
+        score_dict = extract_values_by_col_map(anchor_cells, col_map, parse_fn=parse_to_par_cell)
         parsed.score_to_par_hint = True
 
     parsed.score_row = _col_map_to_18_list(score_dict)
@@ -782,12 +784,12 @@ def _extract_2d_from_raw_lines(
             logger.debug("2D extract: score_offset=%d", score_offset)
             if score_cells is not None:
                 if row_hints.get("score_to_par"):
-                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=_parse_to_par_cell)
+                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=parse_to_par_cell)
                 else:
                     sd = extract_values_by_col_map(score_cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
                 raw_sd = list(sd.values())
                 if not row_hints.get("score_to_par") and any(v is not None and v <= 0 for v in raw_sd):
-                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=_parse_to_par_cell)
+                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=parse_to_par_cell)
                     parsed.score_to_par_hint = True
                 parsed.score_row = _col_map_to_18_list(sd)
 
@@ -1129,7 +1131,7 @@ def _coerce_18_bools(values: List[Optional[bool]]) -> List[Optional[bool]]:
 
 def _line_to_par_values(line: str) -> List[int]:
     raw = line.replace("−", "-")
-    tokens = _TO_PAR_TOKEN_RE.findall(raw)
+    tokens = TO_PAR_TOKEN_RE.findall(raw)
     vals: List[int] = []
     for tok in tokens:
         if tok in CIRCLED_TO_DIGIT:

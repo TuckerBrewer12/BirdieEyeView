@@ -2,7 +2,7 @@ import { scanPlayerFrom, type ExtractRequest, type ScanRepository } from "../../
 import { PlayerChoiceNeeded } from "../../domain/scan";
 import type { SaveScanRequestDto, ScanDto } from "../../types/api";
 import { InMemoryRounds } from "./InMemoryRounds";
-import { chosenPlayer, playerChoiceFor } from "./scanResponses";
+import { chosenPlayer, playerChoiceFor, unreadCardReply, type UnreadCard } from "./scanResponses";
 import { ScanFailedError } from "@/lib/scanReports";
 
 export interface FakeScanRepositorySeed {
@@ -10,6 +10,7 @@ export interface FakeScanRepositorySeed {
   players?: readonly ScanDto[];
   text?: string | null;
   extractError?: string;
+  unreadCard?: UnreadCard;
   holdExtract?: boolean;
   store?: InMemoryRounds;
 }
@@ -45,6 +46,10 @@ export class FakeScanRepository implements ScanRepository {
     }
     const failure = { category: "extraction_failed", stage: "parse", http_status: 500 } as const;
     if (this.seed.extractError) throw new ScanFailedError(this.seed.extractError, failure);
+    if (this.seed.unreadCard) {
+      const reply = unreadCardReply(this.seed.unreadCard);
+      throw new ScanFailedError(reply.detail, { ...reply.failure, http_status: 422 });
+    }
     if (this.seed.players) {
       const player = chosenPlayer(request.userContext);
       if (player == null) throw new PlayerChoiceNeeded(playerChoiceFor(this.seed.players).players.map(scanPlayerFrom));

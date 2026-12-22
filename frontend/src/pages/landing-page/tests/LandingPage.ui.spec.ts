@@ -1,4 +1,5 @@
 import { test } from "./LandingPage.robot";
+import { UNREAD_CARDS, unreadCardMessage } from "../../../testing/fakes/scanResponses";
 import { BACK_NINE_SCORE, NINE_SCORE, SECOND_PLAYER_SCORE, backNineCard, nineCard } from "../../../testing/fixtures/scan";
 
 test("the scanner is on screen without scrolling", async ({ landing }) => {
@@ -98,6 +99,21 @@ test("a failed scan keeps the photo and says why", async ({ landing }) => {
   await landing.tapScan();
   await landing.seesScanFailed();
 });
+
+for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
+  test.describe(`at ${viewport.width}px`, () => {
+    test.use({ viewport });
+
+    test("a failed scan shows the server's whole message", async ({ landing }) => {
+      for (const card of UNREAD_CARDS) {
+        await landing.open({ unreadCard: card });
+        await landing.chooseScorecard();
+        await landing.tapScan();
+        await landing.seesWholeFailure(unreadCardMessage(card));
+      }
+    });
+  });
+}
 
 test("a failed scan can be reported without an account", async ({ landing }) => {
   await landing.open({ scanFails: true, reportStorage: true });

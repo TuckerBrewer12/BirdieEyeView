@@ -114,6 +114,7 @@ export function reviewFromSetup(setup: ManualSetup, course: CourseDto | null): S
     },
     confidence: { overall: 1, level: "high", hole_scores: [] },
     fields_needing_review: [],
+    review_notes: [],
   };
 
   const picked = setup.course;

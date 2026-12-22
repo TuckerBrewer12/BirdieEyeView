@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { scannedCard, UNSURE_HOLES, unsureCard } from "@/testing/fixtures/scan";
+import { scannedCard, UNSURE_HOLES, unsureCard, unsureNineCard } from "@/testing/fixtures/scan";
+import { REVIEW_REASONS } from "@/testing/fakes/scanResponses";
 import type { ScanDto } from "@/types/api";
+import type { HoleEdits } from "../round";
 import {
   NO_CARD_FACTS,
   SCAN_STEPS,
@@ -9,7 +11,9 @@ import {
   playerChoiceOf,
   cardRows,
   nameRowOf,
+  notesToCheck,
   playedNineOf,
+  scanOnNine,
   scanStepAt,
   strokesToCheck,
 } from "../scan";
@@ -54,6 +58,80 @@ describe("strokesToCheck", () => {
   it("drops a hole once the golfer types a score into it, but not putts or a cleared cell", () => {
     expect(strokesToCheck(unsureCard, { 4: { strokes: 5 } })).toEqual([11]);
     expect(strokesToCheck(unsureCard, { 4: { putts: 2 }, 11: { strokes: null } })).toEqual(UNSURE_HOLES);
+  });
+
+  it("drops a hole whose corrected putts now add up to its score, and only then", () => {
+    expect(strokesToCheck(unsureCard, { 11: { putts: 1 } })).toEqual([4]);
+    expect(strokesToCheck(unsureCard, { 11: { putts: 3 } })).toEqual(UNSURE_HOLES);
+  });
+});
+
+const holesNoted = (scan: ScanDto, edits: HoleEdits = {}) => notesToCheck(scan, edits).map((note) => note.hole);
+
+describe("notesToCheck", () => {
+  const shotsNote: ScanDto = {
+    ...unsureCard,
+    review_notes: [{ hole_number: 7, field: "shots_to_green", message: REVIEW_REASONS.shotsOutOfRange }],
+  };
+
+  it("gives each hole the server's reason, in hole order", () => {
+    const shuffled = { ...unsureCard, review_notes: [...unsureCard.review_notes].reverse() };
+    expect(notesToCheck(shuffled)).toEqual([
+      { hole: 2, message: REVIEW_REASONS.puttsOutOfRange },
+      { hole: 4, message: REVIEW_REASONS.strokesMissing },
+      { hole: 11, message: REVIEW_REASONS.breakdownConflict },
+    ]);
+    expect(notesToCheck(scannedCard)).toEqual([]);
+  });
+
+  it("keeps a score's reason exactly as long as its ring", () => {
+    const corrections: HoleEdits[] = [
+      { 4: { strokes: 5 } }, { 4: { strokes: null } }, { 4: { putts: 1 } }, { 11: { putts: 1 } }, { 11: { putts: 3 } },
+      { 11: { strokes: null, putts: 1 } },
+    ];
+    for (const edits of corrections) {
+      expect(holesNoted(unsureCard, edits).filter((hole) => hole !== 2)).toEqual(strokesToCheck(unsureCard, edits));
+    }
+  });
+
+  it("keeps the reason and the ring on a score the golfer cleared, whatever the putts add up to", () => {
+    for (const putts of [0, 1, 2, 3]) {
+      const edits: HoleEdits = { 11: { strokes: null, putts } };
+      expect(strokesToCheck(unsureCard, edits)).toContain(11);
+      expect(holesNoted(unsureCard, edits)).toContain(11);
+    }
+  });
+
+  it("drops a putts reason once putts are typed, not for a new score or cleared putts", () => {
+    expect(holesNoted(unsureCard, { 2: { putts: 0 } })).toEqual([4, 11]);
+    expect(holesNoted(unsureCard, { 2: { strokes: 5 } })).toEqual([2, 4, 11]);
+    expect(holesNoted(unsureCard, { 2: { putts: null } })).toEqual([2, 4, 11]);
+  });
+
+  it("drops a shots to green reason once anything on that hole is corrected", () => {
+    expect(holesNoted(shotsNote)).toEqual([7]);
+    for (const edit of [{ strokes: 5 }, { putts: 1 }, { gir: false }]) expect(holesNoted(shotsNote, { 7: edit })).toEqual([]);
+    expect(holesNoted(shotsNote, { 8: { strokes: 5 } })).toEqual([7]);
+  });
+
+  it("keeps the name note through every correction, first", () => {
+    expect(notesToCheck(unsureNineCard, { 2: { putts: 1 }, 4: { strokes: 5 } })).toEqual([
+      { hole: null, message: REVIEW_REASONS.nameNotRead },
+    ]);
+    expect(holesNoted(unsureNineCard)).toEqual([null, 2, 4]);
+  });
+
+  it("follows the nine: only its own holes, renumbered when a nine moves", () => {
+    expect(holesNoted(scanOnNine(unsureCard, "front"))).toEqual([2, 4]);
+    expect(holesNoted(scanOnNine(unsureCard, "back"))).toEqual([11]);
+    expect(holesNoted(scanOnNine(unsureNineCard, "back"))).toEqual([null, 11, 13]);
+  });
+
+  it("has nothing to say for a reply from a server without reasons", () => {
+    const { round, confidence, fields_needing_review } = unsureNineCard;
+    const old = { round, confidence, fields_needing_review } as ScanDto;
+    expect(notesToCheck(old)).toEqual([]);
+    expect(notesToCheck(scanOnNine(old, "back"))).toEqual([]);
   });
 });
 

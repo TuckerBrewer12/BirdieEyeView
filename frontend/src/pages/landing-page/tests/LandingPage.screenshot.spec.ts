@@ -1,4 +1,5 @@
 import { test } from "./LandingPage.robot";
+import { UNREAD_HOLE, unreadCardMessage } from "../../../testing/fakes/scanResponses";
 import { nineCard } from "../../../testing/fixtures/scan";
 
 test("landing page, light and dark", async ({ landing }) => {
@@ -14,6 +15,14 @@ test("a chosen card, ready to scan", async ({ landing }) => {
   await landing.chooseScorecard();
   await landing.seesChosenCard();
   await landing.capture("landing-card-chosen.png");
+});
+
+test("a failed scan that names the hole it couldn't read", async ({ landing }) => {
+  await landing.open({ unreadCard: UNREAD_HOLE });
+  await landing.chooseScorecard();
+  await landing.tapScan();
+  await landing.seesWholeFailure(unreadCardMessage(UNREAD_HOLE));
+  await landing.capture("landing-scan-failed-hole.png");
 });
 
 test("choosing which player you are", async ({ landing }) => {

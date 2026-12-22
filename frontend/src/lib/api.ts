@@ -154,12 +154,14 @@ export const api = {
   reportFailedScan: async (attempt: FailedScanAttempt): Promise<ScanReportDto> => {
     const form = new FormData();
     form.append("file", attempt.image, `scorecard.${attempt.extension}`);
+    const { category, stage, http_status, reason, holes } = attempt.failure;
     form.append("metadata", JSON.stringify({
       schema_version: 1,
       retry_key: attempt.retryKey,
-      category: attempt.failure.category,
-      stage: attempt.failure.stage,
-      http_status: attempt.failure.http_status,
+      category,
+      stage,
+      http_status,
+      ...(reason && { reason, holes }),
     }));
     const res = await fetchWithUserFacingError(apiUrl("/api/scan/reports"), {
       method: "POST",

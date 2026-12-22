@@ -15,7 +15,9 @@ import {
   twoGolfersNine,
   UNSURE_HOLES,
   unsureCard,
+  unsureNineCard,
 } from "../../../testing/fixtures/scan";
+import { REVIEW_REASONS, UNREAD_CARDS, UNREAD_HOLE, unreadCardMessage } from "../../../testing/fakes/scanResponses";
 
 const CARD_SCORE = scannedCard.round.hole_scores.reduce((total, score) => total + (score.strokes ?? 0), 0);
 const CARD_PAR = scannedCard.round.course!.par!;
@@ -132,6 +134,7 @@ test("scores the scan wasn't sure of are ringed until they're typed over, and sa
   await scan.typeStrokes(4, 6);
   await scan.seesScoresToCheck([11]);
   await scan.typeStrokes(11, 5);
+  await scan.typePutts(2, 1);
   await scan.seesNothingToCheck();
   await scan.tapSave();
   await scan.seesSaved();
@@ -201,6 +204,63 @@ test("a failed scan keeps the photo and says why", async ({ scan }) => {
   await scan.tapExtract();
   await scan.seesScanFailed();
 });
+
+test("a nine's reasons follow the holes onto the back nine, with the card's name note", async ({ scan }) => {
+  await scan.open({ scan: unsureNineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesReasons("2 holes to check", [
+    REVIEW_REASONS.nameNotRead, `Hole 2: ${REVIEW_REASONS.puttsOutOfRange}`, `Hole 4: ${REVIEW_REASONS.strokesMissing}`,
+  ]);
+  await scan.chooseNine("back");
+  await scan.seesReasons("2 holes to check", [
+    REVIEW_REASONS.nameNotRead, `Hole 11: ${REVIEW_REASONS.puttsOutOfRange}`, `Hole 13: ${REVIEW_REASONS.strokesMissing}`,
+  ]);
+  await scan.typePutts(11, 1);
+  await scan.typeStrokes(13, 6);
+  await scan.seesReasons("Check these scores", [REVIEW_REASONS.nameNotRead]);
+});
+
+test("a report of an unread hole carries its reason and hole, never the golfer's name", async ({ scan }) => {
+  await scan.open({ unreadCard: UNREAD_HOLE, reportStorage: true });
+  await scan.chooseScorecard();
+  await scan.nameOnCard("Tucker");
+  await scan.tapExtract();
+  await scan.tapReportScan();
+  await scan.tapSendReport();
+  await scan.seesReportSentFor("HOLE_NOT_READ", [7]);
+});
+
+for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 }, { width: 320, height: 640 }]) {
+  test.describe(`at ${viewport.width}px`, () => {
+    test.use({ viewport });
+
+    test("each hole to check says why, until it's corrected", async ({ scan }) => {
+      await scan.open({ scan: unsureCard });
+      await scan.chooseScorecard();
+      await scan.tapExtract();
+      await scan.seesReview(SCANNED_COURSE_NAME);
+      const conflict = `Hole 11: ${REVIEW_REASONS.breakdownConflict}`;
+      const noPutts = `Hole 2: ${REVIEW_REASONS.puttsOutOfRange}`;
+      await scan.seesReasons("3 holes to check", [noPutts, `Hole 4: ${REVIEW_REASONS.strokesMissing}`, conflict]);
+      await scan.typeStrokes(4, 6);
+      await scan.seesReasons("2 holes to check", [noPutts, conflict]);
+      await scan.typePutts(11, 1);
+      await scan.seesReasons("1 hole to check", [noPutts]);
+    });
+
+    test("a failed scan shows the server's whole message", async ({ scan }) => {
+      for (const card of UNREAD_CARDS) {
+        await scan.open({ unreadCard: card });
+        await scan.chooseScorecard();
+        await scan.tapExtract();
+        await scan.seesWholeFailure(unreadCardMessage(card));
+      }
+    });
+  });
+}
 
 test("a failed scan reads the same photo again", async ({ scan }) => {
   await scan.open({ scan: undefined });

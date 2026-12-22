@@ -2126,7 +2126,18 @@ export interface components {
             confidence: components["schemas"]["ScanConfidence"];
             /** Fields Needing Review */
             fields_needing_review: string[];
+            /** Review Notes */
+            review_notes: components["schemas"]["ScanReviewNote"][];
             round: components["schemas"]["ScannedRound"];
+        };
+        /** ScanReviewNote */
+        ScanReviewNote: {
+            /** Field */
+            field: ("strokes" | "putts" | "shots_to_green") | null;
+            /** Hole Number */
+            hole_number: number | null;
+            /** Message */
+            message: string;
         };
         /** ScannedCourse */
         ScannedCourse: {

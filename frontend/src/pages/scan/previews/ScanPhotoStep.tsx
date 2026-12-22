@@ -1,4 +1,5 @@
 import { NO_CARD_FACTS } from "@/domain/scan";
+import { unreadCardMessage } from "@/testing/fakes/scanResponses";
 import { ScanPhotoStepPhone, ScanPhotoStepWide } from "../components/ScanPhotoStep";
 
 const noop = () => {};
@@ -23,7 +24,7 @@ const blank: Parameters<typeof ScanPhotoStepWide>[0]["step"] = {
 const failed = {
   ...blank,
   photo,
-  error: "Couldn't read this card. Try a flatter, brighter photo.",
+  error: unreadCardMessage({ reason: "HOLE_NOT_READ", holes: [7] }),
   report: { ...blank.report, available: true },
 };
 

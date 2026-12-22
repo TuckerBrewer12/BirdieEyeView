@@ -10,8 +10,7 @@ from database.db_manager import DatabaseManager
 from database.exceptions import IntegrityError
 from api.messages import (
     COURSE_ID_MUST_BE_A_VALID_UUID, COURSE_ID_NOT_FOUND, FORBIDDEN, OCR_TEXT_INVALID, OCR_TEXT_TOO_LONG,
-    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES, SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME,
-    UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
+    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES, SEVERAL_PLAYERS_NO_NAME, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
 )
 from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_optional_current_user, get_db
@@ -22,7 +21,8 @@ from api.monitoring import record_scan_outcome, scan_step
 from api.request_models import SaveRoundRequest, ScanExtractRequest, ScanOcrRequest
 from analytics.player_history import PlayerHistory
 from analytics.handicap import coverage_course_handicap
-from api.scan_errors import ScanExtractionError
+from api.scan_errors import ScanExtractionError, unread_card_error
+from api.scan_responses import review_notes
 from api.scan_uploads import check_upload_name, prepared_upload
 from api.scan_schemas import (
     OcrTextResponse, SaveScanResponse, ScanPlayerChoiceError, ScanPlayerHole, ScanPlayerOption, ScanResponse,
@@ -190,15 +190,9 @@ async def extract_scan(
             if present_strokes == 0:
                 diagnostics.append("assembly: no strokes could be assembled")
                 _log_diagnostics("extract", diagnostics)
-                detail = (
-                    SEVERAL_PLAYERS_NO_NAME if parsed_rows.player_choices > 1
-                    else UNCLEAR_PLAYER_NAME if name_missing
-                    else SEVERAL_PLAYERS_ENTER_NAME if parsed_rows.several_players
-                    else UNREADABLE_SCORE_ROWS
-                )
-                error = ScanExtractionError(422, detail, category="unreadable_scores", stage="parse")
-                error.diagnostics = diagnostics
                 if parsed_rows.player_choices > 1:
+                    detail = SEVERAL_PLAYERS_NO_NAME
+                    error = ScanExtractionError(422, detail, category="unreadable_scores", stage="parse")
                     error.choice = ScanPlayerChoiceError(detail=detail, code="choose_player", players=[
                         ScanPlayerOption(player=preview.player, hole_scores=[
                             ScanPlayerHole(hole_number=hole, strokes=strokes) for hole, strokes in preview.strokes.items()
@@ -207,6 +201,9 @@ async def extract_scan(
                             markdown_text, user_context, course_model, parsed_rows.player_choices
                         )
                     ])
+                else:
+                    error = unread_card_error(parsed_rows)
+                error.diagnostics = diagnostics
                 raise error
             name_notes = [PLAYER_NAME_NOT_READ] if name_missing else []
             fields_needing_review.extend(name_notes)
@@ -235,13 +232,14 @@ async def extract_scan(
                     "round": round_data,
                     "confidence": confidence_data,
                     "fields_needing_review": fields_needing_review,
+                    "review_notes": review_notes(assembly.notes, name_missing=name_missing),
                 }
             )
             record_scan_outcome("passed")
             return response
     except OcrTextTooLong:
         raise ScanExtractionError(
-            422, OCR_TEXT_TOO_LONG, category="unreadable_scores", stage="ocr"
+            422, OCR_TEXT_TOO_LONG, category="unreadable_scores", stage="ocr", reason="OCR_TEXT_TOO_LONG"
         ) from None
     except FileNotFoundError:
         raise ScanExtractionError(400, UPLOAD_NOT_PROCESSED, category="invalid_upload", stage=failure_stage) from None

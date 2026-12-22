@@ -4,7 +4,7 @@ import { courseResponse } from "@/testing/fakes/courseResponses";
 import { pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import { BACK_NINE_SCORE, NINE_SCORE, SCANNED_COURSE_NAME, backNineCard, nineCard, scannedCard } from "@/testing/fixtures/scan";
-import { holeList, ringedBelow, scanFailure } from "../present";
+import { holeList, holesToCheck, reviewReasons, ringedBelow, scanFailure } from "../present";
 import {
   reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
   withHoleEdit, withNine,
@@ -148,6 +148,25 @@ describe("ringedBelow", () => {
   it("words where the scores to check are as a sentence", () => {
     expect(ringedBelow([4])).toBe("Hole 4 is ringed below.");
     expect(ringedBelow([4, 11])).toBe("Holes 4 and 11 are ringed below.");
+  });
+});
+
+describe("reviewReasons", () => {
+  it("says each reason once, after the holes it's about, and the card's own note without a hole", () => {
+    const notes = [
+      { hole: null, message: "Check they're yours." }, { hole: 2, message: "no score." },
+      { hole: 5, message: "no putts." }, { hole: 10, message: "no score." }, { hole: 11, message: "no score." },
+    ];
+    expect(reviewReasons(notes)).toEqual([
+      { where: null, message: "Check they're yours." },
+      { where: "Holes 2, 10 and 11", message: "no score." },
+      { where: "Hole 5", message: "no putts." },
+    ]);
+  });
+
+  it("counts a hole once however many reasons it has, and a ringed hole with none", () => {
+    expect(holesToCheck([4, 11], [{ hole: 4, message: "a" }, { hole: 4, message: "b" }, { hole: null, message: "c" }])).toBe(2);
+    expect(holesToCheck([], [{ hole: null, message: "c" }])).toBe(0);
   });
 });
 

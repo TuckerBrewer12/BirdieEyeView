@@ -1,6 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { scanRepository, type ScanRepository } from "@/data/scanRepository";
-import { scanOnNine, strokesToCheck, teeOptions, type PlayedNine, type Round, type TeeChoice } from "@/domain";
+import {
+  notesToCheck,
+  scanOnNine,
+  strokesToCheck,
+  teeOptions,
+  type PlayedNine,
+  type ReviewNote,
+  type Round,
+  type TeeChoice,
+} from "@/domain";
 import { useCourseSearch, type CourseSearch } from "@/data/useCourseSearch";
 import { messageFrom, USER_FACING_ERRORS } from "@/lib/userFacingErrors";
 import type { CourseSummary } from "@/domain/course";
@@ -33,6 +42,7 @@ const defaultRepositories: ScanReviewRepositories = {
 export interface ScanReviewViewModel {
   round: Round | null;
   toCheck: number[];
+  notes: ReviewNote[];
   setStrokes: (hole: number, strokes: number | null) => void;
   setPutts: (hole: number, putts: number | null) => void;
   setGir: (hole: number, gir: boolean | null) => void;
@@ -142,13 +152,15 @@ export function useScanReviewViewModel(
     resetSave();
   }, [resetSearch, resetSave]);
 
+  const reviewed = draft && scanOnNine(draft.scan, draft.nine);
   const course = draft?.course;
   const scannedCourse = draft?.scan.round.course ?? null;
   const teeBox = draft?.teeBox ?? "";
 
   return {
     round,
-    toCheck: draft ? strokesToCheck(scanOnNine(draft.scan, draft.nine), draft.holes) : [],
+    toCheck: reviewed ? strokesToCheck(reviewed, draft.holes) : [],
+    notes: reviewed ? notesToCheck(reviewed, draft.holes) : [],
     setStrokes: (hole, strokes) => update((current) => withHoleEdit(current, hole, { strokes })),
     setPutts: (hole, putts) => update((current) => withHoleEdit(current, hole, { putts })),
     setGir: (hole, gir) => update((current) => withHoleEdit(current, hole, { gir })),

@@ -8,6 +8,10 @@ FailureCategory = Literal[
     "http_error", "network_error", "invalid_response",
 ]
 FailureStage = Literal["upload", "ocr", "parse", "assembly", "unknown"]
+FailureReason = Literal[
+    "PLAYER_NAME_NOT_FOUND", "HOLE_NOT_READ", "HOLES_NOT_READ", "UNREADABLE_SCORE_ROWS",
+    "SEVERAL_PLAYERS_ENTER_NAME", "OCR_TEXT_TOO_LONG",
+]
 
 
 @dataclass(frozen=True)
@@ -19,6 +23,9 @@ class AnonymousScanReport:
     stage: FailureStage
     http_status: int | None
     schema_version: int = 1
+    reason: FailureReason | None = None
+    holes: tuple[int, ...] = ()
+    message: str | None = None
 
 
 class ScanReportStore(Protocol):
