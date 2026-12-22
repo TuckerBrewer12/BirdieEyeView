@@ -1,10 +1,22 @@
 import json
 
+import pytest
+
 from scripts.quick_scan_eval import CARD_KEY_PATHS, SCORECARD_DIR, SUITE_MANIFEST_PATHS, load_cases, load_other_players
 
 SOURCES = json.loads((SCORECARD_DIR / "synthetic_sources.json").read_text(encoding="utf-8"))
 
+needs_keys = pytest.mark.skipif(
+    not (SUITE_MANIFEST_PATHS["synthetic"].is_file() and CARD_KEY_PATHS["synthetic"].is_file()),
+    reason="the synthetic answer keys live in the private eval repo; copy them into tests/test_scorecards to run these",
+)
 
+
+def card_keys():
+    return json.loads(CARD_KEY_PATHS["synthetic"].read_text(encoding="utf-8"))["cards"]
+
+
+@needs_keys
 def test_synthetic_cases_are_labelled_apart_from_real_cards():
     synthetic = load_cases(SUITE_MANIFEST_PATHS["synthetic"], require_images=False)
     real = load_cases(SUITE_MANIFEST_PATHS["large"]) + load_cases(SUITE_MANIFEST_PATHS["quick"])
@@ -15,14 +27,20 @@ def test_synthetic_cases_are_labelled_apart_from_real_cards():
     assert not {case.image for case in synthetic} & {case.image for case in real}
 
 
+@needs_keys
 def test_every_synthetic_card_names_its_source_page():
     synthetic = load_cases(SUITE_MANIFEST_PATHS["synthetic"], require_images=False)
     images = {source["image"] for source in SOURCES.values()}
 
     assert {case.image for case in synthetic} <= images
+
+
+def test_every_synthetic_source_names_its_course_and_page():
+    assert SOURCES
     assert all(source["url"].startswith("http") and source["course"] for source in SOURCES.values())
 
 
+@needs_keys
 def test_synthetic_answer_keys_are_consistent():
     for case in load_cases(SUITE_MANIFEST_PATHS["synthetic"], require_images=False):
         strokes = case.expected["strokes"]
@@ -36,21 +54,24 @@ def test_synthetic_answer_keys_are_consistent():
                 assert to_green[hole] + putts[hole] == score, (case.case_id, hole)
 
 
-CARD_KEYS = json.loads((SCORECARD_DIR / "synthetic_card_keys.json").read_text(encoding="utf-8"))["cards"]
 LABELS = {"orientation", "layout", "capture", "sideways", "player_count", "row_style", "net_filled"}
 
 
+@needs_keys
 def test_every_synthetic_case_carries_its_card_labels():
+    card_keys_by_image = card_keys()
     for case in load_cases(SUITE_MANIFEST_PATHS["synthetic"], require_images=False):
-        card = CARD_KEYS[case.image]["labels"]
+        card = card_keys_by_image[case.image]["labels"]
         assert set(case.labels) == LABELS, case.case_id
         assert all(case.labels[name] == card[name] for name in LABELS), case.case_id
-        assert card["player_count"] == len(CARD_KEYS[case.image]["players"]), case.case_id
+        assert card["player_count"] == len(card_keys_by_image[case.image]["players"]), case.case_id
 
 
+@needs_keys
 def test_card_keys_hold_each_graded_case_as_its_headline_player():
+    card_keys_by_image = card_keys()
     cases = load_cases(SUITE_MANIFEST_PATHS["synthetic"], require_images=False)
-    headline = {pl["id"]: (image, pl) for image, card in CARD_KEYS.items() for pl in card["players"] if pl["headline"]}
+    headline = {pl["id"]: (image, pl) for image, card in card_keys_by_image.items() for pl in card["players"] if pl["headline"]}
 
     assert set(headline) == {case.case_id for case in cases}
     for case in cases:
@@ -59,17 +80,20 @@ def test_card_keys_hold_each_graded_case_as_its_headline_player():
         assert {f: {int(h): v for h, v in holes.items()} for f, holes in player["expected"].items()} == case.expected
 
 
+@needs_keys
 def test_other_players_load_apart_from_the_headline_cases():
+    card_keys_by_image = card_keys()
     cases = load_cases(SUITE_MANIFEST_PATHS["synthetic"], require_images=False)
     others = load_other_players(CARD_KEY_PATHS["synthetic"], cases, require_images=False)
 
     assert others and not any(case.headline for case in others)
-    assert len(cases) + len(others) == sum(len(card["players"]) for card in CARD_KEYS.values())
+    assert len(cases) + len(others) == sum(len(card["players"]) for card in card_keys_by_image.values())
     assert not {case.case_id for case in others} & {case.case_id for case in cases}
 
 
+@needs_keys
 def test_every_written_cell_agrees_with_the_answer_keys_and_totals():
-    for card in CARD_KEYS.values():
+    for card in card_keys().values():
         par_by_hole = {}
         for player in card["players"]:
             strokes = player["expected"]["strokes"]

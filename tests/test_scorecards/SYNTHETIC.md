@@ -1,20 +1,26 @@
 # Synthetic scorecards
 
-`synthetic_eval_cases.json` holds 343 cases on 291 cards. Each card is a blank scorecard a course
-publishes, filled with generated handwriting, with an answer key for every case. They are kept apart
-from the real cards so real-card scores stay comparable:
+The synthetic suite has 343 cases on 291 cards. Each card is a blank scorecard a course publishes,
+filled with generated handwriting, with an answer key for every case. They are kept apart from the
+real cards so real-card scores stay comparable:
 
 - every id and image starts with `syn_`
 - they run only with `--suite synthetic`, never in the quick or large suite
 - `synthetic_sources.json` names the course and the page each blank card came from
 
-The images are not in this repository: the cards are the courses' own designs. They live in the private
-repo `TuckerBrewer12/birdieeyeview-scorecard-eval-private` (`images/`), with the blank cards and the generator.
-Copy the `syn_*.jpg` files into this folder (they are git-ignored) before running:
+The images and answer keys are not in this repository. The cards are the courses' own designs, and
+keeping the answers private keeps them out of any model's training data. They live in the private repo
+`TuckerBrewer12/birdieeyeview-scorecard-eval-private` (`images/`), with the blank cards and the generator.
+Copy them into this folder (they are git-ignored) before running:
 
 ```bash
+cp ../birdieeyeview-scorecard-eval-private/images/syn_*.jpg \
+   ../birdieeyeview-scorecard-eval-private/images/synthetic_*.json tests/test_scorecards/
 .venv/bin/python -m scripts.quick_scan_eval --suite synthetic
 ```
+
+`tests/test_synthetic_eval_cases.py` checks the keys when they are copied in and skips those checks
+otherwise, so CI runs without the private repo.
 
 ## Labels and whole-card keys
 
@@ -22,7 +28,7 @@ Each case has `labels`: `orientation` (landscape or portrait), `layout` (`18_hol
 `split_panel`), `capture` (photo, scan or clean), `sideways`, `player_count`, `row_style` and `net_filled`.
 The report breaks the headline accuracy down by these labels.
 
-`synthetic_card_keys.json` has a key for every cell written on each card, not just the graded player:
+`synthetic_card_keys.json` (also private) has a key for every cell written on each card, not just the graded player:
 every player's hole cells as written (`strokes`, `to_par`, `putts`, `shots_to_green`), the out/in/total
 boxes they filled, which holes have a crossed-out score, and the card's full labels. The generator never
 writes handicap, net, fairway or green cells, so those labels are always false.

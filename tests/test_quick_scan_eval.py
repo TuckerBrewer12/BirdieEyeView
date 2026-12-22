@@ -481,3 +481,24 @@ def test_other_players_need_a_matching_headline_case(tmp_path):
 
     with pytest.raises(EvalConfigurationError, match="has no matching case"):
         quick_eval.load_other_players(keys, [], scorecard_dir=tmp_path, require_images=False)
+
+
+def test_other_players_load_from_card_keys_with_their_card_labels(tmp_path):
+    manifest_path, scorecard_dir = write_manifest(tmp_path, labels={"layout": "18_hole"})
+    holes = {str(h): 5 for h in range(1, 19)}
+    keys = tmp_path / "keys.json"
+    keys.write_text(json.dumps({"version": 1, "cards": {"card.png": {
+        "labels": {"layout": "18_hole", "player_count": 2, "fields_written": ["strokes"]},
+        "players": [
+            {"id": "case", "headline": True},
+            {"id": "case_other", "headline": False, "player_name": "Other", "source_score_format": "raw_strokes",
+             "user_context": "my name is Other.", "expected": {"strokes": holes}},
+        ],
+    }}}))
+
+    cases = load_cases(manifest_path, scorecard_dir=scorecard_dir)
+    [other] = quick_eval.load_other_players(keys, cases, scorecard_dir=scorecard_dir)
+
+    assert other.case_id == "case_other" and not other.headline
+    assert other.labels == {"layout": "18_hole", "player_count": 2}
+    assert other.expected["strokes"][18] == 5
