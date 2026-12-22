@@ -1,9 +1,9 @@
 import pytest
 
+from services.scorecard_hints import read_row_hints
 from services.mistral_scorecard_parser import (
     ParsedScorecardRows,
     _extract_2d_from_raw_lines,
-    _extract_row_hints,
     _merge_parsed_halves,
     parse_mistral_scorecard_rows,
 )
@@ -416,7 +416,7 @@ def test_a_forced_anchor_skips_rows_labelled_with_a_slash() -> None:
     lines, col_map = _hole_columns(FORCED_ANCHOR_TABLE)
 
     parsed, anchor = _extract_2d_from_raw_lines(
-        lines, col_map, None, _extract_row_hints(None), min_scores=8, forced_anchor_line_idx=2
+        lines, col_map, None, read_row_hints(None), min_scores=8, forced_anchor_line_idx=2
     )
 
     assert anchor == 3
@@ -431,7 +431,7 @@ def test_a_named_row_with_too_few_values_is_reported_and_refused_when_the_name_m
         lines,
         col_map,
         "Pat",
-        _extract_row_hints("my name is Pat"),
+        read_row_hints("my name is Pat"),
         require_name_match=True,
         diagnostics=diagnostics,
     )

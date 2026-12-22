@@ -3,6 +3,7 @@ from __future__ import annotations
 import re
 from typing import Dict, List, Optional, Tuple
 
+from services.scorecard_hints import RowHints
 from services.scorecard_table import (
     extract_values_by_col_map,
     first_data_column,
@@ -84,9 +85,9 @@ def _is_candidate_row(
 
 
 def _candidate_rows(
-    raw_lines: List[str], col_map: Dict[int, int], row_hints: dict
+    raw_lines: List[str], col_map: Dict[int, int], row_hints: RowHints
 ) -> List[Tuple[int, List[str]]]:
-    to_par = bool(row_hints.get("score_to_par"))
+    to_par = row_hints.score_to_par
     out: List[Tuple[int, List[str]]] = []
     for idx, line in enumerate(raw_lines):
         cells = split_pipe_row(line)
@@ -98,7 +99,7 @@ def _candidate_rows(
 def _player_blocks(
     candidates: List[Tuple[int, List[str]]],
     raw_lines: List[str],
-    row_hints: dict,
+    row_hints: RowHints,
 ) -> List[List[Tuple[int, List[str]]]]:
     pipe_indexes = [i for i, line in enumerate(raw_lines) if split_pipe_row(line)]
     position = {idx: n for n, idx in enumerate(pipe_indexes)}
@@ -108,7 +109,7 @@ def _player_blocks(
             runs[-1].append((idx, cells))
         else:
             runs.append([(idx, cells)])
-    size = len(row_hints.get("row_order") or []) or 1
+    size = len(row_hints.row_order) or 1
     blocks: List[List[Tuple[int, List[str]]]] = []
     for run in runs:
         if len(run) > size:
@@ -121,7 +122,7 @@ def _player_blocks(
 def unlabeled_player_anchor(
     raw_lines: List[str],
     col_map: Dict[int, int],
-    row_hints: dict,
+    row_hints: RowHints,
     diagnostics: List[str],
 ) -> Optional[int]:
     blocks = _player_blocks(_candidate_rows(raw_lines, col_map, row_hints), raw_lines, row_hints)
@@ -132,8 +133,8 @@ def unlabeled_player_anchor(
         )
         return None
     block = unlabeled[0]
-    row_order = row_hints.get("row_order") or []
-    name_on_row = row_hints.get("name_on_row")
+    row_order = row_hints.row_order
+    name_on_row = row_hints.name_on_row
     position = row_order.index(name_on_row) if name_on_row in row_order else 0
     if position >= len(block):
         diagnostics.append(
@@ -152,7 +153,7 @@ def paired_back_anchor(
     front_anchor: int,
     back_lines: List[str],
     back_map: Dict[int, int],
-    row_hints: dict,
+    row_hints: RowHints,
     diagnostics: List[str],
 ) -> Optional[int]:
     front_rows = _candidate_rows(front_lines, front_map, row_hints)
