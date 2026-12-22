@@ -626,7 +626,7 @@ def _label_breakdown(results: list[CaseResult]) -> list[str]:
             matched, total = _cells(group)
             percent = 100 * matched / total if total else 0.0
             perfect = sum(result.meets(100) for result in group)
-            lines.append(f"    {str(value):16} {len(group):4} cases | {matched}/{total} cells ({percent:.1f}%) | {perfect} perfect")
+            lines.append(f"    {value!s:16} {len(group):4} cases | {matched}/{total} cells ({percent:.1f}%) | {perfect} perfect")
     return lines
 
 
