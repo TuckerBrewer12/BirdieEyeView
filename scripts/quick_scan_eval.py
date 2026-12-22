@@ -30,6 +30,7 @@ DEFAULT_MANIFEST_PATH = SCORECARD_DIR / "quick_eval_cases.json"
 SUITE_MANIFEST_PATHS = {
     "quick": DEFAULT_MANIFEST_PATH,
     "large": SCORECARD_DIR / "scan_eval_cases.json",
+    "synthetic": SCORECARD_DIR / "synthetic_eval_cases.json",
 }
 SUPPORTED_FIELDS = frozenset({"strokes", "putts", "shots_to_green"})
 SUPPORTED_SCORE_FORMATS = frozenset({"raw_strokes", "to_par"})
@@ -132,6 +133,7 @@ def load_cases(
     manifest_path: Path = DEFAULT_MANIFEST_PATH,
     *,
     scorecard_dir: Path = SCORECARD_DIR,
+    require_images: bool = True,
 ) -> list[EvalCase]:
     try:
         payload = json.loads(manifest_path.read_text(encoding="utf-8"))
@@ -163,7 +165,7 @@ def load_cases(
 
         image = _require_string(raw, "image", label)
         image_path = (scorecard_dir / image).resolve()
-        if image_path.parent != base_dir or not image_path.is_file():
+        if image_path.parent != base_dir or (require_images and not image_path.is_file()):
             raise EvalConfigurationError(f"{label}: image not found in {scorecard_dir}: {image}")
 
         player_name = _require_string(raw, "player_name", label)

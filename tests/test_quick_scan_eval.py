@@ -45,11 +45,9 @@ def make_result(case_id, matched, total=10, *, error=None):
     )
 
 
-@pytest.mark.parametrize(
-    "manifest_path", quick_eval.SUITE_MANIFEST_PATHS.values(), ids=tuple(quick_eval.SUITE_MANIFEST_PATHS),
-)
-def test_every_committed_case_loads_with_its_image_and_full_hole_coverage(manifest_path):
-    cases = load_cases(manifest_path)
+@pytest.mark.parametrize("suite", ["quick", "large"])
+def test_every_committed_case_loads_with_its_image_and_full_hole_coverage(suite):
+    cases = load_cases(quick_eval.SUITE_MANIFEST_PATHS[suite])
 
     assert cases and len({case.case_id for case in cases}) == len(cases)
     for case in cases:
