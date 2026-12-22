@@ -252,8 +252,8 @@ def _scoring_records(complete: List[Round], eighteen: List[Round], nine: List[Ro
     eagles = lambda r: _round_count(r, _to_par_is(-2))
     lowest, lowest_round = _best_round(eighteen, total, lower=True)
     lowest_nine, lowest_nine_round = _lowest_nine(nine)
-    most_birdies, birdie_round = _best_round(_with_pars(complete), birdies, lower=False)
-    most_gir, gir_round = _best_round(complete, Round.get_total_gir, lower=False)
+    most_birdies, birdie_round = _best_round(_with_pars(eighteen), birdies, lower=False)
+    most_gir, gir_round = _best_round(eighteen, Round.get_total_gir, lower=False)
     fewest_putts, putts_round = _best_round(eighteen, Round.get_total_putts, lower=True)
     values = {
         "lowest_round": lowest,
@@ -272,7 +272,7 @@ def _scoring_records(complete: List[Round], eighteen: List[Round], nine: List[Ro
     if lifetime:
         highest, highest_round = _best_round(eighteen, total, lower=False)
         lowest_9, lowest_9_round = _lowest_nine(complete)
-        most_eagles, eagle_round = _best_round(_with_pars(complete), eagles, lower=False)
+        most_eagles, eagle_round = _best_round(_with_pars(eighteen), eagles, lower=False)
         values.update(highest_round=highest, lowest_9_holes=lowest_9, most_eagles_in_round=most_eagles)
         events.update(
             highest_round=_milestone_event(highest_round),
@@ -414,7 +414,7 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
 
     def putting(window):
         fewest, fewest_round = _best_round(window["eighteen"], Round.get_total_putts, lower=True)
-        putting_rounds = _with_putts(window["complete"])
+        putting_rounds = _with_putts(window["eighteen"])
         most_one, one_round = _best_round(putting_rounds, one_putts, lower=False)
         most_three, three_round = _best_round(putting_rounds, three_putts, lower=False)
         values = {"fewest_putts_in_round": fewest, "most_1_putts_in_round": most_one, "most_3_putts_in_round": most_three}
@@ -442,9 +442,9 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
         threshold: _first_round(life["eighteen"], lambda r, t=threshold: (gir := r.get_total_gir()) is not None and gir >= t)
         for threshold in GIR_BREAK_THRESHOLDS
     }
-    highest_gir_pct, highest_gir_pct_round = _best_round(life["complete"], _round_gir_percentage, lower=False)
-    year_gir_pct, year_gir_pct_round = _best_round(year["complete"], _round_gir_percentage, lower=False)
-    year_best_gir, year_best_gir_round = _best_round(year["complete"], Round.get_total_gir, lower=False)
+    highest_gir_pct, highest_gir_pct_round = _best_round(life["eighteen"], _round_gir_percentage, lower=False)
+    year_gir_pct, year_gir_pct_round = _best_round(year["eighteen"], _round_gir_percentage, lower=False)
+    year_best_gir, year_best_gir_round = _best_round(year["eighteen"], Round.get_total_gir, lower=False)
 
     score_break_rounds = {
         threshold: _first_round(
@@ -452,7 +452,7 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
         )
         for threshold in SCORE_BREAK_THRESHOLDS
     }
-    under_par_round = _first_round(life["complete"], lambda r: (to_par := r.total_to_par()) is not None and to_par < 0)
+    under_par_round = _first_round(life["eighteen"], lambda r: (to_par := r.total_to_par()) is not None and to_par < 0)
     first_under_par = None
     if under_par_round is not None and under_par_round.date is not None:
         first_under_par = {"score": under_par_round.calculate_total_score(), **_milestone_event(under_par_round)}
