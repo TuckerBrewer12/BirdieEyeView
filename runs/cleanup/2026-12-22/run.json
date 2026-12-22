@@ -1,0 +1,38 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-22",
+  "branch": "agent/cleanup/row-hints",
+  "pr": 1005,
+  "title": "[cleanup] Read the scan context hints in their own module, as a typed RowHints",
+  "summary": "What the scan parser reads from the golfer's context (their name, which row has their name, row order, to par, no putts or GIR) now lives in services/scorecard_hints.py as a typed RowHints instead of a 7-key dict. Scan results don't change: parser output is byte-identical on 3,528 inputs.",
+  "reviewFirst": [
+    "services/scorecard_hints.py:read_row_hints: same phrases and boolean logic as _extract_row_hints; identical results on 155 contexts",
+    "tests/test_mistral_scorecard_parser.py: the two #996 tests import read_row_hints instead of _extract_row_hints (import change only)",
+    "Decision (unattended): stacked on #996 because both change mistral_scorecard_parser.py",
+    "Decision (unattended): RowHints.row_order stays a list so logs and index/in use are unchanged",
+    "Decision (unattended): _apply_field_suppression stays in the parser; it edits ParsedScorecardRows"
+  ],
+  "stillOpen": [],
+  "next": "#778: #996 then #1005 wait on review; next open cleanup box is the unlabeled back-nine bug-fix box, which is a bug fix rather than a refactor",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-22T09:48:35Z",
+  "finishedAt": "2026-12-22T10:05:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "#996 green and mergeable with no human review; No Comments Bot ask was done Dec 21"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "Next box: move the row-hint extractors; stacked on #996 since both change the parser file"},
+    {"id": "build", "label": "Implement", "status": "ok", "detail": "New services/scorecard_hints.py with RowHints, read_row_hints, read_player_name; parser and scorecard_player_rows use typed fields; positional pass reuses the hints instead of re-parsing"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#1005 on #996, labelled agent and lane:cleanup; box on #778 ends with #1005; marked ready; Stack table added to #996"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "All checks green on fb519fd (superseded PR size and API contract runs cancelled); Backend Rules, Code Review and No Comments bots found nothing"}
+  ],
+  "checks": [
+    {"name": "Net code lines", "status": "pass", "detail": "+135 / -133 = +2 (typed dataclass in place of a dict)"},
+    {"name": "Net test lines", "status": "pass", "detail": "+46 (tests/test_scorecard_hints.py, 11 cases)"},
+    {"name": "Unit tests", "status": "pass", "detail": "#996 1216 passed; branch 1227 passed (1 skipped, 1 xfailed both)"},
+    {"name": "Parser output", "status": "pass", "detail": "byte-identical model_dump on 3,528 inputs (28 texts x 126 contexts), sha256 4afe51c1210c1f4b"},
+    {"name": "Hints", "status": "pass", "detail": "old vs new identical on 155 contexts"},
+    {"name": "Free per-card scan gate", "status": "pass", "detail": "28 passed"},
+    {"name": "Integration tests", "status": "pass", "detail": "253 passed"}
+  ],
+  "screenshots": []
+}
