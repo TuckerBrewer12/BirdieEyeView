@@ -1,0 +1,89 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-22",
+  "branch": "agent/speed/session-user-one-query",
+  "pr": 1004,
+  "title": "[speed] Check the session and load the user in one query: 11 ms off every signed-in request",
+  "summary": "Every signed-in request answers about 11 ms sooner at a 10.6 ms database round trip (/auth/me 29.5 → 17.4 ms, dashboard 39.3 → 27.8 ms), because checking the session and loading the user is now one query instead of two. Responses, including the 401s, are byte-identical.",
+  "reviewFirst": [
+    "api/dependencies.py:get_current_user is the auth check: token decode, sub and jti, live session of that user, same expiry SQL",
+    "Decision (unattended): dropped the unreachable 401 User not found (sessions cascade-delete with their user; refusals byte-identical to main)",
+    "Decision (unattended): every speed box was claimed (#967 api lane, #994 by #995), so this run took the per-request floor measured on Dec 21 and added it to #778"
+  ],
+  "stillOpen": [],
+  "next": "Round detail (106 ms at 10.6 ms RTT after this) is the slowest GET and goes with #967; after that the backend is at one auth trip plus the route's own queries",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-22T09:20:01Z",
+  "finishedAt": "2026-12-22T09:26:44Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#995 open, CI and bots done, waiting on review; main took only frontend kit PRs"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "No free speed box. The Dec 21 timings put every signed-in request at a 37 ms floor at 10.6 ms RTT; session check and user lookup are two sequential trips. Added the box to #778, run issue #1003"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "user_repo.get_session_user joins sessions to users; dependencies use it. Integration test mutation-checked (expiry, user match, join all caught)"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#1004 draft, labelled agent and lane:speed, closes #1003; box in #778 ends with — #1003"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "running",
+      "detail": "Waiting for CI"
+    }
+  ],
+  "checks": [
+    {
+      "name": "/auth/me, 10.6 ms DB round trip (median of 31)",
+      "status": "pass",
+      "detail": "29.5 → 17.4 ms"
+    },
+    {
+      "name": "Dashboard / course list / round list(20), 10.6 ms (median of 31)",
+      "status": "pass",
+      "detail": "39.3 → 27.8 / 38.7 → 27.6 / 48.0 → 36.8 ms"
+    },
+    {
+      "name": "Same-host DB (median of 41)",
+      "status": "pass",
+      "detail": "/auth/me 3.9 → 3.8 ms, dashboard 9.6 → 6.9 ms"
+    },
+    {
+      "name": "Responses byte-identical, including 401 for garbage and logged-out tokens",
+      "status": "pass",
+      "detail": "all identical"
+    },
+    {
+      "name": "OpenAPI",
+      "status": "pass",
+      "detail": "dump_openapi.py: no change"
+    },
+    {
+      "name": "Unit tests",
+      "status": "pass",
+      "detail": "1,216 passed locally"
+    },
+    {
+      "name": "PostgreSQL integration",
+      "status": "pass",
+      "detail": "254 passed locally"
+    }
+  ],
+  "screenshots": []
+}
