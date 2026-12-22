@@ -1,4 +1,4 @@
-import type { ScanDto } from "@/types/api";
+import type { ScanDto, ScanReviewNoteDto } from "@/types/api";
 import { BACK_HOLES, FRONT_HOLES } from "./course";
 import type { HoleEdits, PlayedNine, RoundFormat } from "./round";
 
@@ -110,14 +110,44 @@ export function cardContext(facts: CardFacts, player: number | null = null): str
 
 const SURE = "high";
 
+function scoreSettled(scan: ScanDto, edits: HoleEdits, hole: number): boolean {
+  const { strokes, putts } = edits[hole] ?? {};
+  if (strokes !== undefined) return strokes !== null;
+  const read = scan.round.hole_scores.find((score) => score.hole_number === hole);
+  if (putts == null || read?.strokes == null || read.shots_to_green == null) return false;
+  return read.shots_to_green + putts === read.strokes;
+}
+
 export function strokesToCheck(scan: ScanDto, edits: HoleEdits = {}): number[] {
   return scan.confidence.hole_scores
     .filter((hole) => {
       const level = hole.fields.strokes?.level;
-      return level != null && level !== SURE && edits[hole.hole_number]?.strokes == null;
+      return level != null && level !== SURE && !scoreSettled(scan, edits, hole.hole_number);
     })
     .map((hole) => hole.hole_number)
     .sort((a, b) => a - b);
+}
+
+export interface ReviewNote {
+  hole: number | null;
+  message: string;
+}
+
+const notesOf = (scan: ScanDto): readonly ScanReviewNoteDto[] => scan.review_notes ?? [];
+
+function noteSettled(scan: ScanDto, edits: HoleEdits, { hole_number: hole, field }: ScanReviewNoteDto): boolean {
+  if (hole == null) return false;
+  const { strokes, putts, gir } = edits[hole] ?? {};
+  if (field === "putts") return putts != null;
+  if (field === "shots_to_green") return strokes != null || putts != null || gir != null;
+  return scoreSettled(scan, edits, hole);
+}
+
+export function notesToCheck(scan: ScanDto, edits: HoleEdits = {}): ReviewNote[] {
+  return notesOf(scan)
+    .filter((note) => !noteSettled(scan, edits, note))
+    .map(({ hole_number, message }) => ({ hole: hole_number, message }))
+    .sort((a, b) => (a.hole ?? 0) - (b.hole ?? 0));
 }
 
 const NINE_HOLES: Record<PlayedNine, readonly number[]> = { front: FRONT_HOLES, back: BACK_HOLES };
@@ -150,6 +180,10 @@ export function renumberedScan(scan: ScanDto, shift: number): ScanDto {
       ...confidence,
       hole_scores: confidence.hole_scores.map((hole) => ({ ...hole, hole_number: hole.hole_number + shift })),
     },
+    review_notes: notesOf(scan).map((note) => ({
+      ...note,
+      hole_number: note.hole_number == null ? null : note.hole_number + shift,
+    })),
   };
 }
 
@@ -172,6 +206,7 @@ function onlyHoles(scan: ScanDto, holes: readonly number[]): ScanDto {
       },
     },
     confidence: { ...confidence, hole_scores: confidence.hole_scores.filter((hole) => kept(hole.hole_number)) },
+    review_notes: notesOf(scan).filter((note) => note.hole_number == null || kept(note.hole_number)),
   };
 }
 

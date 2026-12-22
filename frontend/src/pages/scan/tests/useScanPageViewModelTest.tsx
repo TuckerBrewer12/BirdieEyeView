@@ -21,6 +21,7 @@ import {
   scannedCard,
   twoGolfersNine,
 } from "@/testing/fixtures/scan";
+import { UNREAD_HOLE, unreadCardMessage } from "@/testing/fakes/scanResponses";
 import { ScanSessionProvider } from "../ScanSessionProvider";
 import {
   useScanPageViewModel,
@@ -271,6 +272,18 @@ describe("useScanPageViewModel", () => {
     expect(sent.failure).toEqual({ category: "extraction_failed", stage: "parse", http_status: 500 });
     expect(sent.image.size).toBe(file.size);
     expect("name" in sent.image).toBe(false);
+  });
+
+  it("shows the server's message for an unread hole and reports its reason", async () => {
+    const { result, reports } = renderVm({ unreadCard: UNREAD_HOLE });
+    await pick(result);
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.error).toBe(unreadCardMessage(UNREAD_HOLE)));
+    await act(async () => result.current.report.submit());
+    await waitFor(() => expect(reports.attempts[0]?.failure).toEqual({
+      category: "unreadable_scores", stage: "parse", http_status: 422, reason: "HOLE_NOT_READ", holes: [7],
+    }));
   });
 
   it("another photo leaves nothing to report", async () => {

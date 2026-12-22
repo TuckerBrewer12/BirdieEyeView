@@ -92,6 +92,7 @@ export {
   cardContext,
   cardRows,
   nameRowOf,
+  notesToCheck,
   playedNineOf,
   renumberedScan,
   scanOnNine,
@@ -99,4 +100,4 @@ export {
   shiftedHoles,
   strokesToCheck,
 } from "./scan";
-export type { CardFacts, CardRow, ScoresWrittenAs } from "./scan";
+export type { CardFacts, CardRow, ReviewNote, ScoresWrittenAs } from "./scan";

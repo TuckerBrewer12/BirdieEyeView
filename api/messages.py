@@ -87,12 +87,13 @@ UNREADABLE_IMAGE = "Invalid or unreadable image upload."
 FILE_TOO_LARGE = "File too large. Maximum size is 20 MB."
 UPLOAD_NOT_PROCESSED = "Uploaded file could not be processed"
 
-UNCLEAR_PLAYER_NAME = (
-    "Name is unclear in the scorecard image. Please upload a cleaner image with clearer handwriting and try again."
+PLAYER_NAME_NOT_FOUND = (
+    "Your name wasn't found on the card. Enter it exactly as it's written there, or try a clearer photo."
 )
+HOLE_NOT_READ = "Hole {hole} couldn't be read. Check it's filled in, then try a closer, brighter photo."
+HOLES_NOT_READ = "Several holes couldn't be read. Check they're filled in, then try a closer, brighter photo."
 UNREADABLE_SCORE_ROWS = (
-    "Unable to clearly read the score rows from this image. Please upload a cleaner image with clearer handwriting "
-    "and better lighting, then try again."
+    "Your scores couldn't be read. Lay the card flat in good light, get all of it in the photo, and try again."
 )
 SEVERAL_PLAYERS_NO_NAME = "This card has more than one player. Choose which one is you."
 SEVERAL_PLAYERS_ENTER_NAME = (
@@ -144,4 +145,28 @@ SCAN_REVIEW_NOTES = {
     "shots_out_of_range": "Hole {hole} shots to green out of range",
     "shots_exceed_strokes": "Hole {hole} shots to green exceed strokes",
     "breakdown_conflict": "Hole {hole} score breakdown conflicts with total strokes",
+}
+
+SCAN_REVIEW_REASONS = {
+    "strokes_misread": "the score couldn't be read. Add it.",
+    "strokes_missing": "no score was found. Add it.",
+    "to_par_without_par": "the par couldn't be read, so the score is blank. Add it.",
+    "sign_corrected": "the score was changed to a birdie to match the shots to green and putts. Check it.",
+    "putts_out_of_range": "the putts couldn't be read. Add them.",
+    "putts_exceed_strokes": "the putts came out higher than the score, so they were left blank. Check both.",
+    "shots_out_of_range": "the shots to green couldn't be read. Check the green in regulation.",
+    "shots_exceed_strokes": "the shots to green came out higher than the score. Check the score.",
+    "breakdown_conflict": "shots to green and putts don't add up to the score. Check the score and putts.",
+    "player_name_not_read": (
+        "Your name couldn't be read, so these scores come from the only row without a name. Check they're yours."
+    ),
+}
+
+SCAN_FAILURE_MESSAGES = {
+    "PLAYER_NAME_NOT_FOUND": PLAYER_NAME_NOT_FOUND,
+    "HOLE_NOT_READ": HOLE_NOT_READ,
+    "HOLES_NOT_READ": HOLES_NOT_READ,
+    "UNREADABLE_SCORE_ROWS": UNREADABLE_SCORE_ROWS,
+    "SEVERAL_PLAYERS_ENTER_NAME": SEVERAL_PLAYERS_ENTER_NAME,
+    "OCR_TEXT_TOO_LONG": OCR_TEXT_TOO_LONG,
 }

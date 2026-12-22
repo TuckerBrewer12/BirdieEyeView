@@ -41,7 +41,9 @@ def test_download_authenticates_then_writes_only_generic_private_files(tmp_path,
     assert directory.name == str(item.retry_key)
     assert {path.name for path in directory.iterdir()} == {scorecard, "metadata.json"}
     metadata = json.loads((directory / "metadata.json").read_text())
-    assert set(metadata) == {"schema_version", "retry_key", "category", "stage", "http_status", "media_type"}
+    assert set(metadata) == {
+        "schema_version", "retry_key", "category", "stage", "http_status", "media_type", "reason", "holes", "message",
+    }
     assert os.stat(directory).st_mode & 0o777 == 0o700
     assert all(os.stat(path).st_mode & 0o777 == 0o600 for path in directory.iterdir())
     with Image.open(directory / scorecard) as image:
@@ -92,6 +94,27 @@ def test_cli_list_download_and_explicit_delete_commands(tmp_path, monkeypatch, c
     assert list(store.list_report_ids()) == [second.retry_key]
     assert cli.main(["delete", str(second.retry_key), "--confirm"]) == 0
     assert not store.client.objects
+
+
+@pytest.mark.parametrize(("facts", "shown"), [
+    ({"reason": "HOLE_NOT_READ", "holes": (7,), "message": "Hole 7 couldn't be read."},
+     ["Reason: HOLE_NOT_READ (hole 7)", "The golfer saw: Hole 7 couldn't be read."]),
+    ({"reason": "HOLES_NOT_READ", "holes": (2, 7), "message": "Several holes couldn't be read."},
+     ["Reason: HOLES_NOT_READ (holes 2, 7)", "The golfer saw: Several holes couldn't be read."]),
+    ({"reason": "PLAYER_NAME_NOT_FOUND", "message": "Your name wasn't found."},
+     ["Reason: PLAYER_NAME_NOT_FOUND", "The golfer saw: Your name wasn't found."]),
+    ({}, ["Reason: not recorded (unreadable_scores at parse, status 422)"]),
+])
+def test_downloading_a_report_shows_its_reason_and_the_golfers_message(tmp_path, monkeypatch, capsys, facts, shown):
+    store = cli_store(monkeypatch)
+    item = report(**facts)
+    store.save_sync(item)
+
+    assert cli.main(["download", str(item.retry_key), "--output", str(tmp_path)]) == 0
+
+    assert capsys.readouterr().out.splitlines()[1:] == shown
+    metadata = json.loads((tmp_path / str(item.retry_key) / "metadata.json").read_text())
+    assert (metadata["reason"], metadata["message"]) == (facts.get("reason"), facts.get("message"))
 
 
 def test_cli_requires_confirmation_and_valid_uuid_for_deletion(monkeypatch):

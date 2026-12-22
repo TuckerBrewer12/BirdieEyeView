@@ -3,6 +3,8 @@ import { type Page } from "@playwright/test";
 import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackend } from "../../../testing/fakes/FakeBackend";
+import type { UnreadCard } from "../../../testing/fakes/scanResponses";
+import { seenInFull } from "../../../testing/seenInFull";
 import { SCANNED_COURSE_NAME, scannedCard, twoGolfersNine } from "../../../testing/fixtures/scan";
 import type { ScanDto } from "../../../types/api";
 import { expectTheme, switchToDark } from "../../../testing/theme";
@@ -37,13 +39,21 @@ export class LandingRobot {
     reportStorage = false,
     scan = scannedCard,
     severalPlayers = false,
-  }: { scanFails?: boolean; reportStorage?: boolean; scan?: ScanDto; severalPlayers?: boolean } = {}): Promise<this> {
+    unreadCard,
+  }: {
+    scanFails?: boolean;
+    reportStorage?: boolean;
+    scan?: ScanDto;
+    severalPlayers?: boolean;
+    unreadCard?: UnreadCard;
+  } = {}): Promise<this> {
     await this.page.emulateMedia({ reducedMotion: "reduce" });
     this.backend = await FakeSession.install(this.page, {
       signedOut: true,
       scan: scanFails ? undefined : scan,
       scanPlayers: severalPlayers ? twoGolfersNine : undefined,
       reportStorage,
+      unreadCard,
     });
     await this.page.goto("/");
     await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
@@ -152,6 +162,13 @@ export class LandingRobot {
     await expect(this.page.getByRole("alert")).toContainText("Couldn't read this card.");
     await expect(this.page.getByText(CARD_NAME)).toBeVisible();
     await expect(this.page.getByRole("button", { name: "Scan my scorecard" })).toBeVisible();
+    return this;
+  }
+
+  async seesWholeFailure(message: string): Promise<this> {
+    const failure = this.page.getByRole("alert");
+    await expect(failure).toContainText(message);
+    await seenInFull(failure, message);
     return this;
   }
 

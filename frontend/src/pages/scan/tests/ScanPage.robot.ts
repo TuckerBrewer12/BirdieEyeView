@@ -7,6 +7,7 @@ import type { FakeBackend, FakeBackendSeed } from "../../../testing/fakes/FakeBa
 import type { CourseDto } from "../../../types/api";
 import type { PlayedNine } from "../../../domain/round";
 import { scannedCard } from "../../../testing/fixtures/scan";
+import { seenInFull } from "../../../testing/seenInFull";
 import { switchToDark } from "../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
 
@@ -354,6 +355,28 @@ export class ScanRobot {
     return this;
   }
 
+  async seesWholeFailure(message: string): Promise<this> {
+    const failure = this.page.locator("[data-slot=scan-failed]");
+    await expect(failure).toContainText(`Couldn't read this card. ${message}`);
+    await seenInFull(failure, message);
+    return this;
+  }
+
+  async seesReportSentFor(reason: string, holes: readonly number[]): Promise<this> {
+    await expect.poll(() => this.backend?.reportRequests.length).toBe(1);
+    const { retry_key: retryKey, ...metadata } = JSON.parse(this.backend!.reportRequests[0].metadata) as Record<string, unknown>;
+    expect(retryKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(metadata).toEqual({
+      schema_version: 1,
+      category: "unreadable_scores",
+      stage: "parse",
+      http_status: 422,
+      reason,
+      holes,
+    });
+    return this;
+  }
+
   scanWorksNextTime(): this {
     if (this.backend) this.backend.scan = scannedCard;
     return this;
@@ -539,9 +562,18 @@ export class ScanRobot {
     return this;
   }
 
+  private whatToCheck() {
+    return this.page.locator("[data-slot=scores-to-check]");
+  }
+
+  async seesReasons(title: string, reasons: string[]): Promise<this> {
+    await expect(this.whatToCheck()).toContainText(title);
+    await expect(this.whatToCheck().getByRole("listitem")).toHaveText(reasons);
+    return this;
+  }
+
   async seesScoresToCheck(holes: number[]): Promise<this> {
-    const count = holes.length === 1 ? "1 score to check" : `${holes.length} scores to check`;
-    await expect(this.page.locator("[data-slot=scores-to-check]")).toContainText(count);
+    await expect(this.whatToCheck()).toContainText("ringed below");
     await expect(this.page.locator("td[data-check]")).toHaveCount(holes.length);
     for (const hole of holes) {
       await expect(this.page.getByRole("textbox", { name: `Hole ${hole} strokes, to check` })).toBeVisible();
@@ -550,7 +582,7 @@ export class ScanRobot {
   }
 
   async seesNothingToCheck(): Promise<this> {
-    await expect(this.page.locator("[data-slot=scores-to-check]")).toHaveCount(0);
+    await expect(this.whatToCheck()).toHaveCount(0);
     await expect(this.page.locator("td[data-check]")).toHaveCount(0);
     return this;
   }

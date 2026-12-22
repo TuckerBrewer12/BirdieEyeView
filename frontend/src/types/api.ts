@@ -68,5 +68,6 @@ export type ScanReportDto = Schemas["ScanReportResponse"];
 export type ScanReportErrorDto = Schemas["ScanReportErrorResponse"];
 export type ScanPlayerChoiceDto = Schemas["ScanPlayerChoiceError"];
 export type ScanPlayerOptionDto = Schemas["ScanPlayerOption"];
+export type ScanReviewNoteDto = Schemas["ScanReviewNote"];
 
 export type SaveScanRequestDto = Schemas["SaveRoundRequest"];

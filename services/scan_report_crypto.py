@@ -9,7 +9,7 @@ from uuid import UUID
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from pydantic import BaseModel, ConfigDict, Field, UUID4
 
-from services.scan_report_service import AnonymousScanReport, FailureCategory, FailureStage
+from services.scan_report_service import AnonymousScanReport, FailureCategory, FailureReason, FailureStage
 from services.scan_report_sanitizer import MAX_SANITIZED_BYTES
 
 MAGIC = b"BEV-SCAN-REPORT\x01"
@@ -30,6 +30,9 @@ class StoredMetadata(BaseModel):
     stage: FailureStage
     http_status: int | None = Field(ge=100, le=599)
     media_type: Literal["image/jpeg", "image/png", "application/pdf"]
+    reason: FailureReason | None = None
+    holes: tuple[int, ...] = ()
+    message: str | None = None
 
 
 @dataclass(frozen=True)
@@ -59,6 +62,7 @@ class ReportCipher:
             "schema_version": report.schema_version, "retry_key": str(report.retry_key),
             "category": report.category, "stage": report.stage,
             "http_status": report.http_status, "media_type": media_type,
+            "reason": report.reason, "holes": report.holes, "message": report.message,
         }))
         header = metadata.model_dump_json().encode()
         if not image or len(image) > MAX_SANITIZED_BYTES or len(header) > MAX_HEADER_BYTES:

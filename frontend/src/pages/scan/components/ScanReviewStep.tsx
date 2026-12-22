@@ -20,7 +20,7 @@ import {
 } from "@/brand";
 import { formatCourseName } from "@/domain/course";
 import { pluralize } from "@/domain/format";
-import { ringedBelow } from "../present";
+import { holesToCheck, reviewReasons, ringedBelow } from "../present";
 import { TeeField } from "./TeeField";
 import type { ScanReviewViewModel } from "../useScanReviewViewModel";
 
@@ -58,12 +58,7 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
         </Alert>
       )}
 
-      {toCheck.length > 0 && (
-        <Alert tone="warning" variant="outline" data-slot="scores-to-check">
-          <AlertTitle>{pluralize(toCheck.length, "score")} to check</AlertTitle>
-          <AlertDescription>{ringedBelow(toCheck)}</AlertDescription>
-        </Alert>
-      )}
+      <WhatToCheck toCheck={toCheck} notes={review.notes} />
 
       <div className={showPhoto ? "grid grid-cols-1 gap-4 md:grid-cols-scan-review" : "flex flex-col"}>
         {showPhoto && (
@@ -112,6 +107,28 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
         }}
       />
     </div>
+  );
+}
+
+function WhatToCheck({ toCheck, notes }: Pick<ScanReviewViewModel, "toCheck" | "notes">) {
+  if (toCheck.length === 0 && notes.length === 0) return null;
+  const holes = holesToCheck(toCheck, notes);
+  return (
+    <Alert tone="warning" variant="outline" data-slot="scores-to-check">
+      <AlertTitle>{holes > 0 ? `${pluralize(holes, "hole")} to check` : "Check these scores"}</AlertTitle>
+      <AlertDescription className="flex flex-col gap-1.5">
+        {notes.length > 0 && (
+          <ul className="flex flex-col gap-1.5">
+            {reviewReasons(notes).map(({ where, message }) => (
+              <li key={message}>
+                {where && <strong className="font-semibold">{where}:</strong>} {message}
+              </li>
+            ))}
+          </ul>
+        )}
+        {toCheck.length > 0 && <p>{ringedBelow(toCheck)}</p>}
+      </AlertDescription>
+    </Alert>
   );
 }
 

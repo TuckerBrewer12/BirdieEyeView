@@ -1,5 +1,6 @@
 import type { ScanPlayer } from "../../domain/scan";
 import type { FieldConfidenceDto, ScanDto, ScannedRoundDto } from "../../types/api";
+import { REVIEW_REASONS } from "../fakes/scanResponses";
 
 export const SCANNED_COURSE_NAME = "Half Moon Bay Golf Links";
 
@@ -30,6 +31,7 @@ export const scannedCard: ScanDto = {
   },
   confidence: { overall: 1, level: "high", hole_scores: [] },
   fields_needing_review: [],
+  review_notes: [],
 };
 
 export const NINE_SCORE = STROKES.slice(0, 9).reduce((total, strokes) => total + strokes, 0);
@@ -84,41 +86,66 @@ export const cardPlayers: ScanPlayer[] = twoGolfersNine.map((scan, i) => ({
 
 export const UNSURE_HOLES = [4, 11];
 
-const level = (sure: boolean): FieldConfidenceDto["level"] => (sure ? "high" : "very_low");
-const confidence = (value: number, sure: boolean): FieldConfidenceDto => ({
+const level = (value: number): FieldConfidenceDto["level"] => (value >= 0.85 ? "high" : value >= 0.65 ? "medium" : "very_low");
+const confidence = (value: number): FieldConfidenceDto => ({
   final_confidence: value,
-  level: level(sure),
+  level: level(value),
   validation_flags: [],
 });
+
+const strokesConfidence = (hole: number) => (hole === 4 ? 0.2 : hole === 11 ? 0.7 : 0.9);
+const puttsConfidence = (hole: number) => (hole === 2 ? 0.25 : 0.85);
 
 export const unsureCard: ScanDto = {
   ...scannedCard,
   round: {
     ...scannedCard.round,
-    hole_scores: scannedCard.round.hole_scores.map((score) =>
-      score.hole_number === 4 ? { ...score, strokes: null } : score.hole_number === 2 ? { ...score, putts: null } : score,
-    ),
+    hole_scores: scannedCard.round.hole_scores.map((score, i) => ({
+      ...score,
+      strokes: score.hole_number === 4 ? null : score.strokes,
+      putts: score.hole_number === 2 ? null : score.putts,
+      shots_to_green: score.hole_number === 11 ? 5 : STROKES[i] - PUTTS[i],
+    })),
   },
   confidence: {
-    overall: 0.8,
-    level: "medium",
+    overall: 0.88,
+    level: "high",
     hole_scores: PARS.map((_, i) => {
       const hole = i + 1;
-      const sureStrokes = !UNSURE_HOLES.includes(hole);
-      const surePutts = hole !== 2;
+      const overall = Math.min(strokesConfidence(hole), puttsConfidence(hole));
       return {
         hole_number: hole,
         fields: {
-          strokes: confidence(sureStrokes ? 0.9 : 0.2, sureStrokes),
-          putts: confidence(surePutts ? 0.85 : 0.25, surePutts),
+          strokes: confidence(strokesConfidence(hole)),
+          putts: confidence(puttsConfidence(hole)),
           green_in_regulation: null,
         },
-        overall: sureStrokes && surePutts ? 0.85 : 0.2,
-        level: level(sureStrokes && surePutts),
+        overall,
+        level: level(overall),
       };
     }),
   },
-  fields_needing_review: ["Hole 4 strokes missing"],
+  fields_needing_review: [
+    "Hole 2 putts out of range",
+    "Hole 4 strokes missing",
+    "Hole 11 score breakdown conflicts with total strokes",
+  ],
+  review_notes: [
+    { hole_number: 2, field: "putts", message: REVIEW_REASONS.puttsOutOfRange },
+    { hole_number: 4, field: "strokes", message: REVIEW_REASONS.strokesMissing },
+    { hole_number: 11, field: "strokes", message: REVIEW_REASONS.breakdownConflict },
+  ],
+};
+
+export const unsureNineCard: ScanDto = {
+  ...nineCard,
+  round: { ...nineCard.round, hole_scores: unsureCard.round.hole_scores.slice(0, 9) },
+  confidence: { ...unsureCard.confidence, hole_scores: unsureCard.confidence.hole_scores.slice(0, 9) },
+  review_notes: [
+    { hole_number: null, field: null, message: REVIEW_REASONS.nameNotRead },
+    { hole_number: 2, field: "putts", message: REVIEW_REASONS.puttsOutOfRange },
+    { hole_number: 4, field: "strokes", message: REVIEW_REASONS.strokesMissing },
+  ],
 };
 
 const TEE_CARD_PAR = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 5, 3, 4, 4, 4, 3, 5, 4];

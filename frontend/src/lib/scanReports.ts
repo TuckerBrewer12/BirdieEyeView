@@ -1,4 +1,10 @@
-import { isFailureCategory, isFailureStage, type FailedScanAttempt, type ScanFailure } from "@/domain/scanReport";
+import {
+  isFailureCategory,
+  isFailureReason,
+  isFailureStage,
+  type FailedScanAttempt,
+  type ScanFailure,
+} from "@/domain/scanReport";
 import type { ScanPlayerChoiceDto, ScanPlayerOptionDto } from "@/types/api";
 
 export class ScanFailedError extends Error {
@@ -33,6 +39,12 @@ export async function readPlayerChoice(response: Response): Promise<ScanPlayerOp
   }
 }
 
+function reasonOf(failure: object): Pick<ScanFailure, "reason" | "holes"> {
+  if (!("reason" in failure) || !isFailureReason(failure.reason)) return {};
+  const holes: unknown[] = "holes" in failure && Array.isArray(failure.holes) ? failure.holes : [];
+  return { reason: failure.reason, holes: holes.filter((hole) => typeof hole === "number") };
+}
+
 export async function readScanFailure(response: Response): Promise<ScanFailure> {
   const fallback: ScanFailure = { category: "http_error", stage: "unknown", http_status: response.status };
   try {
@@ -44,6 +56,7 @@ export async function readScanFailure(response: Response): Promise<ScanFailure> 
       category: failure.category,
       stage: "stage" in failure && isFailureStage(failure.stage) ? failure.stage : "unknown",
       http_status: response.status,
+      ...reasonOf(failure),
     };
   } catch {
     return fallback;

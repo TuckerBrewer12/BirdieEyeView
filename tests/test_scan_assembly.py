@@ -492,3 +492,14 @@ def test_more_scores_on_one_nine_still_choose_that_nine():
     assert list(played_holes(ParsedScorecardRows(score_row=[4] * 9 + [5] * 8, nine_holes_played=True))) == list(
         range(1, 10)
     )
+
+
+def test_every_note_says_which_figure_on_the_hole_it_is_about():
+    about = {kind: kind.field for kind in ScanNoteKind if kind.field != "strokes"}
+
+    assert about == {
+        ScanNoteKind.PUTTS_OUT_OF_RANGE: "putts",
+        ScanNoteKind.PUTTS_EXCEED_STROKES: "putts",
+        ScanNoteKind.SHOTS_OUT_OF_RANGE: "shots_to_green",
+        ScanNoteKind.SHOTS_EXCEED_STROKES: "shots_to_green",
+    }
