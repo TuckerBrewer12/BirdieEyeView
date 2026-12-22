@@ -8,6 +8,7 @@ from pydantic import Field
 
 from models.base import BaseGolfModel
 from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
+from services.scorecard_hints import RowHints, read_player_name, read_row_hints
 from services.scorecard_player_rows import (
     name_matches_tokens,
     paired_back_anchor,
@@ -60,11 +61,7 @@ class ParsedScorecardRows(BaseGolfModel):
     extraction_mode: str = "positional"
 
 
-_NAME_RE = re.compile(r"\bmy name is\s+([a-z0-9][a-z0-9 '.\-]{0,40})\b", re.IGNORECASE)
-_ROW_NAME_RE = re.compile(r"\b(?:scan|read|use)\s+([a-z0-9][a-z0-9 '\-]{1,40})\s+row\b", re.IGNORECASE)
 _TO_PAR_TOKEN_RE = re.compile(r"[+\-−]?\d+|[①②③④⑤⑥⑦⑧⑨❶❷❸❹❺❻❼❽❾➀➁➂➃➄➅➆➇➈⓿⓪]|[eE]")
-_NAME_ON_ROW_RE = re.compile(r"name on (shots?(?: to green)?|putts?|score)\s+row", re.IGNORECASE)
-_SIMPLE_ROW_ORDER_RE = re.compile(r"row order:\s*([a-z ,]+?)(?:\.|$)", re.IGNORECASE)
 
 
 def parse_mistral_scorecard_rows(
@@ -75,15 +72,15 @@ def parse_mistral_scorecard_rows(
     text = (markdown_text or "").strip()
 
     raw_lines = text.splitlines()
-    row_hints_2d = _extract_row_hints(user_context)
-    player_name_2d = _extract_player_name_hint(user_context)
+    row_hints_2d = read_row_hints(user_context)
+    player_name_2d = read_player_name(user_context)
 
     logger.debug(
         "Parser hints: has_user_context=%s has_player_name_hint=%s name_on_row=%r row_order=%r",
         bool((user_context or "").strip()),
         bool(player_name_2d),
-        row_hints_2d.get("name_on_row"),
-        row_hints_2d.get("row_order"),
+        row_hints_2d.name_on_row,
+        row_hints_2d.row_order,
     )
 
     diag: List[str] = []
@@ -206,7 +203,7 @@ def parse_mistral_scorecard_rows(
 
     row_hints = row_hints_2d
     parsed.player_name = player_name_2d
-    parsed.score_to_par_hint = row_hints["score_to_par"]
+    parsed.score_to_par_hint = row_hints.score_to_par
     parsed.hole_numbers = _extract_hole_numbers(lines)
     if len(parsed.hole_numbers) < HOLES_PER_NINE:
         parsed.warnings.append("Could not confidently detect hole header row")
@@ -237,17 +234,17 @@ def parse_mistral_scorecard_rows(
     parsed.player_row_found = bool(parsed.player_name)
     diag.append(f"positional pass: score row at text line {anchor_idx}")
 
-    name_on_row = _parse_name_on_row(user_context or "")
-    simple_row_order = _parse_simple_row_order(user_context or "")
+    name_on_row = row_hints.name_on_row
+    simple_row_order = row_hints.row_order
     if name_on_row and simple_row_order:
         _apply_name_based_mapping(parsed, lines, anchor_idx, name_on_row, simple_row_order, row_hints)
         _apply_field_suppression(parsed, row_hints)
         return parsed
 
-    if row_hints["row_order_explicit"]:
+    if row_hints.row_order_explicit:
         parsed.shots_to_green_row = _coerce_18_ints(anchor_vals, max_abs=10)
         putts_vals = _extract_next_small_int_row(lines, anchor_idx + 1, max_abs=6)
-        if row_hints["score_to_par"]:
+        if row_hints.score_to_par:
             score_vals = _extract_next_to_par_row(lines, anchor_idx + 2)
         else:
             score_vals = _extract_next_small_int_row(lines, anchor_idx + 2, max_abs=15)
@@ -260,7 +257,7 @@ def parse_mistral_scorecard_rows(
         _apply_field_suppression(parsed, row_hints)
         return parsed
 
-    if row_hints["single_score_row"]:
+    if row_hints.single_score_row:
         parsed.score_row = _coerce_18_ints(anchor_vals, max_abs=15)
         _apply_field_suppression(parsed, row_hints)
         return parsed
@@ -279,7 +276,7 @@ def parse_mistral_scorecard_rows(
         aux_row = _coerce_18_ints(aux_shots_vals, max_abs=10)
         if _looks_like_shots_row(aux_row):
             parsed.raw_shots_to_green_row = aux_row
-    if not row_hints["suppress_gir"]:
+    if not row_hints.suppress_gir:
         gir_vals = _extract_next_gir_like_row(lines, anchor_idx + 2)
         if gir_vals:
             parsed.gir_row = _coerce_18_bools(gir_vals)
@@ -296,34 +293,6 @@ def parse_mistral_scorecard_rows(
 
     _apply_field_suppression(parsed, row_hints)
     return parsed
-
-
-def _parse_name_on_row(ctx: str) -> Optional[str]:
-    m = _NAME_ON_ROW_RE.search(ctx)
-    if not m:
-        return None
-    raw = m.group(1).lower()
-    if "shot" in raw or "green" in raw:
-        return "shots"
-    if "putt" in raw:
-        return "putts"
-    return "score"
-
-
-def _parse_simple_row_order(ctx: str) -> List[str]:
-    m = _SIMPLE_ROW_ORDER_RE.search(ctx)
-    if not m:
-        return []
-    result = []
-    for part in m.group(1).split(","):
-        p = part.strip().lower()
-        if "shot" in p or "green" in p:
-            result.append("shots")
-        elif "putt" in p:
-            result.append("putts")
-        elif "score" in p:
-            result.append("score")
-    return result
 
 
 def _extract_row_at(lines: List[str], line_idx: int, *, max_abs: int) -> List[int]:
@@ -354,7 +323,7 @@ def _apply_name_based_mapping(
     name_line_idx: int,
     name_on_row: str,
     row_order: List[str],
-    row_hints: dict,
+    row_hints: RowHints,
 ) -> None:
     if name_on_row not in row_order:
         parsed.warnings.append(f"Name row type '{name_on_row}' missing from row order {row_order}")
@@ -372,13 +341,13 @@ def _apply_name_based_mapping(
     shots_line = line_for("shots")
 
     if score_line is not None:
-        if row_hints.get("score_to_par"):
+        if row_hints.score_to_par:
             vals = _extract_to_par_at(lines, score_line)
         else:
             vals = _extract_row_at(lines, score_line, max_abs=15)
         if vals:
             parsed.score_row = _coerce_18_ints(vals, max_abs=15)
-            if row_hints.get("score_to_par"):
+            if row_hints.score_to_par:
                 parsed.score_to_par_hint = True
         else:
             parsed.warnings.append(f"Could not extract score row at expected OCR line {score_line}")
@@ -507,7 +476,7 @@ def _filled(values: Iterable[Optional[int]]) -> int:
 def _par_row(
     rows: List[_TableRow],
     col_map: Dict[int, int],
-    row_hints: dict,
+    row_hints: RowHints,
     preferred_name: str,
     min_scores: int,
     diag: List[str],
@@ -517,7 +486,7 @@ def _par_row(
         values = _col_map_to_18_list(_ints_by_column(labelled, col_map, 10))
         if len([v for v in values if v is not None and 3 <= v <= 6]) >= min_scores // 2 + 1:
             return values
-    if not row_hints.get("score_to_par"):
+    if not row_hints.score_to_par:
         return []
     for label, cells, raw_idx in rows:
         if label in ("separator", "hole", "handicap", "tee"):
@@ -671,7 +640,7 @@ def _extract_2d_from_raw_lines(
     raw_lines: List[str],
     col_map: Dict[int, int],
     player_name: Optional[str],
-    row_hints: dict,
+    row_hints: RowHints,
     *,
     min_scores: int = 9,
     forced_anchor_line_idx: Optional[int] = None,
@@ -706,13 +675,13 @@ def _extract_2d_from_raw_lines(
     _, anchor_cells, anchor_line = rows[anchor]
     logger.info("2D extract: anchor at classified_idx=%s raw_line=%s cells=%s", anchor, anchor_line, anchor_cells)
 
-    written_to_par = bool(row_hints.get("score_to_par"))
+    written_to_par = row_hints.score_to_par
     parsed.score_row, read_to_par = _score_values(anchor_cells, col_map, written_to_par)
     if read_to_par:
         parsed.score_to_par_hint = True
 
-    name_on_row: Optional[str] = row_hints.get("name_on_row")
-    row_order: List[str] = row_hints.get("row_order") or []
+    name_on_row = row_hints.name_on_row
+    row_order = row_hints.row_order
     if name_on_row and name_on_row in row_order:
         _read_rows_by_order(parsed, rows, anchor, col_map, name_on_row, row_order, written_to_par)
     else:
@@ -752,84 +721,14 @@ def _sign_evidence_is_consistent(parsed: ParsedScorecardRows, expected_count: in
     return comparable >= minimum and matching == comparable
 
 
-def _extract_player_name_hint(user_context: Optional[str]) -> Optional[str]:
-    ctx = (user_context or "").strip()
-    if not ctx:
-        return None
-    m = _NAME_RE.search(ctx)
-    if not m:
-        m = _ROW_NAME_RE.search(ctx)
-    if not m:
-        return None
-    name = m.group(1).strip()
-    if "." in name:
-        name = name[: name.index(".")].strip()
-    return " ".join(w.capitalize() for w in name.split()) or None
-
-
-def _extract_row_hints(user_context: Optional[str]) -> dict:
-    ctx = (user_context or "").lower()
-    single_score_row = any(
-        phrase in ctx
-        for phrase in (
-            "only one row",
-            "one row only",
-            "single row",
-            "row only",
-            "final score only",
-            "only final score",
-            "final scores only",
-        )
-    )
-    name_on_row = _parse_name_on_row(user_context or "")
-    row_order = _parse_simple_row_order(user_context or "")
-    return {
-        "name_on_row": name_on_row,
-        "row_order": row_order,
-        "row_order_explicit": (
-            not single_score_row
-            and
-            ("first row" in ctx or "first is" in ctx)
-            and ("second row" in ctx or "second is" in ctx)
-            and ("third row" in ctx or "third is" in ctx)
-            and ("shots onto green" in ctx or "shots to green" in ctx)
-            and ("putts" in ctx)
-            and ("score" in ctx or "final score" in ctx)
-        ),
-        "score_to_par": ("to par" in ctx) or ("scored to par" in ctx) or ("score-to-par" in ctx),
-        "single_score_row": single_score_row,
-        "suppress_putts": any(
-            phrase in ctx
-            for phrase in (
-                "no putting",
-                "no putts",
-                "without putting",
-                "without putts",
-                "no putt data",
-            )
-        ),
-        "suppress_gir": any(
-            phrase in ctx
-            for phrase in (
-                "no gir",
-                "without gir",
-                "no g.i.r",
-                "without g.i.r",
-                "no greens in regulation",
-                "without greens in regulation",
-            )
-        ),
-    }
-
-
-def _apply_field_suppression(parsed: ParsedScorecardRows, row_hints: dict) -> None:
+def _apply_field_suppression(parsed: ParsedScorecardRows, row_hints: RowHints) -> None:
     if not parsed.raw_putts_row and parsed.putts_row:
         parsed.raw_putts_row = list(parsed.putts_row)
     if not parsed.raw_shots_to_green_row and parsed.shots_to_green_row:
         parsed.raw_shots_to_green_row = list(parsed.shots_to_green_row)
-    if row_hints.get("suppress_putts"):
+    if row_hints.suppress_putts:
         parsed.putts_row = []
-    if row_hints.get("suppress_gir"):
+    if row_hints.suppress_gir:
         parsed.gir_row = []
 
 
