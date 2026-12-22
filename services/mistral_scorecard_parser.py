@@ -62,6 +62,8 @@ class ParsedScorecardRows(BaseGolfModel):
     diagnostics: List[str] = Field(default_factory=list)
     player_row_found: bool = False
     nine_holes_played: bool = False
+    recorded_fields: List[str] = Field(default_factory=list)
+    chosen_by_number: bool = False
     player_choices: int = 0
     several_players: bool = False
     unread_holes: List[int] = Field(default_factory=list)
@@ -97,8 +99,18 @@ def parse_mistral_scorecard_rows(
     user_context: Optional[str] = None,
 ) -> ParsedScorecardRows:
     parsed = _parse_rows(markdown_text, user_context=user_context)
-    parsed.nine_holes_played = _extract_row_hints(user_context)["nine_holes_played"]
+    row_hints = _extract_row_hints(user_context)
+    parsed.nine_holes_played = row_hints["nine_holes_played"]
+    parsed.recorded_fields = _recorded_fields(row_hints)
+    parsed.chosen_by_number = bool(row_hints["player"])
     return parsed
+
+
+def _recorded_fields(row_hints: dict) -> List[str]:
+    rows = row_hints["row_order"] or []
+    shots = ["shots_to_green"] if "shots" in rows else []
+    putts = ["putts"] if "putts" in rows and not row_hints["suppress_putts"] else []
+    return shots + putts
 
 
 def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedScorecardRows:

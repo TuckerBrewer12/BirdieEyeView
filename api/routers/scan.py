@@ -33,6 +33,7 @@ from services.mistral_scorecard_parser import parse_mistral_scorecard_rows
 from services.scan_assembly import assemble_scan, player_previews, scan_confidence
 from services.scan_ocr import LOG_SENSITIVE_OCR_DEBUG, MAX_OCR_TEXT_CHARS, OcrTextTooLong, read_scorecard
 from services.scan_service import ScanSaveRejected, ScanService
+from services.scan_stitching import ScanRead, is_better_read, stitch_reason, stitch_tables
 
 router = APIRouter()
 
@@ -156,28 +157,39 @@ async def extract_scan(
             else:
                 markdown_text = await read_scorecard(upload.ocr_path, diagnostics)
                 logger.info(
-                    "Scan OCR+merge complete: extract_ms=%.1f chars=%d",
+                    "Scan OCR complete: extract_ms=%.1f chars=%d",
                     (time.perf_counter() - t_extract_start) * 1000.0,
                     len(markdown_text),
                 )
 
             if LOG_SENSITIVE_OCR_DEBUG:
-                logger.debug("Merged markdown:\n%s", markdown_text)
+                logger.debug("OCR markdown:\n%s", markdown_text)
             else:
-                logger.info("Merged OCR markdown chars=%d", len(markdown_text))
+                logger.info("OCR markdown chars=%d", len(markdown_text))
 
             failure_stage = "parse"
             t_parse_start = time.perf_counter()
             with scan_step("parse"):
                 parsed_rows = parse_mistral_scorecard_rows(markdown_text, user_context=user_context)
-            diagnostics.extend(parsed_rows.diagnostics)
             failure_stage = "assembly"
             with scan_step("assembly"):
-                assembly = assemble_scan(
-                    parsed_rows,
-                    course=course_model,
-                    to_par_scoring=to_par_scoring,
-                )
+                read = ScanRead(parsed_rows, assemble_scan(
+                    parsed_rows, course=course_model, to_par_scoring=to_par_scoring,
+                ))
+            reason = stitch_reason(read)
+            if reason is not None:
+                with scan_step("merge"):
+                    stitched_text = await stitch_tables(markdown_text, reason, diagnostics)
+                if stitched_text is not None:
+                    stitched_rows = parse_mistral_scorecard_rows(stitched_text, user_context=user_context)
+                    stitched = ScanRead(stitched_rows, assemble_scan(
+                        stitched_rows, course=course_model, to_par_scoring=to_par_scoring,
+                    ))
+                    kept = is_better_read(read, stitched)
+                    diagnostics.append(f"table merge {'used' if kept else 'not used: the first read stands'}")
+                    read = stitched if kept else read
+            parsed_rows, assembly = read.parsed, read.assembly
+            diagnostics.extend(parsed_rows.diagnostics)
             round_data = assembly.round
             fields_needing_review = assembly.warnings + [
                 SCAN_REVIEW_NOTES[note.kind].format(hole=note.hole) for note in assembly.notes

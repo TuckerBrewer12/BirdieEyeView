@@ -31,9 +31,9 @@ The eval grades unknown-course scans only (`course_id=None`) and grades values, 
 | Check | Cost | Covers | Per-case baseline |
 |---|---|---|---|
 | Scan unit tests | free | single rules | none |
-| Capture replay (E2E) | free; needs `TEST_DATABASE_URL` | OCR clean-up, parser, assembly and router on committed Mistral captures (taken 2026-11-13) of all 26 cases; merge skipped | `FIXTURE_MINIMUMS`: matched cells per case, kept equal to the current scores |
-| Quick live eval | paid: 3 Mistral OCR + 3 Gemini calls, about 25 s | the whole pipeline; 4 cases, 3 cards, 144 cells | a recorded run on `eval-results`, or a new run |
-| Large live eval (`--suite large`) | paid: 14 Mistral OCR + 14 Gemini calls | 22 cases, 14 cards, 1,116 cells | the same |
+| Capture replay (E2E) | free; needs `TEST_DATABASE_URL` | OCR clean-up, parser, assembly and router on committed Mistral captures (taken 2026-11-13) of all 26 cases; Gemini off except in the tests that replay a saved answer | `FIXTURE_MINIMUMS`: matched cells per case, kept equal to the current scores |
+| Quick live eval | paid: 3 Mistral OCR calls, plus a Gemini call for each case whose table looks broken (at most 4), about 25 s | the whole pipeline; 4 cases, 3 cards, 144 cells | a recorded run on `eval-results`, or a new run |
+| Large live eval (`--suite large`) | paid: 14 Mistral OCR calls, plus a Gemini call for each case whose table looks broken (at most 22) | 22 cases, 14 cards, 1,116 cells | the same |
 
 - Grading is per cell: strokes, putts and shots to green for holes 1-18 against the manifest's answer key. A case scores matched/total cells; an operational error scores 0.
 - `known_gap` marks a case the scanner can't read yet, with the reason (today `lake_chabot_g` and `lake_chabot_d`). `disabled_cases` in `scan_eval_cases.json` never run.
@@ -104,7 +104,7 @@ Per case, then per cell. Never only the total:
 - In each run, key a case's `mismatches` by (`field`, `hole`). A key in the after run but not the baseline is a lost cell. A key only in the baseline is a fixed cell. A key in both with a different `actual` is a changed wrong value: list it. A new `operational_error` loses the whole case. In the text reports the same cells read `strokes hole 2: expected 4, got 5` under each case.
 - Any lost cell makes its case a regression, even when the total rose.
 - Known-gap cases are not regressions. List them with both scores, and list the disabled cases.
-- Compare each image's merge lines (`table merge accepted`, `rejected: <rule>`, `failed`). A merge newly rejected or failed is a merge-stage change; report it even when no cell moved.
+- Compare each case's merge lines (`table merge requested`, `accepted`, `used`, `rejected: <rule>`, `failed`). A merge newly rejected or failed is a merge-stage change; report it even when no cell moved.
 
 ### 6. Diagnose By Stage
 

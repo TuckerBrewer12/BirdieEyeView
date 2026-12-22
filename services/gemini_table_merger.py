@@ -10,6 +10,8 @@ from config import env_str
 logger = logging.getLogger(__name__)
 
 GEMINI_MERGE_MODEL = "gemini-3.1-flash-lite-preview"
+MERGE_TIMEOUT_SECONDS = 10
+MAX_MERGE_CHARS = 20_000
 
 _CANONICAL_HEADER = [
     "HOLE", "1", "2", "3", "4", "5", "6", "7", "8", "9", "OUT",
@@ -132,6 +134,10 @@ async def merge_split_tables(markdown: str, diagnostics: Optional[List[str]] = N
         if diagnostics is not None:
             diagnostics.append(message)
 
+    if len(markdown) > MAX_MERGE_CHARS:
+        note(f"table merge skipped: over {MAX_MERGE_CHARS} characters")
+        return markdown
+
     api_key = env_str("GOOGLE_API_KEY")
     if not api_key:
         logger.debug("GOOGLE_API_KEY not set; skipping Gemini merge step")
@@ -155,7 +161,7 @@ async def merge_split_tables(markdown: str, diagnostics: Optional[List[str]] = N
                     ),
                 ),
             ),
-            timeout=60,
+            timeout=MERGE_TIMEOUT_SECONDS,
         )
         merged = (response.text or "").strip()
         # Strip accidental code fences Gemini sometimes adds

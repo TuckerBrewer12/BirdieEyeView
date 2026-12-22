@@ -7,6 +7,7 @@ import logging
 import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 from urllib.parse import parse_qs, urlparse
 
@@ -26,7 +27,7 @@ from api import scan_uploads
 from api import stats_answers
 from api.routers import auth, courses, scan, scan_reports
 from services.golfcourse_api_service import CourseProviderUnavailable
-from services import scan_ocr
+from services import gemini_table_merger, scan_ocr
 from database import DatabaseManager
 from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityError, NotFoundError
 from database.repositories.round_repo import RoundRepositoryDB
@@ -129,6 +130,7 @@ def api(monkeypatch):
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("SECRET_KEY", "e2e-only-secret-key-not-used-anywhere-else-0123")
     monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("GOOGLE_API_KEY", "")
     monkeypatch.setattr(stats_answers, "WARM_PAUSE_SECONDS", 0)
     for limit in ("REGISTER_RATE_LIMIT_MAX_ATTEMPTS", "REGISTER_RATE_LIMIT_PER_EMAIL_ATTEMPTS",
                   "LOGIN_REQUEST_RATE_LIMIT_MAX_ATTEMPTS", "FORGOT_PASSWORD_RATE_LIMIT_MAX_ATTEMPTS"):
@@ -1028,7 +1030,7 @@ EAGLE_VINES_STROKES = {int(hole): strokes for hole, strokes in EAGLE_VINES["expe
 
 @pytest.fixture
 def scan_providers(monkeypatch):
-    calls = {"ocr": [], "merge": [], "ocr_bytes": []}
+    calls = {"ocr": [], "ocr_bytes": []}
 
     async def fake_ocr(self, file_path, **kwargs):
         data = await asyncio.to_thread(Path(file_path).read_bytes)
@@ -1040,13 +1042,27 @@ def scan_providers(monkeypatch):
                 calls["ocr"].append(image.format)
         return {"pages": [{"markdown": EAGLE_VINES_WITH_INITIALS}]}
 
-    async def fake_merge(markdown, diagnostics=None):
-        calls["merge"].append(markdown)
-        return markdown
-
     monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
-    monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
     return calls
+
+
+@pytest.fixture
+def gemini(monkeypatch):
+    from google import genai
+
+    state = {"answer": "", "delay": 0, "calls": []}
+
+    async def generate_content(*, contents, **kwargs):
+        state["calls"].append(contents)
+        await asyncio.sleep(state["delay"])
+        if isinstance(state["answer"], Exception):
+            raise state["answer"]
+        return SimpleNamespace(text=state["answer"])
+
+    models = SimpleNamespace(generate_content=generate_content)
+    monkeypatch.setattr(genai, "Client", lambda api_key: SimpleNamespace(aio=SimpleNamespace(models=models)))
+    monkeypatch.setenv("GOOGLE_API_KEY", "offline")
+    return state
 
 
 def upload(name: str = "eaglevins_90.jpg") -> dict:
@@ -1058,7 +1074,7 @@ def test_scan_pipeline_turns_an_uploaded_scorecard_into_a_saved_round(api, scan_
 
     ocr = api.client.post("/api/scan/ocr", headers=alice["headers"], files=upload())
     assert ocr.status_code == 200, ocr.text
-    assert scan_providers["ocr"] == ["JPEG"] and len(scan_providers["merge"]) == 1
+    assert scan_providers["ocr"] == ["JPEG"]
     extract = api.client.post(
         "/api/scan/extract",
         headers=alice["headers"],
@@ -1144,6 +1160,7 @@ def test_scan_extract_and_save_refuse_another_users_course(api, scan_providers):
 
 
 MISTRAL_FIXTURES = Path(__file__).resolve().parent / "fixtures" / "mistral"
+GEMINI_FIXTURES = MISTRAL_FIXTURES.parent / "gemini"
 EVAL_CASES = {
     case.case_id: case for suite in ("quick", "large") for case in load_cases(SUITE_MANIFEST_PATHS[suite])
 }
@@ -1167,23 +1184,16 @@ def test_every_eval_case_is_covered_by_a_capture_and_a_minimum():
 
 @pytest.fixture
 def mistral_capture(monkeypatch):
-    state = {"image": None, "merge_diagnostics": []}
+    state = {"image": None}
 
     async def fake_ocr(self, file_path, **kwargs):
         return json.loads((MISTRAL_FIXTURES / f"{state['image']}.json").read_text())
 
-    async def fake_merge(markdown, diagnostics=None):
-        if diagnostics is not None:
-            diagnostics.append("table merge skipped by the test")
-            state["merge_diagnostics"].append(diagnostics)
-        return markdown
-
     monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
-    monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
     return state
 
 
-def extract_case(api, mistral_capture, case_id: str):
+def extract_case(api, mistral_capture, case_id: str, *, prefetched: bool = True):
     case = EVAL_CASES[case_id]
     mistral_capture["image"] = case.image.rsplit(".", 1)[0]
     alice = api.user(f"{case_id}@example.com")
@@ -1193,7 +1203,7 @@ def extract_case(api, mistral_capture, case_id: str):
         "/api/scan/extract",
         headers=alice["headers"],
         files=upload(case.image),
-        data={"ocr_text": ocr.json()["ocr_text"], "user_context": case.user_context},
+        data={"user_context": case.user_context} | ({"ocr_text": ocr.json()["ocr_text"]} if prefetched else {}),
     )
     return case, extract
 
@@ -1207,7 +1217,24 @@ def test_mistral_captures_extract_the_expected_scores(api, mistral_capture, case
 
     graded = grade_case(case, body["round"]["hole_scores"])
     assert graded.matched_cells >= FIXTURE_MINIMUMS[case_id], graded.mismatches
-    assert mistral_capture["merge_diagnostics"]
+
+
+@pytest.mark.parametrize("prefetched", [True, False])
+@pytest.mark.parametrize(("case_id", "answer", "calls", "cells"), [
+    ("half_moon_bay_g", "rancho_solano", 0, 54),
+    ("yocha_dehe_g", "rancho_solano", 0, 49),
+    ("rancho_solano_d", "rancho_solano", 1, 52),
+    ("lake_chabot_g", "lake_chabot", 1, 33),
+])
+def test_gemini_is_called_only_for_a_broken_table_and_kept_only_when_better(
+    api, mistral_capture, gemini, case_id, answer, calls, cells, prefetched
+):
+    gemini["answer"] = (GEMINI_FIXTURES / f"{answer}.md").read_text()
+    case, extract = extract_case(api, mistral_capture, case_id, prefetched=prefetched)
+
+    assert extract.status_code == 200, extract.text
+    assert len(gemini["calls"]) == calls
+    assert grade_case(case, extract.json()["round"]["hole_scores"]).matched_cells == cells
 
 
 def test_missing_name_fallback_flags_the_round_for_review(api, mistral_capture):
@@ -2148,20 +2175,181 @@ def test_scan_error_message_matches_what_was_detected(api, scan_providers):
     assert unreadable.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
+STITCH_CONTEXT = "my name is Golfer. scores written as raw strokes. name on score row. row order: score, shots to green, putts"
+STITCH_SHOTS = [3, 2, 3, 4, 1, 3, 2, 3, 5, 2, 3, 1, 4, 3, 2, 3, 4, 2]
+STITCH_PUTTS = [2, 1, 2, 2, 2, 3, 2, 1, 2, 2, 2, 1, 2, 3, 2, 2, 1, 2]
+STITCH_SCORES = [shots + putts for shots, putts in zip(STITCH_SHOTS, STITCH_PUTTS)]
+
+
+def stitch_card(scores=STITCH_SCORES, shots=STITCH_SHOTS, putts=STITCH_PUTTS, name="Golfer") -> str:
+    def row(label, values):
+        cells = ["" if value is None else value for value in values]
+        front, back = cells[:9], cells[9:]
+        return card_row(label, [*front, "", *back, "", ""])
+
+    header = card_row("HOLE", [*FRONT_NINE, "OUT", *BACK_NINE, "IN", "TOT"])
+    return "\n".join([header, row("PAR", [4] * 18), row(name, scores), row("", shots), row("", putts)])
+
+
+def scores_only_card(scores=STITCH_SCORES) -> str:
+    return "\n".join(stitch_card(scores=scores).splitlines()[:3])
+
+
+def dropped(values, index: int) -> list:
+    return [*values[:index], *values[index + 1:], None]
+
+
+def replaced(values, index: int, value) -> list:
+    return [*values[:index], value, *values[index + 1:]]
+
+
+def stitched_rows(response) -> tuple:
+    holes = response.json()["round"]["hole_scores"]
+    return tuple([hole[field] for hole in holes] for field in ("strokes", "shots_to_green", "putts"))
+
+
+@pytest.mark.parametrize("first", [
+    {"putts": dropped(STITCH_PUTTS, 3)},
+    {"scores": [*STITCH_SCORES[:3], *STITCH_SCORES[4:9], 6, *STITCH_SCORES[9:]]},
+    {"putts": [*STITCH_PUTTS[:3], *STITCH_PUTTS[4:9], 2, *STITCH_PUTTS[9:]]},
+    {"scores": replaced(STITCH_SCORES, 4, 1), "putts": replaced(STITCH_PUTTS, 16, 3)},
+], ids=["putts leave a gap", "scores", "putts fill every hole", "a score below its putts"])
+def test_a_shifted_row_is_corrected_by_the_stitched_table(api, gemini, first):
+    gemini["answer"] = stitch_card()
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), STITCH_CONTEXT, card=stitch_card(**first))
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 1
+    assert stitched_rows(scanned) == (STITCH_SCORES, STITCH_SHOTS, STITCH_PUTTS)
+
+
+@pytest.mark.parametrize("answer", [
+    stitch_card(scores=replaced(STITCH_SCORES, 0, STITCH_SCORES[0] + 1)),
+    stitch_card(shots=replaced(STITCH_SHOTS, 0, 2), putts=replaced(STITCH_PUTTS, 0, 3)),
+    stitch_card(shots=replaced(STITCH_SHOTS, 0, None), putts=replaced(STITCH_PUTTS, 0, None)),
+    stitch_card(shots=replaced(STITCH_SHOTS, 16, None), putts=replaced(STITCH_PUTTS, 16, None)),
+    stitch_card(scores=replaced(STITCH_SCORES, 8, STITCH_SCORES[8] + 1)),
+    stitch_card(putts=replaced(replaced(replaced(STITCH_PUTTS, 11, None), 8, 4), 16, 2)),
+    stitch_card(name=""),
+    "",
+    RuntimeError("provider down"),
+], ids=["score changed", "breakdown changed", "settled values lost", "doubtful values lost", "score still wrong", "no fewer doubts", "name lost", "empty", "provider down"])
+def test_a_stitched_table_that_changes_settled_holes_is_ignored(api, gemini, answer):
+    putts = replaced(replaced(replaced(STITCH_PUTTS, 11, None), 8, 4), 16, 3)
+    card, golfer = stitch_card(putts=putts), api.user("alice@example.com")
+    alone = scan_ocr_text(api, golfer, STITCH_CONTEXT, card=card)
+    gemini["answer"] = answer
+
+    scanned = scan_ocr_text(api, golfer, STITCH_CONTEXT, card=card)
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 2
+    assert scanned.json() == alone.json()
+    assert stitched_rows(scanned)[2][11] is None
+
+
+def test_a_score_is_not_changed_when_the_golfer_was_not_matched_by_name(api, gemini):
+    shifted = [*STITCH_SCORES[:3], *STITCH_SCORES[4:9], 6, *STITCH_SCORES[9:]]
+    gemini["answer"] = stitch_card()
+
+    scanned = scan_ocr_text(
+        api, api.user("alice@example.com"), STITCH_CONTEXT.removeprefix("my name is Golfer. "),
+        card=stitch_card(scores=shifted),
+    )
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 1
+    assert stitched_rows(scanned)[0] == shifted
+
+
+def test_a_missing_value_does_not_let_the_stitched_table_change_the_score(api, gemini):
+    gaps = [None if index < 10 else putts for index, putts in enumerate(STITCH_PUTTS)]
+    gemini["answer"] = stitch_card(
+        scores=replaced(STITCH_SCORES, 0, STITCH_SCORES[0] + 1), putts=replaced(STITCH_PUTTS, 0, STITCH_PUTTS[0] + 1),
+    )
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), STITCH_CONTEXT, card=stitch_card(putts=gaps))
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 1
+    assert stitched_rows(scanned) == (STITCH_SCORES, STITCH_SHOTS, gaps)
+
+
+def test_a_slow_gemini_leaves_the_first_read(api, gemini, monkeypatch):
+    monkeypatch.setattr(gemini_table_merger, "MERGE_TIMEOUT_SECONDS", 0.05)
+    gemini.update(answer=stitch_card(), delay=5)
+    putts = dropped(STITCH_PUTTS, 3)
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), STITCH_CONTEXT, card=stitch_card(putts=putts))
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 1
+    assert stitched_rows(scanned)[2] == putts
+
+
+def test_a_failed_read_is_rescued_only_by_a_readable_table(api, gemini):
+    golfer = api.user("alice@example.com")
+    context = "my name is Golfer. scores written as raw strokes. no putts recorded"
+    unreadable = scores_only_card([None if index % 2 else score for index, score in enumerate(STITCH_SCORES)])
+    still_unread = replaced(replaced(STITCH_SCORES, 1, None), 3, None)
+    refusals = []
+    for answer in (scores_only_card(still_unread), scores_only_card().replace("Golfer", "")):
+        gemini["answer"] = answer
+        refusals.append(scan_ocr_text(api, golfer, context, card=unreadable))
+    gemini["answer"] = scores_only_card()
+    rescued = scan_ocr_text(api, golfer, context, card=unreadable)
+
+    assert [refused.status_code for refused in refusals] == [422, 422]
+    assert {refused.json()["failure"]["reason"] for refused in refusals} == {"UNREADABLE_SCORE_ROWS"}
+    assert rescued.status_code == 200, rescued.text
+    assert stitched_rows(rescued)[0] == STITCH_SCORES
+    assert len(gemini["calls"]) == 3
+
+
+def test_a_stitched_table_with_a_row_still_shifted_is_ignored(api, gemini):
+    first = [putts + 1 for putts in STITCH_PUTTS]
+    gemini["answer"] = stitch_card(putts=[*STITCH_PUTTS[:9], *first[9:]])
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), STITCH_CONTEXT, card=stitch_card(putts=first))
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 1
+    assert stitched_rows(scanned)[2] == first
+
+
+def test_gemini_is_not_called_when_the_golfer_or_one_hole_is_the_problem(api, gemini):
+    golfer = api.user("alice@example.com")
+    gemini["answer"] = stitch_card()
+    two_golfers = stitch_card() + "\n" + "\n".join(
+        stitch_card(name="Friend", putts=dropped(STITCH_PUTTS, 3)).splitlines()[2:]
+    )
+    nameless = STITCH_CONTEXT.removeprefix("my name is Golfer. ")
+
+    choose = scan_ocr_text(api, golfer, nameless, card=two_golfers)
+    chosen = scan_ocr_text(api, golfer, f"{nameless}. I am player 2", card=two_golfers)
+    absent = scan_ocr_text(api, golfer, "my name is Zed. no putts recorded", card=scores_only_card())
+    one_blank = scan_ocr_text(
+        api, golfer, "my name is Golfer. no putts recorded", card=scores_only_card(replaced(STITCH_SCORES, 4, None))
+    )
+
+    assert choose.json()["code"] == "choose_player"
+    assert chosen.status_code == 200, chosen.text
+    assert stitched_rows(chosen)[2] == dropped(STITCH_PUTTS, 3)
+    assert absent.json()["failure"]["reason"] == "PLAYER_NAME_NOT_FOUND"
+    assert (one_blank.json()["failure"]["reason"], one_blank.json()["failure"]["holes"]) == ("HOLE_NOT_READ", [5])
+    assert gemini["calls"] == []
+
+
 @pytest.fixture
 def scan_markdown(scan_providers, monkeypatch):
-    state = {"text": EAGLE_VINES_WITH_INITIALS, "merge_result": None}
+    state = {"text": EAGLE_VINES_WITH_INITIALS}
 
     async def fake_ocr(self, file_path, **kwargs):
         return {"pages": [{"markdown": state["text"]}]}
 
-    async def fake_merge(markdown, diagnostics=None):
-        scan_providers["merge"].append(markdown)
-        return state["merge_result"] if state["merge_result"] is not None else markdown
-
     monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
-    monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
-    return state, scan_providers
+    return state
 
 
 def scan_table(scores, pars):
@@ -2172,7 +2360,7 @@ def scan_table(scores, pars):
 
 
 def test_scan_keeps_hole_identity_and_only_reports_complete_par(api, scan_markdown):
-    state, _ = scan_markdown
+    state = scan_markdown
     alice = api.user("scan-layout@example.com")
     course_id = custom_course(api, alice)
 
@@ -2211,7 +2399,7 @@ def notes_on_the_front(body: dict) -> list:
 
 
 def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_markdown):
-    state, _ = scan_markdown
+    state = scan_markdown
     state["text"] = scan_table([-4] + [1] * 17, [4] * 18)
     response = api.client.post("/api/scan/extract", files=upload(),
                                data={"user_context": "my name is Golfer. scores written to par. no putts recorded."})
@@ -2267,14 +2455,8 @@ def test_doubtful_putts_and_shots_to_green_come_with_their_own_note(api):
 
 
 @pytest.mark.parametrize("route", ["ocr", "extract"])
-@pytest.mark.parametrize("source", ["provider", "merge"])
-def test_scan_rejects_oversized_ocr_at_both_boundaries(api, scan_markdown, route, source):
-    state, calls = scan_markdown
-    limit = scan.MAX_OCR_TEXT_CHARS
-    if source == "provider":
-        state["text"] = "x" * (limit + 1)
-    else:
-        state["merge_result"] = "x" * (limit + 1)
+def test_scan_rejects_oversized_ocr_text(api, scan_markdown, route):
+    scan_markdown["text"] = "x" * (scan.MAX_OCR_TEXT_CHARS + 1)
     response = api.client.post(f"/api/scan/{route}", files=upload())
     assert response.status_code == 422, response.text[:300]
     expected = {"detail": "This file has more text than a scorecard. Try a photo of just the card."}
@@ -2283,17 +2465,15 @@ def test_scan_rejects_oversized_ocr_at_both_boundaries(api, scan_markdown, route
             "category": "unreadable_scores", "stage": "ocr", "reason": "OCR_TEXT_TOO_LONG", "holes": [],
         }
     assert response.json() == expected
-    assert len(calls["merge"]) == (0 if source == "provider" else 1)
 
 
 @pytest.mark.parametrize("route", ["ocr", "extract"])
 def test_scan_accepts_ocr_exactly_at_the_limit(api, scan_markdown, route):
-    state, calls = scan_markdown
+    state = scan_markdown
     markdown = EAGLE_VINES_WITH_INITIALS + "\n"
     state["text"] = markdown + "x" * (scan.MAX_OCR_TEXT_CHARS - len(markdown))
     response = api.client.post(f"/api/scan/{route}", files=upload(), data={"user_context": EAGLE_VINES["user_context"]})
     assert response.status_code == 200, response.text[:300]
-    assert len(calls["merge"][0]) == scan.MAX_OCR_TEXT_CHARS
     if route == "ocr":
         assert len(response.json()["ocr_text"]) == scan.MAX_OCR_TEXT_CHARS
     else:
