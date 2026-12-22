@@ -2038,6 +2038,14 @@ def test_the_only_golfer_on_a_card_hears_which_hole_without_typing_a_name(api):
         "name on shots to green row. row order: shots to green, putts, score", id="only a few holes add up",
     ),
     pytest.param(
+        [
+            ("Tucker", [None] * 3 + [3] * 6), ("", [5] * 3 + [2] * 2 + [None] * 3 + [2]),
+            ("", [5] * 5 + [None] * 3 + [5]),
+        ],
+        "name on shots to green row. row order: shots to green, putts, score",
+        id="half the holes only add up if unread shots to green count as zero",
+    ),
+    pytest.param(
         [("Tucker", [5, 5, None, 5, 5, 5, 5, 5, 40])], "no putts recorded", id="a hole blank and the total slid under hole 9",
     ),
 ])

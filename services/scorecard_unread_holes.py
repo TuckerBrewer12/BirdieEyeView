@@ -84,10 +84,14 @@ def _holes_adding_up(
         extract_values_by_col_map(cells, col_map, parse_fn=parse_int_cell)
         for cells in (par_row, block["shots"], block["putts"])
     )
-    return [
-        score + (pars[hole] or 0 if to_par else 0) == (shots[hole] or 0) + (putts[hole] or 0)
-        for hole, score in scores.items() if score is not None
-    ]
+
+    def adds_up(hole: int, score: int) -> bool:
+        par, to_green, putted = pars[hole] if to_par else 0, shots[hole], putts[hole]
+        if par is None or to_green is None or putted is None:
+            return False
+        return score + par == to_green + putted
+
+    return [adds_up(hole, score) for hole, score in scores.items() if score is not None]
 
 
 def _score_cells_in_place(
