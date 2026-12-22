@@ -32,6 +32,8 @@ SUITE_MANIFEST_PATHS = {
     "large": SCORECARD_DIR / "scan_eval_cases.json",
     "synthetic": SCORECARD_DIR / "synthetic_eval_cases.json",
 }
+CARD_KEY_PATHS = {"synthetic": SCORECARD_DIR / "synthetic_card_keys.json"}
+REPORT_LABELS = ("orientation", "layout", "capture", "sideways", "player_count", "row_style")
 SUPPORTED_FIELDS = frozenset({"strokes", "putts", "shots_to_green"})
 SUPPORTED_SCORE_FORMATS = frozenset({"raw_strokes", "to_par"})
 ALL_HOLES = frozenset(range(1, 19))
@@ -55,6 +57,8 @@ class EvalCase:
     user_context: str
     expected: Mapping[str, Mapping[int, int]]
     known_gap: Optional[str] = None
+    labels: Mapping[str, Any] = field(default_factory=dict)
+    headline: bool = True
 
     @property
     def expected_cells(self) -> int:
@@ -129,6 +133,87 @@ def _require_string(raw: Mapping[str, Any], key: str, case_label: str) -> str:
     return value.strip()
 
 
+def _parse_case(
+    raw: Any, label: str, scorecard_dir: Path, base_dir: Path, require_images: bool, *, headline: bool = True,
+) -> EvalCase:
+    if not isinstance(raw, dict):
+        raise EvalConfigurationError(f"{label}: case must be an object")
+
+    case_id = _require_string(raw, "id", label)
+    label = case_id
+
+    image = _require_string(raw, "image", label)
+    image_path = (scorecard_dir / image).resolve()
+    if image_path.parent != base_dir or (require_images and not image_path.is_file()):
+        raise EvalConfigurationError(f"{label}: image not found in {scorecard_dir}: {image}")
+
+    player_name = _require_string(raw, "player_name", label)
+    source_score_format = _require_string(raw, "source_score_format", label)
+    if source_score_format not in SUPPORTED_SCORE_FORMATS:
+        raise EvalConfigurationError(
+            f"{label}: source_score_format must be one of {sorted(SUPPORTED_SCORE_FORMATS)}"
+        )
+    user_context = _require_string(raw, "user_context", label)
+    for optional in ("notes", "known_gap"):
+        if optional in raw and (not isinstance(raw[optional], str) or not raw[optional].strip()):
+            raise EvalConfigurationError(f"{label}: {optional} must be a non-empty string when present")
+
+    raw_expected = raw.get("expected")
+    if not isinstance(raw_expected, dict) or not raw_expected:
+        raise EvalConfigurationError(f"{label}: expected must contain at least one field")
+
+    expected: dict[str, dict[int, int]] = {}
+    for field_name, raw_holes in raw_expected.items():
+        if field_name not in SUPPORTED_FIELDS:
+            raise EvalConfigurationError(f"{label}: unsupported expected field: {field_name}")
+        if not isinstance(raw_holes, dict):
+            raise EvalConfigurationError(f"{label}: {field_name} must map hole numbers to values")
+
+        hole_values: dict[int, int] = {}
+        for raw_hole, value in raw_holes.items():
+            try:
+                hole_number = int(raw_hole)
+            except (TypeError, ValueError) as exc:
+                raise EvalConfigurationError(
+                    f"{label}: invalid hole number for {field_name}: {raw_hole!r}"
+                ) from exc
+            if isinstance(value, bool) or not isinstance(value, int):
+                raise EvalConfigurationError(
+                    f"{label}: {field_name} hole {hole_number} must be an integer"
+                )
+            if hole_number in hole_values:
+                raise EvalConfigurationError(
+                    f"{label}: duplicate {field_name} hole {hole_number}"
+                )
+            hole_values[hole_number] = value
+
+        if set(hole_values) != ALL_HOLES:
+            missing = sorted(ALL_HOLES - set(hole_values))
+            extra = sorted(set(hole_values) - ALL_HOLES)
+            raise EvalConfigurationError(
+                f"{label}: {field_name} must define holes 1-18; missing={missing} extra={extra}"
+            )
+        expected[field_name] = dict(sorted(hole_values.items()))
+
+    raw_labels = raw.get("labels", {})
+    if not isinstance(raw_labels, dict) or not all(
+        isinstance(key, str) and isinstance(value, (str, int, bool)) for key, value in raw_labels.items()
+    ):
+        raise EvalConfigurationError(f"{label}: labels must map names to strings, numbers or booleans")
+
+    return EvalCase(
+        case_id=case_id,
+        image=image,
+        player_name=player_name,
+        source_score_format=source_score_format,
+        user_context=user_context,
+        expected=expected,
+        known_gap=raw.get("known_gap"),
+        labels=dict(raw_labels),
+        headline=headline,
+    )
+
+
 def load_cases(
     manifest_path: Path = DEFAULT_MANIFEST_PATH,
     *,
@@ -153,82 +238,57 @@ def load_cases(
     base_dir = scorecard_dir.resolve()
 
     for index, raw in enumerate(raw_cases, start=1):
-        label = f"case #{index}"
-        if not isinstance(raw, dict):
-            raise EvalConfigurationError(f"{label}: case must be an object")
-
-        case_id = _require_string(raw, "id", label)
-        label = case_id
-        if case_id in seen_ids:
-            raise EvalConfigurationError(f"Duplicate case id: {case_id}")
-        seen_ids.add(case_id)
-
-        image = _require_string(raw, "image", label)
-        image_path = (scorecard_dir / image).resolve()
-        if image_path.parent != base_dir or (require_images and not image_path.is_file()):
-            raise EvalConfigurationError(f"{label}: image not found in {scorecard_dir}: {image}")
-
-        player_name = _require_string(raw, "player_name", label)
-        source_score_format = _require_string(raw, "source_score_format", label)
-        if source_score_format not in SUPPORTED_SCORE_FORMATS:
-            raise EvalConfigurationError(
-                f"{label}: source_score_format must be one of {sorted(SUPPORTED_SCORE_FORMATS)}"
-            )
-        user_context = _require_string(raw, "user_context", label)
-        for optional in ("notes", "known_gap"):
-            if optional in raw and (not isinstance(raw[optional], str) or not raw[optional].strip()):
-                raise EvalConfigurationError(f"{label}: {optional} must be a non-empty string when present")
-
-        raw_expected = raw.get("expected")
-        if not isinstance(raw_expected, dict) or not raw_expected:
-            raise EvalConfigurationError(f"{label}: expected must contain at least one field")
-
-        expected: dict[str, dict[int, int]] = {}
-        for field_name, raw_holes in raw_expected.items():
-            if field_name not in SUPPORTED_FIELDS:
-                raise EvalConfigurationError(f"{label}: unsupported expected field: {field_name}")
-            if not isinstance(raw_holes, dict):
-                raise EvalConfigurationError(f"{label}: {field_name} must map hole numbers to values")
-
-            hole_values: dict[int, int] = {}
-            for raw_hole, value in raw_holes.items():
-                try:
-                    hole_number = int(raw_hole)
-                except (TypeError, ValueError) as exc:
-                    raise EvalConfigurationError(
-                        f"{label}: invalid hole number for {field_name}: {raw_hole!r}"
-                    ) from exc
-                if isinstance(value, bool) or not isinstance(value, int):
-                    raise EvalConfigurationError(
-                        f"{label}: {field_name} hole {hole_number} must be an integer"
-                    )
-                if hole_number in hole_values:
-                    raise EvalConfigurationError(
-                        f"{label}: duplicate {field_name} hole {hole_number}"
-                    )
-                hole_values[hole_number] = value
-
-            if set(hole_values) != ALL_HOLES:
-                missing = sorted(ALL_HOLES - set(hole_values))
-                extra = sorted(set(hole_values) - ALL_HOLES)
-                raise EvalConfigurationError(
-                    f"{label}: {field_name} must define holes 1-18; missing={missing} extra={extra}"
-                )
-            expected[field_name] = dict(sorted(hole_values.items()))
-
-        cases.append(
-            EvalCase(
-                case_id=case_id,
-                image=image,
-                player_name=player_name,
-                source_score_format=source_score_format,
-                user_context=user_context,
-                expected=expected,
-                known_gap=raw.get("known_gap"),
-            )
-        )
+        case = _parse_case(raw, f"case #{index}", scorecard_dir, base_dir, require_images)
+        if case.case_id in seen_ids:
+            raise EvalConfigurationError(f"Duplicate case id: {case.case_id}")
+        seen_ids.add(case.case_id)
+        cases.append(case)
 
     return cases
+
+
+def load_other_players(
+    card_keys_path: Path,
+    headline_cases: Iterable[EvalCase],
+    *,
+    scorecard_dir: Path = SCORECARD_DIR,
+    require_images: bool = True,
+) -> list[EvalCase]:
+    try:
+        payload = json.loads(card_keys_path.read_text(encoding="utf-8"))
+    except FileNotFoundError as exc:
+        raise EvalConfigurationError(f"Card keys not found: {card_keys_path}") from exc
+    except json.JSONDecodeError as exc:
+        raise EvalConfigurationError(f"Card keys are not valid JSON: {exc}") from exc
+    if not isinstance(payload, dict) or payload.get("version") != 1 or not isinstance(payload.get("cards"), dict):
+        raise EvalConfigurationError("Card keys must be version 1 with a cards object")
+
+    headline = {case.case_id: case for case in headline_cases}
+    seen_ids = set(headline)
+    base_dir = scorecard_dir.resolve()
+    others: list[EvalCase] = []
+    for image, card in payload["cards"].items():
+        players = card.get("players") if isinstance(card, dict) else None
+        if not isinstance(players, list) or not players:
+            raise EvalConfigurationError(f"{image}: card must list its players")
+        labels = card.get("labels", {})
+        scalar_labels = {key: value for key, value in labels.items() if isinstance(value, (str, int, bool))}
+        for raw in players:
+            if not isinstance(raw, dict):
+                raise EvalConfigurationError(f"{image}: player must be an object")
+            if raw.get("headline"):
+                case = headline.get(raw.get("id"))
+                if case is None or case.image != image:
+                    raise EvalConfigurationError(f"{image}: headline player {raw.get('id')!r} has no matching case")
+                continue
+            fields = {key: raw.get(key) for key in ("id", "player_name", "source_score_format", "user_context", "expected")}
+            case = _parse_case({**fields, "image": image, "labels": scalar_labels}, f"{image} player",
+                               scorecard_dir, base_dir, require_images, headline=False)
+            if case.case_id in seen_ids:
+                raise EvalConfigurationError(f"Duplicate case id: {case.case_id}")
+            seen_ids.add(case.case_id)
+            others.append(case)
+    return others
 
 
 def grade_case(
@@ -526,10 +586,55 @@ def _case_status(result: CaseResult) -> str:
     return "FAILED"
 
 
+def _cells(results: Iterable[CaseResult]) -> tuple[int, int]:
+    result_list = list(results)
+    return sum(r.matched_cells for r in result_list), sum(r.total_cells for r in result_list)
+
+
+def _case_lines(run: SuiteRun, result: CaseResult) -> list[str]:
+    accuracy = result.accuracy * 100
+    lines = [
+        f"  [{_case_status(result):7}] {result.case.case_id}: "
+        f"{result.matched_cells}/{result.total_cells} ({accuracy:.1f}%) | "
+        f"extract {result.extraction_seconds:.2f}s | effective {result.effective_seconds:.2f}s"
+    ]
+    if result.case.known_gap:
+        lines.append(f"    KNOWN GAP: {result.case.known_gap}")
+    if result.operational_error:
+        lines.append(f"    {result.operational_error}")
+    for mismatch in result.mismatches:
+        lines.append(
+            f"    {mismatch.field_name} hole {mismatch.hole_number}: "
+            f"expected {mismatch.expected}, got {mismatch.actual!r}"
+        )
+    for line in [*run.ocr_diagnostics_by_image.get(result.case.image, []), *result.diagnostics]:
+        lines.append(f"    - {line}")
+    return lines
+
+
+def _label_breakdown(results: list[CaseResult]) -> list[str]:
+    lines: list[str] = []
+    for name in REPORT_LABELS:
+        groups: dict[Any, list[CaseResult]] = defaultdict(list)
+        for result in results:
+            if name in result.case.labels:
+                groups[result.case.labels[name]].append(result)
+        if len(groups) < 2:
+            continue
+        lines.append(f"  {name.replace('_', ' ')}")
+        for value, group in sorted(groups.items(), key=lambda item: str(item[0])):
+            matched, total = _cells(group)
+            percent = 100 * matched / total if total else 0.0
+            perfect = sum(result.meets(100) for result in group)
+            lines.append(f"    {str(value):16} {len(group):4} cases | {matched}/{total} cells ({percent:.1f}%) | {perfect} perfect")
+    return lines
+
+
 def render_report(run: SuiteRun, *, suite: str = "quick") -> str:
-    summary = summarize(run.case_results)
-    total_cells = sum(result.total_cells for result in run.case_results)
-    matched_cells = sum(result.matched_cells for result in run.case_results)
+    headline = [result for result in run.case_results if result.case.headline]
+    others = [result for result in run.case_results if not result.case.headline]
+    summary = summarize(headline)
+    matched_cells, total_cells = _cells(headline)
     lines = [
         f"{suite.capitalize()} scan evaluation",
         "=" * 72,
@@ -541,37 +646,37 @@ def render_report(run: SuiteRun, *, suite: str = "quick") -> str:
         f"  {summary.at_least_90}/{summary.total} were 90% or better",
         f"  {summary.at_least_80}/{summary.total} were 80% or better",
         f"  {summary.failed}/{summary.total} failed below 80% or had an operational error",
-        f"  {summary.total - run.completed_cases}/{summary.total} had an operational error",
-        f"  {sum(1 for r in run.case_results if r.case.known_gap)}/{summary.total} are known scanner gaps",
+        f"  {sum(r.operational_error is not None for r in headline)}/{summary.total} had an operational error",
+        f"  {sum(1 for r in headline if r.case.known_gap)}/{summary.total} are known scanner gaps",
         f"  {run.merge_rejected_images}/{len(run.ocr_seconds_by_image)} images had the table merge rejected",
         "",
         "Cases",
     ]
 
-    for result in run.case_results:
-        accuracy = result.accuracy * 100
-        lines.append(
-            f"  [{_case_status(result):7}] {result.case.case_id}: "
-            f"{result.matched_cells}/{result.total_cells} ({accuracy:.1f}%) | "
-            f"extract {result.extraction_seconds:.2f}s | effective {result.effective_seconds:.2f}s"
-        )
-        if result.case.known_gap:
-            lines.append(f"    KNOWN GAP: {result.case.known_gap}")
-        if result.operational_error:
-            lines.append(f"    {result.operational_error}")
-        for mismatch in result.mismatches:
-            lines.append(
-                f"    {mismatch.field_name} hole {mismatch.hole_number}: "
-                f"expected {mismatch.expected}, got {mismatch.actual!r}"
-            )
-        for line in [*run.ocr_diagnostics_by_image.get(result.case.image, []), *result.diagnostics]:
-            lines.append(f"    - {line}")
+    for result in headline:
+        lines.extend(_case_lines(run, result))
+
+    breakdown = _label_breakdown(headline)
+    if breakdown:
+        lines.extend(["", "Headline accuracy by label", *breakdown])
+
+    if others:
+        other_summary = summarize(others)
+        other_matched, other_total = _cells(others)
+        lines.extend([
+            "",
+            "Other players on the same cards (graded apart, not in the numbers above)",
+            f"  {other_summary.total} cases | {other_matched}/{other_total} numeric cells correct | "
+            f"{other_summary.perfect} were 100% correct | {other_summary.failed} failed below 80% or had an operational error",
+        ])
+        for result in others:
+            lines.extend(_case_lines(run, result))
 
     lines.extend(["", "Timing"])
     for image_name, seconds in run.ocr_seconds_by_image.items():
         lines.append(f"  OCR + merge {image_name}: {seconds:.2f}s")
 
-    completed = [result for result in run.case_results if result.operational_error is None]
+    completed = [result for result in headline if result.operational_error is None]
     if completed:
         effective_times = [result.effective_seconds for result in completed]
         slowest = max(completed, key=lambda result: result.effective_seconds)
@@ -638,8 +743,9 @@ def results_payload(run, *, suite, metadata, scorecard_dir=SCORECARD_DIR):
             bounded[-1] = "Additional diagnostics omitted (export limit)."
         return bounded
 
+    headline = [result for result in run.case_results if result.case.headline]
     cases = []
-    for result in run.case_results:
+    for result in headline:
         case = result.case
         digest = hashlib.sha256((Path(scorecard_dir) / case.image).read_bytes())
         digest.update(json.dumps({"expected": case.expected, "user_context": case.user_context,
@@ -655,17 +761,17 @@ def results_payload(run, *, suite, metadata, scorecard_dir=SCORECARD_DIR):
                             "actual": m.actual} for m in result.mismatches],
             "diagnostics": lines(result.diagnostics),
         })
-    summary = summarize(run.case_results)
+    summary = summarize(headline)
     payload = {
         "schema_version": 1, "run": {**metadata, "suite": suite},
         "summary": {
             "images": len(run.ocr_seconds_by_image), "cases": summary.total,
-            "matched_cells": sum(r.matched_cells for r in run.case_results),
-            "total_cells": sum(r.total_cells for r in run.case_results),
+            "matched_cells": sum(r.matched_cells for r in headline),
+            "total_cells": sum(r.total_cells for r in headline),
             "perfect": summary.perfect, "at_least_90": summary.at_least_90,
             "at_least_80": summary.at_least_80, "failed": summary.failed,
-            "operational_errors": summary.total - run.completed_cases,
-            "known_gaps": sum(bool(r.case.known_gap) for r in run.case_results),
+            "operational_errors": sum(r.operational_error is not None for r in headline),
+            "known_gaps": sum(bool(r.case.known_gap) for r in headline),
             "merge_rejected_images": run.merge_rejected_images, "suite_seconds": run.suite_seconds,
         },
         "images": [{"image": image, "ocr_seconds": seconds,
@@ -742,6 +848,12 @@ def render_markdown(run=None, payload=None):
 def main(argv: Optional[list[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="Run a live scorecard scan evaluation.")
     parser.add_argument("--suite", choices=SUITE_MANIFEST_PATHS, default="quick")
+    parser.add_argument(
+        "--all-players",
+        action="store_true",
+        help="also grade every other player written on each card (synthetic suite only). "
+        "Costs one more extraction per extra player; they are reported apart from the headline numbers.",
+    )
     parser.add_argument("--results-json", type=Path)
     parser.add_argument("--summary-markdown", type=Path)
     args = parser.parse_args(argv)
@@ -750,6 +862,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     try:
         _validate_provider_keys()
         cases = load_cases(SUITE_MANIFEST_PATHS[suite])
+        if args.all_players:
+            if suite not in CARD_KEY_PATHS:
+                raise EvalConfigurationError(f"--all-players needs whole-card keys, which the {suite} suite doesn't have")
+            cases += load_other_players(CARD_KEY_PATHS[suite], cases)
         run = asyncio.run(run_suite(cases))
     except EvalConfigurationError as exc:
         print(f"{suite.capitalize()} scan evaluation could not start: {exc}", file=sys.stderr)

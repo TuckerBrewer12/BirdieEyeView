@@ -16,6 +16,21 @@ Copy the `syn_*.jpg` files into this folder (they are git-ignored) before runnin
 .venv/bin/python -m scripts.quick_scan_eval --suite synthetic
 ```
 
+## Labels and whole-card keys
+
+Each case has `labels`: `orientation` (landscape or portrait), `layout` (`18_hole`, `nine_hole_twice` or
+`split_panel`), `capture` (photo, scan or clean), `sideways`, `player_count`, `row_style` and `net_filled`.
+The report breaks the headline accuracy down by these labels.
+
+`synthetic_card_keys.json` has a key for every cell written on each card, not just the graded player:
+every player's hole cells as written (`strokes`, `to_par`, `putts`, `shots_to_green`), the out/in/total
+boxes they filled, which holes have a crossed-out score, and the card's full labels. The generator never
+writes handicap, net, fairway or green cells, so those labels are always false.
+
+The headline numbers still grade one player per case, so they stay comparable. To also grade every other
+player on the cards (one more extraction per player, 364 on this suite), add `--all-players`; they are
+reported in their own section and left out of `--results-json`.
+
 What varies: US, Canadian, UK, Irish, European, Australian and South African layouts; landscape and
 portrait cards (holes down the page); 9-hole cards played twice; 27-hole cards with two nines;
 split panels; rows above and below the par row; name columns, name boxes and A/B/C/Marker labels;
