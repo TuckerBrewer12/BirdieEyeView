@@ -191,6 +191,7 @@ function onlyHoles(scan: ScanDto, holes: readonly number[]): ScanDto {
   const { round, confidence } = scan;
   const course = round.course;
   const kept = (hole: number) => holes.includes(hole);
+  const cut = round.hole_scores.some((score) => !kept(score.hole_number));
   return {
     ...scan,
     round: {
@@ -201,6 +202,7 @@ function onlyHoles(scan: ScanDto, holes: readonly number[]): ScanDto {
         holes: course.holes.filter((hole) => kept(hole.number)),
         tees: course.tees.map((tee) => ({
           ...tee,
+          course_handicap: cut ? null : tee.course_handicap,
           hole_yardages: Object.fromEntries(Object.entries(tee.hole_yardages).filter(([hole]) => kept(Number(hole)))),
         })),
       },
