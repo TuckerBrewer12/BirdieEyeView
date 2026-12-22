@@ -24,7 +24,6 @@ function ScanReport({ status, error, onSend, className }: ScanReportProps) {
     <>
       <Button
         variant="link"
-        size="inline"
         data-slot="scan-report"
         aria-disabled={sent || undefined}
         onClick={sent ? undefined : () => setOpen(true)}

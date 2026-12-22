@@ -2,8 +2,10 @@ import { fileURLToPath } from "node:url";
 import { type Page } from "@playwright/test";
 import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
-import type { FakeBackend } from "../../../testing/fakes/FakeBackend";
+import { TEST_USER, type FakeBackend } from "../../../testing/fakes/FakeBackend";
 import { SCANNED_COURSE_NAME, scannedCard, twoGolfersNine } from "../../../testing/fixtures/scan";
+import type { PlayedNine } from "../../../domain";
+import { BACK_HOLES, FRONT_HOLES } from "../../../domain/course";
 import type { ScanDto } from "../../../types/api";
 import { expectTheme, switchToDark } from "../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
@@ -210,6 +212,54 @@ export class LandingRobot {
     await expect(this.page.getByRole("heading", { level: 1, name: "Here’s your round." })).toBeVisible();
     await expect(this.page.getByText(`${SCANNED_COURSE_NAME} ·`, { exact: false })).toBeVisible();
     await expect(this.page.getByRole("button", { name: "Scan another" })).toBeVisible();
+    return this;
+  }
+
+  async tapSignIn(): Promise<this> {
+    await this.page.getByRole("link", { name: "Have an account? Sign in" }).click();
+    return this;
+  }
+
+  async signIn(): Promise<this> {
+    await this.page.getByLabel("Email", { exact: true }).fill(TEST_USER.email);
+    await this.page.getByLabel("Password", { exact: true }).fill("password");
+    await this.page.getByRole("button", { name: "Sign in", exact: true }).click();
+    return this;
+  }
+
+  async seesScanWaitingToSave(): Promise<this> {
+    await expect(this.page).toHaveURL(/\/scan$/);
+    await expect(this.page.locator("[data-slot=page-title]").filter({ hasText: "Check your card" })).toBeVisible();
+    await expect(this.page.getByText(SCANNED_COURSE_NAME).first()).toBeVisible();
+    return this;
+  }
+
+  async seesNinePlayed(nine: "Front nine" | "Back nine"): Promise<this> {
+    const picker = this.page.getByRole("group", { name: "Nine played" });
+    await expect(picker.getByRole("button", { name: nine })).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async seesNineSaved(nine: PlayedNine, score: number): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1);
+    expect(saved?.nine).toBe(nine);
+    expect(saved?.hole_scores.map((hole) => hole.hole_number)).toEqual(nine === "front" ? FRONT_HOLES : BACK_HOLES);
+    expect(saved?.hole_scores.reduce((total, hole) => total + (hole.strokes ?? 0), 0)).toBe(score);
+    return this;
+  }
+
+  async tapSaveRound(): Promise<this> {
+    await this.page.getByRole("button", { name: "Save round" }).click();
+    return this;
+  }
+
+  async seesRoundSaved(): Promise<this> {
+    await expect(this.page.getByRole("status").getByRole("heading", { name: "Round saved" })).toBeVisible();
+    return this;
+  }
+
+  async seesNoKeptScan(): Promise<this> {
+    expect(await this.page.evaluate(() => localStorage.getItem("pendingScan"))).toBeNull();
     return this;
   }
 

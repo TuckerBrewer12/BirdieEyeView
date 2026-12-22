@@ -9,21 +9,22 @@ from database.converters import user_tee_from_row, user_tee_to_row, tee_ratings_
 from database.exceptions import ConflictError, DuplicateError, IntegrityError, NotFoundError
 
 
+async def user_tees_from_rows(conn, rows) -> list[UserTee]:
+    if not rows:
+        return []
+    ratings = await conn.fetch(
+        "SELECT * FROM users.user_tee_ratings WHERE tee_id = ANY($1::uuid[])",
+        [row["id"] for row in rows],
+    )
+    by_tee = {}
+    for rating in ratings:
+        by_tee.setdefault(rating["tee_id"], []).append(rating)
+    return [user_tee_from_row(row, by_tee.get(row["id"], [])) for row in rows]
+
+
 class UserTeeRepositoryDB:
     def __init__(self, pool: asyncpg.Pool):
         self._pool = pool
-
-    async def _assemble_many(self, conn, rows) -> list[UserTee]:
-        if not rows:
-            return []
-        ratings = await conn.fetch(
-            "SELECT * FROM users.user_tee_ratings WHERE tee_id = ANY($1::uuid[])",
-            [row["id"] for row in rows],
-        )
-        by_tee = {}
-        for rating in ratings:
-            by_tee.setdefault(rating["tee_id"], []).append(rating)
-        return [user_tee_from_row(row, by_tee.get(row["id"], [])) for row in rows]
 
     async def _write_ratings(self, conn, tee: UserTee) -> None:
         tee_id = UUID(tee.id)
@@ -52,7 +53,7 @@ class UserTeeRepositoryDB:
                        WHERE user_id = $1 ORDER BY name""",
                     UUID(user_id),
                 )
-            return await self._assemble_many(conn, rows)
+            return await user_tees_from_rows(conn, rows)
 
     async def get_user_tee(self, tee_id: str, *, user_id: Optional[str] = None) -> Optional[UserTee]:
         async with self._pool.acquire() as conn:
@@ -67,7 +68,7 @@ class UserTeeRepositoryDB:
                     "SELECT * FROM users.user_tees WHERE id = $1",
                     UUID(tee_id),
                 )
-            return (await self._assemble_many(conn, [row]))[0] if row else None
+            return (await user_tees_from_rows(conn, [row]))[0] if row else None
 
     async def create_user_tee(self, user_tee: UserTee) -> UserTee:
         row_data = user_tee_to_row(user_tee)
@@ -133,7 +134,7 @@ class UserTeeRepositoryDB:
                 row = await conn.fetchrow(f"SELECT * FROM users.user_tees WHERE {where_clause} FOR UPDATE", *values)
                 if not row:
                     raise NotFoundError(f"UserTee {tee_id} not found")
-                tee = (await self._assemble_many(conn, [row]))[0]
+                tee = (await user_tees_from_rows(conn, [row]))[0]
                 error = tee.update_fields(**updates)
                 if error is None and rate_coverage:
                     error = tee.update_fields(

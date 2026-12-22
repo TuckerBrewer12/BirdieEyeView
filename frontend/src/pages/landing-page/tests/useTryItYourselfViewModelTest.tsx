@@ -1,7 +1,9 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { ReactNode } from "react";
+import { configurePreferenceStorage } from "@/data/devicePreferences";
+import { pendingScan } from "@/data/pendingScan";
 import { FakeScanRepository, type FakeScanRepositorySeed } from "@/testing/fakes/FakeScanRepository";
 import { FakeScanReportRepository } from "@/testing/fakes/FakeScanReportRepository";
 import {
@@ -29,6 +31,8 @@ function renderVm(seed: FakeScanRepositorySeed = { result: scannedCard }) {
   return { repository, reports, ...view };
 }
 
+const kept = new Map<string, string>();
+
 const photo = () => new File(["card"], "card.jpg", { type: "image/jpeg" });
 
 async function pick(result: { current: ReturnType<typeof useTryItYourselfViewModel> }, file = photo()) {
@@ -38,6 +42,18 @@ async function pick(result: { current: ReturnType<typeof useTryItYourselfViewMod
 }
 
 describe("useTryItYourselfViewModel", () => {
+  beforeEach(() =>
+    configurePreferenceStorage({
+      getItem: (key) => kept.get(key) ?? null,
+      setItem: (key, value) => void kept.set(key, value),
+      removeItem: (key) => void kept.delete(key),
+    }),
+  );
+  afterEach(() => {
+    kept.clear();
+    configurePreferenceStorage(null);
+  });
+
   it("reads the card's text as soon as a photo is picked, and sends it with the scan", async () => {
     const { result, repository } = renderVm({ result: scannedCard, text: "HOLE 1 2 3" });
     const file = await pick(result);
@@ -174,6 +190,21 @@ describe("useTryItYourselfViewModel", () => {
       ocrText: "HOLE 1 2 3",
     });
     expect(result.current.round?.score).toBe(SECOND_PLAYER_SCORE);
+  });
+
+  it("keeps the chosen player's nine for sign in, and nothing while the choice is open", async () => {
+    const { result } = renderVm({ players: twoGolfersNine });
+    await pick(result);
+    act(() => result.current.setCard({ holes: 9 }));
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("player"));
+    expect(pendingScan()).toBeNull();
+
+    act(() => result.current.selectPlayer(2));
+    act(() => result.current.confirmPlayer());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(pendingScan()).toEqual({ scan: twoGolfersNine[1], holes: 9 });
   });
 
   it("goes back to the card from the choice, and the next choice starts on Player 1 again", async () => {

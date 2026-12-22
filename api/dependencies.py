@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import Depends, HTTPException, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
-from typing import Optional
+from typing import Any, Optional
 
 from api.messages import (
     CROSS_SITE_REQUEST_REFUSED, FORBIDDEN, INVALID_OR_EXPIRED_TOKEN, NOT_AUTHENTICATED, USER_NOT_FOUND,
@@ -61,6 +61,7 @@ def client_ip(request: Request) -> str:
 from api.auth_utils import get_access_token_cookie_name
 from services.auth_tokens import decode_access_token
 from api.security import cors_allowed_origins, request_origin
+from analytics.history_cache import HistoryCache
 from database.db_manager import DatabaseManager
 from models import User
 
@@ -72,6 +73,17 @@ def get_db(request: Request) -> DatabaseManager:
     if db_manager is None:
         raise HTTPException(503, SERVICE_UNAVAILABLE)
     return db_manager
+
+
+def app_histories(state: Any, db: DatabaseManager) -> HistoryCache:
+    histories = getattr(state, "histories", None)
+    if histories is None or histories.source is not db.rounds:
+        histories = state.histories = HistoryCache(db.rounds)
+    return histories
+
+
+def get_histories(request: Request, db: DatabaseManager = Depends(get_db)) -> HistoryCache:
+    return app_histories(request.app.state, db)
 
 
 UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})

@@ -2,6 +2,7 @@ import {
   blur,
   borderWidth,
   breakpoints,
+  containers,
   cssName,
   font,
   gridColumns,
@@ -107,6 +108,7 @@ export function renderTokensCss(): string {
 
   const theme = [
     ...Object.entries(breakpoints).map(([key, rem]) => `--breakpoint-${key}: ${rem}rem;`),
+    ...Object.entries(containers).map(([key, rem]) => `--container-${key}: ${rem}rem;`),
     ...light.flatMap(([name]) => {
       const utility = colorUtility(name);
       return utility ? [`--color-${utility}: var(--${name});`] : [];

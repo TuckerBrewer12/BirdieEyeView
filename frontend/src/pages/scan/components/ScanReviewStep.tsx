@@ -42,10 +42,10 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
       <div className="flex items-center justify-between gap-4">
         <PageTitle>{title}</PageTitle>
         <ActionBar>
-          <Button variant="outline" onClick={onStartOver}>
+          <Button variant="outline" size="lg" onClick={onStartOver}>
             Start over
           </Button>
-          <Button className="flex-1 md:flex-none" disabled={review.saving} onClick={review.save}>
+          <Button size="lg" className="flex-1 md:flex-none" disabled={review.saving} onClick={review.save}>
             {review.saving && <Loader2 data-icon="inline-start" className="animate-spin" />}
             Save round
           </Button>
@@ -158,7 +158,6 @@ function CourseField({ review }: { review: ScanReviewViewModel }) {
       {nameToKeep && (
         <Button
           variant="linkMuted"
-          size="inline"
           className="self-start"
           onClick={() => review.nameCourse(nameToKeep)}
         >
