@@ -1,3 +1,5 @@
+import { pendingScan } from "@/data/pendingScan";
+
 export const SIGNED_IN_SECTIONS = [
   "/rounds",
   "/courses",
@@ -29,4 +31,8 @@ export function returnPathFrom(state: unknown): string | null {
   if (from.startsWith("//") || from.startsWith("/\\")) return null;
   const pathname = from.split(/[?#]/, 1)[0];
   return needsSignIn(pathname) ? from : null;
+}
+
+export function homeAfterSignIn(): string {
+  return pendingScan() ? "/scan" : "/";
 }

@@ -32,7 +32,6 @@ export function ShapeCard({ profile }: { profile: ProfileViewModel }) {
           {profile.comparison != null && (
             <PickerMenu
               aria-label={SHAPE_COPY.compareWith}
-              size="sm"
               prefix={SHAPE_COPY.compareWithPrefix}
               label={name ?? ""}
               value={comparisonKey(profile.comparison, profile.selectedFriend)}

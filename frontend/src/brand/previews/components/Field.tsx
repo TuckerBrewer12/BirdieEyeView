@@ -52,7 +52,7 @@ export default function FieldPreview() {
           />
           <InputGroupAddon align="inline-end">
             <InputGroupButton
-              size="icon-xs"
+              size="icon-sm"
               aria-label={revealed ? "Hide password" : "Show password"}
               aria-pressed={revealed}
               onClick={() => setRevealed((prev) => !prev)}

@@ -122,7 +122,7 @@ export function RoundDetailPage({ userId }: { userId: string }) {
               focusOnOpen
             />
             {editor.playedNameToKeep && (
-              <Button variant="linkMuted" size="inline" className="mt-1.5" onClick={editor.keepPlayedName}>
+              <Button variant="linkMuted" className="mt-1.5" onClick={editor.keepPlayedName}>
                 Keep "{editor.playedNameToKeep}" without linking
                 <ArrowRight aria-hidden />
               </Button>

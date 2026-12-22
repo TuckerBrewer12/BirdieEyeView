@@ -20,7 +20,7 @@ export function HoleNumber({
   const text = {
     y,
     textAnchor: "middle",
-    fontSize: tokens.type.meta.size,
+    fontSize: tokens.type.label.size,
     fontFamily: tokens.font.sans,
     fontWeight: active ? "600" : "400",
     fill: active ? tokens.color.foreground : tokens.color.mutedForeground,

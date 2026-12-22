@@ -36,7 +36,6 @@ export function PhoneRecordsAndMilestones({
           <ToggleGroup
             data-slot="milestone-tabs"
             aria-label={titles.phoneMilestones}
-            size="sm"
             value={[group]}
             onValueChange={(values) => {
               const next = MILESTONE_GROUPS.find((option) => option === values[0]);

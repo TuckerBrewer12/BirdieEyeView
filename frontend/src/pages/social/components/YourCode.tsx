@@ -17,7 +17,6 @@ export function YourCode({ code }: YourCodeProps) {
       {code && (
         <Button
           variant="link"
-          size="inline"
           className="ml-auto md:ml-1"
           aria-label={copied ? "Copied" : "Copy your code"}
           onClick={() => void copy(code)}

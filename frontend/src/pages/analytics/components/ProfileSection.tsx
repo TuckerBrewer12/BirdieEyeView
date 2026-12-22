@@ -12,7 +12,7 @@ export function ProfileSection({ profile }: { profile: ProfileViewModel }) {
       <Alert tone="danger">
         <AlertDescription>Could not load your profile.</AlertDescription>
         <AlertAction>
-          <Button variant="outline" size="xs" onClick={profile.retry}>
+          <Button variant="outline" size="sm" onClick={profile.retry}>
             Retry
           </Button>
         </AlertAction>

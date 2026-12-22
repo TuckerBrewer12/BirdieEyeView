@@ -1,28 +1,22 @@
-import { Camera, Upload } from "lucide-react";
+import { Suspense } from "react";
+import { Camera } from "lucide-react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
-import {
-  Alert,
-  AlertDescription,
-  Button,
-  Card,
-  CardContent,
-  CardFactsForm,
-  FileButton,
-  FileChip,
-  PageTitle,
-  PlayerPicker,
-  ScanProgress,
-  ScanReport,
-} from "@/brand";
+import { Alert, AlertDescription, Button, FileButton, PageTitle } from "@/brand";
 import { tokens } from "@/brand/theme";
-import { SCAN_STEPS } from "@/domain/scan";
+import { lazyWithPreload, usePreloadAfterPageLoad } from "@/lib/lazyWithPreload";
 import { useFilePreview } from "@/platform/useFilePreview";
 import { ScannerDemo } from "../components/ScannerDemo";
 import type { TryItYourselfViewModel } from "../useTryItYourselfViewModel";
 
+const ScanningCard = lazyWithPreload(() => import("./TryItCards").then((m) => m.ScanningCard));
+const SetupCard = lazyWithPreload(() => import("./TryItCards").then((m) => m.SetupCard));
+const PlayerCard = lazyWithPreload(() => import("./TryItCards").then((m) => m.PlayerCard));
+const TRY_IT_CARDS = [ScanningCard, SetupCard, PlayerCard];
+
 export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }) {
   const previewUrl = useFilePreview(viewModel.photo);
+  usePreloadAfterPageLoad(TRY_IT_CARDS);
 
   return (
     <section className="mx-auto grid w-full max-w-276 items-center gap-10 px-5 pt-6 pb-16 md:px-6 md:pt-14 md:pb-18 lg:flex-1 lg:grid-cols-2 lg:content-center lg:gap-14 2xl:max-w-320">
@@ -46,7 +40,7 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
           </Button>
           <p className="text-center text-sm text-muted-foreground md:hidden">
             or{" "}
-            <Button variant="link" size="inline" className="font-semibold" render={<Link to="/register" />}>
+            <Button variant="link" className="font-semibold" render={<Link to="/register" />}>
               sign up free
             </Button>
           </p>
@@ -63,9 +57,9 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
             exit={{ opacity: 0 }}
             transition={{ duration: tokens.motion.scanStep.processing }}
           >
-            <Card className="py-0">
-              <ScanProgress photoUrl={previewUrl} label={viewModel.phaseLabel} steps={SCAN_STEPS.length} phase={viewModel.phase} />
-            </Card>
+            <Suspense fallback={null}>
+              <ScanningCard viewModel={viewModel} previewUrl={previewUrl} />
+            </Suspense>
           </motion.div>
         ) : viewModel.playerChoice ? (
           <motion.div
@@ -75,17 +69,9 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
             exit={{ opacity: 0 }}
             transition={{ duration: tokens.motion.scanStep.upload }}
           >
-            <Card data-slot="try-it-player">
-              <CardContent>
-                <PlayerPicker
-                  players={viewModel.playerChoice.players}
-                  selected={viewModel.playerChoice.selected}
-                  onSelect={viewModel.selectPlayer}
-                  onConfirm={viewModel.confirmPlayer}
-                  onBack={viewModel.backToCard}
-                />
-              </CardContent>
-            </Card>
+            <Suspense fallback={null}>
+              <PlayerCard viewModel={viewModel} choice={viewModel.playerChoice} />
+            </Suspense>
           </motion.div>
         ) : viewModel.photo ? (
           <motion.div
@@ -95,38 +81,9 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
             exit={{ opacity: 0 }}
             transition={{ duration: tokens.motion.scanStep.upload }}
           >
-            <Card data-slot="try-it-setup">
-              <CardContent className="flex flex-col gap-4">
-                <FileChip
-                  name={viewModel.photo.name}
-                  sizeBytes={viewModel.photo.size}
-                  previewUrl={previewUrl}
-                  onClear={viewModel.reset}
-                />
-                <CardFactsForm card={viewModel.card} onChange={viewModel.setCard} idPrefix="try-it" />
-                {viewModel.error && (
-                  <Alert tone="danger">
-                    <AlertDescription>
-                      {viewModel.error}
-                      {viewModel.report.available && (
-                        <>
-                          {" "}
-                          <ScanReport
-                            status={viewModel.report.status}
-                            error={viewModel.report.error}
-                            onSend={viewModel.report.submit}
-                          />
-                        </>
-                      )}
-                    </AlertDescription>
-                  </Alert>
-                )}
-                <Button size="lg" onClick={viewModel.extract}>
-                  <Upload data-icon="inline-start" />
-                  Scan my scorecard
-                </Button>
-              </CardContent>
-            </Card>
+            <Suspense fallback={null}>
+              <SetupCard viewModel={viewModel} photo={viewModel.photo} previewUrl={previewUrl} />
+            </Suspense>
           </motion.div>
         ) : (
           <motion.div

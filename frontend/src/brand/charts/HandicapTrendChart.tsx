@@ -5,6 +5,8 @@ import { cn } from "@/brand/cn";
 import { tokens } from "@/brand/theme";
 import { formatHandicapIndex, type RoundTrendPoint } from "@/domain";
 import { ChartTooltip } from "./ChartTooltip";
+import { AxisLabel, ValueLabel } from "./trendParts";
+import { useChartWidth } from "./useChartWidth";
 import { indexScale, knownValues, lastKnownIndex, niceExtent } from "./scales";
 import { usePointPick } from "./usePointPick";
 
@@ -17,6 +19,7 @@ const L = tokens.chart.handicapTrend;
 
 export function HandicapTrendChart({ data, compact = false }: HandicapTrendChartProps) {
   const { active, track } = usePointPick();
+  const [W, measure] = useChartWidth(compact ? L.widthCompact : L.width, L.widthCompact);
 
   const handicaps = data.map((d) => d.handicapIndex);
 
@@ -27,7 +30,6 @@ export function HandicapTrendChart({ data, compact = false }: HandicapTrendChart
     return <EmptyTrend compact={compact}>No handicap yet</EmptyTrend>;
   }
 
-  const W = compact ? L.widthCompact : L.width;
   const H = compact ? L.compactHeight : L.height;
   const gridRight = W - L.axis;
   const labelX = gridRight + L.labelGap;
@@ -59,7 +61,7 @@ export function HandicapTrendChart({ data, compact = false }: HandicapTrendChart
   const pointY = point?.handicapIndex != null ? y(point.handicapIndex) : null;
 
   return (
-    <div data-slot="handicap-trend" className="relative select-none">
+    <div ref={measure} data-slot="handicap-trend" className="relative select-none">
       <svg
         viewBox={`0 0 ${W} ${H}`}
         role="img"
@@ -70,25 +72,17 @@ export function HandicapTrendChart({ data, compact = false }: HandicapTrendChart
         {ticks.map((v) => (
           <g key={v}>
             <line x1={0} x2={gridRight} y1={y(v)} y2={y(v)} stroke={tokens.color.chart.grid} strokeWidth={tokens.lineWidth.border} />
-            <TickLabel x={labelX} y={y(v) + L.labelDrop}>
+            <AxisLabel x={labelX} y={y(v) + L.labelDrop} anchor="start">
               {formatHandicapIndex(v)}
-            </TickLabel>
+            </AxisLabel>
           </g>
         ))}
         <path d={path} fill="none" stroke={tokens.color.chart.series2} strokeWidth={L.stroke} strokeLinejoin="round" />
 
         {xTickIndexes(data.length).map((i) => (
-          <text
-            key={`x-${i}`}
-            x={x(i)}
-            y={ticksY}
-            textAnchor="middle"
-            fontSize={tokens.type.label.size}
-            fontFamily={tokens.font.sans}
-            fill={tokens.color.mutedForeground}
-          >
+          <AxisLabel key={`x-${i}`} x={x(i)} y={ticksY} anchor="middle">
             {data[i].roundIndex}
-          </text>
+          </AxisLabel>
         ))}
 
         {active != null && (
@@ -116,17 +110,9 @@ export function HandicapTrendChart({ data, compact = false }: HandicapTrendChart
         ))}
 
         {lastValue != null && (
-          <text
-            x={x(last) - L.lastLift}
-            y={y(lastValue) - L.lastLift}
-            textAnchor="end"
-            fontSize={tokens.type["body-sm"].size}
-            fontWeight="700"
-            fontFamily={tokens.font.sans}
-            fill={tokens.color.chart.series2}
-          >
+          <ValueLabel x={x(last) - L.lastLift} y={y(lastValue) - L.lastLift} anchor="end" fill={tokens.color.chart.series2}>
             {formatHandicapIndex(lastValue)}
-          </text>
+          </ValueLabel>
         )}
       </svg>
 
@@ -149,14 +135,6 @@ export function HandicapTrendChart({ data, compact = false }: HandicapTrendChart
         )}
       </ChartTooltip>
     </div>
-  );
-}
-
-function TickLabel({ x, y, children }: { x: number; y: number; children: ReactNode }) {
-  return (
-    <text x={x} y={y} fontSize={tokens.type.label.size} fontFamily={tokens.font.sans} fill={tokens.color.mutedForeground}>
-      {children}
-    </text>
   );
 }
 

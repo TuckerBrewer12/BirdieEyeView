@@ -138,7 +138,7 @@ export function HandicapBreakdownSheet({
 
         <Collapsible>
           <CollapsibleTrigger
-            render={<Button variant="link" size="inline" className="group self-start" />}
+            render={<Button variant="link" className="group self-start" />}
           >
             How it’s calculated
             <ChevronDown aria-hidden className="size-3 transition-transform group-data-panel-open:rotate-180" />

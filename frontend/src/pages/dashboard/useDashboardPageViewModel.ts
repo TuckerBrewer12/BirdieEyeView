@@ -1,8 +1,8 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/data/queryKeys";
 import { useGoalReport } from "@/data/useGoalReport";
 import { useUser } from "@/data/useUser";
+import { dashboardQuery } from "./dashboardQuery";
 import { Round, handicapPointsFrom, trendPointsFrom, type RoundSummary, type ScoreMix } from "@/domain";
 import type { UserDto } from "@/types/api";
 import {
@@ -67,10 +67,7 @@ export function useDashboardPageViewModel(
 ): DashboardPageViewModel {
   const [handicapSheetOpen, setHandicapSheetOpen] = useState(false);
 
-  const { data: fetched, isLoading: loading, error, refetch } = useQuery({
-    queryKey: queryKeys.dashboard(userId),
-    queryFn: () => repository.getDashboard(userId),
-  });
+  const { data: fetched, isLoading: loading, error, refetch } = useQuery(dashboardQuery(userId, repository));
 
   const { data: user } = useUser(userId, repository);
   const { data: goalReport } = useGoalReport(userId, user?.scoring_goal, repository);
