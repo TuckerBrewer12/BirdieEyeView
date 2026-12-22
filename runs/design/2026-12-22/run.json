@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-22",
+  "branch": "agent/design/career-mix-hole-count",
+  "pr": 1006,
+  "title": "[design] Career score mix: hole count beside the title",
+  "summary": "Career Score Mix hole count moves from a description line into the header CardAction, right of the title.",
+  "reviewFirst": [
+    "Count keeps description styling, centred on the title line",
+    "Picked a box outside the open v3 kit stack (#978-#988)"
+  ],
+  "stillOpen": [],
+  "next": "Boxes clear of the v3 stack: 34 (GIR count green), 42 (course card label font)",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-22T10:49:18Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "#997 open, ready, no review yet; v3 kit stack #971-#977 merged, #978-#988 open"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took box 60 (career score mix hole count), outside the v3 stack files"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "CardDescription -> CardAction; lint, typecheck, career vitest and 9 UI tests pass"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#1006 opened as draft, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "CI + bots",
+      "status": "running",
+      "detail": "Waiting on CI and the new baseline"
+    }
+  ],
+  "checks": [
+    {
+      "name": "lint + typecheck + vitest",
+      "status": "pass",
+      "detail": "local"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Career score mix, desktop, light",
+      "before": "shots/mix-desktop-light-before.png",
+      "after": "shots/mix-desktop-light-after.png"
+    },
+    {
+      "name": "Career score mix, desktop, dark",
+      "before": "shots/mix-desktop-dark-before.png",
+      "after": "shots/mix-desktop-dark-after.png"
+    },
+    {
+      "name": "Career score mix, mobile, light",
+      "before": "shots/mix-mobile-light-before.png",
+      "after": "shots/mix-mobile-light-after.png"
+    },
+    {
+      "name": "Career score mix, mobile, dark",
+      "before": "shots/mix-mobile-dark-before.png",
+      "after": "shots/mix-mobile-dark-after.png"
+    }
+  ]
+}
