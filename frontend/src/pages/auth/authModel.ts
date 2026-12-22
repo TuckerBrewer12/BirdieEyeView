@@ -24,6 +24,10 @@ export function isUnverifiedSignIn(message: string | null | undefined): boolean 
   return message?.toLowerCase().includes("email not verified") ?? false;
 }
 
+export function isExpiredLink(message: string | null | undefined): boolean {
+  return message?.toLowerCase().includes("invalid or expired") ?? false;
+}
+
 export function carryEmail(state: unknown, email: string): Record<string, unknown> {
   const carried: Record<string, unknown> = typeof state === "object" && state !== null ? { ...state } : {};
   delete carried.flash;

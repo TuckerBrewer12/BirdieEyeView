@@ -22,8 +22,23 @@ test("a short, mismatched password is caught before anything is sent", async ({ 
   expect(reset.backend?.passwordResets).toEqual([]);
 });
 
-test("an expired link is refused and says why", async ({ reset }) => {
+test("an expired link drops the form and offers a new link", async ({ reset }) => {
   await reset.open("expired-token");
   await reset.choose("birdie123");
-  await reset.seesError(AUTH_MESSAGES.badResetToken);
+  await reset.seesHeading("Link expired");
+  await reset.askForNewLink();
+});
+
+test("a link with no token goes straight to the expired link step", async ({ reset }) => {
+  await reset.open(null);
+  await reset.seesHeading("Link expired");
+  await reset.askForNewLink();
+});
+
+test("a failure that isn't about the link keeps the form and says why", async ({ reset }) => {
+  const refused = "Too many requests. Please slow down.";
+  await reset.open(RESET_TOKEN, { authErrors: { "reset-password": refused } });
+  await reset.choose("birdie123");
+  await reset.seesError(refused);
+  await reset.seesHeading("New password");
 });

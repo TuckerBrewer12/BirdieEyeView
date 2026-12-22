@@ -37,22 +37,35 @@ describe("useResetPasswordViewModel", () => {
     expect(auth.resets).toEqual([]);
   });
 
-  it("says so up front when the link had no token", () => {
+  it("treats a link with no token as expired, up front", () => {
     const { result } = renderVm("");
 
-    expect(result.current.tokenMissing).toBe(true);
+    expect(result.current.linkExpired).toBe(true);
     expect(result.current.error).toBeNull();
     expect(result.current.canSubmit).toBe(false);
   });
 
-  it("shows the server's refusal of an expired link", async () => {
+  it("turns the server's refusal of an old link into the expired link step", async () => {
     const { result } = renderVm("old-token", new FakeAuth().fail("resetPassword", AUTH_MESSAGES.badResetToken));
+    expect(result.current.linkExpired).toBe(false);
     act(() => result.current.setPassword("birdie123"));
     act(() => result.current.setConfirm("birdie123"));
 
     act(() => result.current.submit());
 
-    await waitFor(() => expect(result.current.error).toBe(AUTH_MESSAGES.badResetToken));
+    await waitFor(() => expect(result.current.linkExpired).toBe(true));
     expect(result.current.done).toBe(false);
+  });
+
+  it("keeps the form for a failure that isn't about the link", async () => {
+    const unreachable = "We couldn't complete this account request. Please try again.";
+    const { result } = renderVm("good-token", new FakeAuth().fail("resetPassword", unreachable));
+    act(() => result.current.setPassword("birdie123"));
+    act(() => result.current.setConfirm("birdie123"));
+
+    act(() => result.current.submit());
+
+    await waitFor(() => expect(result.current.error).toBe(unreachable));
+    expect(result.current.linkExpired).toBe(false);
   });
 });
