@@ -16,7 +16,7 @@ export default function ChartTooltipPreview() {
         </ChartTooltip>
       </div>
       <div className="relative h-24 rounded-xl bg-card">
-        <ChartTooltip id="small" at={{ x: 0.3, y: 0.9 }} flipAt={0.5} size="sm">
+        <ChartTooltip id="small" at={{ x: 0.3, y: 0.9 }} size="sm">
           <div className="font-semibold text-card-foreground">Hole 7</div>
           <div className="text-muted-foreground">Birdie · −1</div>
         </ChartTooltip>
