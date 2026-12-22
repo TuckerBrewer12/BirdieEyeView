@@ -280,6 +280,23 @@ describe("AuthProvider", () => {
       expect(result.current.userId).toBeNull();
     });
 
+    it("keeps the status and the wait the server asks for", async () => {
+      const { result } = await renderAuth();
+      server.answer(
+        "/login",
+        new Response(JSON.stringify({ detail: "Too many login attempts. Please try again shortly." }), {
+          status: 429,
+          headers: { "Content-Type": "application/json", "Retry-After": "900" },
+        }),
+      );
+
+      await expect(result.current.login("tucker@example.com", "bad")).rejects.toMatchObject({
+        status: 429,
+        retryAfterSeconds: 900,
+        message: "Too many login attempts. Please try again shortly.",
+      });
+    });
+
     it.each([
       ["the server fails", () => json(500, { detail: "Traceback..." })],
       ["the server can't be reached", () => new TypeError("Failed to fetch")],

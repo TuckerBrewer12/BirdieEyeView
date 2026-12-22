@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { AUTH_MESSAGES, FakeAuth } from "@/testing/fakes/FakeAuth";
+import { AuthRequestError } from "../../authModel";
 import { FakeHandler } from "@/testing/fakes/FakeHandler";
 import { queryWrapper } from "../../tests/queryWrapper";
 import { useRegisterViewModel } from "../useRegisterViewModel";
@@ -59,5 +60,29 @@ describe("useRegisterViewModel", () => {
 
     await waitFor(() => expect(result.current.error).toBe(AUTH_MESSAGES.emailTaken));
     expect(registered.calls).toHaveLength(0);
+  });
+
+  it("offers ways forward when the email already has an account", async () => {
+    const taken = new AuthRequestError(AUTH_MESSAGES.emailTaken, 409);
+    const { result } = renderVm(new FakeAuth().fail("register", taken));
+    fillIn(result);
+    expect(result.current.emailTaken).toBe(false);
+
+    act(() => result.current.submit(() => {}));
+
+    await waitFor(() => expect(result.current.emailTaken).toBe(true));
+    expect(result.current.error).toBe(AUTH_MESSAGES.emailTaken);
+    expect(result.current.email.trim()).toBe("sam@example.com");
+  });
+
+  it("offers no ways forward for other refusals", async () => {
+    const limited = new AuthRequestError("Too many account creation attempts. Please try again later.", 429);
+    const { result } = renderVm(new FakeAuth().fail("register", limited));
+    fillIn(result);
+
+    act(() => result.current.submit(() => {}));
+
+    await waitFor(() => expect(result.current.error).toBe(limited.message));
+    expect(result.current.emailTaken).toBe(false);
   });
 });
