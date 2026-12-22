@@ -29,9 +29,7 @@ def test_database_dependency_returns_generic_unavailable_error():
 
 @pytest.fixture
 def auth_database():
-    return SimpleNamespace(users=SimpleNamespace(
-        get_user=AsyncMock(return_value=User(id="u1")), session_is_active=AsyncMock(return_value=True)
-    ))
+    return SimpleNamespace(users=SimpleNamespace(get_session_user=AsyncMock(return_value=User(id="u1"))))
 
 
 @pytest.mark.asyncio
@@ -43,8 +41,7 @@ async def test_optional_current_user_accepts_bearer_token(monkeypatch, auth_data
     user = await dependencies.get_optional_current_user(request, credentials, auth_database)
 
     assert user.id == "u1"
-    auth_database.users.session_is_active.assert_awaited_once_with("j1", "u1")
-    auth_database.users.get_user.assert_awaited_once_with("u1")
+    auth_database.users.get_session_user.assert_awaited_once_with("j1", "u1")
 
 
 @pytest.mark.asyncio
@@ -68,3 +65,13 @@ async def test_optional_current_user_rejects_token_without_subject(monkeypatch, 
     assert await dependencies.get_optional_current_user(request, None, auth_database) is None
 
 
+@pytest.mark.asyncio
+async def test_current_user_is_refused_without_an_active_session(monkeypatch, auth_database):
+    credentials = HTTPAuthorizationCredentials(scheme="Bearer", credentials="bearer-token")
+    monkeypatch.setattr(dependencies, "decode_access_token", lambda token: {"sub": "u1", "jti": "j1"})
+    auth_database.users.get_session_user.return_value = None
+
+    with pytest.raises(HTTPException) as raised:
+        await dependencies.get_current_user(make_http_request(), credentials, auth_database)
+
+    assert (raised.value.status_code, raised.value.detail) == (401, "Invalid or expired token")
