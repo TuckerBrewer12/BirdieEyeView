@@ -62,8 +62,10 @@ export function roundCountLabel(count: number): string {
   return pluralize(count, "round");
 }
 
-export function emptyMessage(filtered: boolean): string {
-  return filtered ? "No rounds at this course yet." : "Play some rounds to see your analytics.";
+export const EMPTY_COPY = { title: "No rounds yet", scan: "Scan a scorecard" } as const;
+
+export function emptyMessage(courseOnly: boolean): string {
+  return courseOnly ? "No rounds at this course yet." : "Play some rounds to see your analytics.";
 }
 
 export interface HeadlineTile {

@@ -11,7 +11,7 @@ export {
   scoreOnFillClass,
 } from "./theme";
 export type { ScoreKey } from "./theme";
-export { Alert, AlertTitle, AlertDescription, AlertAction } from "./components/Alert";
+export { Alert, AlertTitle, AlertDescription, AlertAction, AlertRetry } from "./components/Alert";
 export {
   Card,
   CardHeader,
@@ -61,7 +61,7 @@ export {
 export { Field, FieldLabel, FieldError } from "./components/Field";
 export { Checkbox, Input } from "./components/Input";
 export { LoadingState } from "./components/LoadingState";
-export { EmptyNote } from "./components/EmptyNote";
+export { EmptyNote, EmptyCard } from "./components/EmptyNote";
 export { IconBadge } from "./components/IconBadge";
 export type { IconBadgeProps, IconBadgeTone } from "./components/IconBadge";
 export { ScoreKindLabel } from "./components/ScoreKindLabel";
@@ -177,3 +177,5 @@ export type { TrendAreaCount, TrendAreaPoint, TrendAreaSeries, TrendAreaTone } f
 
 export { useFromBreakpoint } from "./useFromBreakpoint";
 export { ProgressRing } from "./components/ProgressRing";
+export { RecordBadge } from "./components/RecordBadge";
+export type { RecordBadgeProps, RecordBadgeTone } from "./components/RecordBadge";

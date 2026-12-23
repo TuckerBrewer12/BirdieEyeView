@@ -5,6 +5,7 @@ import {
   scoreOnFillClass,
   scoreWashClass,
   toParFill,
+  toParPillClass,
   toParTextClass,
 } from "./score";
 
@@ -14,6 +15,15 @@ describe("toParTextClass", () => {
     expect(toParTextClass(0)).toBe("text-muted-foreground");
     expect(toParTextClass(2)).toBe("text-score-bogey");
     expect(toParTextClass(null)).toBe("text-muted-foreground");
+  });
+});
+
+describe("toParPillClass", () => {
+  it("fills the pill with the scorecard's score colour", () => {
+    expect(toParPillClass(-2)).toBe("bg-score-birdie-base text-score-birdie-on-base");
+    expect(toParPillClass(0)).toBe("bg-score-par-base text-score-par-on-base");
+    expect(toParPillClass(6)).toBe("bg-score-bogey-base text-score-bogey-on-base");
+    expect(toParPillClass(null)).toBeNull();
   });
 });
 

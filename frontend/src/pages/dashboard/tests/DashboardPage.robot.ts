@@ -68,6 +68,26 @@ export class DashboardRobot {
     return this;
   }
 
+  async openFailed(): Promise<this> {
+    await this.page.emulateMedia({ reducedMotion: "reduce" });
+    await this.page.clock.setFixedTime(new Date(FROZEN_NOW));
+    await FakeSession.install(this.page, {
+      rounds: storedRounds,
+      handicapIndex: 12.4,
+      dashboard: undefined,
+      profile: dashboardUser,
+    });
+    await this.page.goto("/");
+    await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
+    return this;
+  }
+
+  async seesLoadError(): Promise<this> {
+    await expect(this.page.getByRole("alert")).toContainText("Dashboard data failed to load.");
+    await expect(this.page.getByRole("button", { name: "Retry" })).toBeVisible();
+    return this;
+  }
+
   private firstRoundCard() {
     return this.page.getByRole("region", { name: FIRST_ROUND.title }).locator("visible=true");
   }

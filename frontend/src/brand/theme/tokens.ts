@@ -374,6 +374,10 @@ export const size = {
   "icon-xs": 11,
   "icon-sm": 13,
   "icon-md": 18,
+  "icon-lg": 24,
+  "badge-sm": 26,
+  "nav-lift": 26,
+  "nav-featured-icon": 26,
   "sparkline-card": 150,
   "sparkline-mini": 44,
   "hole-w": 30,
@@ -469,6 +473,11 @@ export const containers = {
 };
 
 type Ease = [number, number, number, number];
+
+export const popover = {
+  offset: 8,
+  edge: 12,
+};
 
 export const motion = {
   hoverScale: 1.015,
@@ -588,7 +597,7 @@ export const chart = {
     flatSpan: 1,
     stroke: 3,
     strokeSecondary: 2.5,
-    dot: 6.4,
+    dot: 4,
     dotHover: 8.5,
     maxDots: 30,
     xTicks: 6,
@@ -602,7 +611,7 @@ export const chart = {
     referenceLift: 6,
     windowMin: 5,
   },
-  tooltipFlip: 0.65,
+  tooltipGap: 12,
   holes: {
     width: px(size["chart-wide"]),
     minWidth: px(size["chart-flow"]),

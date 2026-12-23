@@ -1,5 +1,5 @@
 import { cn } from "@/brand/cn";
-import { toParLabel, toParTextClass } from "@/brand/theme";
+import { toParLabel, toParPillClass } from "@/brand/theme";
 
 const SIZE = {
   row: "w-10 py-0.5 text-center text-body-sm",
@@ -27,7 +27,12 @@ function ToParPill({
   return (
     <span
       data-slot="to-par-pill"
-      className={cn("shrink-0 rounded-full font-semibold", SIZE[size], GROUND[ground], toParTextClass(toPar), className)}
+      className={cn(
+        "shrink-0 rounded-full font-semibold",
+        SIZE[size],
+        toParPillClass(toPar) ?? [GROUND[ground], "text-muted-foreground"],
+        className,
+      )}
     >
       {toParLabel(toPar) ?? "—"}
     </span>
