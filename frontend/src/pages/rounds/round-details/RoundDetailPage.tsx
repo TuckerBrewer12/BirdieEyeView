@@ -163,6 +163,15 @@ export function RoundDetailPage({ userId }: { userId: string }) {
 
       <RoundSummaryCard round={played} />
 
+      {viewModel.canLink && (
+        <div data-slot="round-not-linked">
+          <Alert tone="info">
+            <AlertDescription>Link a course to see par-based stats</AlertDescription>
+            <AlertRetry onClick={viewModel.openLinkCourse}>Link a course</AlertRetry>
+          </Alert>
+        </div>
+      )}
+
       <RoundScorecard
         round={played}
         teeBox={editor.activeTeeBox}
