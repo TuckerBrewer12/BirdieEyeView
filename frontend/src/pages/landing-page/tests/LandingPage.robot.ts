@@ -100,6 +100,11 @@ export class LandingRobot {
     return this.page.getByRole("note").filter({ hasText: "Should this photo have worked?" });
   }
 
+  async seesReportOffered(): Promise<this> {
+    await expect(this.reportBanner().getByRole("button", { name: "Report scan" })).toBeVisible();
+    return this;
+  }
+
   async tapReportScan(): Promise<this> {
     await this.reportBanner().getByRole("button", { name: "Report scan" }).click();
     return this;
