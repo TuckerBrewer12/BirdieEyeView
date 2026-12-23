@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, m } from "framer-motion";
 import { cn } from "@/brand/cn";
 import { tokens } from "@/brand/theme";
 import { placeTooltip, type TooltipPlacement } from "./tooltipPlacement";
@@ -53,7 +53,7 @@ function PlacedTooltip({ at, size, className, children }: Omit<ChartTooltipProps
   }, [x, y]);
 
   return (
-    <motion.div
+    <m.div
       ref={ref}
       data-slot="chart-tooltip"
       className={cn(
@@ -69,6 +69,6 @@ function PlacedTooltip({ at, size, className, children }: Omit<ChartTooltipProps
       transition={{ duration: tokens.motion.duration.collapse }}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

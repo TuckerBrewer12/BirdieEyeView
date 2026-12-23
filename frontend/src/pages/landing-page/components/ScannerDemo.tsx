@@ -1,6 +1,6 @@
 import { Suspense, type CSSProperties } from "react";
 import { ScanLine, Type } from "lucide-react";
-import { motion, AnimatePresence } from "framer-motion";
+import { m, AnimatePresence } from "framer-motion";
 import { tokens } from "@/brand/theme";
 import { lazyWithPreload, usePreloadAfterPageLoad } from "@/lib/lazyWithPreload";
 import { HANDICAP_TAP, TOUR_SCREENS, WIDE_FRAME_MEDIA, tourImage, type TourScreen } from "./demoTour";
@@ -36,7 +36,7 @@ function HandicapTap() {
       style={TAP_POSITION}
       className="absolute top-(--tap-y) left-(--tap-x) -translate-x-1/2 -translate-y-1/2 sm:top-(--tap-y-wide) sm:left-(--tap-x-wide)"
     >
-      <motion.div
+      <m.div
         initial={{ scale: DEMO_MOTION.tap.reachScale, opacity: 0 }}
         animate={{
           scale: [DEMO_MOTION.tap.reachScale, DEMO_MOTION.tap.pressScale, 1],
@@ -51,7 +51,7 @@ function HandicapTap() {
 
 function AppScreen({ screen, tapping }: { screen: TourScreen; tapping: boolean }) {
   return (
-    <motion.div
+    <m.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -59,7 +59,7 @@ function AppScreen({ screen, tapping }: { screen: TourScreen; tapping: boolean }
       className="pointer-events-none absolute inset-0 z-10 overflow-hidden rounded-2xl bg-card"
     >
       <AnimatePresence initial={false}>
-        <motion.div
+        <m.div
           key={screen}
           initial={{ opacity: 0, scale: DEMO_MOTION.screenEnterScale }}
           animate={{ opacity: 1, scale: 1 }}
@@ -69,9 +69,9 @@ function AppScreen({ screen, tapping }: { screen: TourScreen; tapping: boolean }
         >
           <TourPicture screen={screen} />
           {tapping && <HandicapTap />}
-        </motion.div>
+        </m.div>
       </AnimatePresence>
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -88,7 +88,7 @@ export function ScannerDemo() {
     >
       <picture>
         <source type="image/webp" srcSet="/hero/physical-card.webp" />
-        <motion.img
+        <m.img
           src="/hero/physical-card.jpg"
           alt="A paper scorecard held over a golf cart"
           className="absolute inset-0 h-full w-full origin-left object-cover"
@@ -130,7 +130,7 @@ export function ScannerDemo() {
 
       <AnimatePresence>
         {phase === "scanning" && (
-          <motion.div
+          <m.div
             initial={{ top: "-20%" }}
             animate={{ top: "120%" }}
             exit={{ opacity: 0 }}
@@ -140,7 +140,7 @@ export function ScannerDemo() {
         )}
       </AnimatePresence>
 
-      <motion.div
+      <m.div
         layout
         className="absolute bottom-4 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full whitespace-nowrap bg-foreground/glass px-4 py-2 text-xs font-semibold tracking-chip text-background shadow-card backdrop-blur"
       >
@@ -148,7 +148,7 @@ export function ScannerDemo() {
         {phase === "scanning" && <ScanLine className="size-3.5 animate-pulse text-score-birdie" />}
         {scanned && <div className="size-2 rounded-full bg-score-birdie" />}
         {label}
-      </motion.div>
+      </m.div>
     </div>
   );
 }
