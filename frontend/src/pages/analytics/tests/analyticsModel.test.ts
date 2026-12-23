@@ -15,6 +15,7 @@ import {
   seriesPoints,
   shortGameBars,
   threePuttColumns,
+  threePuttTicks,
 } from "../present";
 
 const analytics = analyticsFrom(sampleGolfer.analytics);
@@ -105,9 +106,17 @@ describe("present", () => {
   it("columns the holes and rounds, marking what the server marked", () => {
     expect(difficultyColumns(analytics.holeDifficulty).filter((column) => column.marked)).toHaveLength(3);
     expect(threePuttColumns([{ count: 3, costly: true }, { count: 0, costly: false }])).toEqual([
-      { key: "0", value: 3, marked: true },
-      { key: "1", value: 0, marked: false },
+      { key: "0", value: 3, marked: true, label: "Round 1" },
+      { key: "1", value: 0, marked: false, label: undefined },
     ]);
+  });
+
+  it("marks every sixth round and scales the 3-putts from none to the most", () => {
+    const rounds = Array.from({ length: 13 }, (_, i) => ({ count: i % 5, costly: i % 5 >= 3 }));
+    expect(threePuttColumns(rounds).map((column) => column.label).filter(Boolean)).toEqual(["Round 1", "6", "12"]);
+    expect(threePuttTicks(rounds)).toEqual([0, 1, 2, 3, 4]);
+    expect(threePuttTicks([{ count: 0, costly: false }])).toEqual([0, 1]);
+    expect(threePuttTicks([{ count: 7, costly: true }])).toEqual([0, 2, 4, 6, 8]);
   });
 
   it("words the short game against the tour, and the putts a hole", () => {

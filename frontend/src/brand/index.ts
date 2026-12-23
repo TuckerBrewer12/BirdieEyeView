@@ -80,6 +80,8 @@ export { SettingsGroup, SettingsRow } from "./components/SettingsRow";
 export { Switch } from "./components/Switch";
 export type { AvatarProps } from "./components/Avatar";
 export type { CountBadgeProps } from "./components/CountBadge";
+export { StatusTag } from "./components/StatusTag";
+export type { StatusTagProps, StatusTagTone } from "./components/StatusTag";
 export type { PersonRowProps } from "./components/PersonRow";
 export { PageTitle } from "./components/PageTitle";
 export { Meter } from "./components/Meter";

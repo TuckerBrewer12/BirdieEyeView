@@ -100,6 +100,13 @@ test("profile against a friend with too few rounds", async ({ analytics }) => {
   await analytics.capture("analytics-profile-friend-no-rounds.png");
 });
 
+test("profile with a goal not met yet", async ({ analytics }) => {
+  await analytics.openWithGoalNotMetYet();
+  await analytics.openTab("Profile");
+  await analytics.seesGoalReached(false);
+  await analytics.capture("analytics-profile-goal-not-met.png");
+});
+
 test("profile with no goal set", async ({ analytics }) => {
   await analytics.openWithoutGoal();
   await analytics.openTab("Profile");
