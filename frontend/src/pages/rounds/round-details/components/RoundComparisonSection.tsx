@@ -27,7 +27,7 @@ export function RoundComparisonSection({ userId, roundId, className }: RoundComp
     <Card data-slot="round-comparison" size="lg" className={className}>
       <CardHeader>
         <CardTitle level={2} className="text-body font-medium text-foreground-secondary">
-          {viewModel.title}
+          {headline ? `Score vs ${viewModel.against}` : "vs your average"}
         </CardTitle>
         {headline && (
           <CardDescription

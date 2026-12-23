@@ -116,8 +116,7 @@ export interface HandicapAfterFigure {
   verdict: "good" | "bad";
 }
 
-export function handicapAfterFigure(effect: HandicapAfterRound | null): HandicapAfterFigure | null {
-  if (!effect) return null;
+export function handicapAfterFigure(effect: HandicapAfterRound): HandicapAfterFigure {
   const move = moveOf(effect.change);
   return {
     index: formatHandicapIndex(effect.index),

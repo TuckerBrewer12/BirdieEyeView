@@ -7,7 +7,7 @@ import { formatScorecardFigure as show } from "@/domain/format";
 import { TeeSwatch } from "@/brand/components/TeeSwatch";
 import { scoreFillClass, scoreOnFillClass } from "@/brand/theme";
 import { ToParFigure } from "@/brand/components/ToParFigure";
-import { girRuledOut, teeNameParts, type HoleScore, type Nine, type Round } from "@/domain";
+import { teeNameParts, type HoleScore, type Nine, type Round } from "@/domain";
 
 export interface ScorecardEdits {
   onStrokesChange: (hole: number, strokes: number | null) => void;
@@ -38,11 +38,6 @@ const NEXT_GIR = new Map<boolean | null, boolean | null>([
   [true, false],
   [false, null],
 ]);
-
-function nextGir(hole: HoleScore): boolean | null {
-  const next = NEXT_GIR.get(hole.gir) ?? null;
-  return next && girRuledOut(hole.strokes, hole.putts, hole.par) ? false : next;
-}
 
 const GIR_WORD = new Map<boolean | null, string>([
   [true, "hit"],
@@ -215,7 +210,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
             variant="ghost"
             size="icon-sm"
             aria-label={`Hole ${hole.hole} green: ${GIR_WORD.get(hole.gir)}`}
-            onClick={() => edits.onGirChange(hole.hole, nextGir(hole))}
+            onClick={() => edits.onGirChange(hole.hole, NEXT_GIR.get(hole.gir) ?? null)}
             className="mx-auto size-8 max-w-full"
           >
             <HitMark hit={hole.gir} className="size-3" />

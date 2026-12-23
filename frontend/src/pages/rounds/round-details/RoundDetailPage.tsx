@@ -90,7 +90,7 @@ export function RoundDetailPage({ userId }: { userId: string }) {
             {courseLabel(played.course?.name)}
           </PageTitle>
         </div>
-        {viewModel.handicapAfter && <RoundHandicapCard handicap={viewModel.handicapAfter} />}
+        {viewModel.handicapAfter && <RoundHandicapCard effect={viewModel.handicapAfter} />}
       </div>
 
       {viewModel.showLinkCourse && (

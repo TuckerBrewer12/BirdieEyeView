@@ -56,25 +56,9 @@ describe("useRoundDetailPageViewModel", () => {
       handicapEffects: { "round-1": { index_after: 12.4, index_change: -0.3 } },
     });
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.handicapAfter).toEqual({ index: "12.4", direction: "down", amount: "0.3", verdict: "good" });
+    expect(result.current.handicapAfter).toEqual({ index: 12.4, change: -0.3 });
     act(() => result.current.enterEditMode());
     expect(result.current.handicapAfter).toBeNull();
-  });
-
-  it("reads a raised index as bad and an unchanged one with no move", async () => {
-    const raised = renderVm("round-1", {
-      detailRounds: [halfMoonBayRound],
-      handicapEffects: { "round-1": { index_after: 13, index_change: 0.3 } },
-    });
-    await waitFor(() => expect(raised.result.current.loading).toBe(false));
-    expect(raised.result.current.handicapAfter).toEqual({ index: "13.0", direction: "up", amount: "0.3", verdict: "bad" });
-
-    const unchanged = renderVm("round-1", {
-      detailRounds: [halfMoonBayRound],
-      handicapEffects: { "round-1": { index_after: 12.7, index_change: 0 } },
-    });
-    await waitFor(() => expect(unchanged.result.current.loading).toBe(false));
-    expect(unchanged.result.current.handicapAfter).toMatchObject({ index: "12.7", direction: null, amount: "" });
   });
 
   it("has no handicap card while the server sends no index for the round", async () => {

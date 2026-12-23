@@ -14,7 +14,7 @@ export interface RoundComparisonViewModel {
   show: boolean;
   window: ComparisonWindow;
   windows: readonly { value: ComparisonWindow; label: string }[];
-  title: string;
+  against: string;
   headline: ComparisonHeadline | null;
   rows: ComparisonRow[];
   pickWindow: (value: string | undefined) => void;
@@ -38,13 +38,13 @@ export function useRoundComparisonViewModel(
   }, []);
 
   const headline = windows[window]?.headline ?? null;
-  const against = COMPARISON_WINDOWS.find((option) => option.value === window)?.against;
+  const against = COMPARISON_WINDOWS.find((option) => option.value === window)?.against ?? "";
 
   return {
     show: comparison != null,
     window,
     windows: COMPARISON_WINDOWS,
-    title: headline && against ? `Score vs ${against}` : "vs your average",
+    against,
     headline,
     rows: windows[window]?.rows ?? [],
     pickWindow,

@@ -1,12 +1,11 @@
 import { useState, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { messageFrom } from "@/lib/userFacingErrors";
-import { Round, roundLine } from "@/domain/round";
+import { Round, roundLine, type HandicapAfterRound } from "@/domain/round";
 import { formatTeeName, getTee, teeOptions, teeRatingLabel, type TeeChoice } from "@/domain/course";
 import { formatWeekday } from "@/domain/date";
 import { roundsRepository, type RoundsRepository } from "../roundsRepository";
 import { roundQuery } from "../roundsQueries";
-import { handicapAfterFigure, type HandicapAfterFigure } from "./roundDetailModel";
 import { useDeleteRound } from "../useDeleteRound";
 import { useRoundEditorViewModel, type RoundEditorViewModel } from "./useRoundEditorViewModel";
 
@@ -15,7 +14,7 @@ export interface RoundDetailUiState {
   loadError: string | null;
   played: Round | null;
   dateLine: string | null;
-  handicapAfter: HandicapAfterFigure | null;
+  handicapAfter: HandicapAfterRound | null;
   deleteLine: string;
   teeOptions: TeeChoice[];
   editor: RoundEditorViewModel;
@@ -82,7 +81,7 @@ export function useRoundDetailPageViewModel(
       [formatWeekday(played?.date), played?.teeBox ? formatTeeName(played.teeBox) : null, teeRatingLabel(tee)]
         .filter(Boolean)
         .join(" · ") || null,
-    handicapAfter: editor.editing ? null : handicapAfterFigure(round?.handicapAfter ?? null),
+    handicapAfter: editor.editing ? null : round?.handicapAfter ?? null,
     deleteLine: played ? roundLine(played) : "",
     teeOptions: teeOptions(editor.activeCourse),
     editor,

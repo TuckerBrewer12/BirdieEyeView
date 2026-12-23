@@ -70,10 +70,24 @@ describe("roundEditor", () => {
     expect(missed.holes[10].gir).toBe(false);
     const unrecorded = edit(
       halfMoonBayRound,
-      { type: "setGir", hole: 10, value: null },
+      { type: "setGir", hole: 10, value: null, par: 4 },
       { type: "setScore", hole: 10, field: "strokes", value: 7, par: 4 },
     );
     expect(unrecorded.holes[10].gir).toBeNull();
+  });
+
+  it("takes Missed but not Hit while the numbers rule a green out", () => {
+    const ruledOut = edit(halfMoonBayRound, { type: "setScore", hole: 6, field: "putts", value: 1, par: 4 });
+    expect(roundEditor(ruledOut, { type: "setGir", hole: 6, value: true, par: 4 })).toMatchObject({
+      holes: { 6: { gir: false } },
+    });
+    expect(roundEditor(ruledOut, { type: "setGir", hole: 6, value: null, par: 4 })).toMatchObject({
+      holes: { 6: { gir: null } },
+    });
+    const allowed = edit(halfMoonBayRound, { type: "setGir", hole: 6, value: false, par: 4 });
+    expect(roundEditor(allowed, { type: "setGir", hole: 6, value: true, par: 4 })).toMatchObject({
+      holes: { 6: { gir: true } },
+    });
   });
 
   it("keeps a hit green the numbers still allow", () => {
@@ -126,7 +140,7 @@ describe("editorChanged", () => {
   it("is true once a hole's strokes, putts or green change", () => {
     const strokes = { type: "setScore", hole: 1, field: "strokes", value: (hole1.strokes ?? 0) + 1, par: 4 } as const;
     const putts = { type: "setScore", hole: 1, field: "putts", value: (hole1.putts ?? 0) + 1, par: 4 } as const;
-    const green = { type: "setGir", hole: 1, value: !hole1.gir } as const;
+    const green = { type: "setGir", hole: 1, value: !hole1.gir, par: 4 } as const;
     expect(editorChanged(edit(halfMoonBayRound, strokes), halfMoonBayRound)).toBe(true);
     expect(editorChanged(edit(halfMoonBayRound, putts), halfMoonBayRound)).toBe(true);
     expect(editorChanged(edit(halfMoonBayRound, green), halfMoonBayRound)).toBe(true);

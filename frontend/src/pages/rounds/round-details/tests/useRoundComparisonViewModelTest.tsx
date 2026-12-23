@@ -34,7 +34,7 @@ describe("useRoundComparisonViewModel", () => {
   it("leads with the score against the window's average", async () => {
     const { result } = renderVm(roundComparison);
     await waitFor(() => expect(result.current.show).toBe(true));
-    expect(result.current.title).toBe("Score vs your last 20");
+    expect(result.current.against).toBe("your last 20");
     expect(result.current.headline).toEqual({
       value: "78",
       average: "80.4",
@@ -43,7 +43,7 @@ describe("useRoundComparisonViewModel", () => {
       direction: "down",
     });
     act(() => result.current.pickWindow("all"));
-    expect(result.current.title).toBe("Score vs all your rounds");
+    expect(result.current.against).toBe("all your rounds");
     expect(result.current.headline?.average).toBe("84.9");
   });
 
@@ -61,7 +61,6 @@ describe("useRoundComparisonViewModel", () => {
     await waitFor(() => expect(result.current.show).toBe(true));
     expect(result.current.rows).toEqual([]);
     expect(result.current.headline).toBeNull();
-    expect(result.current.title).toBe("vs your average");
   });
 
   it("stays hidden with no comparison", async () => {

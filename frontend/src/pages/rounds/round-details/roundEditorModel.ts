@@ -11,7 +11,7 @@ export type RoundEditAction =
   | { type: "start"; round: RoundDetail }
   | { type: "stop" }
   | { type: "setScore"; hole: number; field: "strokes" | "putts"; value: number | null; par: number | null }
-  | { type: "setGir"; hole: number; value: boolean | null }
+  | { type: "setGir"; hole: number; value: boolean | null; par: number | null }
   | { type: "setTeeBox"; teeBox: string }
   | { type: "linkCourse"; course: CourseDto }
   | { type: "useCustomName"; name: string }
@@ -62,11 +62,11 @@ export function roundEditor(state: RoundEditor, action: RoundEditAction): RoundE
       if (hole.gir && girRuledOut(hole.strokes, hole.putts, action.par)) hole.gir = false;
       return { ...state, holes: { ...state.holes, [action.hole]: hole } };
     }
-    case "setGir":
-      return {
-        ...state,
-        holes: { ...state.holes, [action.hole]: { ...state.holes[action.hole], gir: action.value } },
-      };
+    case "setGir": {
+      const current: HoleEdits[number] = state.holes[action.hole] ?? {};
+      const gir = action.value && girRuledOut(current.strokes, current.putts, action.par) ? false : action.value;
+      return { ...state, holes: { ...state.holes, [action.hole]: { ...current, gir } } };
+    }
     case "setTeeBox":
       return { ...state, teeBox: action.teeBox };
     case "linkCourse":
