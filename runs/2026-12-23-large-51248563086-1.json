@@ -1,0 +1,931 @@
+{
+ "cases": [
+  {
+   "diagnostics": [
+    "par row taken from line 11 by its values (values 3-6 with 2 matching subtotal(s)); label ['R']"
+   ],
+   "effective_seconds": 9.867486752999923,
+   "extraction_seconds": 0.005689570999948046,
+   "fingerprint": "43350ba2aa4faa82fec003c6a567c0d6afb6fb7791119d2afca27940c12900ef",
+   "id": "yocha_dehe_g",
+   "image": "yocha_dehe.jpg",
+   "known_gap": null,
+   "matched_cells": 49,
+   "mismatches": [
+    {
+     "actual": 5,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 2
+    },
+    {
+     "actual": 5,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 10
+    },
+    {
+     "actual": 3,
+     "expected": 2,
+     "field": "putts",
+     "hole": 6
+    },
+    {
+     "actual": 2,
+     "expected": 1,
+     "field": "putts",
+     "hole": 7
+    },
+    {
+     "actual": 5,
+     "expected": 4,
+     "field": "shots_to_green",
+     "hole": 9
+    }
+   ],
+   "operational_error": null,
+   "player": "G",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [
+    "no row labeled 'D' with hole values (0 label match(es)) among 13 table rows",
+    "missing-name fallback: used the only unlabeled player block (3 rows) at line 7"
+   ],
+   "effective_seconds": 5.055557532000023,
+   "extraction_seconds": 0.007119680000016615,
+   "fingerprint": "fa02678c52a38697db53cd5fcf730fc5f649559f6739b7c2e25d81df9daff56c",
+   "id": "shadow_lakes_d",
+   "image": "shadow_lakes.jpg",
+   "known_gap": null,
+   "matched_cells": 54,
+   "mismatches": [],
+   "operational_error": null,
+   "player": "D",
+   "status": "PERFECT",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 5.661409811999988,
+   "extraction_seconds": 0.0046060249999868574,
+   "fingerprint": "badd1d8752ed63e48e22ccd4fa9f30c4c9a4353ddabbfcdb211fa181c6b7dd50",
+   "id": "rancho_solano_g",
+   "image": "rancho_solano.jpg",
+   "known_gap": null,
+   "matched_cells": 54,
+   "mismatches": [],
+   "operational_error": null,
+   "player": "G",
+   "status": "PERFECT",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [
+    "no row labeled 'D' with hole values (0 label match(es)) among 16 table rows",
+    "missing-name fallback: used the only unlabeled player block (3 rows) at line 13"
+   ],
+   "effective_seconds": 5.662882385999978,
+   "extraction_seconds": 0.006078598999977203,
+   "fingerprint": "f8768ebb6d96d482fbbca6001e75e630ded5e47e4f633f011703f175415622a5",
+   "id": "rancho_solano_d",
+   "image": "rancho_solano.jpg",
+   "known_gap": null,
+   "matched_cells": 52,
+   "mismatches": [
+    {
+     "actual": 5,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 17
+    },
+    {
+     "actual": 5,
+     "expected": 3,
+     "field": "putts",
+     "hole": 6
+    }
+   ],
+   "operational_error": null,
+   "player": "D",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 5.112749826999959,
+   "extraction_seconds": 0.0053554109999822685,
+   "fingerprint": "acca5191ec22333af488f26c2437e036bf640b9eccd3ad1b8dd31dd0433f41e8",
+   "id": "lake_chabot_g",
+   "image": "lake_chabot.jpg",
+   "known_gap": "The card has no final score row, so strokes must be totalled from shots to green and putts. The scanner doesn't do that yet. The rule is valid because penalty strokes count toward shots to green (decided November 5, 2026); it's planned for the scan assembly in step 3, PR 2.",
+   "matched_cells": 33,
+   "mismatches": [
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 1
+    },
+    {
+     "actual": 1,
+     "expected": 3,
+     "field": "strokes",
+     "hole": 2
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 3
+    },
+    {
+     "actual": 3,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 4
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 5
+    },
+    {
+     "actual": 2,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 6
+    },
+    {
+     "actual": 2,
+     "expected": 3,
+     "field": "strokes",
+     "hole": 7
+    },
+    {
+     "actual": 3,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 8
+    },
+    {
+     "actual": 2,
+     "expected": 3,
+     "field": "strokes",
+     "hole": 9
+    },
+    {
+     "actual": 2,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 10
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 11
+    },
+    {
+     "actual": 1,
+     "expected": 3,
+     "field": "strokes",
+     "hole": 12
+    },
+    {
+     "actual": 2,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 13
+    },
+    {
+     "actual": 3,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 14
+    },
+    {
+     "actual": 2,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 15
+    },
+    {
+     "actual": 2,
+     "expected": 3,
+     "field": "strokes",
+     "hole": 16
+    },
+    {
+     "actual": 2,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 17
+    },
+    {
+     "actual": 5,
+     "expected": 6,
+     "field": "strokes",
+     "hole": 18
+    },
+    {
+     "actual": null,
+     "expected": 2,
+     "field": "putts",
+     "hole": 2
+    },
+    {
+     "actual": null,
+     "expected": 2,
+     "field": "putts",
+     "hole": 12
+    },
+    {
+     "actual": 3,
+     "expected": 2,
+     "field": "shots_to_green",
+     "hole": 4
+    }
+   ],
+   "operational_error": null,
+   "player": "G",
+   "status": "FAILED",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 5.112332257999981,
+   "extraction_seconds": 0.004937842000003911,
+   "fingerprint": "3f137d2d9a3aff5833df08277521970bf710bb69488f53c393ef6dd8ce7c0716",
+   "id": "lake_chabot_d",
+   "image": "lake_chabot.jpg",
+   "known_gap": "The card has no final score row, so strokes must be totalled from shots to green and putts. The scanner doesn't do that yet. The rule is valid because penalty strokes count toward shots to green (decided November 5, 2026); it's planned for the scan assembly in step 3, PR 2.",
+   "matched_cells": 31,
+   "mismatches": [
+    {
+     "actual": 3,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 1
+    },
+    {
+     "actual": 2,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 2
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 3
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 4
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 5
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 6
+    },
+    {
+     "actual": 1,
+     "expected": 3,
+     "field": "strokes",
+     "hole": 7
+    },
+    {
+     "actual": 4,
+     "expected": 6,
+     "field": "strokes",
+     "hole": 8
+    },
+    {
+     "actual": 2,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 9
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 10
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 11
+    },
+    {
+     "actual": 1,
+     "expected": 3,
+     "field": "strokes",
+     "hole": 12
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 13
+    },
+    {
+     "actual": 5,
+     "expected": 6,
+     "field": "strokes",
+     "hole": 14
+    },
+    {
+     "actual": 2,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 15
+    },
+    {
+     "actual": 3,
+     "expected": 6,
+     "field": "strokes",
+     "hole": 16
+    },
+    {
+     "actual": 2,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 17
+    },
+    {
+     "actual": 5,
+     "expected": 7,
+     "field": "strokes",
+     "hole": 18
+    },
+    {
+     "actual": 2,
+     "expected": 1,
+     "field": "putts",
+     "hole": 4
+    },
+    {
+     "actual": null,
+     "expected": 2,
+     "field": "putts",
+     "hole": 7
+    },
+    {
+     "actual": null,
+     "expected": 2,
+     "field": "putts",
+     "hole": 12
+    },
+    {
+     "actual": 1,
+     "expected": 2,
+     "field": "putts",
+     "hole": 17
+    },
+    {
+     "actual": 3,
+     "expected": 4,
+     "field": "shots_to_green",
+     "hole": 4
+    }
+   ],
+   "operational_error": null,
+   "player": "D",
+   "status": "FAILED",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 6.541905530000008,
+   "extraction_seconds": 0.004923851999990347,
+   "fingerprint": "0960d3509e16190b075a309f68483c8eb30503dea29fa4246e6d1a7ecf0ca35f",
+   "id": "metropolitan_d",
+   "image": "metropolitan.jpg",
+   "known_gap": null,
+   "matched_cells": 54,
+   "mismatches": [],
+   "operational_error": null,
+   "player": "D",
+   "status": "PERFECT",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [
+    "par row taken from line 9 by its values (values 3-6 with 2 matching subtotal(s)); label ['R']"
+   ],
+   "effective_seconds": 5.507544758999927,
+   "extraction_seconds": 0.004657326999961242,
+   "fingerprint": "da8d3e6c5df1608b1a74ea6b86292977de83780996da21f034c86a90c94cdb05",
+   "id": "ko_olina_g",
+   "image": "ko_olina.jpg",
+   "known_gap": null,
+   "matched_cells": 54,
+   "mismatches": [],
+   "operational_error": null,
+   "player": "G",
+   "status": "PERFECT",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [
+    "par row taken from line 9 by its values (values 3-6 with 2 matching subtotal(s)); label ['R']"
+   ],
+   "effective_seconds": 5.5072207139999705,
+   "extraction_seconds": 0.004333282000004601,
+   "fingerprint": "9386ab39044b2e5e05b5ab8bc9cf62ec8f3a5693d586af856e2e6111cec56ce0",
+   "id": "ko_olina_d",
+   "image": "ko_olina.jpg",
+   "known_gap": null,
+   "matched_cells": 53,
+   "mismatches": [
+    {
+     "actual": 3,
+     "expected": 4,
+     "field": "shots_to_green",
+     "hole": 2
+    }
+   ],
+   "operational_error": null,
+   "player": "D",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [
+    "split tables: front 11 lines (holes 1-9), back 17 lines (holes 10-18)",
+    "back nine row paired by ordinal 1 of 6",
+    "par row taken from line 10 by its values (values 3-6 with 1 matching subtotal(s)); label ['']"
+   ],
+   "effective_seconds": 5.000852369000029,
+   "extraction_seconds": 0.007755556999995861,
+   "fingerprint": "992fb3402f6f26ab57eef936cee55ecd369b1c9213398b7e9f0b554f6dfe58f5",
+   "id": "franklin_canyon_g",
+   "image": "franklin_canyon.jpg",
+   "known_gap": null,
+   "matched_cells": 54,
+   "mismatches": [],
+   "operational_error": null,
+   "player": "G",
+   "status": "PERFECT",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [
+    "split tables: front 11 lines (holes 1-9), back 17 lines (holes 10-18)",
+    "back nine row paired by ordinal 4 of 6",
+    "par row taken from line 10 by its values (values 3-6 with 1 matching subtotal(s)); label ['']"
+   ],
+   "effective_seconds": 5.000551509000047,
+   "extraction_seconds": 0.007454697000014221,
+   "fingerprint": "8c484f6f7605bfcad527e962bc07b74be7408fe05dceab82b92cb9dd9f942772",
+   "id": "franklin_canyon_d",
+   "image": "franklin_canyon.jpg",
+   "known_gap": null,
+   "matched_cells": 54,
+   "mismatches": [],
+   "operational_error": null,
+   "player": "D",
+   "status": "PERFECT",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 5.669540825999945,
+   "extraction_seconds": 0.0059944599999539605,
+   "fingerprint": "8d5e10be071b115e37cb78f27bcad85d9165822ec76ccfe8165c09faafc64c80",
+   "id": "corica_park_south_d",
+   "image": "corica_park_south.jpg",
+   "known_gap": null,
+   "matched_cells": 53,
+   "mismatches": [
+    {
+     "actual": 3,
+     "expected": 2,
+     "field": "putts",
+     "hole": 16
+    }
+   ],
+   "operational_error": null,
+   "player": "D",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [
+    "split tables: front 13 lines (holes 1-9), back 17 lines (holes 10-18)",
+    "back nine row paired by ordinal 1 of 6",
+    "par row taken from line 11 by its values (values 3-6 with 1 matching subtotal(s)); label ['']"
+   ],
+   "effective_seconds": 13.16792218300003,
+   "extraction_seconds": 0.00895453800001178,
+   "fingerprint": "b5dededbcded0657e9399096bd687cd8c8471449fbf2a713a57308b04921b9dc",
+   "id": "boundary_oaks_g",
+   "image": "boundary_oaks.jpg",
+   "known_gap": null,
+   "matched_cells": 53,
+   "mismatches": [
+    {
+     "actual": 5,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 14
+    }
+   ],
+   "operational_error": null,
+   "player": "G",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [
+    "split tables: front 13 lines (holes 1-9), back 17 lines (holes 10-18)",
+    "no row labeled 'D' with hole values (0 label match(es)) among 13 table rows",
+    "missing-name fallback: used the only unlabeled player block (3 rows) at line 10",
+    "back nine row paired by ordinal 4 of 6",
+    "par row taken from line 11 by its values (values 3-6 with 1 matching subtotal(s)); label ['']"
+   ],
+   "effective_seconds": 13.169089598000028,
+   "extraction_seconds": 0.010121953000009398,
+   "fingerprint": "670f5768020a8238f68319eb0accbd158da5967ec1d960f341ebd16b48e29610",
+   "id": "boundary_oaks_d",
+   "image": "boundary_oaks.jpg",
+   "known_gap": null,
+   "matched_cells": 53,
+   "mismatches": [
+    {
+     "actual": 3,
+     "expected": 2,
+     "field": "strokes",
+     "hole": 12
+    }
+   ],
+   "operational_error": null,
+   "player": "D",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [
+    "split tables: front 17 lines (holes 1-9), back 17 lines (holes 10-18)",
+    "back nine row paired by ordinal 1 of 6",
+    "par row taken from line 9 by its values (values 3-6 with 1 matching subtotal(s)); label ['']"
+   ],
+   "effective_seconds": 5.943420603999982,
+   "extraction_seconds": 0.009228489000008722,
+   "fingerprint": "e3dfe19bfcfeb187691b27078640bb2877bc572d4077e30e76fb3da7de7c388b",
+   "id": "blue_rock_springs_west_g",
+   "image": "blue_rock_springs_west.jpg",
+   "known_gap": null,
+   "matched_cells": 53,
+   "mismatches": [
+    {
+     "actual": 3,
+     "expected": 4,
+     "field": "shots_to_green",
+     "hole": 14
+    }
+   ],
+   "operational_error": null,
+   "player": "G",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 5.723900426000057,
+   "extraction_seconds": 0.006082507000030546,
+   "fingerprint": "185abcd67c97dfc29455477b232e2872331babc1d76f55b2dbd30dbd0a9eaf65",
+   "id": "blackhawk_falls_derek",
+   "image": "blackhawk_falls.jpg",
+   "known_gap": null,
+   "matched_cells": 51,
+   "mismatches": [
+    {
+     "actual": 4,
+     "expected": 3,
+     "field": "strokes",
+     "hole": 5
+    },
+    {
+     "actual": 5,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 6
+    },
+    {
+     "actual": 4,
+     "expected": 3,
+     "field": "strokes",
+     "hole": 8
+    }
+   ],
+   "operational_error": null,
+   "player": "Derek",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 5.15497730200002,
+   "extraction_seconds": 0.0043755450000162455,
+   "fingerprint": "72dbd797058f8ffd0e42356c9741cdbed876a9dc4f659228d9d939e93066c00e",
+   "id": "bay_view_d",
+   "image": "bay_view.jpg",
+   "known_gap": null,
+   "matched_cells": 52,
+   "mismatches": [
+    {
+     "actual": 7,
+     "expected": 8,
+     "field": "strokes",
+     "hole": 8
+    },
+    {
+     "actual": 3,
+     "expected": 5,
+     "field": "strokes",
+     "hole": 13
+    }
+   ],
+   "operational_error": null,
+   "player": "D",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 5.154677644000003,
+   "extraction_seconds": 0.004075886999999057,
+   "fingerprint": "9bab48eb2ffd0bed090f689b6dcb792a2680b4d578a0d95d42044f134100dbf8",
+   "id": "bay_view_g",
+   "image": "bay_view.jpg",
+   "known_gap": null,
+   "matched_cells": 53,
+   "mismatches": [
+    {
+     "actual": 4,
+     "expected": 6,
+     "field": "strokes",
+     "hole": 13
+    }
+   ],
+   "operational_error": null,
+   "player": "G",
+   "status": "90%+",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 4.390561405000028,
+   "extraction_seconds": 0.0043540540000321926,
+   "fingerprint": "6d6f5511304651f76d53fed581e251f9e1cbbe81a5a2ba7c46b6ba9b9b31e065",
+   "id": "360_ewa_beach_g",
+   "image": "360_ewa_beach.jpg",
+   "known_gap": null,
+   "matched_cells": 18,
+   "mismatches": [],
+   "operational_error": null,
+   "player": "G",
+   "status": "PERFECT",
+   "total_cells": 18
+  },
+  {
+   "diagnostics": [
+    "no row labeled 'D' with hole values (0 label match(es)) among 11 table rows",
+    "missing-name fallback: used the only unlabeled player block (1 rows) at line 8"
+   ],
+   "effective_seconds": 4.390689875000021,
+   "extraction_seconds": 0.004482524000025023,
+   "fingerprint": "e68784a4f1fd7d03eccbc695dec8872f74c7a08d43898193fd1805b88c539b8e",
+   "id": "360_ewa_beach_d",
+   "image": "360_ewa_beach.jpg",
+   "known_gap": null,
+   "matched_cells": 17,
+   "mismatches": [
+    {
+     "actual": 10,
+     "expected": 4,
+     "field": "strokes",
+     "hole": 15
+    }
+   ],
+   "operational_error": null,
+   "player": "D",
+   "status": "90%+",
+   "total_cells": 18
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 5.684564164999983,
+   "extraction_seconds": 0.004390221999983623,
+   "fingerprint": "12599e653e7a5ac74826d96459a49d8dfe7f5db6fe5fd6a77462433193b2c86e",
+   "id": "diablo_creek_g",
+   "image": "diablo_creek.jpg",
+   "known_gap": null,
+   "matched_cells": 54,
+   "mismatches": [],
+   "operational_error": null,
+   "player": "G",
+   "status": "PERFECT",
+   "total_cells": 54
+  },
+  {
+   "diagnostics": [],
+   "effective_seconds": 5.684223699999961,
+   "extraction_seconds": 0.0040497569999615735,
+   "fingerprint": "51cff40382505ae5dc314b1246600bc50796a5cb824e90f7eab5f17ee2066c78",
+   "id": "diablo_creek_d",
+   "image": "diablo_creek.jpg",
+   "known_gap": null,
+   "matched_cells": 54,
+   "mismatches": [],
+   "operational_error": null,
+   "player": "D",
+   "status": "PERFECT",
+   "total_cells": 54
+  }
+ ],
+ "images": [
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=2171 output_chars=1765",
+    "table merge accepted"
+   ],
+   "image": "yocha_dehe.jpg",
+   "ocr_seconds": 9.861797181999975
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=2019 output_chars=1535",
+    "ocr table 0: expanded 5 merged cell(s) into the grid",
+    "table merge accepted"
+   ],
+   "image": "shadow_lakes.jpg",
+   "ocr_seconds": 5.048437852000006
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=2230 output_chars=1805",
+    "ocr table 0: expanded 6 merged cell(s) into the grid",
+    "ocr table 1: expanded 1 merged cell(s) into the grid",
+    "table merge accepted"
+   ],
+   "image": "rancho_solano.jpg",
+   "ocr_seconds": 5.656803787000001
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=1838 output_chars=1449",
+    "ocr table 0: expanded 6 merged cell(s) into the grid",
+    "table merge accepted"
+   ],
+   "image": "lake_chabot.jpg",
+   "ocr_seconds": 5.107394415999977
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=2400 output_chars=1932",
+    "ocr table 0: expanded 14 merged cell(s) into the grid",
+    "ocr table 0 row 0: back nine shifted right past the separator column(s) at [12]",
+    "table merge accepted"
+   ],
+   "image": "metropolitan.jpg",
+   "ocr_seconds": 6.536981678000018
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=2719 output_chars=1638",
+    "ocr table 0: expanded 8 merged cell(s) into the grid",
+    "ocr table 1: expanded 2 merged cell(s) into the grid",
+    "table merge accepted"
+   ],
+   "image": "ko_olina.jpg",
+   "ocr_seconds": 5.502887431999966
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge rejected: line 9 has 23 columns, expected 22; using original markdown",
+    "ocr table 4: expanded 1 merged cell(s) into the grid",
+    "table merge rejected: line 9 has 23 columns, expected 22"
+   ],
+   "image": "franklin_canyon.jpg",
+   "ocr_seconds": 4.993096812000033
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=2385 output_chars=1867",
+    "ocr table 0: expanded 13 merged cell(s) into the grid",
+    "ocr table 1: expanded 1 merged cell(s) into the grid",
+    "ocr table 1 row 13: padded 1 missing leading label cell(s)",
+    "ocr table 1 row 14: padded 1 missing leading label cell(s)",
+    "table merge accepted"
+   ],
+   "image": "corica_park_south.jpg",
+   "ocr_seconds": 5.663546365999991
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge rejected: line 10 has 23 columns, expected 22; using original markdown",
+    "table merge rejected: line 10 has 23 columns, expected 22"
+   ],
+   "image": "boundary_oaks.jpg",
+   "ocr_seconds": 13.158967645000018
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge rejected: line 7 fills one nine and leaves the other empty; using original markdown",
+    "ocr table 0: expanded 1 merged cell(s) into the grid",
+    "ocr table 3: expanded 1 merged cell(s) into the grid",
+    "table merge rejected: line 7 fills one nine and leaves the other empty"
+   ],
+   "image": "blue_rock_springs_west.jpg",
+   "ocr_seconds": 5.9341921149999735
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge rejected: line 4 has 23 columns, expected 22; using original markdown",
+    "ocr table 0: expanded 68 merged cell(s) into the grid",
+    "ocr table 0 row 5: padded 3 missing trailing cell(s)",
+    "ocr table 0 row 6: dropped 1 extra leading cell(s)",
+    "ocr table 0 row 7: back nine shifted right past the separator column(s) at [12]",
+    "ocr table 0 row 8: back nine shifted right past the separator column(s) at [12]",
+    "ocr table 0 row 9: back nine shifted right past the separator column(s) at [12]",
+    "ocr table 0 row 10: back nine shifted right past the separator column(s) at [12]",
+    "ocr table 0 row 20: back nine shifted right past the separator column(s) at [12]",
+    "table merge rejected: line 4 has 23 columns, expected 22"
+   ],
+   "image": "blackhawk_falls.jpg",
+   "ocr_seconds": 5.7178179190000264
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=1838 output_chars=1638",
+    "ocr table 3: expanded 1 merged cell(s) into the grid",
+    "table merge accepted"
+   ],
+   "image": "bay_view.jpg",
+   "ocr_seconds": 5.150601757000004
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=1639 output_chars=1331",
+    "ocr table 0: expanded 3 merged cell(s) into the grid",
+    "table merge accepted"
+   ],
+   "image": "360_ewa_beach.jpg",
+   "ocr_seconds": 4.386207350999996
+  },
+  {
+   "diagnostics": [
+    "Gemini table merge complete: input_chars=1918 output_chars=1636",
+    "table merge accepted"
+   ],
+   "image": "diablo_creek.jpg",
+   "ocr_seconds": 5.680173943
+  }
+ ],
+ "run": {
+  "branch": "vlm-zero-shot-eval",
+  "commit": "14a15214761faf152505378bc6f334d87e112172",
+  "created_at": "2026-12-23T04:38:59.575246Z",
+  "dirty": false,
+  "head_commit": "f0bb14a9e1af12edb77e23255d136572d0fc16aa",
+  "id": "51248563086-1",
+  "models": {
+   "merge": "gemini-3.1-flash-lite-preview",
+   "ocr": "mistral-ocr-latest"
+  },
+  "pr": 1008,
+  "run_url": "https://github.com/TuckerBrewer12/BirdieEyeView/actions/runs/51248563086",
+  "suite": "large"
+ },
+ "schema_version": 1,
+ "summary": {
+  "at_least_80": 20,
+  "at_least_90": 20,
+  "cases": 22,
+  "failed": 2,
+  "images": 14,
+  "known_gaps": 2,
+  "matched_cells": 1053,
+  "merge_rejected_images": 4,
+  "operational_errors": 0,
+  "perfect": 9,
+  "suite_seconds": 89.62951578100001,
+  "total_cells": 1116
+ }
+}

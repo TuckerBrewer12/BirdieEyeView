@@ -1,6 +1,52 @@
 {
  "runs": [
   {
+   "file": "runs/2026-12-23-large-51248563086-1.json",
+   "run": {
+    "branch": "vlm-zero-shot-eval",
+    "commit": "14a15214761faf152505378bc6f334d87e112172",
+    "created_at": "2026-12-23T04:38:59.575246Z",
+    "dirty": false,
+    "head_commit": "f0bb14a9e1af12edb77e23255d136572d0fc16aa",
+    "id": "51248563086-1",
+    "models": {
+     "merge": "gemini-3.1-flash-lite-preview",
+     "ocr": "mistral-ocr-latest"
+    },
+    "pr": 1008,
+    "run_url": "https://github.com/TuckerBrewer12/BirdieEyeView/actions/runs/51248563086",
+    "suite": "large"
+   },
+   "summary": {
+    "at_least_80": 20,
+    "at_least_90": 20,
+    "cases": 22,
+    "failed": 2,
+    "images": 14,
+    "known_gaps": 2,
+    "matched_cells": 1053,
+    "merge_rejected_images": 4,
+    "operational_errors": 0,
+    "perfect": 9,
+    "suite_seconds": 89.62951578100001,
+    "total_cells": 1116
+   },
+   "without_known_gaps": {
+    "at_least_80": 20,
+    "at_least_90": 20,
+    "cases": 20,
+    "failed": 0,
+    "images": 13,
+    "known_gaps": 0,
+    "matched_cells": 989,
+    "merge_rejected_images": 4,
+    "operational_errors": 0,
+    "perfect": 9,
+    "suite_seconds": 89.62951578100001,
+    "total_cells": 1008
+   }
+  },
+  {
    "file": "runs/2026-11-15-quick-43698701788-1.json",
    "run": {
     "branch": "scan-stats-refactor",
