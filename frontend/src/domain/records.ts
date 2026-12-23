@@ -1,4 +1,7 @@
+import { BACK_HOLES, FRONT_HOLES } from "./course";
 import type { RoundSummary } from "./round";
+
+export const ROUNDS_BEFORE_RECORDS = 10;
 
 export type RecordMarkKind = "lowest-score" | "highest-score" | "fewest-putts" | "most-putts" | "most-played";
 
@@ -23,25 +26,54 @@ const ROUND_RULES: readonly RoundRule[] = [
   { kind: "most-putts", figure: (round) => round.putts, beats: more },
 ];
 
+const FULL_ROUND_HOLES = FRONT_HOLES.length + BACK_HOLES.length;
+
 interface Holder {
   id: string;
+  date: string;
   value: number;
 }
 
-function holderOf(rounds: readonly RoundSummary[], rule: RoundRule): Holder | null {
+function isFullRound(round: RoundSummary): boolean {
+  return round.holes.length === FULL_ROUND_HOLES && round.holes.every((hole) => hole.strokes != null);
+}
+
+function enoughRounds(rounds: readonly RoundSummary[]): boolean {
+  return rounds.length >= ROUNDS_BEFORE_RECORDS;
+}
+
+function takesOver(candidate: Holder, held: Holder | null, beats: (value: number, held: number) => boolean): boolean {
+  if (!held) return true;
+  if (beats(candidate.value, held.value)) return true;
+  return candidate.value === held.value && candidate.date > held.date;
+}
+
+function holderOf(candidates: readonly Holder[], beats: (value: number, held: number) => boolean): Holder | null {
   let held: Holder | null = null;
-  for (const round of rounds) {
-    const value = rule.figure(round);
-    if (value == null) continue;
-    if (!held || rule.beats(value, held.value)) held = { id: round.id, value };
+  for (const candidate of candidates) {
+    if (takesOver(candidate, held, beats)) held = candidate;
   }
   return held;
 }
 
+function spread(candidates: readonly Holder[]): boolean {
+  return candidates.some((candidate) => candidate.value !== candidates[0]?.value);
+}
+
+function figures(rounds: readonly RoundSummary[], figure: (round: RoundSummary) => number | null): Holder[] {
+  return rounds.flatMap((round) => {
+    const value = figure(round);
+    return value == null ? [] : [{ id: round.id, date: round.date ?? "", value }];
+  });
+}
+
 export function roundRecords(rounds: readonly RoundSummary[]): Map<string, RecordMark[]> {
   const records = new Map<string, RecordMark[]>();
+  if (!enoughRounds(rounds)) return records;
+  const counted = rounds.filter(isFullRound);
   for (const rule of ROUND_RULES) {
-    const held = holderOf(rounds, rule);
+    const candidates = figures(counted, rule.figure);
+    const held = spread(candidates) ? holderOf(candidates, rule.beats) : null;
     if (!held) continue;
     records.set(held.id, [...(records.get(held.id) ?? []), { kind: rule.kind, value: held.value }]);
   }
@@ -49,14 +81,15 @@ export function roundRecords(rounds: readonly RoundSummary[]): Map<string, Recor
 }
 
 export function mostPlayedCourse(rounds: readonly RoundSummary[]): { courseId: string; mark: RecordMark } | null {
-  const counts = new Map<string, number>();
-  for (const round of rounds) {
+  if (!enoughRounds(rounds)) return null;
+  const courses = new Map<string, Holder>();
+  for (const round of rounds.filter(isFullRound)) {
     const id = round.course?.id;
-    if (id) counts.set(id, (counts.get(id) ?? 0) + 1);
+    if (!id) continue;
+    const date = round.date ?? "";
+    const seen = courses.get(id);
+    courses.set(id, { id, value: (seen?.value ?? 0) + 1, date: seen && seen.date > date ? seen.date : date });
   }
-  let held: { courseId: string; mark: RecordMark } | null = null;
-  for (const [courseId, count] of counts) {
-    if (!held || count > held.mark.value) held = { courseId, mark: { kind: "most-played", value: count } };
-  }
-  return held;
+  const held = holderOf([...courses.values()], more);
+  return held && { courseId: held.id, mark: { kind: "most-played", value: held.value } };
 }

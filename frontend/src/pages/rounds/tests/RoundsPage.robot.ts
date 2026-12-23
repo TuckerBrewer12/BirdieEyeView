@@ -231,6 +231,12 @@ export class RoundsRobot {
     return this;
   }
 
+  async seesNoBadges(): Promise<this> {
+    await expect(this.page.locator('[data-slot="round-preview"]').first()).toBeVisible();
+    await expect(this.page.locator("[data-slot=record-badges]")).toHaveCount(0);
+    return this;
+  }
+
   async seesBadgeNote(note: string): Promise<this> {
     await expect(this.page.locator("[data-slot=record-badge-detail]")).toContainText(note);
     return this;
