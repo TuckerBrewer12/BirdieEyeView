@@ -589,7 +589,7 @@ export const chart = {
     flatSpan: 1,
     stroke: 3,
     strokeSecondary: 2.5,
-    dot: 6.4,
+    dot: 4,
     dotHover: 8.5,
     maxDots: 30,
     xTicks: 6,
