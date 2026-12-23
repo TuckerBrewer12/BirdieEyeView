@@ -2,7 +2,7 @@ import { useCallback, useReducer, useState } from "react";
 import { useCourseSearch } from "@/data/useCourseSearch";
 import { messageFrom } from "@/lib/userFacingErrors";
 import type { CourseEdit, HoleEdits, RoundDetail } from "@/domain";
-import type { CourseSummary } from "@/domain/course";
+import { getHole, type CourseSummary } from "@/domain/course";
 import type { CourseDto } from "@/types/api";
 import { roundsRepository, type RoundsRepository } from "../roundsRepository";
 import { useSaveRound } from "../useSaveRound";
@@ -121,7 +121,10 @@ export function useRoundEditorViewModel(
     start,
     cancel,
     save,
-    setScore: (hole, field, value) => dispatch({ type: "setScore", hole, field, value }),
+    setScore: (hole, field, value) => {
+      const par = getHole(activeCourse, hole)?.par ?? round?.holes.find((played) => played.hole === hole)?.par ?? null;
+      dispatch({ type: "setScore", hole, field, value, par });
+    },
     setGir: (hole, value) => dispatch({ type: "setGir", hole, value }),
     setTeeBox: (teeBox) => dispatch({ type: "setTeeBox", teeBox }),
     searchCourses: search.setQuery,

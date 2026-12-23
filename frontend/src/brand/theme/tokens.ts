@@ -391,6 +391,10 @@ export const size = {
   "profile-worse": "100%",
   scorecard: "43.75rem",
   "scorecard-round": "54rem",
+  "scorecard-label": 150,
+  "scorecard-row": 38,
+  "scorecard-score-row": 50,
+  "pill-xl": 46,
 };
 
 export const lineWidth = {

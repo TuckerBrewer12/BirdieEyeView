@@ -213,6 +213,10 @@
   --brand-size-profile-worse: 100%;
   --brand-size-scorecard: 43.75rem;
   --brand-size-scorecard-round: 54rem;
+  --brand-size-scorecard-label: 150px;
+  --brand-size-scorecard-row: 38px;
+  --brand-size-scorecard-score-row: 50px;
+  --brand-size-pill-xl: 46px;
   --brand-border-width-callout: 1.5px;
   --brand-stroke-icon: 1.75;
   --brand-stroke-icon-active: 2.25;
@@ -481,6 +485,10 @@
   --spacing-profile-worse: var(--brand-size-profile-worse);
   --spacing-scorecard: var(--brand-size-scorecard);
   --spacing-scorecard-round: var(--brand-size-scorecard-round);
+  --spacing-scorecard-label: var(--brand-size-scorecard-label);
+  --spacing-scorecard-row: var(--brand-size-scorecard-row);
+  --spacing-scorecard-score-row: var(--brand-size-scorecard-score-row);
+  --spacing-pill-xl: var(--brand-size-pill-xl);
   --border-width-callout: var(--brand-border-width-callout);
   --stroke-width-icon: var(--brand-stroke-icon);
   --stroke-width-icon-active: var(--brand-stroke-icon-active);

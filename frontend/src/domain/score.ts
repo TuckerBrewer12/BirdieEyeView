@@ -69,6 +69,15 @@ const SCORE_KIND_LABEL: Record<ScoreKind, { one: string; many: string }> = {
   quad: { one: "Quad+", many: "Quads+" },
 };
 
+export function girRuledOut(
+  strokes: number | null | undefined,
+  putts: number | null | undefined,
+  par: number | null | undefined,
+): boolean {
+  if (strokes == null || putts == null || par == null) return false;
+  return strokes - putts > par - 2;
+}
+
 export function scoreKindLabel(kind: ScoreKind): string {
   return SCORE_KIND_LABEL[kind].one;
 }

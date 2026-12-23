@@ -4,6 +4,7 @@ import type {
   CourseSummaryDto,
   RoundComparisonDto,
   RoundDto,
+  RoundHandicapEffectDto,
   RoundSummaryDto,
   SaveScanRequestDto,
 } from "../../types/api";
@@ -22,6 +23,7 @@ export interface InMemoryRoundsSeed {
   courseAnalytics?: CourseAnalyticsDto | null;
   comparison?: RoundComparisonDto | null;
   handicapIndex?: number | null;
+  handicapEffects?: Record<string, RoundHandicapEffectDto>;
   linkError?: string | null;
   updateError?: string | null;
   deleteError?: string | null;
@@ -69,6 +71,7 @@ export class InMemoryRounds {
   courseAnalytics: CourseAnalyticsDto | null;
   comparison: RoundComparisonDto | null;
   handicapIndex: number | null;
+  handicapEffects: Record<string, RoundHandicapEffectDto>;
   linkError: string | null;
   updateError: string | null;
   deleteError: string | null;
@@ -95,6 +98,7 @@ export class InMemoryRounds {
     this.courseAnalytics = seed.courseAnalytics ?? null;
     this.comparison = seed.comparison ?? null;
     this.handicapIndex = seed.handicapIndex ?? null;
+    this.handicapEffects = seed.handicapEffects ?? {};
     this.linkError = seed.linkError ?? null;
     this.updateError = seed.updateError ?? null;
     this.deleteError = seed.deleteError ?? null;
@@ -152,7 +156,7 @@ export class InMemoryRounds {
 
   getRound(roundId: string): RoundDto {
     if (this.roundError) throw new Error(this.roundError);
-    return roundResponse(this.find(roundId));
+    return { ...roundResponse(this.find(roundId)), ...this.handicapEffects[roundId] };
   }
 
   saveScan(body: SaveScanRequestDto): string {

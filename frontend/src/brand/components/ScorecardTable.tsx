@@ -7,7 +7,7 @@ import { formatScorecardFigure as show } from "@/domain/format";
 import { TeeSwatch } from "@/brand/components/TeeSwatch";
 import { scoreFillClass, scoreOnFillClass } from "@/brand/theme";
 import { ToParFigure } from "@/brand/components/ToParFigure";
-import { teeNameParts, type HoleScore, type Nine, type Round } from "@/domain";
+import { girRuledOut, teeNameParts, type HoleScore, type Nine, type Round } from "@/domain";
 
 export interface ScorecardEdits {
   onStrokesChange: (hole: number, strokes: number | null) => void;
@@ -24,8 +24,8 @@ interface ScorecardTableProps {
   className?: string;
 }
 
-const ROW = { figures: "h-8", small: "h-7", score: "h-11" } as const;
-const SMALL = cn(ROW.small, "text-label font-medium text-muted-foreground");
+const ROW = { figures: "h-scorecard-row", small: "h-8", score: "h-scorecard-score-row" } as const;
+const SMALL = cn(ROW.small, "text-body font-medium text-muted-foreground");
 
 function parseCount(text: string): number | null | undefined {
   if (text === "") return null;
@@ -38,6 +38,11 @@ const NEXT_GIR = new Map<boolean | null, boolean | null>([
   [true, false],
   [false, null],
 ]);
+
+function nextGir(hole: HoleScore): boolean | null {
+  const next = NEXT_GIR.get(hole.gir) ?? null;
+  return next && girRuledOut(hole.strokes, hole.putts, hole.par) ? false : next;
+}
 
 const GIR_WORD = new Map<boolean | null, string>([
   [true, "hit"],
@@ -79,7 +84,7 @@ function CountInput({
         const parsed = parseCount(e.target.value);
         if (parsed !== undefined) onChange(parsed);
       }}
-      className={cn("mx-auto block h-7 w-7 rounded-lg px-0 text-center text-sm font-semibold md:text-sm", className)}
+      className={cn("mx-auto block rounded-lg px-0 text-center text-sm font-semibold", className)}
     />
   );
 }
@@ -103,13 +108,13 @@ function ScoreCell({
     );
   }
   return (
-    <div className={cn("mx-auto w-7 rounded-lg", hole.kind && scoreFillClass(hole.kind))}>
+    <div className={cn("mx-auto w-7 rounded-lg md:w-hole-w", hole.kind && scoreFillClass(hole.kind))}>
       <CountInput
         label={check ? `Hole ${hole.hole} strokes, to check` : `Hole ${hole.hole} strokes`}
         value={hole.strokes}
         onChange={(strokes) => edits.onStrokesChange(hole.hole, strokes)}
         className={cn(
-          "bg-transparent dark:bg-transparent",
+          "h-7 w-7 bg-transparent md:h-hole-w md:w-hole-w md:text-body-lg dark:bg-transparent",
           hole.kind ? cn("border-transparent", scoreOnFillClass(hole.kind)) : "border-dashed",
           check && CHECK_RING,
           check && !hole.kind && "border-status-warning",
@@ -124,7 +129,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
   const shown = nine === "front" ? [frontNine] : nine === "back" ? [backNine] : [frontNine, backNine];
   const nines = shown.filter((part) => part.holes.length > 0);
   const holes = nines.flatMap((part) => part.holes);
-  const figures = "text-body-sm font-medium text-foreground-secondary";
+  const figures = "text-body-lg font-medium text-foreground";
   const optional = {
     yards: holes.some((hole) => hole.yardage != null),
     handicap: holes.some((hole) => hole.handicap != null),
@@ -138,8 +143,8 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
     optional.yards && {
       key: "yards",
       label: teeBox ? <TeeLabel teeBox={teeBox} /> : "Yards",
-      className: cn(SMALL, "text-caption md:text-label"),
-      labelClassName: "text-muted-foreground",
+      className: cn(SMALL, "text-label md:text-body-lg"),
+      labelClassName: "overflow-hidden text-foreground-secondary",
       cell: (hole) => show(hole.yardage),
       nine: (part) => show(part.yards),
       tot: show(round.yards),
@@ -156,7 +161,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
       key: "par",
       label: "Par",
       className: cn(ROW.figures, figures),
-      labelClassName: "text-foreground-secondary",
+      labelClassName: "text-foreground",
       cell: (hole) => show(hole.par),
       nine: (part) => show(part.par),
       tot: show(round.par),
@@ -164,7 +169,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
     {
       key: "score",
       label: "Score",
-      className: cn(ROW.score, "text-body font-semibold text-foreground", edits && "bg-muted/recessed"),
+      className: cn(ROW.score, "text-body-lg font-semibold text-foreground", edits && "bg-muted/recessed"),
       labelClassName: "text-foreground",
       cell: (hole) => <ScoreCell hole={hole} edits={edits} check={!!toCheck?.includes(hole.hole)} />,
       isCheck: (hole) => !!toCheck?.includes(hole.hole),
@@ -174,7 +179,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
     {
       key: "to-par",
       label: "To par",
-      className: cn(ROW.small, "text-label font-semibold"),
+      className: cn(ROW.small, "text-body font-semibold"),
       labelClassName: "text-muted-foreground",
       cell: (hole) => <ToParFigure toPar={hole.toPar} size="inherit" empty="-" />,
       nine: (part) => <ToParFigure toPar={part.toPar} size="inherit" empty="-" />,
@@ -184,14 +189,14 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
       key: "putts",
       label: "Putts",
       className: cn(ROW.figures, figures, edits && "bg-muted/recessed"),
-      labelClassName: "text-foreground-secondary",
+      labelClassName: "text-foreground",
       cell: (hole) =>
         edits ? (
           <CountInput
             label={`Hole ${hole.hole} putts`}
             value={hole.putts}
             onChange={(putts) => edits.onPuttsChange(hole.hole, putts)}
-            className="h-6 w-6 text-xs font-normal"
+            className="h-6 w-6 text-xs font-normal md:h-7 md:w-7 md:text-body"
           />
         ) : (
           <span className={cn(hole.threePutt && "font-bold text-destructive")}>{hole.putts ?? "·"}</span>
@@ -203,14 +208,14 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
       key: "gir",
       label: "GIR",
       className: cn(ROW.figures, figures),
-      labelClassName: "text-foreground-secondary",
+      labelClassName: "text-foreground",
       cell: (hole) =>
         edits ? (
           <Button
             variant="ghost"
             size="icon-sm"
             aria-label={`Hole ${hole.hole} green: ${GIR_WORD.get(hole.gir)}`}
-            onClick={() => edits.onGirChange(hole.hole, NEXT_GIR.get(hole.gir) ?? null)}
+            onClick={() => edits.onGirChange(hole.hole, nextGir(hole))}
             className="mx-auto size-8 max-w-full"
           >
             <HitMark hit={hole.gir} className="size-3" />
@@ -225,7 +230,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
       key: "fairway",
       label: "Fairway",
       className: cn(ROW.figures, figures),
-      labelClassName: "text-foreground-secondary",
+      labelClassName: "text-foreground",
       cell: (hole) => <HitMark hit={hole.fairway} />,
     },
     optional.shots && {
@@ -243,6 +248,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
       nineLabel={(part) => (part === backNine ? "In" : "Out")}
       withTot={nine == null}
       rows={rows.filter((row) => row !== false)}
+      size="lg"
       className={className}
     />
   );
@@ -253,12 +259,10 @@ export { ScorecardTable };
 function TeeLabel({ teeBox }: { teeBox: string }) {
   const { name, rating } = teeNameParts(teeBox);
   return (
-    <span className="inline-flex items-center gap-1.5">
-      <TeeSwatch color={teeBox} className="size-2 shrink-0 rounded-full" />
-      <span className="flex flex-col leading-tight">
-        <span>{name}</span>
-        {rating && <span className="hidden text-caption font-medium text-muted-foreground md:block">{rating}</span>}
-      </span>
+    <span title={teeBox} className="flex items-center gap-2">
+      <TeeSwatch color={teeBox} className="size-3 shrink-0 rounded-full" />
+      <span>{name}</span>
+      {rating && <span className="hidden text-body font-medium text-muted-foreground md:inline">{rating}</span>}
     </span>
   );
 }

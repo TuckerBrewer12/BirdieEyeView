@@ -29,6 +29,7 @@ import { RoundComparisonSection } from "./components/RoundComparisonSection";
 import { RoundSummaryCard } from "./components/RoundSummaryCard";
 import { RoundActions } from "./RoundActions";
 import { useRoundDetailPageViewModel } from "./useRoundDetailPageViewModel";
+import { RoundHandicapCard } from "./components/RoundHandicapCard";
 
 export function RoundDetailPage({ userId }: { userId: string }) {
   const { roundId } = useParams<{ roundId: string }>();
@@ -82,11 +83,14 @@ export function RoundDetailPage({ userId }: { userId: string }) {
         </Alert>
       )}
 
-      <div data-slot="round-title">
-        {viewModel.dateLine && <div className="text-body text-muted-foreground">{viewModel.dateLine}</div>}
-        <PageTitle size="heading" className="mt-0.5">
-          {courseLabel(played.course?.name)}
-        </PageTitle>
+      <div data-slot="round-title" className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
+        <div className="min-w-0">
+          {viewModel.dateLine && <div className="text-body text-muted-foreground">{viewModel.dateLine}</div>}
+          <PageTitle size="heading" className="mt-0.5">
+            {courseLabel(played.course?.name)}
+          </PageTitle>
+        </div>
+        {viewModel.handicapAfter && <RoundHandicapCard handicap={viewModel.handicapAfter} />}
       </div>
 
       {viewModel.showLinkCourse && (

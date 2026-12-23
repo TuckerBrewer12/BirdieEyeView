@@ -1,6 +1,7 @@
 import { ChevronLeft, Link2, MoreHorizontal, Pencil, Share, Trash2 } from "lucide-react";
 import {
   Button,
+  ButtonGroup,
   ConfirmDialog,
   DropdownMenu,
   DropdownMenuContent,
@@ -47,42 +48,32 @@ export function RoundActions({
 }: RoundActionsProps) {
   return (
     <div data-slot="round-actions" className="flex items-center justify-between gap-3">
-      <Button variant="outline" size="lg" onClick={onBack}>
+      <Button variant="outline" onClick={onBack}>
         <ChevronLeft data-icon="inline-start" />
         Rounds
       </Button>
 
       {editMode ? (
         <div className="flex items-center gap-2">
-          <Button variant="outline" size="lg" onClick={onCancelEdit}>
+          <Button variant="outline" onClick={onCancelEdit}>
             Cancel
           </Button>
-          <Button size="lg" disabled={saving} onClick={onSave}>
+          <Button disabled={saving} onClick={onSave}>
             {saving ? "Saving…" : "Save"}
           </Button>
         </div>
       ) : (
-        <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
-            size="icon-lg-label"
-            aria-label="Share"
-            disabled={sharing}
-            onClick={onShare}
-          >
-            <Share />
-            <span aria-hidden className="hidden md:inline">
-              Share
-            </span>
+        <ButtonGroup aria-label="Round actions">
+          <Button variant="grouped" onClick={onEdit}>
+            <Pencil data-icon="inline-start" />
+            Edit
           </Button>
-          <Button variant="outline" size="icon-lg-label" aria-label="Edit" onClick={onEdit}>
-            <Pencil className="md:hidden" />
-            <span aria-hidden className="hidden md:inline">
-              Edit
-            </span>
+          <Button variant="grouped" disabled={sharing} onClick={onShare}>
+            <Share data-icon="inline-start" />
+            Share
           </Button>
           <DropdownMenu modal={false}>
-            <DropdownMenuTrigger chevron={false} size="icon-lg" aria-label="More actions">
+            <DropdownMenuTrigger variant="grouped" chevron={false} size="icon" aria-label="More actions">
               <MoreHorizontal />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-52">
@@ -98,7 +89,7 @@ export function RoundActions({
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </div>
+        </ButtonGroup>
       )}
 
       <ConfirmDialog

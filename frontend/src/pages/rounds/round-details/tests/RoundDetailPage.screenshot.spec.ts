@@ -13,8 +13,10 @@ import {
 test("populated round, light and dark", async ({ roundDetail }) => {
   await roundDetail.open(ratedHalfMoonBayRound, {
     fullCourses: [ratedHalfMoonBayCourse],
+    handicapEffects: { [ratedHalfMoonBayRound.id ?? ""]: { index_after: 12.4, index_change: -0.3 } },
   });
   await roundDetail.seesCourse("Half Moon Bay");
+  await roundDetail.seesHandicapAfter("12.4");
   await roundDetail.capture("round-detail-populated.png");
   await roundDetail.switchToDark();
   await roundDetail.capture("round-detail-populated-dark.png");
@@ -59,7 +61,11 @@ test("vs your average", async ({ roundDetail }) => {
     comparison: roundComparison,
   });
   await roundDetail.seesCourse("Half Moon Bay");
-  await roundDetail.seesComparison("L20", { label: "Score", average: "80.4", difference: "\u22122.4" });
+  await roundDetail.seesComparison(
+    "Last 20",
+    { title: "Score vs your last 20", average: "80.4", gap: "2.4" },
+    { label: "Putts", average: "33.1", difference: "\u22121.1" },
+  );
   await roundDetail.capture("round-detail-comparison.png");
 });
 

@@ -23,7 +23,6 @@ describe("useRoundComparisonViewModel", () => {
     await waitFor(() => expect(result.current.show).toBe(true));
     expect(result.current.window).toBe("l20");
     expect(result.current.rows.map((row) => [row.label, row.value, row.average, row.difference, row.verdict])).toEqual([
-      ["Score", "78", "80.4", "−2.4", "good"],
       ["Putts", "32", "33.1", "−1.1", "good"],
       ["Greens hit", "7", "4.9", "+2.1", "good"],
       ["3-putts", "1", "1.9", "−0.9", "good"],
@@ -32,11 +31,27 @@ describe("useRoundComparisonViewModel", () => {
     ]);
   });
 
+  it("leads with the score against the window's average", async () => {
+    const { result } = renderVm(roundComparison);
+    await waitFor(() => expect(result.current.show).toBe(true));
+    expect(result.current.title).toBe("Score vs your last 20");
+    expect(result.current.headline).toEqual({
+      value: "78",
+      average: "80.4",
+      amount: "2.4",
+      verdict: "good",
+      direction: "down",
+    });
+    act(() => result.current.pickWindow("all"));
+    expect(result.current.title).toBe("Score vs all your rounds");
+    expect(result.current.headline?.average).toBe("84.9");
+  });
+
   it("switches window, and keeps it when the pressed one is tapped again", async () => {
     const { result } = renderVm(roundComparison);
     await waitFor(() => expect(result.current.show).toBe(true));
     act(() => result.current.pickWindow("l5"));
-    expect(result.current.rows[0]?.average).toBe("81.4");
+    expect(result.current.headline?.average).toBe("81.4");
     act(() => result.current.pickWindow(undefined));
     expect(result.current.window).toBe("l5");
   });
@@ -45,6 +60,8 @@ describe("useRoundComparisonViewModel", () => {
     const { result } = renderVm(firstRoundComparison);
     await waitFor(() => expect(result.current.show).toBe(true));
     expect(result.current.rows).toEqual([]);
+    expect(result.current.headline).toBeNull();
+    expect(result.current.title).toBe("vs your average");
   });
 
   it("stays hidden with no comparison", async () => {

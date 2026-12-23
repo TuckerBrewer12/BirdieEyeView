@@ -15,6 +15,31 @@ import { storedRounds } from "../../../../testing/fixtures/rounds";
 test("shows the course name and score", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.seesCourse("Half Moon Bay");
+  await roundDetail.seesNoHandicapAfter();
+});
+
+test("shows the handicap index after the round when the server sends it, and not while editing", async ({
+  roundDetail,
+}) => {
+  await roundDetail.open(halfMoonBayRound, {
+    fullCourses: [halfMoonBayCourse],
+    handicapEffects: { [halfMoonBayRound.id ?? ""]: { index_after: 12.4, index_change: -0.3 } },
+  });
+  await roundDetail.seesHandicapAfter("12.4");
+  await roundDetail.tapEdit();
+  await roundDetail.seesNoHandicapAfter();
+});
+
+test("a hit green clears itself once the putts rule it out, and Hit is skipped then", async ({ roundDetail }) => {
+  await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+  await roundDetail.tapEdit();
+  await roundDetail.seesGreen(6, "hit");
+  await roundDetail.typePutts(6, 1);
+  await roundDetail.seesGreen(6, "missed");
+  await roundDetail.tapGreen(6);
+  await roundDetail.seesGreen(6, "not recorded");
+  await roundDetail.tapGreen(6);
+  await roundDetail.seesGreen(6, "missed");
 });
 
 test("shows the net score the server works out off the golfer's index", async ({ roundDetail }) => {
@@ -161,9 +186,17 @@ test("keeping the played name goes back to the custom-name card", async ({ round
 
 test("vs your average opens on the last 20 and switches window", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse], comparison: roundComparison });
-  await roundDetail.seesComparison("L20", { label: "Score", average: "80.4", difference: "\u22122.4" });
-  await roundDetail.tapComparisonWindow("L5");
-  await roundDetail.seesComparison("L5", { label: "Score", average: "81.4", difference: "\u22123.4" });
+  await roundDetail.seesComparison(
+    "Last 20",
+    { title: "Score vs your last 20", average: "80.4", gap: "2.4" },
+    { label: "Putts", average: "33.1", difference: "\u22121.1" },
+  );
+  await roundDetail.tapComparisonWindow("Last 5");
+  await roundDetail.seesComparison(
+    "Last 5",
+    { title: "Score vs your last 5", average: "81.4", gap: "3.4" },
+    { label: "Putts", average: "33.6", difference: "\u22121.6" },
+  );
 });
 
 test("a first round has no average to compare with", async ({ roundDetail }) => {

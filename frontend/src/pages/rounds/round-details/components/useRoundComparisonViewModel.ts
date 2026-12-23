@@ -5,6 +5,7 @@ import { roundsRepository, type RoundsRepository } from "../../roundsRepository"
 import {
   COMPARISON_WINDOWS,
   comparisonFrom,
+  type ComparisonHeadline,
   type ComparisonRow,
   type ComparisonWindow,
 } from "../roundDetailModel";
@@ -13,6 +14,8 @@ export interface RoundComparisonViewModel {
   show: boolean;
   window: ComparisonWindow;
   windows: readonly { value: ComparisonWindow; label: string }[];
+  title: string;
+  headline: ComparisonHeadline | null;
   rows: ComparisonRow[];
   pickWindow: (value: string | undefined) => void;
 }
@@ -34,10 +37,15 @@ export function useRoundComparisonViewModel(
     if (picked) setWindow(picked.value);
   }, []);
 
+  const headline = windows[window]?.headline ?? null;
+  const against = COMPARISON_WINDOWS.find((option) => option.value === window)?.against;
+
   return {
     show: comparison != null,
     window,
     windows: COMPARISON_WINDOWS,
+    title: headline && against ? `Score vs ${against}` : "vs your average",
+    headline,
     rows: windows[window]?.rows ?? [],
     pickWindow,
   };

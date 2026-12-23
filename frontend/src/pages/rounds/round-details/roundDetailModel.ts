@@ -1,15 +1,15 @@
 import type { RoundComparisonDto } from "@/types/api";
 import { formatOneDecimal, formatSigned, formatTwoDecimals } from "@/domain/format";
-import type { Round } from "@/domain";
+import { formatHandicapIndex, moveOf, type HandicapAfterRound, type Round } from "@/domain";
 
 export type ComparisonWindow = RoundComparisonDto["windows"][number]["window"];
 type ComparisonMetric = RoundComparisonDto["windows"][number]["metrics"][number]["metric"];
 type ComparisonVerdict = NonNullable<RoundComparisonDto["windows"][number]["metrics"][number]["verdict"]>;
 
-export const COMPARISON_WINDOWS: readonly { value: ComparisonWindow; label: string }[] = [
-  { value: "l5", label: "L5" },
-  { value: "l20", label: "L20" },
-  { value: "all", label: "All" },
+export const COMPARISON_WINDOWS: readonly { value: ComparisonWindow; label: string; against: string }[] = [
+  { value: "l5", label: "Last 5", against: "your last 5" },
+  { value: "l20", label: "Last 20", against: "your last 20" },
+  { value: "all", label: "All", against: "all your rounds" },
 ];
 
 const METRIC_LABELS: Record<ComparisonMetric, string> = {
@@ -33,8 +33,17 @@ export interface ComparisonRow {
   direction: "up" | "down" | "flat";
 }
 
+export interface ComparisonHeadline {
+  value: string;
+  average: string;
+  amount: string;
+  verdict: ComparisonVerdict;
+  direction: "up" | "down" | null;
+}
+
 export interface ComparisonWindowRows {
   rounds: number;
+  headline: ComparisonHeadline | null;
   rows: ComparisonRow[];
 }
 
@@ -48,8 +57,20 @@ export function comparisonFrom(dto: RoundComparisonDto): Partial<Record<Comparis
   const windows: Partial<Record<ComparisonWindow, ComparisonWindowRows>> = {};
   for (const window of dto.windows) {
     const rows: ComparisonRow[] = [];
+    let headline: ComparisonHeadline | null = null;
     for (const metric of window.metrics) {
       if (metric.difference == null || metric.verdict == null) continue;
+      if (metric.metric === "score") {
+        const move = moveOf(metric.difference);
+        headline = {
+          value: figure(metric.value, metric.metric, false),
+          average: figure(metric.average, metric.metric, true),
+          amount: move.amount,
+          verdict: metric.verdict,
+          direction: move.direction,
+        };
+        continue;
+      }
       rows.push({
         metric: metric.metric,
         label: METRIC_LABELS[metric.metric],
@@ -60,7 +81,7 @@ export function comparisonFrom(dto: RoundComparisonDto): Partial<Record<Comparis
         direction: metric.difference > 0 ? "up" : metric.difference < 0 ? "down" : "flat",
       });
     }
-    windows[window.window] = { rounds: window.rounds, rows };
+    windows[window.window] = { rounds: window.rounds, headline, rows };
   }
   return windows;
 }
@@ -69,6 +90,7 @@ export interface SummaryFigure {
   label: string;
   value: string;
   unit?: string;
+  highlight?: boolean;
 }
 
 export function summaryFigures(round: Round): SummaryFigure[] {
@@ -82,6 +104,25 @@ export function summaryFigures(round: Round): SummaryFigure[] {
       label: "Greens",
       value: round.gir?.toString() ?? "—",
       unit: round.gir != null ? `/${round.holesPlayed}` : undefined,
+      highlight: round.gir != null,
     },
   ];
+}
+
+export interface HandicapAfterFigure {
+  index: string;
+  direction: "up" | "down" | null;
+  amount: string;
+  verdict: "good" | "bad";
+}
+
+export function handicapAfterFigure(effect: HandicapAfterRound | null): HandicapAfterFigure | null {
+  if (!effect) return null;
+  const move = moveOf(effect.change);
+  return {
+    index: formatHandicapIndex(effect.index),
+    direction: move.direction,
+    amount: move.amount,
+    verdict: move.direction === "up" ? "bad" : "good",
+  };
 }

@@ -50,6 +50,48 @@ describe("useRoundDetailPageViewModel", () => {
     expect(result.current.showFlow).toBe(true);
   });
 
+  it("shows the handicap index after the round once the server sends it, and hides it while editing", async () => {
+    const { result } = renderVm("round-1", {
+      detailRounds: [halfMoonBayRound],
+      handicapEffects: { "round-1": { index_after: 12.4, index_change: -0.3 } },
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.handicapAfter).toEqual({ index: "12.4", direction: "down", amount: "0.3", verdict: "good" });
+    act(() => result.current.enterEditMode());
+    expect(result.current.handicapAfter).toBeNull();
+  });
+
+  it("reads a raised index as bad and an unchanged one with no move", async () => {
+    const raised = renderVm("round-1", {
+      detailRounds: [halfMoonBayRound],
+      handicapEffects: { "round-1": { index_after: 13, index_change: 0.3 } },
+    });
+    await waitFor(() => expect(raised.result.current.loading).toBe(false));
+    expect(raised.result.current.handicapAfter).toEqual({ index: "13.0", direction: "up", amount: "0.3", verdict: "bad" });
+
+    const unchanged = renderVm("round-1", {
+      detailRounds: [halfMoonBayRound],
+      handicapEffects: { "round-1": { index_after: 12.7, index_change: 0 } },
+    });
+    await waitFor(() => expect(unchanged.result.current.loading).toBe(false));
+    expect(unchanged.result.current.handicapAfter).toMatchObject({ index: "12.7", direction: null, amount: "" });
+  });
+
+  it("has no handicap card while the server sends no index for the round", async () => {
+    const { result } = renderVm("round-1", { detailRounds: [halfMoonBayRound] });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.handicapAfter).toBeNull();
+  });
+
+  it("clears a hit green that a putts edit rules out", async () => {
+    const { result } = renderVm("round-1", { detailRounds: [halfMoonBayRound] });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.enterEditMode());
+    expect(result.current.played?.holes.find((hole) => hole.hole === 6)?.gir).toBe(true);
+    act(() => result.current.editor.setScore(6, "putts", 1));
+    expect(result.current.played?.holes.find((hole) => hole.hole === 6)?.gir).toBe(false);
+  });
+
   it("shows the course handicap and net score the server sent", async () => {
     const { result } = renderVm("round-1", { detailRounds: [ratedHalfMoonBayRound] });
     await waitFor(() => expect(result.current.played?.courseHandicap).toBe(12));

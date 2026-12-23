@@ -6,6 +6,7 @@ import { formatTeeName, getTee, teeOptions, teeRatingLabel, type TeeChoice } fro
 import { formatWeekday } from "@/domain/date";
 import { roundsRepository, type RoundsRepository } from "../roundsRepository";
 import { roundQuery } from "../roundsQueries";
+import { handicapAfterFigure, type HandicapAfterFigure } from "./roundDetailModel";
 import { useDeleteRound } from "../useDeleteRound";
 import { useRoundEditorViewModel, type RoundEditorViewModel } from "./useRoundEditorViewModel";
 
@@ -14,6 +15,7 @@ export interface RoundDetailUiState {
   loadError: string | null;
   played: Round | null;
   dateLine: string | null;
+  handicapAfter: HandicapAfterFigure | null;
   deleteLine: string;
   teeOptions: TeeChoice[];
   editor: RoundEditorViewModel;
@@ -80,6 +82,7 @@ export function useRoundDetailPageViewModel(
       [formatWeekday(played?.date), played?.teeBox ? formatTeeName(played.teeBox) : null, teeRatingLabel(tee)]
         .filter(Boolean)
         .join(" · ") || null,
+    handicapAfter: editor.editing ? null : handicapAfterFigure(round?.handicapAfter ?? null),
     deleteLine: played ? roundLine(played) : "",
     teeOptions: teeOptions(editor.activeCourse),
     editor,

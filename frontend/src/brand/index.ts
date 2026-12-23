@@ -73,6 +73,7 @@ export {
   InputGroupInput,
 } from "./components/InputGroup";
 export { PageHeader } from "./components/PageHeader";
+export { ButtonGroup } from "./components/ButtonGroup";
 export { Avatar } from "./components/Avatar";
 export { CountBadge } from "./components/CountBadge";
 export { PersonRow } from "./components/PersonRow";
