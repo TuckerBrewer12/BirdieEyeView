@@ -3,7 +3,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { SplashScreen } from '@capacitor/splash-screen'
-import { MotionGlobalConfig } from 'framer-motion'
+import { LazyMotion, MotionGlobalConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider'
@@ -38,14 +38,18 @@ const queryClient = new QueryClient({
 
 MotionGlobalConfig.skipAnimations = navigator.webdriver
 
+const loadMotionFeatures = () => import('./app/motionFeatures').then((features) => features.default)
+
 void SplashScreen.hide()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <ThemeProvider>
-        <App />
-      </ThemeProvider>
-    </QueryClientProvider>
+    <LazyMotion features={loadMotionFeatures} strict>
+      <QueryClientProvider client={queryClient}>
+        <ThemeProvider>
+          <App />
+        </ThemeProvider>
+      </QueryClientProvider>
+    </LazyMotion>
   </StrictMode>,
 )

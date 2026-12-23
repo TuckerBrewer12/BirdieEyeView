@@ -1,6 +1,6 @@
 import type { ComponentType } from "react";
 import { useParams } from "react-router-dom";
-import { MotionConfig } from "framer-motion";
+import { LazyMotion, MotionConfig, domAnimation } from "framer-motion";
 
 const modules = import.meta.glob(["./previews/*/*.tsx", "../pages/**/previews/*.tsx"], {
   eager: true,
@@ -18,12 +18,14 @@ export function BrandHarness() {
   const Preview = story ? previews[story] : undefined;
 
   return (
-    <MotionConfig reducedMotion="always">
-      <div className="min-h-screen bg-background p-6">
-        <div data-testid="brand-stage" className="flex w-preview flex-col gap-3">
-          {Preview ? <Preview /> : <div>Unknown preview: {story}</div>}
+    <LazyMotion features={domAnimation} strict>
+      <MotionConfig reducedMotion="always">
+        <div className="min-h-screen bg-background p-6">
+          <div data-testid="brand-stage" className="flex w-preview flex-col gap-3">
+            {Preview ? <Preview /> : <div>Unknown preview: {story}</div>}
+          </div>
         </div>
-      </div>
-    </MotionConfig>
+      </MotionConfig>
+    </LazyMotion>
   );
 }
