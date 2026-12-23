@@ -17,7 +17,7 @@ export function RoundSummaryCard({ round }: { round: Round }) {
       </Stat>
       {summaryFigures(round).map((figure) => (
         <Stat
-          key={figure.label}
+          key={figure.key}
           align="center"
           className="flex-col-reverse md:flex-col md:items-start md:border-l md:border-border md:px-5 md:py-4 md:text-left"
         >
@@ -25,7 +25,7 @@ export function RoundSummaryCard({ round }: { round: Round }) {
             {figure.label}
           </StatLabel>
           <StatValue size="summary">
-            <span className={figure.accent ? "text-primary" : undefined}>{figure.value}</span>
+            <span className={figure.key === "greens" && round.gir != null ? "text-primary" : undefined}>{figure.value}</span>
             {figure.unit && <StatUnit>{figure.unit}</StatUnit>}
           </StatValue>
         </Stat>
