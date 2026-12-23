@@ -295,6 +295,16 @@ export class AnalyticsRobot {
     return this;
   }
 
+  async tapScanScorecard(): Promise<this> {
+    await this.visible(this.page.getByRole("link", { name: "Scan a scorecard" })).click();
+    return this;
+  }
+
+  async isAtScan(): Promise<this> {
+    await expect(this.page).toHaveURL(/\/scan$/);
+    return this;
+  }
+
   private sectionTab(label: TabLabel): Locator {
     return this.visible(this.page.getByRole("tablist", { name: "Analytics sections" })).getByRole("tab", {
       name: label,

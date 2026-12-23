@@ -1,4 +1,4 @@
-import { ChevronLeft } from "lucide-react";
+import { ChevronLeft, CircleCheck } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import {
   Alert,
@@ -120,6 +120,7 @@ export function FriendsInboxPage({ userId }: FriendsInboxPageProps) {
 
         {viewModel.answered && (
           <Alert tone="success">
+            <CircleCheck />
             <AlertDescription>{ANSWERED_NOTICES[viewModel.answered]}</AlertDescription>
           </Alert>
         )}

@@ -19,6 +19,7 @@ export {
   scoreKindLabel,
   toParDisplay,
   toParTextClass,
+  toParPillClass,
   toParStatTextClass,
 } from "./score";
 export type { ScoreKey } from "./score";

@@ -34,6 +34,15 @@ test("a course with no rounds says so, and picking every course brings the figur
   await analytics.seesRounds(24);
 });
 
+test("with no rounds, Scan a scorecard opens Scan", async ({ analytics }) => {
+  await analytics.openWithoutRounds();
+  await analytics.seesNoRoundsYet();
+
+  await analytics.tapScanScorecard();
+
+  await analytics.isAtScan();
+});
+
 test("a failed load can be retried", async ({ analytics }) => {
   await analytics.openFailed();
   await analytics.seesLoadError();

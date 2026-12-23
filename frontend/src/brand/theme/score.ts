@@ -123,6 +123,13 @@ export function toParTextClass(toPar: number | null): string {
   return toPar < 0 ? "text-score-birdie" : "text-score-bogey";
 }
 
+export function toParPillClass(toPar: number | null): string | null {
+  if (toPar == null) return null;
+  if (toPar < 0) return "bg-score-birdie-base text-score-birdie-on-base";
+  if (toPar > 0) return "bg-score-bogey-base text-score-bogey-on-base";
+  return "bg-score-par-base text-score-par-on-base";
+}
+
 export function toParStatTextClass(toPar: number): string {
   return toPar <= 0 ? "text-score-birdie" : "text-score-bogey";
 }

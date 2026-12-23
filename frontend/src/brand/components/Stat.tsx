@@ -1,5 +1,6 @@
 import * as React from "react";
 import { type VariantProps } from "class-variance-authority";
+import { ArrowDown, ArrowUp, Minus } from "lucide-react";
 import { cn } from "@/brand/cn";
 import { Sparkline, type SparklineTone } from "@/brand/charts/Sparkline";
 import { statDeltaVariants, statLabelVariants, statValueVariants, statVariants } from "./variants";
@@ -56,7 +57,7 @@ function StatNote({ className, ...props }: React.ComponentProps<"span">) {
 type StatDirection = "up" | "down" | "flat";
 type StatTone = "good" | "bad" | "neutral";
 
-const DIRECTION_GLYPHS = { up: "▲", down: "▼", flat: "–" } as const;
+const DIRECTION_ICONS = { up: ArrowUp, down: ArrowDown, flat: Minus } as const;
 
 function StatDelta({
   direction,
@@ -72,6 +73,7 @@ function StatDelta({
   glyph?: boolean;
 }) {
   if (direction == null) return null;
+  const Icon = DIRECTION_ICONS[direction];
   return (
     <span
       data-slot="stat-delta"
@@ -80,7 +82,7 @@ function StatDelta({
       className={cn(statDeltaVariants({ tone, pill, className }))}
       {...props}
     >
-      {glyph && <span aria-hidden>{DIRECTION_GLYPHS[direction]}</span>}
+      {glyph && <Icon aria-hidden className="size-3.5 stroke-icon-active" />}
       {children}
     </span>
   );
