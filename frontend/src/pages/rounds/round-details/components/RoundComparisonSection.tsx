@@ -32,7 +32,7 @@ export function RoundComparisonSection({ userId, roundId, className }: RoundComp
         {headline && (
           <CardDescription
             data-slot="comparison-headline"
-            className="flex flex-wrap items-baseline gap-x-2.5 text-subhead font-normal text-muted-foreground"
+            className="col-start-1 flex flex-wrap items-baseline gap-x-2.5 text-subhead font-normal text-muted-foreground"
           >
             <StatValue size="lg">{headline.value}</StatValue>
             <span>vs {headline.average}</span>
@@ -61,7 +61,7 @@ export function RoundComparisonSection({ userId, roundId, className }: RoundComp
         ) : (
           viewModel.rows.length > 0 && (
             <dl className="flex flex-col text-body-lg">
-              <div aria-hidden className="grid grid-cols-versus-row gap-2 pb-2 text-right text-body-sm font-semibold text-muted-foreground">
+              <div aria-hidden className="grid grid-cols-versus-row gap-2 pb-2 text-right text-label font-semibold text-muted-foreground">
                 <span />
                 <span>This round</span>
                 <span>Average</span>

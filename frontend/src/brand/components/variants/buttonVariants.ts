@@ -19,7 +19,7 @@ const buttonVariants = cva(
         destructive:
           "bg-destructive text-status-danger-on-base hover:bg-destructive-hover",
         grouped:
-          "rounded-none bg-transparent text-foreground hover:bg-muted aria-expanded:bg-muted focus-visible:-outline-offset-(--brand-ring-width) dark:hover:bg-muted/half",
+          "rounded-none bg-card text-foreground hover:bg-muted aria-expanded:bg-muted focus-visible:-outline-offset-(--brand-ring-width)",
         onPrimary:
           "border-primary-foreground/half bg-transparent text-primary-foreground hover:bg-primary-foreground/tint",
         link: "text-primary underline-offset-4 decoration-2 hover:underline",

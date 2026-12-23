@@ -455,7 +455,7 @@ export const gridColumns = {
   "round-summary": "1.1fr 1fr 1fr 1fr 1.6fr",
   "round-summary-phone": "1.3fr 1fr 1fr 1fr",
   "round-detail": "minmax(0, 1.35fr) minmax(0, 1fr)",
-  "versus-row": "minmax(0, 1fr) 4.5rem 4.5rem 4.5rem",
+  "versus-row": "minmax(0, 1fr) 3.75rem 3.75rem 4.25rem",
   "course-row": "minmax(0, 1fr) 9.375rem 10.625rem 1rem",
   "course-record": "minmax(0, 1fr) minmax(0, 1.4fr)",
   "analytics-pair": "minmax(0, 1fr) minmax(0, 1.6fr)",
