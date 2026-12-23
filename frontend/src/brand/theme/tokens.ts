@@ -366,7 +366,7 @@ export const size = {
   "icon-xs": 11,
   "icon-sm": 13,
   "icon-md": 18,
-  "icon-lg": 22,
+  "icon-lg": 24,
   "badge-sm": 26,
   "sparkline-card": 150,
   "sparkline-mini": 44,
