@@ -35,6 +35,7 @@ export const palette = {
     950: "#08130c",
   },
   forest: { 700: "#2d7a3a", 750: "#2d4c3b", 800: "#1e3d25" },
+  paper: { 50: "#fbf8ef" },
   denim: { 500: "#3d6fb6", 700: "#2457a6" },
   gray: { 100: "#f3f4f6", 200: "#e5e7eb", 600: "#4b5563", 700: "#374151" },
   slate: { 600: "#475569", 900: "#0f172a" },
@@ -59,6 +60,7 @@ const {
   charcoal,
   fairway,
   forest,
+  paper,
   denim,
   gray,
   slate,
@@ -155,6 +157,12 @@ const light = {
   sidebar: {
     DEFAULT: forest[800],
     foreground: white,
+  },
+
+  brandMark: {
+    paper: paper[50],
+    ink: fairway[700],
+    birdie: emerald[700],
   },
 
   score: {
@@ -368,6 +376,8 @@ export const size = {
   "icon-md": 18,
   "icon-lg": 24,
   "badge-sm": 26,
+  "nav-lift": 26,
+  "nav-featured-icon": 26,
   "sparkline-card": 150,
   "sparkline-mini": 44,
   "hole-w": 30,
@@ -587,7 +597,7 @@ export const chart = {
     flatSpan: 1,
     stroke: 3,
     strokeSecondary: 2.5,
-    dot: 6.4,
+    dot: 4,
     dotHover: 8.5,
     maxDots: 30,
     xTicks: 6,

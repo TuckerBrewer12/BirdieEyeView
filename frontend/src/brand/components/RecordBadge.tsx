@@ -2,6 +2,7 @@ import { Popover } from "@base-ui/react/popover";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/brand/cn";
 import { tokens } from "@/brand/theme";
+import { focusRing } from "./variants/focusRing";
 
 type RecordBadgeTone = "good" | "bad";
 type RecordBadgeSize = "sm" | "md" | "lg";
@@ -46,7 +47,7 @@ function RecordBadge({ icon: Icon, tone, label, detail, size = "md", className }
         data-slot="record-badge"
         data-tone={tone}
         aria-label={label}
-        className={cn(look, "cursor-pointer outline-none")}
+        className={cn(look, "cursor-pointer outline-none", focusRing)}
       >
         <Icon aria-hidden />
       </Popover.Trigger>

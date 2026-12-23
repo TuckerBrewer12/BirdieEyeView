@@ -47,6 +47,9 @@
   --chart-bar: #c9cec5;
   --sidebar: #1e3d25;
   --sidebar-foreground: #ffffff;
+  --brand-mark-paper: #fbf8ef;
+  --brand-mark-ink: #1f6e3c;
+  --brand-mark-birdie: #047857;
   --score-eagle-base: #a16207;
   --score-eagle-muted: #fef3c7;
   --score-eagle-on-base: #ffffff;
@@ -195,6 +198,8 @@
   --brand-size-icon-md: 18px;
   --brand-size-icon-lg: 24px;
   --brand-size-badge-sm: 26px;
+  --brand-size-nav-lift: 26px;
+  --brand-size-nav-featured-icon: 26px;
   --brand-size-sparkline-card: 150px;
   --brand-size-sparkline-mini: 44px;
   --brand-size-hole-w: 30px;
@@ -303,6 +308,9 @@
   --color-chart-bar: var(--chart-bar);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-brand-mark-paper: var(--brand-mark-paper);
+  --color-brand-mark-ink: var(--brand-mark-ink);
+  --color-brand-mark-birdie: var(--brand-mark-birdie);
   --color-score-eagle-base: var(--score-eagle-base);
   --color-score-eagle-muted: var(--score-eagle-muted);
   --color-score-eagle-on-base: var(--score-eagle-on-base);
@@ -458,6 +466,8 @@
   --spacing-icon-md: var(--brand-size-icon-md);
   --spacing-icon-lg: var(--brand-size-icon-lg);
   --spacing-badge-sm: var(--brand-size-badge-sm);
+  --spacing-nav-lift: var(--brand-size-nav-lift);
+  --spacing-nav-featured-icon: var(--brand-size-nav-featured-icon);
   --spacing-sparkline-card: var(--brand-size-sparkline-card);
   --spacing-sparkline-mini: var(--brand-size-sparkline-mini);
   --spacing-hole-w: var(--brand-size-hole-w);
