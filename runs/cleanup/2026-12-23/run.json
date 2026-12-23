@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "task": "cleanup",
+  "date": "2026-12-23",
+  "branch": null,
+  "pr": null,
+  "title": "[cleanup] No new PR: the parser stack waits on review and the new box needs a decision",
+  "summary": "No new change tonight. #996 and #1005 (the parser stack) are green and unreviewed. The only other open cleanup boxes are a bug fix, a deploy task, or speed boxes that are already claimed. Exploring added one box, picking the tee for yardage figures through Round.get_tee, and it needs Tucker's call before any code.",
+  "reviewFirst": [
+    "Decision (unattended): opened no PR. Every large backend module outside api/ is changed by an open PR (design, api and speed stacks hold round_repo, course_repo, achievements, handicap, goals, scan_*), and analytics/scoring.py's one find changes figures",
+    "New box on #778: analytics/scoring.py:_resolve_tee_for_yardage matches tee labels more loosely than Round.get_tee; tests/test_analytics_metrics.py pins the loose match, so merging them needs a decision"
+  ],
+  "stillOpen": [],
+  "next": "#778: review #996 then #1005; answer the tee-matching box",
+  "session": "https://claude.ai/code/session_01EXYctBhLguFAQR63yAqkLX",
+  "startedAt": "2026-12-23T09:48:44Z",
+  "finishedAt": "2026-12-23T09:52:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "#996 and #1005 green and mergeable with no human review; main's backend unchanged since debac4f"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "No free refactor box; added one that needs a decision"}
+  ],
+  "checks": [],
+  "screenshots": []
+}
