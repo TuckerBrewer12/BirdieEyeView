@@ -324,7 +324,7 @@ export class RoundDetailRobot {
     const headline = card.locator('[data-slot="comparison-headline"]');
     await expect(headline).toContainText(`vs ${score.average}`);
     await expect(headline).toContainText(score.gap);
-    const line = card.getByRole("rowheader", { name: row.label, exact: true }).locator("..");
+    const line = card.getByText(row.label, { exact: true }).locator("..");
     await expect(line).toContainText(row.average);
     await expect(line).toContainText(row.difference);
     return this;

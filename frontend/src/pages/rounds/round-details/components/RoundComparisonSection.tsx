@@ -1,5 +1,15 @@
-import { Card, CardAction, CardContent, CardHeader, CardTitle, StatDelta, StatValue, ToggleGroup, ToggleGroupItem } from "@/brand";
-import { cn } from "@/brand/cn";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  StatDelta,
+  StatValue,
+  ToggleGroup,
+  ToggleGroupItem,
+} from "@/brand";
 import { useRoundComparisonViewModel } from "./useRoundComparisonViewModel";
 
 interface RoundComparisonSectionProps {
@@ -7,8 +17,6 @@ interface RoundComparisonSectionProps {
   roundId: string;
   className?: string;
 }
-
-const COLUMN = "w-18 px-0 text-right";
 
 export function RoundComparisonSection({ userId, roundId, className }: RoundComparisonSectionProps) {
   const viewModel = useRoundComparisonViewModel(userId, roundId);
@@ -18,20 +26,21 @@ export function RoundComparisonSection({ userId, roundId, className }: RoundComp
   return (
     <Card data-slot="round-comparison" size="lg" className={className}>
       <CardHeader>
-        <div className="flex min-w-0 flex-col gap-0.5">
-          <CardTitle level={2} className="text-body font-medium text-foreground-secondary">
-            {viewModel.title}
-          </CardTitle>
-          {headline && (
-            <div data-slot="comparison-headline" className="flex flex-wrap items-baseline gap-x-2.5">
-              <StatValue size="lg">{headline.value}</StatValue>
-              <span className="text-subhead font-normal text-muted-foreground">vs {headline.average}</span>
-              <StatDelta direction={headline.direction} tone={headline.verdict} className="text-subhead">
-                {headline.amount}
-              </StatDelta>
-            </div>
-          )}
-        </div>
+        <CardTitle level={2} className="text-body font-medium text-foreground-secondary">
+          {viewModel.title}
+        </CardTitle>
+        {headline && (
+          <CardDescription
+            data-slot="comparison-headline"
+            className="flex flex-wrap items-baseline gap-x-2.5 text-subhead font-normal text-muted-foreground"
+          >
+            <StatValue size="lg">{headline.value}</StatValue>
+            <span>vs {headline.average}</span>
+            <StatDelta direction={headline.direction} tone={headline.verdict} className="text-subhead">
+              {headline.amount}
+            </StatDelta>
+          </CardDescription>
+        )}
         <CardAction wrap>
           <ToggleGroup
             aria-label="Compare with"
@@ -51,40 +60,33 @@ export function RoundComparisonSection({ userId, roundId, className }: RoundComp
           <p className="text-body text-muted-foreground">No earlier rounds to compare with yet.</p>
         ) : (
           viewModel.rows.length > 0 && (
-            <table className="w-full table-fixed border-collapse text-body-lg">
-              <thead>
-                <tr className="text-body-sm font-semibold text-muted-foreground">
-                  <th scope="col" className="pb-2 text-left font-semibold">
-                    <span className="sr-only">Figure</span>
-                  </th>
-                  <th scope="col" className={cn(COLUMN, "pb-2 font-semibold")}>
-                    This round
-                  </th>
-                  <th scope="col" className={cn(COLUMN, "pb-2 font-semibold")}>
-                    Average
-                  </th>
-                  <th scope="col" className={cn(COLUMN, "pb-2 font-semibold")}>
-                    Difference
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {viewModel.rows.map((row) => (
-                  <tr key={row.metric} className="border-t border-border">
-                    <th scope="row" className="truncate py-3 text-left font-normal text-foreground">
-                      {row.label}
-                    </th>
-                    <td className={cn(COLUMN, "py-3 font-bold text-foreground")}>{row.value}</td>
-                    <td className={cn(COLUMN, "py-3 text-muted-foreground")}>{row.average}</td>
-                    <td className={cn(COLUMN, "py-3")}>
-                      <StatDelta direction={row.direction} tone={row.verdict} glyph={false} className="text-body-lg font-semibold">
-                        {row.difference}
-                      </StatDelta>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <dl className="flex flex-col text-body-lg">
+              <div aria-hidden className="grid grid-cols-versus-row gap-2 pb-2 text-right text-body-sm font-semibold text-muted-foreground">
+                <span />
+                <span>This round</span>
+                <span>Average</span>
+                <span>Difference</span>
+              </div>
+              {viewModel.rows.map((row) => (
+                <div key={row.metric} className="grid grid-cols-versus-row items-baseline gap-2 border-t border-border py-3">
+                  <dt className="truncate text-foreground">{row.label}</dt>
+                  <dd className="text-right font-bold text-foreground">
+                    <span className="sr-only">This round </span>
+                    {row.value}
+                  </dd>
+                  <dd className="text-right text-muted-foreground">
+                    <span className="sr-only">Average </span>
+                    {row.average}
+                  </dd>
+                  <dd className="text-right">
+                    <span className="sr-only">Difference </span>
+                    <StatDelta direction={row.direction} tone={row.verdict} glyph={false} className="text-body-lg font-semibold">
+                      {row.difference}
+                    </StatDelta>
+                  </dd>
+                </div>
+              ))}
+            </dl>
           )
         )}
       </CardContent>
