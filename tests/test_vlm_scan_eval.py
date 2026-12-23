@@ -43,6 +43,7 @@ async def test_model_reply_runs_through_the_real_extract_route_and_logs_inferenc
     assert run.case_results[0].matched_cells == run.case_results[0].total_cells == 18
     assert seen and seen[0][:2] == b"\xff\xd8"
     assert (log.seconds, log.output_tokens, log.load_seconds) == ([2.5], [400], 40.0)
+    assert list(log.replies.values()) == [reply]
 
 
 @pytest.mark.asyncio
@@ -60,6 +61,7 @@ def test_cost_uses_mean_inference_time_and_the_gpu_rate():
     report = render_cost("Qwen/Qwen3.5-4B", "L40S", log, wall_seconds=120.0)
 
     assert "mean 5.00s" in report
+    assert "mean 400, most 500" in report
     assert f"${5.0 * vlm_eval.GPU_DOLLARS_PER_SECOND['L40S']:.4f}" in report
     assert f"about ${120.0 * vlm_eval.GPU_DOLLARS_PER_SECOND['L40S']:.2f}" in report
     assert "Model load after container start: 45s" in report
@@ -81,12 +83,14 @@ def test_main_runs_each_model_and_exports_results_without_modal(monkeypatch, tmp
     opened = []
 
     @contextmanager
-    def open_readers(gpu):
-        opened.append(gpu)
+    def open_readers(gpu, model_ids):
+        opened.append((gpu, model_ids))
         yield lambda model_id: model_id
 
     async def fake_run(cases, read):
-        return SuiteRun([graded], {case.image: 1.0}, 2.0), InferenceLog(seconds=[3.0], output_tokens=[350])
+        return SuiteRun([graded], {case.image: 1.0}, 2.0), InferenceLog(
+            seconds=[3.0], output_tokens=[350], replies={case.image: "| HOLE |"},
+        )
 
     monkeypatch.setitem(sys.modules, "scripts.vlm_scan.modal_app", types.SimpleNamespace(open_readers=open_readers))
     monkeypatch.setattr(vlm_eval, "run_model", fake_run)
@@ -95,8 +99,10 @@ def test_main_runs_each_model_and_exports_results_without_modal(monkeypatch, tmp
     assert vlm_eval.main(["--suite", "quick", "--gpu", "A10", "--results-dir", str(tmp_path)]) == 0
 
     out = capsys.readouterr().out
-    assert opened == ["A10"]
-    assert "Model: Qwen/Qwen3.5-4B" in out and "Model: google/gemma-4-E4B-it" in out
+    model_ids = ["Qwen/Qwen3.5-2B", "Qwen/Qwen3.5-4B", "google/gemma-4-E4B-it", "openbmb/MiniCPM-V-4.6"]
+    assert opened == [("A10", model_ids)]
+    assert [line.removeprefix("Model: ") for line in out.splitlines() if line.startswith("Model: ")] == model_ids
     exported = json.loads((tmp_path / "qwen3.5-4b.json").read_text())
     assert exported["run"]["models"] == {"ocr": "Qwen/Qwen3.5-4B", "merge": "none"}
     assert (tmp_path / "gemma-4-e4b.md").is_file()
+    assert json.loads((tmp_path / "gemma-4-e4b-replies.json").read_text()) == {case.image: "| HOLE |"}

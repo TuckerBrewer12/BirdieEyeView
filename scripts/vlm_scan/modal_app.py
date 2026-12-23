@@ -1,5 +1,3 @@
-from __future__ import annotations
-
 import base64
 import time
 from collections.abc import Callable, Iterator
@@ -12,6 +10,10 @@ APP_NAME = "birdieeyeview-vlm-scan"
 VLLM_VERSION = "0.35.0"
 MAX_MODEL_LEN = 16_384
 MAX_OUTPUT_TOKENS = 3_000
+FINE_DETAIL_IMAGE_OPTIONS: dict[str, dict[str, Any]] = {
+    "google/gemma-4-E4B-it": {"max_soft_tokens": 1120},
+    "openbmb/MiniCPM-V-4.6": {"max_slice_nums": 36},
+}
 
 TRANSCRIBE_PROMPT = """\
 Transcribe this golf scorecard photo into one Markdown table.
@@ -36,12 +38,22 @@ image = modal.Image.debian_slim(python_version="3.12").uv_pip_install(f"vllm=={V
 weights = modal.Volume.from_name(f"{APP_NAME}-weights", create_if_missing=True)
 
 
+@app.function(image=image, volumes={"/root/.cache/huggingface": weights}, timeout=30 * 60)
+def download(model_id: str) -> None:
+    from huggingface_hub import snapshot_download
+
+    snapshot_download(model_id)
+    weights.commit()
+
+
 @app.cls(
     image=image,
     gpu="L40S",
     volumes={"/root/.cache/huggingface": weights},
     timeout=30 * 60,
-    scaledown_window=60,
+    startup_timeout=15 * 60,
+    scaledown_window=20,
+    max_containers=1,
 )
 class Reader:
     model_id: str = modal.parameter()
@@ -56,10 +68,14 @@ class Reader:
             max_model_len=MAX_MODEL_LEN,
             limit_mm_per_prompt={"image": 1},
             gpu_memory_utilization=0.9,
+            mm_processor_kwargs=FINE_DETAIL_IMAGE_OPTIONS.get(self.model_id),
         )
         self.sampling = SamplingParams(temperature=0, max_tokens=MAX_OUTPUT_TOKENS)
         self.load_seconds = time.perf_counter() - started
-        weights.commit()
+
+    @modal.method()
+    def wait_until_loaded(self) -> None:
+        return
 
     @modal.method()
     def transcribe(self, image_bytes: bytes) -> dict[str, Any]:
@@ -83,7 +99,14 @@ class Reader:
 
 
 @contextmanager
-def open_readers(gpu: str) -> Iterator[Callable[[str], Callable[[bytes], dict[str, Any]]]]:
+def open_readers(gpu: str, model_ids: list[str]) -> Iterator[Callable[[str], Callable[[bytes], dict[str, Any]]]]:
     with modal.enable_output(), app.run():
+        list(download.map(model_ids))
         sized = Reader.with_options(gpu=gpu)
-        yield lambda model_id: sized(model_id=model_id).transcribe.remote
+
+        def reader_for(model_id: str) -> Callable[[bytes], dict[str, Any]]:
+            reader = sized(model_id=model_id)
+            reader.wait_until_loaded.remote()
+            return reader.transcribe.remote
+
+        yield reader_for
