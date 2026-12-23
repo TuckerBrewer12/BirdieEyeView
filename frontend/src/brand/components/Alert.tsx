@@ -20,7 +20,7 @@ function Alert({
     <div
       data-slot="alert"
       role={role ?? (tone === "danger" ? "alert" : "status")}
-      className={cn(alertVariants({ tone, variant: variant ?? (tone === "success" ? "outline" : "solid") }), className)}
+      className={cn(alertVariants({ tone, variant }), className)}
       {...props}
     />
   );
