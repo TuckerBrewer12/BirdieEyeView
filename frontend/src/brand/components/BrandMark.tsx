@@ -19,6 +19,22 @@ function Rects({ rects, className }: { rects: readonly (readonly [number, number
   ));
 }
 
+function BrandGlyph({ className, ...props }: React.ComponentProps<"div">) {
+  return (
+    <div
+      data-slot="brand-mark-badge"
+      className={cn("shrink-0 overflow-hidden rounded-lg bg-brand-mark-paper", className)}
+      {...props}
+    >
+      <svg viewBox="0 0 32 32" aria-hidden className="size-full">
+        <Rects rects={CORNERS} className="fill-brand-mark-ink" />
+        <Rects rects={CARD} className="fill-brand-mark-ink" />
+        <Rects rects={RING} className="fill-brand-mark-birdie" />
+      </svg>
+    </div>
+  );
+}
+
 function BrandMark({
   className,
   size = "default",
@@ -37,16 +53,7 @@ function BrandMark({
       {...(iconOnly ? { role: "img" as const, "aria-label": "BirdieEyeView" } : {})}
       {...props}
     >
-      <div
-        data-slot="brand-mark-badge"
-        className={cn("shrink-0 overflow-hidden rounded-lg bg-brand-mark-paper", sizing.badge)}
-      >
-        <svg viewBox="0 0 32 32" aria-hidden className="size-full">
-          <Rects rects={CORNERS} className="fill-brand-mark-ink" />
-          <Rects rects={CARD} className="fill-brand-mark-ink" />
-          <Rects rects={RING} className="fill-brand-mark-birdie" />
-        </svg>
-      </div>
+      <BrandGlyph className={sizing.badge} />
       {!iconOnly && (
         <span
           data-slot="brand-mark-word"
@@ -59,4 +66,4 @@ function BrandMark({
   );
 }
 
-export { BrandMark };
+export { BrandGlyph, BrandMark };
