@@ -75,6 +75,8 @@ export {
 export { PageHeader } from "./components/PageHeader";
 export { Avatar } from "./components/Avatar";
 export { CountBadge } from "./components/CountBadge";
+export { StatusTag } from "./components/StatusTag";
+export type { StatusTagProps } from "./components/StatusTag";
 export { PersonRow } from "./components/PersonRow";
 export { SettingsGroup, SettingsRow } from "./components/SettingsRow";
 export { Switch } from "./components/Switch";

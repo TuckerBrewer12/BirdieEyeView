@@ -362,7 +362,8 @@ export const size = {
   "photo-thumb": 64,
   dropzone: 340,
   chart: 180,
-  "chart-compact": 210,
+  "chart-short": 120,
+  "chart-compact": 150,
   "chart-wide": "45rem",
   "chart-flow": "30.75rem",
   sheet: 420,
@@ -511,8 +512,8 @@ export const chart = {
   handicapTrend: {
     width: 544,
     widthCompact: 320,
-    height: 200,
-    compactHeight: 220,
+    height: 120,
+    compactHeight: 150,
     top: 12,
     bottomRoom: 28,
     ticksRoom: 6,
@@ -523,7 +524,6 @@ export const chart = {
     dotLast: 4,
     dotHover: 6,
     stroke: 2,
-    lastLift: 12,
   },
   running: {
     width: 380,

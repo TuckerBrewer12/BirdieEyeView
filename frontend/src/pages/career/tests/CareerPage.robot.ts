@@ -11,7 +11,7 @@ import { captureOptions, readyForCapture } from "../../../testing/fullPageCaptur
 const FROZEN_NOW = "2026-06-02T18:00:00.000Z";
 
 type WindowLabel = "Lifetime" | "Last 365 days";
-type MilestoneTab = "Career" | "Putting" | "GIR";
+type MilestoneTab = "Score" | "Putting" | "GIR";
 
 export class CareerRobot {
   private readonly page: Page;
@@ -164,7 +164,7 @@ export class CareerRobot {
   }
 
   async tapMilestoneTab(label: MilestoneTab): Promise<this> {
-    await this.shown("[data-slot=milestone-tabs]").getByRole("button", { name: label, exact: true }).tap();
+    await this.shown("[data-slot=milestone-tabs]").getByRole("button", { name: label, exact: true }).click();
     return this;
   }
 
@@ -188,6 +188,19 @@ export class CareerRobot {
     await expect(
       this.milestones(title).locator("[data-slot=milestone-row]").filter({ hasText: label }),
     ).toHaveCount(0);
+    return this;
+  }
+
+  async seesNextMilestone(label: string | null): Promise<this> {
+    const tag = this.shown("[data-slot=milestones-card]").locator("[data-next=true]");
+    await (label == null ? expect(tag).toHaveCount(0) : expect(tag).toHaveText(new RegExp(`^${label}\\s*Next$`)));
+    return this;
+  }
+
+  async seesHandicapFromPeak(text: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=handicap-trend-card]:visible [data-slot=stat-delta]")).toHaveText(
+      text,
+    );
     return this;
   }
 

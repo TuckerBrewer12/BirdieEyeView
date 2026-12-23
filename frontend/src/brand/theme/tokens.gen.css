@@ -184,7 +184,8 @@
   --brand-size-photo-thumb: 64px;
   --brand-size-dropzone: 340px;
   --brand-size-chart: 180px;
-  --brand-size-chart-compact: 210px;
+  --brand-size-chart-short: 120px;
+  --brand-size-chart-compact: 150px;
   --brand-size-chart-wide: 45rem;
   --brand-size-chart-flow: 30.75rem;
   --brand-size-sheet: 420px;
@@ -452,6 +453,7 @@
   --spacing-photo-thumb: var(--brand-size-photo-thumb);
   --spacing-dropzone: var(--brand-size-dropzone);
   --spacing-chart: var(--brand-size-chart);
+  --spacing-chart-short: var(--brand-size-chart-short);
   --spacing-chart-compact: var(--brand-size-chart-compact);
   --spacing-chart-wide: var(--brand-size-chart-wide);
   --spacing-chart-flow: var(--brand-size-chart-flow);

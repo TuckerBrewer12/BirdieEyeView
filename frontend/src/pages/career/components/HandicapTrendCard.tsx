@@ -1,22 +1,12 @@
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-  EmptyNote,
-  HandicapTrendChart,
-  Stat,
-  StatLabel,
-  StatValue,
-} from "@/brand";
+import { Card, CardContent, CardHeader, EmptyNote, HandicapTrendChart, StatNote, StatTile } from "@/brand";
 import { formatHandicapIndex, type RoundTrendPoint } from "@/domain";
 import { pluralize } from "@/domain/format";
+import { HANDICAP_LABEL, fromPeak } from "../present";
 
 interface HandicapTrendCardProps {
   trend: RoundTrendPoint[];
   handicapIndex: number | null;
+  peakIndex: number | null;
   empty: string;
   compact?: boolean;
   className?: string;
@@ -25,21 +15,26 @@ interface HandicapTrendCardProps {
 export function HandicapTrendCard({
   trend,
   handicapIndex,
+  peakIndex,
   empty,
   compact = false,
   className,
 }: HandicapTrendCardProps) {
+  const drop = fromPeak(handicapIndex, peakIndex);
   return (
     <Card data-slot="handicap-trend-card" className={className}>
       <CardHeader>
-        <CardTitle>Handicap index trend</CardTitle>
-        <CardDescription>{pluralize(trend.length, "round")}</CardDescription>
-        <CardAction>
-          <Stat align="end">
-            <StatLabel>HCP index</StatLabel>
-            <StatValue size={compact ? "md" : "lg"}>{formatHandicapIndex(handicapIndex)}</StatValue>
-          </Stat>
-        </CardAction>
+        <div className="flex items-end justify-between gap-3">
+          <StatTile
+            layout="strip"
+            label={HANDICAP_LABEL}
+            value={formatHandicapIndex(handicapIndex)}
+            delta={drop}
+            direction={drop ? "down" : null}
+            tone="good"
+          />
+          <StatNote className="shrink-0">{pluralize(trend.length, "round")}</StatNote>
+        </div>
       </CardHeader>
       <CardContent>
         {trend.length > 0 ? (

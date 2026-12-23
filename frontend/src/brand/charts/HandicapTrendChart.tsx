@@ -5,7 +5,7 @@ import { cn } from "@/brand/cn";
 import { tokens } from "@/brand/theme";
 import { formatHandicapIndex, type RoundTrendPoint } from "@/domain";
 import { ChartTooltip } from "./ChartTooltip";
-import { AxisLabel, ValueLabel } from "./trendParts";
+import { AxisLabel } from "./trendParts";
 import { useChartWidth } from "./useChartWidth";
 import { indexScale, knownValues, lastKnownIndex, niceExtent } from "./scales";
 import { usePointPick } from "./usePointPick";
@@ -51,7 +51,6 @@ export function HandicapTrendChart({ data, compact = false }: HandicapTrendChart
   const ticks = y.ticks(4).filter((v) => v !== y.domain()[0]);
 
   const last = lastKnownIndex(handicaps);
-  const lastValue = last >= 0 ? handicaps[last] : null;
   const dots = [...new Set([last, active])].flatMap((i) => {
     const value = i != null && i >= 0 ? handicaps[i] : null;
     return value != null && i != null ? [{ i, value }] : [];
@@ -109,11 +108,6 @@ export function HandicapTrendChart({ data, compact = false }: HandicapTrendChart
           />
         ))}
 
-        {lastValue != null && (
-          <ValueLabel x={x(last) - L.lastLift} y={y(lastValue) - L.lastLift} anchor="end" fill={tokens.color.chart.series2}>
-            {formatHandicapIndex(lastValue)}
-          </ValueLabel>
-        )}
       </svg>
 
       <ChartTooltip
@@ -143,7 +137,7 @@ function EmptyTrend({ compact, children }: { compact: boolean; children: ReactNo
     <div
       className={cn(
         "flex items-center justify-center text-sm text-muted-foreground",
-        compact ? "h-chart-compact" : "h-chart",
+        compact ? "h-chart-compact" : "h-chart-short",
       )}
     >
       {children}

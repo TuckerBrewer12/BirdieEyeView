@@ -16,14 +16,14 @@ test("the last 365 days shows the year's totals and records, and Lifetime brings
 
   await career.seesWindowPicked("Last 365 days");
   await career.seesTotalsTitle("Year totals");
-  await career.seesMilestoneNote("Career milestones", "7 new personal records in the last 365 days.");
-  await career.seesNoMilestone("Career milestones", "Hole-in-One");
+  await career.seesMilestoneNote("Milestones", "7 new personal records in the last 365 days.");
+  await career.seesNoMilestone("Milestones", "Hole-in-One");
 
   await career.pickWindow("Lifetime");
 
   await career.seesTotalsTitle("Career totals");
   await career.seesTotal("Pars", "183");
-  await career.seesMilestone("Career milestones", "Hole-in-One", false);
+  await career.seesMilestone("Milestones", "Hole-in-One", false);
 });
 
 test("the totals card counts each score with its share, then rounds, GIR, 3-putts and hole-in-ones", async ({
@@ -74,19 +74,37 @@ test("a record opens the round it was set in", async ({ career }) => {
 test("a milestone opens the round it was first reached in", async ({ career }) => {
   await career.open();
 
-  await career.openMilestone("Career milestones", "Break 80");
+  await career.openMilestone("Milestones", "Break 80");
 
   await career.isAtRound(BREAK_80_ROUND_ID);
 });
 
 test("a year on, a putting milestone first reached before the last year drops out of it", async ({ career }) => {
   await career.openLater();
-  await career.seesMilestone("Putting milestones", "Break 30 putts", true);
+  await career.tapMilestoneTab("Putting");
+  await career.seesMilestone("Milestones", "Break 30 putts", true);
 
   await career.pickWindow("Last 365 days");
 
-  await career.seesMilestone("Putting milestones", "Break 30 putts", false);
-  await career.seesMilestone("GIR milestones", "9/18 GIR", true);
+  await career.seesMilestone("Milestones", "Break 30 putts", false);
+  await career.tapMilestoneTab("GIR");
+  await career.seesMilestone("Milestones", "9/18 GIR", true);
+});
+
+test("the first milestone not yet reached is tagged Next, over a lifetime only", async ({ career }) => {
+  await career.open();
+  await career.seesNextMilestone("Break 75");
+
+  await career.tapMilestoneTab("Putting");
+  await career.seesNextMilestone("Break 27 putts");
+
+  await career.pickWindow("Last 365 days");
+  await career.seesNextMilestone(null);
+});
+
+test("the handicap card leads with the index and how far it has come down from its peak", async ({ career }) => {
+  await career.open();
+  await career.seesHandicapFromPeak("2.9 from peak");
 });
 
 test("the handicap trend follows the window: every round, then only the last year's", async ({ career }) => {
