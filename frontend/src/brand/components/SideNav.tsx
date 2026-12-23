@@ -1,8 +1,9 @@
-import { FlagTriangleRight, LogOut } from "lucide-react";
+import { LogOut } from "lucide-react";
 import { cn } from "@/brand/cn";
 import { NavLink, type NavItem, type RenderLink } from "@/brand/nav";
 import { Button } from "./Button";
 import { Avatar } from "./Avatar";
+import { BrandGlyph } from "./BrandMark";
 
 interface SideNavUser {
   name: string;
@@ -51,9 +52,7 @@ function SideNav({
       )}
     >
       <div className="flex items-center gap-2.5 px-2 pb-5">
-        <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-foreground text-sidebar">
-          <FlagTriangleRight aria-hidden className="size-4" />
-        </span>
+        <BrandGlyph aria-hidden className="size-8" />
         <span className="min-w-0 flex-1 truncate text-body-lg font-bold tracking-name">BirdieEyeView</span>
       </div>
 
