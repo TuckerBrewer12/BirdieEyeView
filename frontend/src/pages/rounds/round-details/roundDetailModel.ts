@@ -69,6 +69,7 @@ export interface SummaryFigure {
   label: string;
   value: string;
   unit?: string;
+  accent?: boolean;
 }
 
 export function summaryFigures(round: Round): SummaryFigure[] {
@@ -82,6 +83,7 @@ export function summaryFigures(round: Round): SummaryFigure[] {
       label: "Greens",
       value: round.gir?.toString() ?? "—",
       unit: round.gir != null ? `/${round.holesPlayed}` : undefined,
+      accent: round.gir != null,
     },
   ];
 }

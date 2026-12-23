@@ -25,7 +25,7 @@ export function RoundSummaryCard({ round }: { round: Round }) {
             {figure.label}
           </StatLabel>
           <StatValue size="summary">
-            {figure.value}
+            <span className={figure.accent ? "text-primary" : undefined}>{figure.value}</span>
             {figure.unit && <StatUnit>{figure.unit}</StatUnit>}
           </StatValue>
         </Stat>
