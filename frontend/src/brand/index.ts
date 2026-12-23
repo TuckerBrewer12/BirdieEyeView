@@ -177,3 +177,5 @@ export type { TrendAreaCount, TrendAreaPoint, TrendAreaSeries, TrendAreaTone } f
 
 export { useFromBreakpoint } from "./useFromBreakpoint";
 export { ProgressRing } from "./components/ProgressRing";
+export { RecordBadge } from "./components/RecordBadge";
+export type { RecordBadgeProps, RecordBadgeTone } from "./components/RecordBadge";

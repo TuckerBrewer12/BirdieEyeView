@@ -1,5 +1,5 @@
-import { Bird, ChevronRight, Flag, Flame, Medal, Target, Trophy, type LucideIcon } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, Collection, IconBadge, RowButton, type IconBadgeTone } from "@/brand";
+import { Bird, ChevronRight, CircleDot, Flag, Flame, Medal, Target, type LucideIcon } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, Collection, RecordBadge, RowButton } from "@/brand";
 import { cn } from "@/brand/cn";
 import type { CareerRecord, RecordKind } from "../model";
 import { RECORD_LABEL, eventDetail, recordValue } from "../present";
@@ -12,13 +12,13 @@ interface RecordsCardProps {
 
 const ROW = "flex w-full items-center gap-3 py-2.5 text-left";
 
-const RECORD_MARK: Record<RecordKind, { icon: LucideIcon; tone: IconBadgeTone }> = {
-  "lowest-round": { icon: Trophy, tone: "eagle" },
-  "most-birdies": { icon: Bird, tone: "birdie" },
-  "most-gir": { icon: Target, tone: "primary" },
-  "fewest-putts": { icon: Flag, tone: "info" },
-  "birdie-streak": { icon: Flame, tone: "birdie" },
-  "par-streak": { icon: Medal, tone: "par" },
+const RECORD_ICON: Record<RecordKind, LucideIcon> = {
+  "lowest-round": Flag,
+  "most-birdies": Bird,
+  "most-gir": Target,
+  "fewest-putts": CircleDot,
+  "birdie-streak": Flame,
+  "par-streak": Medal,
 };
 
 export function RecordsCard({ records, onOpenRound, className }: RecordsCardProps) {
@@ -34,10 +34,9 @@ export function RecordsCard({ records, onOpenRound, className }: RecordsCardProp
           keyFor={(record) => record.kind}
           renderItem={(record) => {
             const roundId = record.event?.roundId ?? null;
-            const mark = RECORD_MARK[record.kind];
             const body = (
               <>
-                <IconBadge icon={mark.icon} tone={mark.tone} />
+                <RecordBadge icon={RECORD_ICON[record.kind]} tone="good" label={RECORD_LABEL[record.kind]} size="lg" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-sm font-medium text-foreground">{RECORD_LABEL[record.kind]}</span>
                   <span className="truncate text-xs text-muted-foreground">{eventDetail(record.event) ?? "—"}</span>

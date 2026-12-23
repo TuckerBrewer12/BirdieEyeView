@@ -367,6 +367,7 @@ export const size = {
   "icon-sm": 13,
   "icon-md": 18,
   "icon-lg": 24,
+  "badge-sm": 26,
   "sparkline-card": 150,
   "sparkline-mini": 44,
   "hole-w": 30,
@@ -462,6 +463,11 @@ export const containers = {
 };
 
 type Ease = [number, number, number, number];
+
+export const popover = {
+  offset: 8,
+  edge: 12,
+};
 
 export const motion = {
   hoverScale: 1.015,
