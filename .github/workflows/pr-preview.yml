@@ -115,6 +115,7 @@ jobs:
           sudo chmod o+x "$HOME"
           sudo install -d -o nobody dist node_modules/.vite-temp
           sudo -u nobody env -i PATH="$PATH" HOME=/tmp VITE_API_BASE_URL= node node_modules/vite/bin/vite.js build
+          sudo pkill -KILL -u nobody || true
           sudo rm -rf node_modules/.vite-temp
 
       - name: Deploy
@@ -147,7 +148,7 @@ jobs:
             ]
           }' > "$output/config.json"
           cd "${RUNNER_TEMP}/preview"
-          ~/vercel-cli/node_modules/.bin/vercel deploy --prebuilt --yes --token="$VERCEL_TOKEN" > deploy.out
+          ~/vercel-cli/node_modules/.bin/vercel deploy --prebuilt --yes > deploy.out
           url="$(grep -oE 'https://[A-Za-z0-9.-]+\.vercel\.app' deploy.out | head -n1)"
           [[ -n "$url" ]] || { cat deploy.out; exit 1; }
           echo "url=${url}" >> "$GITHUB_OUTPUT"
