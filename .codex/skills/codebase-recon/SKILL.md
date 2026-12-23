@@ -60,7 +60,7 @@ A finding that the code misbehaves needs evidence. Prefer a throwaway probe agai
 Use these landmarks while investigating. The code is the source of truth; prefer it when it disagrees with this list.
 
 - `models/`: Pydantic domain models with optional fields for partial scanned data.
-- `services/`: workflows and provider adapters. The active extraction pipeline is `mistral_ocr_service.py` (OCR), `gemini_table_merger.py` (optional table merging), and `mistral_scorecard_parser.py` (rows, players, hole columns), run by `scan_ocr.py` and assembled into round payloads by `scan_assembly.py`; `scan_service.py` handles the reviewed-save workflow.
+- `services/`: workflows and provider adapters. The active extraction pipeline is `paddle_ocr_service.py` (OCR), `mistral_ocr_service.py` (table clean-up), `gemini_table_merger.py` (optional table merging), and `mistral_scorecard_parser.py` (rows, players, hole columns), run by `scan_ocr.py` and assembled into round payloads by `scan_assembly.py`; `scan_service.py` handles the reviewed-save workflow.
 - `api/routers/`: FastAPI endpoints for auth, scan, scan reports, courses, rounds, users, and stats. Routers check access and map errors; response assembly lives in the `api/*_responses.py` builders.
 - `database/`: asyncpg repositories, converters, schema, migrations.
 - `analytics/`: stats, handicap, and goal report logic.

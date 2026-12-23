@@ -676,7 +676,7 @@ def scan_providers(monkeypatch):
         calls["merge"].append(markdown)
         return markdown
 
-    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
+    monkeypatch.setattr(scan_ocr.PaddleOCRService, "ocr_file", fake_ocr)
     monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
     return calls
 
@@ -810,7 +810,7 @@ def mistral_capture(monkeypatch):
             state["merge_diagnostics"].append(diagnostics)
         return markdown
 
-    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
+    monkeypatch.setattr(scan_ocr.PaddleOCRService, "ocr_file", fake_ocr)
     monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
     return state
 
@@ -884,7 +884,7 @@ def scan_markdown(scan_providers, monkeypatch):
         scan_providers["merge"].append(markdown)
         return state["merge_result"] if state["merge_result"] is not None else markdown
 
-    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
+    monkeypatch.setattr(scan_ocr.PaddleOCRService, "ocr_file", fake_ocr)
     monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
     return state, scan_providers
 
@@ -1065,13 +1065,13 @@ def test_an_unhandled_error_reaches_sentry_without_personal_data(sentry_events, 
 
 def test_a_failed_ocr_read_is_a_generic_500_reported_to_sentry(sentry_events, api, scan_providers, monkeypatch):
     async def provider_down(self, file_path, **kwargs):
-        raise RuntimeError("Mistral OCR failed: 503")
+        raise RuntimeError("Paddle OCR failed: 503")
 
-    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", provider_down)
+    monkeypatch.setattr(scan_ocr.PaddleOCRService, "ocr_file", provider_down)
     response = api.client.post("/api/scan/ocr", files=upload())
 
     assert (response.status_code, response.json()) == (500, {"detail": UNEXPECTED_ERROR})
-    assert [event["exception"]["values"][-1]["value"] for event in sentry_events.events] == ["Mistral OCR failed: 503"]
+    assert [event["exception"]["values"][-1]["value"] for event in sentry_events.events] == ["Paddle OCR failed: 503"]
 
 
 def test_tokens_in_urls_never_reach_sentry(sentry_events, api, monkeypatch):
@@ -1269,13 +1269,13 @@ def test_a_missing_ocr_key_answers_a_generic_scan_failure(api, scan_providers, m
     alice = api.user("alice@example.com")
 
     async def no_key(self, file_path, **kwargs):
-        raise EnvironmentError("MISTRAL_API_KEY is not set")
+        raise EnvironmentError("PADDLE_OCR_API_KEY is not set")
 
-    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", no_key)
+    monkeypatch.setattr(scan_ocr.PaddleOCRService, "ocr_file", no_key)
     response = api.client.post("/api/scan/extract", headers=alice["headers"], files=upload())
 
     assert (response.status_code, response.json()["detail"]) == (500, SCAN_FAILED)
-    assert "MISTRAL_API_KEY" not in response.text
+    assert "PADDLE_OCR_API_KEY" not in response.text
 
 
 def test_validation_errors_arrive_as_one_readable_message(api):

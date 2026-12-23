@@ -1,17 +1,10 @@
 from __future__ import annotations
 
-import asyncio
-import base64
 import logging
-import mimetypes
 import re
 from html.parser import HTMLParser
-from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-import httpx
-
-from config import env_str
 try:
     from bs4 import BeautifulSoup
 except Exception:  # noqa: BLE001
@@ -21,70 +14,6 @@ logger = logging.getLogger(__name__)
 
 
 class MistralOCRService:
-    def __init__(
-        self,
-        *,
-        api_key: Optional[str] = None,
-        base_url: Optional[str] = None,
-        ocr_path: Optional[str] = None,
-        model: Optional[str] = None,
-        timeout_seconds: float = 30.0,
-    ) -> None:
-        self._api_key = api_key or env_str("MISTRAL_API_KEY")
-        self._base_url = (base_url or env_str("MISTRAL_BASE_URL") or "https://api.mistral.ai").rstrip("/")
-        self._ocr_path = ocr_path or env_str("MISTRAL_OCR_PATH") or "/v1/ocr"
-        self._model = model or env_str("MISTRAL_OCR_MODEL") or "mistral-ocr-latest"
-        self._timeout = timeout_seconds
-
-    async def ocr_file(
-        self,
-        file_path: str | Path,
-        *,
-        pages: Optional[str] = None,
-        include_images: bool = False,
-        include_headers: bool = False,
-        include_footers: bool = False,
-    ) -> Dict[str, Any]:
-        if not self._api_key:
-            raise EnvironmentError("MISTRAL_API_KEY environment variable is not set")
-
-        path = Path(file_path)
-        if not await asyncio.to_thread(path.exists):
-            raise FileNotFoundError(f"File not found: {path}")
-
-        data_url = self._build_data_url(path)
-        payload: Dict[str, Any] = {
-            "model": self._model,
-            "document": {"type": "document_url", "document_url": data_url},
-            "include_image_base64": include_images,
-            "table_format": "html",
-        }
-        if pages:
-            payload["pages"] = pages
-        if include_headers:
-            payload["include_headers"] = True
-        if include_footers:
-            payload["include_footers"] = True
-
-        headers = {
-            "Authorization": f"Bearer {self._api_key}",
-            "Content-Type": "application/json",
-        }
-        path_part = self._ocr_path if self._ocr_path.startswith("/") else f"/{self._ocr_path}"
-        async with httpx.AsyncClient(base_url=self._base_url, timeout=self._timeout) as client:
-            try:
-                resp = await client.post(path_part, headers=headers, json=payload)
-                resp.raise_for_status()
-                return resp.json()
-            except Exception as exc:
-                raise RuntimeError(f"Mistral OCR failed: {exc}") from exc
-
-    def _build_data_url(self, path: Path) -> str:
-        mime_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
-        raw = path.read_bytes()
-        b64 = base64.b64encode(raw).decode("ascii")
-        return f"data:{mime_type};base64,{b64}"
-
     @staticmethod
     def extract_markdown_text(
         ocr_response: Dict[str, Any],

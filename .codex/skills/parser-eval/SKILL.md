@@ -15,11 +15,11 @@ A refactor branch once scored 124/144 against 142/144 on its base: the merge val
 
 Any change to:
 
-- what OCR sees and how its tables are cleaned: `services/mistral_ocr_service.py`, `services/scan_ocr.py`, `services/scan_image.py`, `api/scan_uploads.py`
+- what OCR sees and how its tables are cleaned: `services/paddle_ocr_service.py`, `services/mistral_ocr_service.py`, `services/scan_ocr.py`, `services/scan_image.py`, `api/scan_uploads.py`
 - the merge: `services/gemini_table_merger.py` (prompt, `GEMINI_MERGE_MODEL`, the merge validator)
 - parsing and assembly: `services/mistral_scorecard_parser.py`, `services/scan_assembly.py`, `services/scan_normalization.py`, the extract path in `api/routers/scan.py`, model validation scanned values pass through in `models/`
 - scan confidence or review notes, when the edit can also change a value (an invalid score becoming unknown)
-- providers: `MISTRAL_OCR_MODEL`, the `mistralai` or `google-genai` version in `requirements.txt`
+- providers: `PADDLE_OCR_MODEL`, the served vLLM version in `scripts/paddle_ocr_modal.py`, the `google-genai` version in `requirements.txt`
 - the eval itself: `tests/test_scorecards/*_cases.json`, `tests/integration/fixtures/mistral/`, `FIXTURE_MINIMUMS` in `tests/integration/test_api_e2e.py`, grading in `scripts/quick_scan_eval.py`
 
 Refactors of these files count, behavior-preserving or not.
@@ -32,15 +32,15 @@ The eval grades unknown-course scans only (`course_id=None`) and grades values, 
 |---|---|---|---|
 | Scan unit tests | free | single rules | none |
 | Capture replay (E2E) | free; needs `TEST_DATABASE_URL` | OCR clean-up, parser, assembly and router on committed Mistral captures (taken 2026-11-13) of all 26 cases; merge skipped | `FIXTURE_MINIMUMS`: matched cells per case, kept equal to the current scores |
-| Quick live eval | paid: 3 Mistral OCR + 3 Gemini calls, about 25 s | the whole pipeline; 4 cases, 3 cards, 144 cells | a recorded run on `eval-results`, or a new run |
-| Large live eval (`--suite large`) | paid: 14 Mistral OCR + 14 Gemini calls | 22 cases, 14 cards, 1,116 cells | the same |
+| Quick live eval | paid: 3 PaddleOCR + 3 Gemini calls, about 25 s | the whole pipeline; 4 cases, 3 cards, 144 cells | a recorded run on `eval-results`, or a new run |
+| Large live eval (`--suite large`) | paid: 14 PaddleOCR + 14 Gemini calls | 22 cases, 14 cards, 1,116 cells | the same |
 
 - Grading is per cell: strokes, putts and shots to green for holes 1-18 against the manifest's answer key. A case scores matched/total cells; an operational error scores 0.
 - `known_gap` marks a case the scanner can't read yet, with the reason (today `lake_chabot_g` and `lake_chabot_d`). `disabled_cases` in `scan_eval_cases.json` never run.
-- Live runs are not repeatable: Mistral re-reads the photo, `mistral-ocr-latest` moves, Gemini merges vary. They also differ from the replay, which skips the merge. Compare replay with replay and live with live, on the same suite and the same models (`run.models`).
+- Live runs are not repeatable: Gemini merges vary. They also differ from the replay, which uses older Mistral captures and skips the merge. Compare replay with replay and live with live, on the same suite and the same models (`run.models`).
 - A live run prints a text report. `--results-json` and `--summary-markdown` also write the structured run: commit, dirty flag, models, each case's `fingerprint` and `mismatches`, each image's merge diagnostics. Runs started by a PR label are also kept as Actions artifacts and on the `eval-results` branch (`index.json`, `runs/<date>-<suite>-<id>.json`).
 - No tool compares two runs cell by cell. The dashboard (`eval-dashboard/`) compares per case by accuracy, so a case with one cell fixed and another broken shows as "same". Compare by hand (step 5).
-- A live run can't save its raw Mistral or merged text: `LOG_SENSITIVE_OCR_DEBUG` logs at DEBUG, which the eval script does not print.
+- A live run can't save its raw OCR or merged text: `LOG_SENSITIVE_OCR_DEBUG` logs at DEBUG, which the eval script does not print.
 
 ## Cost Rule
 
@@ -54,7 +54,7 @@ The eval grades unknown-course scans only (`course_id=None`) and grades values, 
     --results-json <eval dir>/<label>.json --summary-markdown <eval dir>/<label>.md
   ```
 
-  It reads `MISTRAL_API_KEY` and `GOOGLE_API_KEY` from that checkout's `.env`. In a worktree without one, use the main checkout's environment and keys without copying them: `<main>/.venv/bin/python -m dotenv -f <main>/.env run -- <main>/.venv/bin/python -m scripts.quick_scan_eval …`.
+  It reads `PADDLE_OCR_URL`, `PADDLE_OCR_API_KEY` and `GOOGLE_API_KEY` from that checkout's `.env`. In a worktree without one, use the main checkout's environment and keys without copying them: `<main>/.venv/bin/python -m dotenv -f <main>/.env run -- <main>/.venv/bin/python -m scripts.quick_scan_eval …`.
 
 ## Steps
 
@@ -67,7 +67,7 @@ Name the stages the change touches (step 6 lists them) and which checks can see 
 The base is the branch the change merges into (`backend-refactor` for a feature branch) at its current commit: `git fetch origin`, then `git rev-parse origin/<base>`.
 
 - **Free:** run step 3 on the base before the first edit. When the capture replay passes there, `FIXTURE_MINIMUMS` is the per-case baseline. A case failing on the base is a known failure, not the change's; record it.
-- **Live:** reuse a recorded run when it matches: `git fetch origin eval-results`, read `git show origin/eval-results:index.json`, and take the newest run of the same suite with `dirty` false, no operational errors, today's models (`MISTRAL_OCR_MODEL`, `GEMINI_MERGE_MODEL`), and no scan change since: `git diff --quiet <run.commit> origin/<base> -- api services models scripts/quick_scan_eval.py tests/test_scorecards requirements.txt`. If that commit is not available locally after `git fetch origin <sha>`, the run does not match.
+- **Live:** reuse a recorded run when it matches: `git fetch origin eval-results`, read `git show origin/eval-results:index.json`, and take the newest run of the same suite with `dirty` false, no operational errors, today's models (`PADDLE_OCR_MODEL`, `GEMINI_MERGE_MODEL`), and no scan change since: `git diff --quiet <run.commit> origin/<base> -- api services models scripts/quick_scan_eval.py tests/test_scorecards requirements.txt`. If that commit is not available locally after `git fetch origin <sha>`, the run does not match.
 - Otherwise a live baseline is a new paid run of the base (ask): `git worktree add --detach <scratch>/parser-eval-base origin/<base>`, run it there, then `git worktree remove <scratch>/parser-eval-base`. A worktree has no `.venv`: run the main checkout's `.venv/bin/python` from the worktree's root.
 - Run a new live baseline and the after run close together; providers drift.
 - Record suite, mode (replay or live), branch, commit SHA, date, source (recorded run id or local), models and each case's matched/total.
@@ -77,7 +77,7 @@ The base is the branch the change merges into (`backend-refactor` for a feature 
 Before and after the change, every time:
 
 ```bash
-.venv/bin/python -m pytest -q tests/test_mistral_ocr_service.py tests/test_mistral_scorecard_parser.py \
+.venv/bin/python -m pytest -q tests/test_paddle_ocr_service.py tests/test_mistral_ocr_service.py tests/test_mistral_scorecard_parser.py \
   tests/test_gemini_table_merger.py tests/test_scan_assembly.py tests/test_scan_normalization.py \
   tests/test_scan_router_helpers.py tests/test_quick_scan_eval.py tests/test_eval_results.py
 .venv/bin/python -m pytest -q tests/integration/test_api_e2e.py -k "eval_case or mistral_captures or missing_name"
@@ -131,7 +131,7 @@ EOF
 ```
 
 - Cleaned OCR differs: the OCR clean-up. Same OCR, different parsed rows: the parser. Both the same but graded cells differ: assembly, normalization or the router.
-- A regression only the live run shows: compare that image's merge lines in both runs. A flipped outcome points at the merge. The same outcome points at a different Mistral read or provider variance. The live run kept no raw text, so this cannot be proven; say so, and offer a repeat run (paid) rather than assuming variance.
+- A regression only the live run shows: compare that image's merge lines in both runs. A flipped outcome points at the merge. The same outcome points at a different OCR read or provider variance. The live run kept no raw text, so this cannot be proven; say so, and offer a repeat run (paid) rather than assuming variance.
 
 ### 7. Stop Rule
 

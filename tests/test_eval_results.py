@@ -175,7 +175,7 @@ def test_workflow_summary_redacts_reports_and_never_uploads_invalid_json(monkeyp
     monkeypatch.setattr(subprocess,'run',fake_run)
     for key,value in {'RUNNER_TEMP':str(tmp_path),'SCAN_EVAL_SUITE':'large','SCAN_EVAL_RUN_ID':'123-1',
                       'GITHUB_STEP_SUMMARY':str(tmp_path/'actions-summary.md'),'GITHUB_OUTPUT':str(tmp_path/'output'),
-                      'MISTRAL_API_KEY':secret,'GOOGLE_API_KEY':'another-secret'}.items():
+                      'PADDLE_OCR_API_KEY':secret,'GOOGLE_API_KEY':'another-secret'}.items():
         monkeypatch.setenv(key,value)
     with pytest.raises(SystemExit) as error:
         exec(compile(code,'workflow evaluation step','exec'),{})
