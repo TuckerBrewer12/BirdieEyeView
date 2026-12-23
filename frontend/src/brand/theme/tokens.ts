@@ -225,7 +225,7 @@ export const modes = {
     mutedForeground: charcoal[400],
     border: charcoal[800],
     borderStrong: charcoal[700],
-    input: alias("border-strong"),
+    input: sage[500],
     primary: fairway[400],
     primaryHover: fairway[300],
     primaryForeground: fairway[950],
@@ -241,6 +241,11 @@ export const modes = {
       danger: { text: red[400] },
     },
     chart: { series2: blue[400], grid: charcoal[850], reference: charcoal[400], muted: charcoal[700], bar: charcoal[700] },
+    score: {
+      birdie: { text: emerald[400] },
+      bogey: { text: red[400] },
+      double: { text: blue[400] },
+    },
   }),
 };
 
