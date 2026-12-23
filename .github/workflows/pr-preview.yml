@@ -74,20 +74,21 @@ jobs:
         with:
           ref: ${{ steps.pr.outputs.sha }}
           persist-credentials: false
-          sparse-checkout: frontend
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /frontend/
+            !*-snapshots/
+            !/frontend/ios/
+            !/frontend/android/
 
-      - uses: actions/setup-node@v4
-        if: steps.pr.outputs.sha
-        with:
-          node-version: "22"
-
+      # Same key and path as tests.yml, so the two workflows share one cache.
       - name: Restore dependencies
         id: deps
         if: steps.pr.outputs.sha
         uses: actions/cache@v4
         with:
           path: frontend/node_modules
-          key: preview-deps-${{ runner.os }}-node22-${{ hashFiles('frontend/package-lock.json') }}
+          key: frontend-node_modules-${{ runner.os }}-node20-${{ hashFiles('frontend/package-lock.json') }}
 
       - name: Restore Vercel CLI
         id: cli
