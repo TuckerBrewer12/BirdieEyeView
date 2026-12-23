@@ -1,8 +1,9 @@
-import { useNavigate } from "react-router-dom";
-import { Alert, AlertDescription, AlertRetry, EmptyNote, LoadingState, PageHeader, PageTitle } from "@/brand";
+import { Trophy } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Alert, AlertDescription, AlertRetry, Button, EmptyCard, LoadingState, PageHeader, PageTitle } from "@/brand";
 import { CareerDesktopLayout } from "./components/CareerDesktopLayout";
 import { CareerMobileLayout } from "./components/CareerMobileLayout";
-import { EMPTY_MESSAGE } from "./present";
+import { EMPTY_COPY, EMPTY_MESSAGE } from "./present";
 import { useCareerPageViewModel } from "./useCareerPageViewModel";
 
 export function CareerPage({ userId }: { userId: string }) {
@@ -24,7 +25,14 @@ export function CareerPage({ userId }: { userId: string }) {
     return (
       <div className="flex flex-col gap-2 pt-2">
         <PageTitle>Career</PageTitle>
-        <EmptyNote className="py-16">{EMPTY_MESSAGE}</EmptyNote>
+        <EmptyCard
+          icon={<Trophy />}
+          title={EMPTY_COPY.title}
+          action={<Button render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button>}
+          className="mt-2"
+        >
+          {EMPTY_MESSAGE}
+        </EmptyCard>
       </div>
     );
   }

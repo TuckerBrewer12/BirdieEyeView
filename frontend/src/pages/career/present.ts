@@ -106,6 +106,8 @@ export const NO_NEW_RECORDS = "No new records yet. Keep playing!";
 
 export const EMPTY_MESSAGE ="Play some rounds to start your career record.";
 
+export const EMPTY_COPY = { title: "No rounds yet", scan: "Scan a scorecard" } as const;
+
 export function profileAxes(profile: RadarEntry[]): RadarAxis[] {
   return profile.map((entry) => ({ label: entry.axis, value: entry.value, valueLabel: entry.userRaw }));
 }

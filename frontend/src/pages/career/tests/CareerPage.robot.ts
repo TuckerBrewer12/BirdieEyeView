@@ -93,6 +93,16 @@ export class CareerRobot {
     return this;
   }
 
+  async tapScanScorecard(): Promise<this> {
+    await this.page.getByRole("link", { name: "Scan a scorecard" }).click();
+    return this;
+  }
+
+  async isAtScan(): Promise<this> {
+    await expect(this.page).toHaveURL(/\/scan$/);
+    return this;
+  }
+
   async seesLoadError(): Promise<this> {
     await expect(this.page.getByRole("alert")).toContainText("Analytics failed to load.");
     return this;

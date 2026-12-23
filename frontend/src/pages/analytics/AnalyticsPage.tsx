@@ -1,5 +1,6 @@
-import { useSearchParams } from "react-router-dom";
-import { Alert, AlertDescription, AlertRetry, EmptyNote, LoadingState, TabBar } from "@/brand";
+import { ChartNoAxesColumn } from "lucide-react";
+import { Link, useSearchParams } from "react-router-dom";
+import { Alert, AlertDescription, AlertRetry, Button, EmptyCard, LoadingState, TabBar } from "@/brand";
 import { AnalyticsHeader } from "./components/AnalyticsHeader";
 import { ApproachSection } from "./components/ApproachSection";
 import { BallStrikingSection } from "./components/BallStrikingSection";
@@ -8,7 +9,7 @@ import { ProfileSection } from "./components/ProfileSection";
 import { PuttingSection } from "./components/PuttingSection";
 import { ScoringSection } from "./components/ScoringSection";
 import { DEFAULT_TAB, tabFrom, type Analytics } from "./model";
-import { ANALYTICS_TAB_OPTIONS, emptyMessage } from "./present";
+import { ANALYTICS_TAB_OPTIONS, EMPTY_COPY, emptyMessage } from "./present";
 import { useAnalyticsPageViewModel, type AnalyticsPageViewModel } from "./useAnalyticsPageViewModel";
 
 interface AnalyticsPageProps {
@@ -39,7 +40,13 @@ export function AnalyticsPage({ userId }: AnalyticsPageProps) {
     <div data-slot="analytics-page" className="flex flex-col gap-3.5 pb-6 md:gap-4">
       <AnalyticsHeader vm={vm} roundCount={vm.analytics.roundCount} />
       {vm.showEmpty ? (
-        <EmptyNote className="flex h-48 items-center justify-center py-0">{emptyMessage(vm.filtered)}</EmptyNote>
+        <EmptyCard
+          icon={<ChartNoAxesColumn />}
+          title={vm.offerScan ? EMPTY_COPY.title : undefined}
+          action={vm.offerScan ? <Button render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button> : undefined}
+        >
+          {emptyMessage(vm.emptyAtCourse)}
+        </EmptyCard>
       ) : (
         <AnalyticsBody vm={vm} analytics={vm.analytics} />
       )}
