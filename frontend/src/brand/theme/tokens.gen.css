@@ -11,6 +11,7 @@
   --border: #e2e5df;
   --border-strong: #c9cec5;
   --input: #858f88;
+  --field-fill: var(--card);
   --ring: var(--primary);
   --primary: #1f6e3c;
   --primary-hover: #175a30;
@@ -238,6 +239,7 @@
   --border: #2a312c;
   --border-strong: #3b443e;
   --input: var(--border-strong);
+  --field-fill: color-mix(in oklch, var(--card), var(--input) 35%);
   --primary: #5dbb7b;
   --primary-hover: #74c98e;
   --primary-foreground: #08130c;
@@ -273,6 +275,7 @@
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
+  --color-field-fill: var(--field-fill);
   --color-ring: var(--ring);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary-hover);
@@ -382,6 +385,8 @@
   --shadow-sm: 0 1px 3px 0 var(--shadow), 0 1px 2px -1px var(--shadow);
   --shadow-md: 0 4px 6px -1px var(--shadow), 0 2px 4px -2px var(--shadow);
   --shadow-lg: 0 10px 15px -3px var(--shadow), 0 4px 6px -4px var(--shadow);
+  --shadow-surface-near: 0 1px 2px var(--surface-shadow-near);
+  --shadow-autofill: inset 0 0 0 100vmax var(--field-fill);
   --font-sans: var(--brand-font-sans);
   --font-mono: var(--brand-font-mono);
   --text-caption: var(--brand-text-caption);
