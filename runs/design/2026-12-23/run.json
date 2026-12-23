@@ -10,11 +10,13 @@
     "Green is an accent, not a verdict (no recompute beside analytics/verdicts.py)",
     "Share card Greens left as is; box names the round summary"
   ],
-  "stillOpen": [],
+  "stillOpen": [
+    "#1006 baseline refresh after main merge in flight"
+  ],
   "next": "Next small boxes: 42 (course card label font), 46 (Out/In/Total label size)",
   "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
   "startedAt": "2026-12-23T10:49:18Z",
-  "finishedAt": null,
+  "finishedAt": "2026-12-23T11:01:34Z",
   "stages": [
     {
       "id": "followup",
@@ -43,8 +45,8 @@
     {
       "id": "fix",
       "label": "CI + bots",
-      "status": "running",
-      "detail": "Waiting on CI and the new baseline"
+      "status": "done",
+      "detail": "CI green except 2 auth screenshots also red on main (b200a09); round-detail baselines pass under maxDiffPixels 100 so none refreshed; marked ready; all 5 bots passed"
     }
   ],
   "checks": [
@@ -52,6 +54,16 @@
       "name": "lint + typecheck + vitest",
       "status": "pass",
       "detail": "local"
+    },
+    {
+      "name": "CI",
+      "status": "pass",
+      "detail": "8d3a32d, minus inherited Login unverified + Reset password drift"
+    },
+    {
+      "name": "Review bots",
+      "status": "pass",
+      "detail": "Brand Kit, Code Review, UI Test Checker, MVVM, No Comments"
     }
   ],
   "screenshots": [
