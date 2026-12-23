@@ -35,6 +35,7 @@ export const palette = {
     950: "#08130c",
   },
   forest: { 700: "#2d7a3a", 750: "#2d4c3b", 800: "#1e3d25" },
+  paper: { 50: "#fbf8ef" },
   denim: { 500: "#3d6fb6", 700: "#2457a6" },
   gray: { 100: "#f3f4f6", 200: "#e5e7eb", 600: "#4b5563", 700: "#374151" },
   slate: { 600: "#475569", 900: "#0f172a" },
@@ -59,6 +60,7 @@ const {
   charcoal,
   fairway,
   forest,
+  paper,
   denim,
   gray,
   slate,
@@ -155,6 +157,12 @@ const light = {
   sidebar: {
     DEFAULT: forest[800],
     foreground: white,
+  },
+
+  brandMark: {
+    paper: paper[50],
+    ink: fairway[700],
+    birdie: emerald[700],
   },
 
   score: {
