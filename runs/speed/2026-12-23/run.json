@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "task": "speed",
+  "date": "2026-12-23",
+  "branch": "agent/speed/lazy-motion",
+  "pr": 1033,
+  "title": "[speed] Load the animation engine after first paint: slow-phone landing 150 ms sooner",
+  "summary": "On a slow phone's first visit the landing hero is fully visible about 150 ms sooner (2,180 → 2,029 ms), because framer-motion's animation engine now loads after the 149 kB entry instead of inside a 174 kB one. On 4G it is unchanged.",
+  "reviewFirst": [
+    "src/main.tsx: m elements show their initial state until the features chunk lands; timings wait for full opacity",
+    "Decision (unattended): domAnimation, not domMax (no layout, layoutId or drag use)",
+    "Decision (unattended): opened despite 4G being within noise, for the slow-phone gain, the 25 kB entry cut and the All JS headroom (428.4 → 416.7 of 430 kB)",
+    "Decision (unattended): every backend speed box is claimed, so this run measured the frontend bundle and added this box"
+  ],
+  "stillOpen": [],
+  "next": "Remaining landing weight: react-dom (~57 kB), react-router (~13 kB), tanstack query (~10 kB) and tailwind-merge (~9 kB) in the entry; the hero photo (98 kB webp) has no smaller phone variant",
+  "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
+  "startedAt": "2026-12-23T09:20:04Z",
+  "finishedAt": "2026-12-23T09:35:46Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#995 and #1004: no new comments or reviews, both still merge onto main b200a09"
+    },
+    {
+      "id": "context",
+      "label": "Measure and pick",
+      "status": "ok",
+      "detail": "No free speed box. npm run size: first load 174.0 kB, All JS 428.4/430 kB; source-map breakdown of the entry put motion-dom + framer-motion at ~41 kB. Added the box to #778, run issue #1032"
+    },
+    {
+      "id": "build",
+      "label": "Implement",
+      "status": "ok",
+      "detail": "LazyMotion strict at the root with async domAnimation; motion.* to m.* in 12 files; brand harness loads features up front"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#1033 draft, labelled agent and lane:speed, closes #1032; box in #778 ends with — #1032"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "running",
+      "detail": "Waiting for CI"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Landing, slow phone: hero fully visible (median of 11)",
+      "status": "pass",
+      "detail": "2,180 → 2,029 ms"
+    },
+    {
+      "name": "Landing, slow phone: LCP (median of 11)",
+      "status": "pass",
+      "detail": "2,204 → 2,040 ms"
+    },
+    {
+      "name": "Landing, 4G: hero fully visible (median of 11)",
+      "status": "pass",
+      "detail": "782 → 788 ms, within noise"
+    },
+    {
+      "name": "First-load JS (npm run size)",
+      "status": "pass",
+      "detail": "174.01 → 149.28 kB gzip"
+    },
+    {
+      "name": "All JS (npm run size)",
+      "status": "pass",
+      "detail": "428.4 → 416.71 kB gzip"
+    },
+    {
+      "name": "Frontend unit tests",
+      "status": "pass",
+      "detail": "1,175 passed locally"
+    },
+    {
+      "name": "Typecheck and lint",
+      "status": "pass",
+      "detail": "clean"
+    }
+  ],
+  "screenshots": []
+}
