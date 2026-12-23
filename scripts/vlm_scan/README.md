@@ -22,7 +22,7 @@ Most lost cells are on cards the app rejects, because it can't find the player's
   <img alt="Of 1,116 cells: Qwen3.5-4B 495 correct, 135 wrong, 486 on 9 rejected cases. Qwen3.5-2B 280, 80 and 756 on 14. Gemma 4 E4B 137, 385 and 594 on 11. MiniCPM-V 4.6 47, 61 and 1,008 on 20. Correct on accepted cases: 79%, 78%, 26% and 44%." src="../../docs/assets/vlm-scan-losses-light.svg">
 </picture>
 
-A repeat run moves the totals by up to about 12 cells. Cost per scan is GPU time on a container that is already warm; it leaves out CPU, memory, loading and idle time.
+These are from the first full run. A repeat run got 492, 284, 126 and 19 cells for Qwen3.5-4B, Qwen3.5-2B, Gemma and MiniCPM, in the same order. Cost per scan is GPU time on a container that is already warm; it leaves out CPU, memory, loading and idle time.
 
 ## Run it
 
