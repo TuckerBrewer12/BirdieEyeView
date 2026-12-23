@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "task": "api",
+  "date": "2026-12-23",
+  "branch": null,
+  "pr": null,
+  "title": "Idle: 12 api PRs still wait on review",
+  "summary": "No new PR on purpose. None of the 12 open api PRs has merged or had review comments since Dec 21 (third idle run), and every unclaimed #777 box builds on one of those unmerged stacks. #889 and #919 still merge cleanly onto main; main has had design, icon and review-bot changes only.",
+  "reviewFirst": [
+    "Decision (unattended): no 13th api PR while 12 wait on review",
+    "Merge order that unblocks the most: #889, then #965 and #967, then the rest of their stacks"
+  ],
+  "stillOpen": [],
+  "next": "Course catalog once #993 merges; per-section stats reads once #963/#989/#991 merge.",
+  "session": "https://claude.ai/code/session_01EXYctBCLg9j6P3F8LxZLpS",
+  "startedAt": "2026-12-23T11:21:21Z",
+  "finishedAt": "2026-12-23T11:30:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "No api PR merged or got a person's review comment since Dec 21."
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Every workable box is claimed by an open PR."
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "skipped",
+      "detail": "No box fits without stacking on unmerged work."
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "skipped",
+      "detail": "None opened on purpose."
+    },
+    {
+      "id": "fix",
+      "label": "Fix",
+      "status": "skipped",
+      "detail": ""
+    }
+  ],
+  "checks": [],
+  "screenshots": []
+}
