@@ -378,7 +378,11 @@ function fromScan(scan: ScannedRoundDto): Round {
   return previewEdits(unread, {}, course, scan.tee_box);
 }
 
-export const Round = { fromSummary, fromDto, detailFromDto, fromScan, previewEdits };
+function holePar(round: Round, course: CourseDto | null | undefined, hole: number): number | null {
+  return getHole(course, hole)?.par ?? round.holes.find((played) => played.hole === hole)?.par ?? null;
+}
+
+export const Round = { fromSummary, fromDto, detailFromDto, fromScan, previewEdits, holePar };
 
 export function roundLine(round: Pick<RoundSummary, "course" | "date" | "score">): string {
   const course = round.course?.name ? formatCourseName(round.course.name) : null;
