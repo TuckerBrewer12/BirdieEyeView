@@ -9,3 +9,14 @@ test.describe("More menu", { tag: "@phone" }, () => {
     await shell.capture("app-shell-more-menu-dark.png");
   });
 });
+
+test.describe("Offline bar", () => {
+  test("over the courses list, light and dark", async ({ shell }) => {
+    await shell.open("/courses");
+    await shell.goesOffline();
+    await shell.seesOfflineBar();
+    await shell.capture("app-shell-offline.png");
+    await shell.switchToDark();
+    await shell.capture("app-shell-offline-dark.png");
+  });
+});

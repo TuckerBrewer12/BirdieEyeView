@@ -177,6 +177,7 @@
   --brand-space-action-bar: 73px;
   --brand-space-page-end-action-bar: calc(var(--brand-space-page-end-phone) + var(--brand-space-action-bar));
   --brand-space-page-end-pinned: calc(var(--brand-space-action-bar) + 3rem);
+  --brand-space-offline-bar: 34px;
   --brand-size-rail: 240px;
   --brand-size-preview: 390px;
   --brand-size-scan-photo: 360px;
@@ -263,6 +264,7 @@
   --breakpoint-md: 48rem;
   --container-legend-row: 6.75rem;
   --container-legend-pair: 11rem;
+  --container-offline-line: 20.625rem;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-foreground-secondary: var(--foreground-secondary);
@@ -445,6 +447,7 @@
   --spacing-action-bar: var(--brand-space-action-bar);
   --spacing-page-end-action-bar: var(--brand-space-page-end-action-bar);
   --spacing-page-end-pinned: var(--brand-space-page-end-pinned);
+  --spacing-offline-bar: var(--brand-space-offline-bar);
   --spacing-rail: var(--brand-size-rail);
   --spacing-preview: var(--brand-size-preview);
   --spacing-scan-photo: var(--brand-size-scan-photo);

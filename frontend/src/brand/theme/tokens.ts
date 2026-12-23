@@ -333,6 +333,7 @@ export const space = {
   "action-bar": 73,
   "page-end-action-bar": "calc(var(--brand-space-page-end-phone) + var(--brand-space-action-bar))",
   "page-end-pinned": "calc(var(--brand-space-action-bar) + 3rem)",
+  "offline-bar": 34,
 };
 
 export const radiusBase = "0.5rem";
@@ -470,6 +471,7 @@ export const breakpoints = {
 export const containers = {
   "legend-row": 6.75,
   "legend-pair": 11,
+  "offline-line": 20.625,
 };
 
 type Ease = [number, number, number, number];
