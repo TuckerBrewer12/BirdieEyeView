@@ -13,30 +13,45 @@ permissions:
   contents: read
 
 jobs:
-  # Frontend steps are guarded on this job, not `paths:`: a paths-filtered workflow never reports and blocks merges.
-  changes:
-    name: Detect changed areas
+  python-tests:
+    name: Python tests
     runs-on: ubuntu-latest
-    outputs:
-      frontend: ${{ steps.filter.outputs.frontend }}
     steps:
       - uses: actions/checkout@v4
-      - uses: dorny/paths-filter@v3
-        id: filter
         with:
-          filters: |
-            frontend:
-              - 'frontend/**'
-              - '.github/workflows/tests.yml'
-              - 'scripts/ci/bundle_budget.py'
+          fetch-depth: 0
 
-  python:
-    name: Python (${{ matrix.check }})
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-dev.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt
+
+      - name: Unit tests + coverage
+        run: >-
+          pytest -q -n 4 --ignore=tests/integration --cov --cov-report=term-missing
+          --cov-report=xml:/tmp/backend-coverage.xml --cov-fail-under=25
+
+      - name: Enforce changed-line coverage
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: >-
+          diff-cover /tmp/backend-coverage.xml
+          --compare-branch="origin/${BASE_REF}"
+          --fail-under=25
+          --show-uncovered
+          --total-percent-float
+
+  # One runner for every quick check: the account runs 20 jobs at once, so extra jobs make other PRs wait.
+  repo-checks:
+    name: Python and repo checks
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        check: [test, lint, types, security]
     steps:
       - uses: actions/checkout@v4
 
@@ -48,61 +63,68 @@ jobs:
             requirements.txt
             requirements-dev.txt
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
       - name: Install dependencies
         run: |
-          python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
           # bandit[toml] so `-c pyproject.toml` is readable on every version.
           pip install ruff "bandit[toml]" vulture==2.16
 
-      - name: Unit tests + coverage
-        if: matrix.check == 'test'
-        run: pytest -q --ignore=tests/integration --cov --cov-report=term-missing --cov-fail-under=25
-
       - name: Ruff
-        if: matrix.check == 'lint'
+        if: ${{ !cancelled() }}
         run: ruff check --output-format=github .
 
       - name: Dead code
-        if: matrix.check == 'lint'
+        if: ${{ !cancelled() }}
         run: python scripts/ci/dead_code.py
 
       - name: API schema is current
-        if: matrix.check == 'types'
+        if: ${{ !cancelled() }}
         run: python scripts/dump_openapi.py --check
 
+      - name: Bandit
+        if: ${{ !cancelled() }}
+        run: bandit -c pyproject.toml -r api services database analytics models -lll
+
+      - name: Check migration numbering
+        if: ${{ !cancelled() }}
+        run: python scripts/ci/check_migrations.py
+
+      - name: Check .env.example covers every env var read in code
+        if: ${{ !cancelled() }}
+        run: python scripts/ci/check_env_example.py
+
+      - name: Check requirements pins are exact
+        if: ${{ !cancelled() }}
+        run: python scripts/ci/check_requirements_pinned.py
+
+      - name: Check CI never regenerates screenshot baselines
+        if: ${{ !cancelled() }}
+        run: python scripts/ci/check_no_snapshot_updates.py
+
+      - name: Check every kit component, page and view model has its tests
+        if: ${{ !cancelled() }}
+        run: python scripts/ci/check_frontend_conventions.py
+
+      - name: Check backend conventions ruff can't express
+        if: ${{ !cancelled() }}
+        run: python scripts/ci/check_backend_conventions.py
+
+      - name: Eval dashboard and PR tag tests
+        if: ${{ !cancelled() }}
+        run: node --test eval-dashboard/*.test.js scripts/pr-tags/*.test.js
+
       - name: Pyright
-        if: matrix.check == 'types'
+        if: ${{ !cancelled() }}
         uses: jakebailey/pyright-action@v2
         with:
           version: "1.1.403"
           no-comments: true
           warnings: false
         continue-on-error: true
-
-      - name: Bandit
-        if: matrix.check == 'security'
-        run: bandit -c pyproject.toml -r api services database analytics models -lll
-
-  eval-dashboard:
-    name: Eval dashboard
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: node --test eval-dashboard/*.test.js
-
-  pr-tags:
-    name: PR tags
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - run: node --test scripts/pr-tags/*.test.js
 
   postgres-integration:
     name: PostgreSQL integration
@@ -135,176 +157,108 @@ jobs:
             requirements-dev.txt
 
       - name: Install dependencies
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Repository integration tests
-        run: pytest -q -m integration tests/integration
+        run: pytest -q -n 4 -m integration tests/integration
 
-  backend-diff-coverage:
-    name: Backend diff coverage
-    if: github.event_name == 'pull_request'
+  # Frontend steps are guarded one by one, not with `paths:`: a paths-filtered workflow never reports and blocks merges.
+  frontend-tests:
+    name: Frontend unit tests
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
     steps:
       - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/frontend-setup
+        id: frontend
         with:
-          fetch-depth: 0
-          ref: ${{ github.event.pull_request.head.sha }}
+          only-if-changed: "true"
 
-      - name: Detect backend changes
-        id: backend_changes
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          git rev-parse --verify "origin/${BASE_REF}^{commit}"
-          changed_files="$(git diff --name-only --diff-filter=ACMRT "origin/${BASE_REF}...HEAD")"
-          changed=false
-          while IFS= read -r file; do
-            case "$file" in
-              api/*|services/*|database/*|analytics/*|models/*|tests/*|scripts/ci/*|requirements.txt|requirements-dev.txt|pyproject.toml)
-                changed=true
-                break
-                ;;
-            esac
-          done <<< "$changed_files"
-          echo "changed=${changed}" >> "$GITHUB_OUTPUT"
+      - name: Vitest
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npm test
 
-      - uses: actions/setup-python@v5
-        if: steps.backend_changes.outputs.changed == 'true'
-        with:
-          python-version: "3.13"
-          cache: pip
-          cache-dependency-path: |
-            requirements.txt
-            requirements-dev.txt
-
-      - name: Install dependencies
-        if: steps.backend_changes.outputs.changed == 'true'
-        run: |
-          python -m pip install --upgrade pip
-          pip install -r requirements-dev.txt
-
-      - name: Unit tests with coverage report
-        if: steps.backend_changes.outputs.changed == 'true'
-        run: >-
-          pytest -q --ignore=tests/integration --cov --cov-report=term-missing
-          --cov-report=xml:/tmp/backend-coverage.xml --cov-fail-under=25
-
-      - name: Enforce changed-line coverage
-        if: steps.backend_changes.outputs.changed == 'true'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: >-
-          diff-cover /tmp/backend-coverage.xml
-          --compare-branch="origin/${BASE_REF}"
-          --fail-under=25
-          --show-uncovered
-          --total-percent-float
-
-  frontend:
-    name: Frontend (${{ matrix.check }})
+  frontend-checks:
+    name: Frontend checks and build
     runs-on: ubuntu-latest
-    needs: changes
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/frontend-setup
+        id: frontend
+        with:
+          only-if-changed: "true"
+
+      - name: Generated API types are current
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npm run check:api
+
+      - name: Generated token CSS is current
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npm run check:tokens
+
+      - name: ESLint
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npm run lint -- --max-warnings=0
+
+      - name: Knip
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npm run knip
+
+      - name: TypeScript
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npm run typecheck
+
+      - name: Production build
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npx vite build --sourcemap hidden
+
+      - name: Entry chunk within budget
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: python3 ../scripts/ci/bundle_budget.py
+
+      - name: Bundle size budget
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npm run size
+
+  frontend-ui:
+    name: Frontend UI tests (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: frontend
     strategy:
       fail-fast: false
       matrix:
-        check: [test, lint, types, build, ui]
+        shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-node@v4
-        if: needs.changes.outputs.frontend == 'true'
+      - uses: ./.github/actions/frontend-setup
+        id: frontend
         with:
-          node-version: "20"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Install dependencies
-        if: needs.changes.outputs.frontend == 'true'
-        run: npm ci
-
-      - name: Vitest
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'test'
-        run: npm test
-
-      - name: ESLint
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'lint'
-        run: npm run lint -- --max-warnings=0
-
-      - name: Knip
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'lint'
-        run: npm run knip
-
-      - name: Generated API types are current
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'types'
-        run: npm run check:api
-
-      - name: Generated token CSS is current
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'types'
-        run: npm run check:tokens
-
-      - name: TypeScript
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'types'
-        run: npm run typecheck
-
-      - name: Production build
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'build'
-        run: npm run build -- --sourcemap hidden
-
-      - name: Entry chunk within budget
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'build'
-        run: python3 ../scripts/ci/bundle_budget.py
-
-      - name: Bundle size budget
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'build'
-        run: npm run size
+          only-if-changed: "true"
 
       - name: Install Playwright Chromium
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'ui'
-        run: npx playwright install --with-deps chromium
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npx playwright install --only-shell chromium
 
       - name: UI tests
-        if: needs.changes.outputs.frontend == 'true' && matrix.check == 'ui'
-        run: npm run test:ui
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: npm run test:ui -- --shard=${{ matrix.shard }}/2
 
       # Keeps the `on-first-retry` trace, which otherwise dies with the runner.
       - uses: actions/upload-artifact@v4
-        if: failure() && matrix.check == 'ui'
+        if: failure()
         with:
-          name: ui-report
+          name: ui-report-${{ matrix.shard }}
           path: |
             frontend/playwright-report
             frontend/test-results
           retention-days: 7
-
-  invariants:
-    name: Repo invariants
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-
-      - name: Check migration numbering
-        run: python scripts/ci/check_migrations.py
-
-      - name: Check .env.example covers every env var read in code
-        run: python scripts/ci/check_env_example.py
-
-      - name: Check requirements pins are exact
-        run: python scripts/ci/check_requirements_pinned.py
-
-      - name: Check CI never regenerates screenshot baselines
-        run: python scripts/ci/check_no_snapshot_updates.py
-
-      - name: Check every kit component, page and view model has its tests
-        run: python scripts/ci/check_frontend_conventions.py
-
-      - name: Check backend conventions ruff can't express
-        run: python scripts/ci/check_backend_conventions.py
