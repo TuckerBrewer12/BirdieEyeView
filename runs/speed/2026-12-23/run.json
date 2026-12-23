@@ -12,11 +12,14 @@
     "Decision (unattended): opened despite 4G being within noise, for the slow-phone gain, the 25 kB entry cut and the All JS headroom (428.4 → 416.7 of 430 kB)",
     "Decision (unattended): every backend speed box is claimed, so this run measured the frontend bundle and added this box"
   ],
-  "stillOpen": [],
+  "stillOpen": [
+    "Scanner demo pill needs domMax, which puts All JS at 430.8 / 430 kB: Tucker chooses domMax with a raised limit, a snapping pill, or closing",
+    "Screenshots (2/3) inherited from main"
+  ],
   "next": "Remaining landing weight: react-dom (~57 kB), react-router (~13 kB), tanstack query (~10 kB) and tailwind-merge (~9 kB) in the entry; the hero photo (98 kB webp) has no smaller phone variant",
   "session": "https://claude.ai/code/session_01EXYct8wasDwG2Ug9mRBVEB",
   "startedAt": "2026-12-23T09:20:04Z",
-  "finishedAt": "2026-12-23T09:35:46Z",
+  "finishedAt": "2026-12-23T11:10:00Z",
   "stages": [
     {
       "id": "followup",
@@ -45,8 +48,8 @@
     {
       "id": "fix",
       "label": "CI and bots",
-      "status": "running",
-      "detail": "Waiting for CI"
+      "status": "blocked",
+      "detail": "CI green except Screenshots (2/3) / Frontend visual regression, which also fail on main (login-unverified 122 px, reset-password 123 px). Bots: MVVM, Brand Kit, No Comments and UI Test Checker passed. Code Review Bot found the scanner demo pill uses layout, which domAnimation doesn't animate; domMax fixes it but puts All JS at 430.8 / 430 kB. Back to draft, waiting on Tucker's choice"
     }
   ],
   "checks": [
