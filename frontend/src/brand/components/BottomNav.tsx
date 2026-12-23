@@ -23,7 +23,7 @@ const tabClass =
 const iconClass = "flex items-center justify-center rounded-full transition-colors";
 const plainIconClass =
   "size-segment group-data-active:bg-foreground group-data-active:text-card group-data-panel-open:bg-foreground group-data-panel-open:text-card";
-const featuredIconClass = "-mt-nav-lift size-11 bg-primary text-primary-foreground";
+const featuredIconClass = "-mt-nav-lift size-15 bg-primary text-primary-foreground";
 
 function BottomNav({
   tabs,
