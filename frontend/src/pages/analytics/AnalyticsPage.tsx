@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { Alert, AlertAction, AlertDescription, Button, EmptyNote, LoadingState, TabBar } from "@/brand";
+import { Alert, AlertDescription, AlertRetry, EmptyNote, LoadingState, TabBar } from "@/brand";
 import { AnalyticsHeader } from "./components/AnalyticsHeader";
 import { ApproachSection } from "./components/ApproachSection";
 import { BallStrikingSection } from "./components/BallStrikingSection";
@@ -30,11 +30,7 @@ export function AnalyticsPage({ userId }: AnalyticsPageProps) {
     return (
       <Alert tone="danger">
         <AlertDescription>{vm.loadError ?? "Could not load your analytics."}</AlertDescription>
-        <AlertAction>
-          <Button variant="outline" size="sm" onClick={vm.retry}>
-            Retry
-          </Button>
-        </AlertAction>
+        <AlertRetry onClick={vm.retry} />
       </Alert>
     );
   }

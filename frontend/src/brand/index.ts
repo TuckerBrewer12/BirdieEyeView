@@ -11,7 +11,7 @@ export {
   scoreOnFillClass,
 } from "./theme";
 export type { ScoreKey } from "./theme";
-export { Alert, AlertTitle, AlertDescription, AlertAction } from "./components/Alert";
+export { Alert, AlertTitle, AlertDescription, AlertAction, AlertRetry } from "./components/Alert";
 export {
   Card,
   CardHeader,

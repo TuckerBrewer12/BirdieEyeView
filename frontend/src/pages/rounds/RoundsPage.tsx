@@ -2,8 +2,8 @@ import { useNavigate } from "react-router-dom";
 import { ArrowUpDown, Search } from "lucide-react";
 import {
   Alert,
-  AlertAction,
   AlertDescription,
+  AlertRetry,
   Button,
   Card,
   Collapse,
@@ -11,6 +11,7 @@ import {
   LoadingState,
   PageHeader,
   PageTitle,
+  PickerMenu,
   RoundPreview,
   SearchField,
   Sheet,
@@ -18,7 +19,6 @@ import {
   SheetDescription,
   SheetHeader,
   SheetTitle,
-  PickerMenu,
   ToggleGroup,
   ToggleGroupItem,
   useFromBreakpoint,
@@ -42,11 +42,7 @@ export function RoundsPage({ userId }: RoundsPageProps) {
     return (
       <Alert tone="danger">
         <AlertDescription>{viewModel.loadError}</AlertDescription>
-        <AlertAction>
-          <Button variant="outline" size="sm" onClick={viewModel.retry}>
-            Retry
-          </Button>
-        </AlertAction>
+        <AlertRetry onClick={viewModel.retry} />
       </Alert>
     );
   }

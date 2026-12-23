@@ -1,4 +1,4 @@
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, CircleCheck } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   Alert,
@@ -120,6 +120,7 @@ export function SocialPage({ userId }: SocialPageProps) {
 
             {viewModel.sent && (
               <Alert tone="success">
+                <CircleCheck />
                 <AlertDescription>Friend request sent. You'll find it under Requests.</AlertDescription>
               </Alert>
             )}
