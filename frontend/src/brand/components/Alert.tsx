@@ -66,22 +66,14 @@ function AlertAction({ className, ...props }: React.ComponentProps<"div">) {
   );
 }
 
-function AlertRetry({
-  onClick,
-  disabled,
-  children = "Retry",
-}: {
-  onClick: () => void;
-  disabled?: boolean;
-  children?: React.ReactNode;
-}) {
+function AlertRetry({ children = "Retry", ...props }: Omit<React.ComponentProps<typeof Button>, "variant">) {
   return (
     <div
       data-slot="alert-action"
       data-retry=""
       className="col-start-2 row-span-2 row-start-1 self-center justify-self-end group-has-[>svg]/alert:col-start-3"
     >
-      <Button variant="outline" disabled={disabled} onClick={onClick}>
+      <Button variant="outline" {...props}>
         {children}
       </Button>
     </div>
