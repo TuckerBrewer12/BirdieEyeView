@@ -272,8 +272,8 @@ test("the Rounds button asks first mid-edit, and Keep editing stays with the edi
 test("the Rounds button goes straight back when the edit changed nothing", async ({ roundDetail }) => {
   await roundDetail.openFromRounds(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.tapEdit();
-  await roundDetail.typeStrokes(1, 7);
-  await roundDetail.typeStrokes(1, 5);
+  await roundDetail.typeStrokes(10, 7);
+  await roundDetail.typeStrokes(10, 4);
   await roundDetail.tapBack();
   await roundDetail.isAt("/rounds");
 });
