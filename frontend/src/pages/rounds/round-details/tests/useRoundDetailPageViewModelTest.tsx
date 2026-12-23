@@ -205,16 +205,19 @@ describe("useRoundDetailPageViewModel", () => {
     expect(result.current.retryingLoad).toBe(false);
     repository.store.roundError = null;
     const load = repository.getRound.bind(repository);
-    let finish = () => {};
+    const gate: { finish?: () => void } = {};
     repository.getRound = (id) => new Promise((resolve) => {
-      finish = () => resolve(load(id));
+      gate.finish = () => resolve(load(id));
     });
     act(() => result.current.retryLoad());
-    await waitFor(() => expect(result.current.retryingLoad).toBe(true));
-    act(() => finish());
-    await waitFor(() => expect(result.current.played?.course?.name).toBe("Half Moon Bay"));
+    expect(result.current.retryingLoad).toBe(true);
+    expect(result.current.loading).toBe(false);
+    expect(result.current.loadError).toBe("Could not load this round.");
+    await waitFor(() => expect(gate.finish).toBeDefined());
+    act(() => gate.finish?.());
+    await waitFor(() => expect(result.current.retryingLoad).toBe(false));
     expect(result.current.loadError).toBeNull();
-    expect(result.current.retryingLoad).toBe(false);
+    expect(result.current.played?.course?.name).toBe("Half Moon Bay");
   });
 
   it("totals each nine from the round's one list of holes", async () => {

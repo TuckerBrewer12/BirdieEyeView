@@ -46,6 +46,7 @@ export function useRoundDetailPageViewModel(
 ): RoundDetailPageViewModel {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showLinkCourse, setShowLinkCourse] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const { mutate: deleteRound, isPending: deleting, error: deleteError, reset: resetDelete } =
     useDeleteRound(userId, repository);
 
@@ -53,11 +54,18 @@ export function useRoundDetailPageViewModel(
     data: round,
     isLoading,
     isError,
-    isFetching,
     error: roundError,
     refetch,
   } = useQuery(roundQuery(roundId, repository));
   const unavailable = !roundId || (isError && isMissingOrForbidden(roundError));
+  const failedError = isError ? messageFrom(roundError, "Could not load this round.") : null;
+  const loadError = retryError ?? (unavailable ? ROUND_UNAVAILABLE : failedError);
+
+  const retryLoad = useCallback(() => {
+    if (!failedError) return;
+    setRetryError(failedError);
+    void refetch().finally(() => setRetryError(null));
+  }, [failedError, refetch]);
 
   const editor = useRoundEditorViewModel(userId, round, repository);
   const { start: startEditing } = editor;
@@ -81,14 +89,10 @@ export function useRoundDetailPageViewModel(
   const tee = getTee(editor.activeCourse, editor.activeTeeBox);
 
   return {
-    loading: isLoading,
-    loadError: unavailable
-      ? ROUND_UNAVAILABLE
-      : isError
-        ? messageFrom(roundError, "Could not load this round.")
-        : null,
-    canRetryLoad: isError && !unavailable,
-    retryingLoad: isError && isFetching,
+    loading: isLoading && retryError === null,
+    loadError,
+    canRetryLoad: retryError !== null || (isError && !unavailable),
+    retryingLoad: retryError !== null,
     played,
     dateLine:
       [formatWeekday(played?.date), played?.teeBox ? formatTeeName(played.teeBox) : null, teeRatingLabel(tee)]
@@ -104,7 +108,7 @@ export function useRoundDetailPageViewModel(
     showLinkCourse,
     canLink: !!round && !editor.editing && !round.linkedCourse,
     showFlow: (played?.holes.filter((hole) => hole.runningToPar != null).length ?? 0) >= 3,
-    retryLoad: () => void refetch(),
+    retryLoad,
     enterEditMode,
     requestDelete: () => setConfirmDelete(true),
     confirmDeleteRound,
