@@ -1,0 +1,79 @@
+{
+  "version": 1,
+  "task": "design",
+  "date": "2026-12-23",
+  "branch": "agent/design/round-greens-count-green",
+  "pr": 1034,
+  "title": "[design] Round summary: greens-hit count in green",
+  "summary": "Round detail summary shows the greens-hit count in text-primary; /18 stays secondary, unknown stays plain.",
+  "reviewFirst": [
+    "Green is an accent, not a verdict (no recompute beside analytics/verdicts.py)",
+    "Share card Greens left as is; box names the round summary"
+  ],
+  "stillOpen": [],
+  "next": "Next small boxes: 42 (course card label font), 46 (Out/In/Total label size)",
+  "session": "https://claude.ai/code/session_01EXYctDFkNWwV3yELY9qWjM",
+  "startedAt": "2026-12-23T10:49:18Z",
+  "finishedAt": null,
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up",
+      "status": "done",
+      "detail": "#997 green+clean on Tucker squash; #1006 merged main (baseline conflicts)"
+    },
+    {
+      "id": "context",
+      "label": "Context",
+      "status": "done",
+      "detail": "Took box 34 (greens-hit number green)"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "done",
+      "detail": "accent on SummaryFigure; typecheck, eslint, rounds vitest + 2 new model tests (mutation-checked)"
+    },
+    {
+      "id": "pr",
+      "label": "PR",
+      "status": "done",
+      "detail": "#1034 opened as draft, box claimed"
+    },
+    {
+      "id": "fix",
+      "label": "CI + bots",
+      "status": "running",
+      "detail": "Waiting on CI and the new baseline"
+    }
+  ],
+  "checks": [
+    {
+      "name": "lint + typecheck + vitest",
+      "status": "pass",
+      "detail": "local"
+    }
+  ],
+  "screenshots": [
+    {
+      "name": "Round summary, desktop, light",
+      "before": "shots/summary-desktop-light-before.png",
+      "after": "shots/summary-desktop-light-after.png"
+    },
+    {
+      "name": "Round summary, desktop, dark",
+      "before": "shots/summary-desktop-dark-before.png",
+      "after": "shots/summary-desktop-dark-after.png"
+    },
+    {
+      "name": "Round summary, mobile, light",
+      "before": "shots/summary-mobile-light-before.png",
+      "after": "shots/summary-mobile-light-after.png"
+    },
+    {
+      "name": "Round summary, mobile, dark",
+      "before": "shots/summary-mobile-dark-before.png",
+      "after": "shots/summary-mobile-dark-after.png"
+    }
+  ]
+}
