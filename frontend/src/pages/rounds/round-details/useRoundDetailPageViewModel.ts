@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { messageFrom } from "@/lib/userFacingErrors";
-import { Round, roundLine, type HandicapAfterRound } from "@/domain/round";
+import { Round, roundLine, type HandicapAfterRound, type HoleScore } from "@/domain/round";
 import { formatTeeName, getTee, teeOptions, teeRatingLabel, type TeeChoice } from "@/domain/course";
 import { formatWeekday } from "@/domain/date";
 import { roundsRepository, type RoundsRepository } from "../roundsRepository";
@@ -15,6 +15,7 @@ export interface RoundDetailUiState {
   played: Round | null;
   dateLine: string | null;
   handicapAfter: HandicapAfterRound | null;
+  pickedHole: HoleScore | null;
   deleteLine: string;
   teeOptions: TeeChoice[];
   editor: RoundEditorViewModel;
@@ -82,6 +83,7 @@ export function useRoundDetailPageViewModel(
         .filter(Boolean)
         .join(" · ") || null,
     handicapAfter: editor.editing ? null : round?.handicapAfter ?? null,
+    pickedHole: played?.holes.find((hole) => hole.hole === editor.pickedHole) ?? null,
     deleteLine: played ? roundLine(played) : "",
     teeOptions: teeOptions(editor.activeCourse),
     editor,

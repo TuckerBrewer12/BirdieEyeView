@@ -15,10 +15,15 @@ export interface ScorecardEdits {
   onGirChange: (hole: number, gir: boolean | null) => void;
 }
 
+export interface ScorecardPick {
+  onPick: (hole: number) => void;
+}
+
 interface ScorecardTableProps {
   round: Round;
   teeBox?: string | null;
   edits?: ScorecardEdits;
+  pick?: ScorecardPick;
   toCheck?: readonly number[];
   nine?: "front" | "back";
   className?: string;
@@ -119,7 +124,29 @@ function ScoreCell({
   );
 }
 
-function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: ScorecardTableProps) {
+function pickLabel(hole: HoleScore): string {
+  const par = hole.par != null ? `, par ${hole.par}` : "";
+  return `Hole ${hole.hole}${par}, ${hole.strokes != null ? `score ${hole.strokes}` : "no score"}`;
+}
+
+function PickColumns({ holes, pick }: { holes: readonly HoleScore[]; pick: ScorecardPick }) {
+  return (
+    <div data-slot="scorecard-pick" className="absolute inset-y-0 right-10 left-21 flex">
+      {holes.map((hole) => (
+        <Button
+          key={hole.hole}
+          variant="ghost"
+          data-pick-hole={hole.hole}
+          aria-label={pickLabel(hole)}
+          onClick={() => pick.onPick(hole.hole)}
+          className="h-full min-w-0 flex-1 rounded-none px-0 hover:bg-transparent focus-visible:-outline-offset-(--brand-ring-width) active:bg-foreground/faint md:h-full dark:hover:bg-transparent"
+        />
+      ))}
+    </div>
+  );
+}
+
+function ScorecardTable({ round, teeBox, edits, pick, toCheck, nine, className }: ScorecardTableProps) {
   const { frontNine, backNine } = round;
   const shown = nine === "front" ? [frontNine] : nine === "back" ? [backNine] : [frontNine, backNine];
   const nines = shown.filter((part) => part.holes.length > 0);
@@ -128,8 +155,8 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
   const optional = {
     yards: holes.some((hole) => hole.yardage != null),
     handicap: holes.some((hole) => hole.handicap != null),
-    putts: edits != null || holes.some((hole) => hole.putts != null),
-    gir: edits != null || holes.some((hole) => hole.gir != null),
+    putts: edits != null || pick != null || holes.some((hole) => hole.putts != null),
+    gir: edits != null || pick != null || holes.some((hole) => hole.gir != null),
     fairway: holes.some((hole) => hole.fairway != null),
     shots: holes.some((hole) => hole.shotsToGreen != null),
   };
@@ -237,7 +264,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
     },
   ];
 
-  return (
+  const grid = (
     <ScorecardGrid
       nines={nines}
       nineLabel={(part) => (part === backNine ? "In" : "Out")}
@@ -246,6 +273,13 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
       size="lg"
       className={className}
     />
+  );
+  if (!pick) return grid;
+  return (
+    <div className="relative">
+      {grid}
+      <PickColumns holes={holes} pick={pick} />
+    </div>
   );
 }
 

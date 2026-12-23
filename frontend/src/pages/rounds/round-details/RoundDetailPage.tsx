@@ -30,6 +30,7 @@ import { RoundSummaryCard } from "./components/RoundSummaryCard";
 import { RoundActions } from "./RoundActions";
 import { useRoundDetailPageViewModel } from "./useRoundDetailPageViewModel";
 import { RoundHandicapCard } from "./components/RoundHandicapCard";
+import { HolePicker } from "@/brand";
 
 export function RoundDetailPage({ userId }: { userId: string }) {
   const { roundId } = useParams<{ roundId: string }>();
@@ -155,9 +156,12 @@ export function RoundDetailPage({ userId }: { userId: string }) {
 
       <RoundSummaryCard round={played} />
 
+      {editor.editing && <p className="text-body-lg text-foreground-secondary md:hidden">Tap a hole to change it</p>}
+
       <RoundScorecard
         round={played}
         teeBox={editor.activeTeeBox}
+        pick={editor.editing ? { onPick: editor.openHole } : undefined}
         edits={
           editor.editing
             ? {
@@ -167,6 +171,20 @@ export function RoundDetailPage({ userId }: { userId: string }) {
               }
             : undefined
         }
+      />
+
+      <HolePicker
+        open={editor.pickerOpen}
+        hole={viewModel.pickedHole}
+        previousHole={editor.previousHole}
+        nextHole={editor.nextHole}
+        onClose={editor.closeHole}
+        onStep={editor.stepHole}
+        onPickStrokes={editor.pickStrokes}
+        onTypeStrokes={editor.typeStrokes}
+        onPickPutts={editor.pickPutts}
+        onTypePutts={editor.typePutts}
+        onGirChange={editor.setPickedGir}
       />
 
       {!editor.editing && (

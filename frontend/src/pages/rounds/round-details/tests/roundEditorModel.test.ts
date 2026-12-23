@@ -9,7 +9,9 @@ import {
 import {
   closedEditor,
   editorChanged,
+  neighbourHole,
   roundEditor,
+  toggled,
   type OpenRoundEditor,
   type RoundEditAction,
 } from "../roundEditorModel";
@@ -174,5 +176,34 @@ describe("editorChanged", () => {
     expect(editorChanged(edit(halfMoonBayRound, { type: "linkCourse", course: halfMoonBayCourse }), halfMoonBayRound)).toBe(false);
     const reopened = edit(halfMoonBayRound, { type: "changeCourse" }, { type: "restoreCourse", round: halfMoonBayRound });
     expect(editorChanged(reopened, halfMoonBayRound)).toBe(false);
+  });
+});
+
+describe("toggled", () => {
+  it("picks a new value and clears the one already picked", () => {
+    expect(toggled(4, 5)).toBe(5);
+    expect(toggled(null, 5)).toBe(5);
+    expect(toggled(undefined, 5)).toBe(5);
+    expect(toggled(5, 5)).toBeNull();
+  });
+});
+
+describe("neighbourHole", () => {
+  const holes = [10, 11, 12, 1, 2, 3];
+
+  it("steps to the next and the previous hole by number", () => {
+    expect(neighbourHole(holes, 2, 1)).toBe(3);
+    expect(neighbourHole(holes, 3, 1)).toBe(10);
+    expect(neighbourHole(holes, 10, -1)).toBe(3);
+  });
+
+  it("stops at the first and the last hole", () => {
+    expect(neighbourHole(holes, 1, -1)).toBeNull();
+    expect(neighbourHole(holes, 12, 1)).toBeNull();
+  });
+
+  it("has nowhere to go from no hole or a hole the round doesn't have", () => {
+    expect(neighbourHole(holes, null, 1)).toBeNull();
+    expect(neighbourHole(holes, 7, 1)).toBeNull();
   });
 });

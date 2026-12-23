@@ -82,6 +82,14 @@ export class RoundDetailRobot {
     return this;
   }
 
+  async changeStrokes(hole: number, strokes: number): Promise<this> {
+    const box = this.page.getByLabel(`Hole ${hole} strokes`);
+    if (await box.isVisible()) return this.typeStrokes(hole, strokes);
+    await this.page.getByRole("button", { name: new RegExp(`^Hole ${hole}, `) }).click();
+    await this.pickInHole("Score", String(strokes));
+    return this.tapDone();
+  }
+
   async clearStrokes(hole: number): Promise<this> {
     await this.page.getByLabel(`Hole ${hole} strokes`).fill("");
     return this;
@@ -111,6 +119,92 @@ export class RoundDetailRobot {
 
   async seesNoHandicapAfter(): Promise<this> {
     await expect(this.page.locator('[data-slot="round-handicap"]')).toHaveCount(0);
+    return this;
+  }
+
+  private holePicker() {
+    return this.page.getByRole("dialog");
+  }
+
+  async tapHole(label: string): Promise<this> {
+    await this.page.getByRole("button", { name: label, exact: true }).click();
+    return this;
+  }
+
+  async seesHolePicker(hole: number, facts: string): Promise<this> {
+    const picker = this.holePicker();
+    await expect(picker.getByRole("heading", { name: `Hole ${hole}`, exact: true })).toBeVisible();
+    await expect(picker.getByText(facts, { exact: true })).toBeVisible();
+    await expect(picker).toContainText("Score");
+    return this;
+  }
+
+  async focusIsInHolePicker(): Promise<this> {
+    await expect.poll(() => this.holePicker().evaluate((dialog) => dialog.contains(document.activeElement))).toBe(true);
+    return this;
+  }
+
+  async pickInHole(group: "Score" | "Putts", value: string): Promise<this> {
+    await this.holePicker().getByRole("group", { name: group, exact: true }).getByRole("button", { name: value, exact: true }).click();
+    return this;
+  }
+
+  async seesPickedInHole(group: "Score" | "Putts", value: string): Promise<this> {
+    const button = this.holePicker().getByRole("group", { name: group, exact: true }).getByRole("button", { name: value, exact: true });
+    await expect(button).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async seesNothingPickedInHole(group: "Score" | "Putts"): Promise<this> {
+    await expect(
+      this.holePicker().getByRole("group", { name: group, exact: true }).locator('[aria-pressed="true"]'),
+    ).toHaveCount(0);
+    return this;
+  }
+
+  async typeInHole(field: string, value: string): Promise<this> {
+    await this.holePicker().getByRole("textbox", { name: field }).fill(value);
+    return this;
+  }
+
+  private greenChoices() {
+    return this.holePicker().getByRole("group", { name: "Green in regulation", exact: true });
+  }
+
+  async pickGreenInHole(choice: "Hit" | "Missed"): Promise<this> {
+    await this.greenChoices().getByRole("button", { name: choice, exact: true }).click();
+    return this;
+  }
+
+  async seesGreenInHole(choice: "Hit" | "Missed" | null): Promise<this> {
+    for (const each of ["Hit", "Missed"] as const) {
+      await expect(this.greenChoices().getByRole("button", { name: each, exact: true })).toHaveAttribute(
+        "aria-pressed",
+        String(each === choice),
+      );
+    }
+    return this;
+  }
+
+  async seesHitDisabled(): Promise<this> {
+    await expect(this.holePicker().getByRole("button", { name: "Hit", exact: true })).toBeDisabled();
+    return this;
+  }
+
+  async stepToHole(hole: number): Promise<this> {
+    await this.holePicker().getByRole("button", { name: `Hole ${hole}`, exact: true }).click();
+    await expect(this.holePicker().getByRole("heading", { name: `Hole ${hole}`, exact: true })).toBeVisible();
+    return this;
+  }
+
+  async tapDone(): Promise<this> {
+    await this.holePicker().getByRole("button", { name: "Done", exact: true }).click();
+    await expect(this.holePicker()).toHaveCount(0);
+    return this;
+  }
+
+  async seesFocusOnHole(label: string): Promise<this> {
+    await expect(this.page.getByRole("button", { name: label, exact: true })).toBeFocused();
     return this;
   }
 

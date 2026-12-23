@@ -79,7 +79,7 @@ test("edit mode", async ({ roundDetail }) => {
 test("leaving mid-edit", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.tapEdit();
-  await roundDetail.typeStrokes(1, 7);
+  await roundDetail.changeStrokes(1, 7);
   await roundDetail.leaveTo("Analytics");
   await roundDetail.seesLeavePrompt();
   await roundDetail.capture("round-detail-unsaved-prompt.png");
@@ -90,4 +90,12 @@ test("edit mode on a course with no tees", async ({ roundDetail }) => {
   await roundDetail.tapEdit();
   await roundDetail.seesTeeField();
   await roundDetail.capture("round-detail-edit-no-tees.png");
+});
+
+test("hole picker on a phone", { tag: "@phone" }, async ({ roundDetail }) => {
+  await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+  await roundDetail.tapEdit();
+  await roundDetail.tapHole("Hole 5, par 4, score 5");
+  await roundDetail.seesHolePicker(5, "Par 4 · Hcp 5");
+  await roundDetail.capture("round-detail-hole-picker.png", { fullPage: false });
 });

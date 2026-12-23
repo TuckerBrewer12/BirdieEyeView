@@ -218,12 +218,61 @@ test.describe("on a phone", () => {
     await roundDetail.isAtRounds();
   });
 
-  test("a score typed on the phone's front nine is kept after saving", async ({ roundDetail }) => {
+  test("two holes changed in the hole picker are kept after saving", async ({ roundDetail }) => {
     await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
     await roundDetail.tapEdit();
-    await roundDetail.typeStrokes(1, 7);
+    await roundDetail.tapHole("Hole 5, par 4, score 5");
+    await roundDetail.seesHolePicker(5, "Par 4 · Hcp 5");
+    await roundDetail.focusIsInHolePicker();
+    await roundDetail.seesPickedInHole("Score", "5");
+    await roundDetail.pickInHole("Score", "7");
+    await roundDetail.stepToHole(6);
+    await roundDetail.pickInHole("Score", "5");
+    await roundDetail.tapDone();
+    await roundDetail.seesFocusOnHole("Hole 6, par 4, score 5");
+    await roundDetail.seesScore(81);
     await roundDetail.tapSave();
-    await roundDetail.seesScore(80);
+    await roundDetail.seesScore(81);
+  });
+
+  test("the hole picker clears a number tapped again, takes 10 or more, and follows the GIR rule", async ({
+    roundDetail,
+  }) => {
+    await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+    await roundDetail.tapEdit();
+    await roundDetail.tapHole("Hole 6, par 4, score 4");
+    await roundDetail.seesGreenInHole("Hit");
+    await roundDetail.pickGreenInHole("Missed");
+    await roundDetail.seesGreenInHole("Missed");
+    await roundDetail.pickGreenInHole("Missed");
+    await roundDetail.seesGreenInHole(null);
+    await roundDetail.pickGreenInHole("Hit");
+    await roundDetail.seesGreenInHole("Hit");
+    await roundDetail.pickInHole("Putts", "2");
+    await roundDetail.seesNothingPickedInHole("Putts");
+    await roundDetail.pickInHole("Putts", "1");
+    await roundDetail.seesGreenInHole("Missed");
+    await roundDetail.seesHitDisabled();
+    await roundDetail.pickInHole("Score", "10+");
+    await roundDetail.typeInHole("Score, 10 or more", "11");
+    await roundDetail.seesPickedInHole("Score", "10+");
+    await roundDetail.typeInHole("Score, 10 or more", "1");
+    await roundDetail.typeInHole("Score, 10 or more", "12");
+    await roundDetail.seesPickedInHole("Score", "10+");
+    await roundDetail.tapDone();
+    await roundDetail.seesFocusOnHole("Hole 6, par 4, score 12");
+  });
+
+  test("Cancel drops what the hole picker changed", async ({ roundDetail }) => {
+    await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+    await roundDetail.tapEdit();
+    await roundDetail.tapHole("Hole 1, par 4, score 5");
+    await roundDetail.pickInHole("Score", "8");
+    await roundDetail.tapDone();
+    await roundDetail.seesScore(81);
+    await roundDetail.tapCancelEdit();
+    await roundDetail.seesViewActions();
+    await roundDetail.seesScore(78);
   });
 });
 
