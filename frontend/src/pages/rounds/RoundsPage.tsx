@@ -130,6 +130,7 @@ export function RoundsPage({ userId }: RoundsPageProps) {
               <div>
                 <RoundPreview
                   round={r}
+                  records={viewModel.recordsFor(r.id)}
                   onClick={() => void navigate(`/rounds/${r.id}`)}
                   onLinkClick={() => viewModel.toggleLink(r.id)}
                 />

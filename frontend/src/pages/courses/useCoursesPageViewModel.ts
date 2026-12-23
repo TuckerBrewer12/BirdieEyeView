@@ -1,10 +1,23 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { messageFrom } from "@/lib/userFacingErrors";
 import type { CourseSummary } from "@/domain/course";
+import { mostPlayedCourse, type RecordMark } from "@/domain/records";
+import { roundsRepository, type RoundsRepository } from "../rounds/roundsRepository";
+import { roundsQuery } from "../rounds/roundsQueries";
 import { coursesRepository, type CoursesRepository } from "./coursesRepository";
+import {
+  COURSE_SORT_LABELS,
+  COURSE_SORT_OPTIONS,
+  sortCourses,
+  type CourseSort,
+  type CourseSortOption,
+} from "./coursesModel";
 import { useCourses } from "./useCourses";
 
+
 const SEARCH_DEBOUNCE_MS = 300;
+const NO_RECORDS: readonly RecordMark[] = [];
 
 export interface CoursesPageViewModel {
   loading: boolean;
@@ -13,26 +26,41 @@ export interface CoursesPageViewModel {
   visibleCourses: CourseSummary[];
   search: string;
   setSearch: (q: string) => void;
+  sort: CourseSort;
+  sortLabel: string;
+  sortOptions: readonly CourseSortOption[];
+  selectSort: (sort: CourseSort) => void;
+  recordsFor: (courseId: string) => readonly RecordMark[];
 }
 
 export function useCoursesPageViewModel(
   userId: string,
   repository: CoursesRepository = coursesRepository,
+  rounds: Pick<RoundsRepository, "getRoundsForUser"> = roundsRepository,
 ): CoursesPageViewModel {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [sort, setSort] = useState<CourseSort>("last-played");
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [search]);
 
-  const { data: visibleCourses = [], isLoading: loading, isError, error } = useCourses(
+  const { data: courses = [], isLoading: loading, isError, error } = useCourses(
     userId,
     debouncedSearch,
     repository,
   );
+  const { data: playedRounds } = useQuery(roundsQuery(userId, rounds));
   const loadError = isError ? messageFrom(error, "Could not load courses.") : null;
+
+  const visibleCourses = useMemo(() => sortCourses(courses, sort), [courses, sort]);
+  const mostPlayed = useMemo(() => mostPlayedCourse(playedRounds ?? []), [playedRounds]);
+  const recordsFor = useCallback(
+    (courseId: string) => (mostPlayed?.courseId === courseId ? [mostPlayed.mark] : NO_RECORDS),
+    [mostPlayed],
+  );
 
   return {
     loading,
@@ -41,5 +69,10 @@ export function useCoursesPageViewModel(
     visibleCourses,
     search,
     setSearch,
+    sort,
+    sortLabel: COURSE_SORT_LABELS[sort],
+    sortOptions: COURSE_SORT_OPTIONS,
+    selectSort: setSort,
+    recordsFor,
   };
 }

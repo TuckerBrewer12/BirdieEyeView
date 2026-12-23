@@ -1,7 +1,7 @@
 import { test } from "./CoursesPage.robot";
 import { populatedCourses } from "../../../testing/fixtures/courses";
 import { halfMoonBayCourse } from "../../../testing/fixtures/roundDetails";
-import { storedRounds } from "../../../testing/fixtures/rounds";
+import { recordRounds, storedRounds } from "../../../testing/fixtures/rounds";
 
 test("search keeps matching courses and hides the rest", async ({ courses }) => {
   await courses.open(populatedCourses);
@@ -25,4 +25,17 @@ test("tapping a course opens its page and back returns to the list", async ({ co
   await courses.seesDetail("Half Moon Bay");
   await courses.goBack();
   await courses.seesCourse("Blue Rock");
+});
+
+test("picking a sort reorders the list", async ({ courses }) => {
+  await courses.open(populatedCourses, { rounds: storedRounds });
+  await courses.seesFirstCourse("Half Moon Bay");
+  await courses.sortBy("A–Z");
+  await courses.seesFirstCourse("Blue Rock");
+});
+
+test("the most played course carries a badge that says so", async ({ courses }) => {
+  await courses.open(populatedCourses, { rounds: recordRounds });
+  await courses.tapBadge("Half Moon Bay", "Most played");
+  await courses.seesBadgeNote("Your most played course: 2 rounds.");
 });

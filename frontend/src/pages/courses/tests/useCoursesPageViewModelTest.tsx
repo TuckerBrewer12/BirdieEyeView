@@ -4,6 +4,8 @@ import { describe, it, expect } from "vitest";
 import type { ReactNode } from "react";
 import { populatedCourses } from "@/testing/fixtures/courses";
 import { FakeCoursesRepository } from "@/testing/fakes/FakeCoursesRepository";
+import { FakeRoundsRepository } from "@/testing/fakes/FakeRoundsRepository";
+import { recordRounds, storedRounds } from "@/testing/fixtures/rounds";
 import { useCoursesPageViewModel } from "../useCoursesPageViewModel";
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -13,8 +15,15 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
-function renderVm(repository: FakeCoursesRepository) {
-  return renderHook(() => useCoursesPageViewModel("user-1", repository), { wrapper });
+function renderVm(
+  repository: FakeCoursesRepository,
+  rounds: FakeRoundsRepository = new FakeRoundsRepository({ rounds: storedRounds }),
+) {
+  return renderHook(() => useCoursesPageViewModel("user-1", repository, rounds), { wrapper });
+}
+
+function names(courses: { name: string | null }[]) {
+  return courses.map((course) => course.name);
 }
 
 describe("useCoursesPageViewModel", () => {
@@ -66,5 +75,38 @@ describe("useCoursesPageViewModel", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.error).toBeNull();
     expect(result.current.showEmpty).toBe(true);
+  });
+
+  it("keeps the list's own order under Last played while the list sends no last played day", async () => {
+    const { result } = renderVm(new FakeCoursesRepository(populatedCourses));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.sortLabel).toBe("Last played");
+    expect(names(result.current.visibleCourses)).toEqual(["Half Moon Bay", "Blue Rock", "Pebble Beach"]);
+  });
+
+  it("puts the course played most recently first once the list sends the day", async () => {
+    const days = ["2026-04-18", "2026-06-15", null];
+    const listed = populatedCourses.map((course, i) => ({ ...course, last_played: days[i] }));
+    const { result } = renderVm(new FakeCoursesRepository(listed));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(names(result.current.visibleCourses)).toEqual(["Blue Rock", "Half Moon Bay", "Pebble Beach"]);
+  });
+
+  it("sorts by most played and by name", async () => {
+    const { result } = renderVm(new FakeCoursesRepository(populatedCourses));
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.selectSort("most-played"));
+    expect(names(result.current.visibleCourses)).toEqual(["Half Moon Bay", "Blue Rock", "Pebble Beach"]);
+    act(() => result.current.selectSort("name"));
+    expect(names(result.current.visibleCourses)).toEqual(["Blue Rock", "Half Moon Bay", "Pebble Beach"]);
+  });
+
+  it("gives the Most played badge to the course with the most saved rounds", async () => {
+    const { result } = renderVm(
+      new FakeCoursesRepository(populatedCourses),
+      new FakeRoundsRepository({ rounds: recordRounds }),
+    );
+    await waitFor(() => expect(result.current.recordsFor("course-hmb")).toEqual([{ kind: "most-played", value: 2 }]));
+    expect(result.current.recordsFor("course-blue-rock")).toEqual([]);
   });
 });

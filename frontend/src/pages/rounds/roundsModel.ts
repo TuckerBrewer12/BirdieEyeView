@@ -89,7 +89,11 @@ export function filterRounds<R extends ListedRound>(rounds: readonly R[], query:
     result = result.filter((r) => r.course?.name?.toLowerCase().includes(q));
   }
   const { value, ascending } = SORTS[effectiveSort(query.scope, query.sort)];
-  return result.sort((a, b) => {
+  return result.sort(byValue(value, ascending));
+}
+
+export function byValue<T>(value: (item: T) => number | string | null, ascending: boolean) {
+  return (a: T, b: T): number => {
     const av = value(a);
     const bv = value(b);
     if (av === null) return bv === null ? 0 : 1;
@@ -97,5 +101,5 @@ export function filterRounds<R extends ListedRound>(rounds: readonly R[], query:
     if (av < bv) return ascending ? -1 : 1;
     if (av > bv) return ascending ? 1 : -1;
     return 0;
-  });
+  };
 }

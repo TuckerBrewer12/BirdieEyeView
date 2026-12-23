@@ -536,13 +536,15 @@
   --grid-template-columns-scan-manual: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
   --grid-template-columns-handicap-breakdown: 1fr auto auto auto;
   --grid-template-columns-last-round: minmax(0, 1fr) 23.75rem;
-  --grid-template-columns-round-row: 3.25rem minmax(0, 1fr) minmax(0, 1.3fr) 2.5rem 2.5rem;
+  --grid-template-columns-round-row: 3.25rem minmax(0, 1fr) minmax(0, 1.3fr) 2.5rem 3rem;
+  --grid-template-columns-preview-phone: minmax(0, 1fr) auto;
+  --grid-template-columns-round-list: 3.25rem minmax(0, 1fr) auto 1rem;
   --grid-template-columns-dashboard-cards: repeat(3, minmax(0, 1fr)) 1.15fr;
   --grid-template-columns-round-summary: 1.1fr 1fr 1fr 1fr 1.6fr;
   --grid-template-columns-round-summary-phone: 1.3fr 1fr 1fr 1fr;
   --grid-template-columns-round-detail: minmax(0, 1.35fr) minmax(0, 1fr);
   --grid-template-columns-versus-row: minmax(0, 1fr) 2.75rem 2.75rem 3.25rem;
-  --grid-template-columns-course-row: minmax(0, 1fr) 9.375rem 10.625rem 1rem;
+  --grid-template-columns-course-row: minmax(0, 1fr) 10rem 13.75rem 1rem;
   --grid-template-columns-course-record: minmax(0, 1fr) minmax(0, 1.4fr);
   --grid-template-columns-analytics-pair: minmax(0, 1fr) minmax(0, 1.6fr);
   --grid-template-columns-analytics-putting: minmax(0, 1.4fr) minmax(0, 1fr);
