@@ -13,6 +13,7 @@ test.describe("More menu", { tag: "@phone" }, () => {
 test.describe("Offline bar", () => {
   test("over the courses list, light and dark", async ({ shell }) => {
     await shell.open("/courses");
+    await shell.seesText("Blue Rock");
     await shell.goesOffline();
     await shell.seesOfflineBar();
     await shell.capture("app-shell-offline.png");

@@ -152,13 +152,17 @@ export class AppShellRobot {
   }
 
   async goesOffline(): Promise<this> {
-    await this.page.waitForLoadState("networkidle");
     await this.page.context().setOffline(true);
     return this;
   }
 
   async comesBackOnline(): Promise<this> {
     await this.page.context().setOffline(false);
+    return this;
+  }
+
+  async seesText(text: string): Promise<this> {
+    await expect(this.page.locator("main").getByText(text).first()).toBeVisible();
     return this;
   }
 
