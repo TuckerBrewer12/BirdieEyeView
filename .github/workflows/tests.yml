@@ -159,6 +159,11 @@ jobs:
       - name: Install dependencies
         run: pip install -r requirements-dev.txt
 
+      - name: Skip disk syncs, since this database is thrown away
+        run: >-
+          psql "$TEST_DATABASE_URL" -c "ALTER SYSTEM SET fsync = off"
+          -c "ALTER SYSTEM SET full_page_writes = off" -c "SELECT pg_reload_conf()"
+
       - name: Repository integration tests
         run: pytest -q -n 4 -m integration tests/integration
 
