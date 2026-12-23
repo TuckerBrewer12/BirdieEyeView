@@ -20,10 +20,10 @@ interface BottomNavProps {
 const tabClass =
   "group flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-body-sm font-medium text-foreground transition-colors data-active:font-bold data-panel-open:font-bold [&_svg]:stroke-icon [&_svg:not([class*='size-'])]:size-5";
 
-const iconClass = "flex size-segment items-center justify-center rounded-full transition-colors";
+const iconClass = "flex items-center justify-center rounded-full transition-colors";
 const plainIconClass =
-  "group-data-active:bg-foreground group-data-active:text-card group-data-panel-open:bg-foreground group-data-panel-open:text-card";
-const featuredIconClass = "-mt-nav-lift size-15 bg-primary text-primary-foreground";
+  "size-segment group-data-active:bg-foreground group-data-active:text-card group-data-panel-open:bg-foreground group-data-panel-open:text-card";
+const featuredIconClass = "-mt-nav-lift size-11 bg-primary text-primary-foreground";
 
 function BottomNav({
   tabs,
