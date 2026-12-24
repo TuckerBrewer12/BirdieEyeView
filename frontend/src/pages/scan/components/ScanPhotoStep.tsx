@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ArrowRight, Camera, CircleAlert } from "lucide-react";
+import { ArrowRight, Camera } from "lucide-react";
 import {
   ActionBar,
   Alert,
@@ -52,8 +52,7 @@ function ScanFailed({ step, action }: { step: PhotoStep; action: ReactNode }) {
   const { title, detail } = scanFailure(step.error);
   const { report } = step;
   return (
-    <Alert tone="danger" data-slot="scan-failed" className="px-4 py-3.5 text-body-lg">
-      <CircleAlert className="size-5" />
+    <Alert tone="danger" data-slot="scan-failed" className="px-4 py-3.5 text-body-lg" iconClassName="size-5">
       <AlertDescription>
         <strong className="block font-semibold md:inline">{title}</strong> {detail}{" "}
         <Button
