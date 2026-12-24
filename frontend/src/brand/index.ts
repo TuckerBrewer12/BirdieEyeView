@@ -63,8 +63,6 @@ export { Field, FieldLabel, FieldDescription, FieldError } from "./components/Fi
 export { Checkbox, Input } from "./components/Input";
 export { LoadingState } from "./components/LoadingState";
 export { EmptyNote, EmptyCard } from "./components/EmptyNote";
-export { IconBadge } from "./components/IconBadge";
-export type { IconBadgeProps, IconBadgeTone } from "./components/IconBadge";
 export { ScoreKindLabel } from "./components/ScoreKindLabel";
 export type { ScoreKindLabelProps } from "./components/ScoreKindLabel";
 export {

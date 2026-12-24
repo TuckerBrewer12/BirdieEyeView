@@ -17,7 +17,7 @@ export function FirstRoundCard({ compact = false, className }: FirstRoundCardPro
       data-slot="first-round-card"
       render={<section aria-labelledby={titleId} />}
       corner={compact ? "lead-phone" : "lead"}
-      className={cn("gap-2.5", compact ? "px-5 py-6" : "w-full max-w-115 p-5.5", className)}
+      className={cn("gap-2.5", compact ? "px-5 py-6" : "w-full max-w-115 p-5", className)}
     >
       <span
         aria-hidden
