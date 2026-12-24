@@ -1,7 +1,12 @@
 from copy import deepcopy
 from functools import partial
 from pydantic import AfterValidator, BaseModel, ConfigDict, PrivateAttr, ValidationError
-from typing import Any, Optional
+from typing import Any, Iterable, Optional
+
+
+def total_if_known(values: Iterable[Optional[int]]) -> Optional[int]:
+    values = list(values)
+    return None if any(value is None for value in values) else sum(values)
 
 
 class CheckedList(list):
