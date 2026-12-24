@@ -40,10 +40,13 @@ export function RoundsPage({ userId }: RoundsPageProps) {
 
   if (viewModel.loadError) {
     return (
-      <Alert tone="danger">
-        <AlertDescription>{viewModel.loadError}</AlertDescription>
-        <AlertRetry onClick={viewModel.retry} />
-      </Alert>
+      <div className="flex flex-col gap-3.5 md:gap-4">
+        <PageTitle>Rounds</PageTitle>
+        <Alert tone="danger">
+          <AlertDescription>{viewModel.loadError}</AlertDescription>
+          <AlertRetry onClick={viewModel.retry} />
+        </Alert>
+      </div>
     );
   }
 

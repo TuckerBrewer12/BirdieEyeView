@@ -104,6 +104,7 @@ export class CareerRobot {
   }
 
   async seesLoadError(): Promise<this> {
+    await expect(this.page.locator("[data-slot=page-title]")).toHaveText("Career");
     await expect(this.page.getByRole("alert")).toContainText("Analytics failed to load.");
     return this;
   }

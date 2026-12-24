@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api";
 import { configureSessionStorage, setSessionToken, type TokenStorage } from "./sessionToken";
-import { USER_FACING_ERRORS } from "./userFacingErrors";
+import { HttpError, USER_FACING_ERRORS } from "./userFacingErrors";
 
 interface SentRequest {
   url: string;
@@ -280,6 +280,14 @@ describe("when a request fails", () => {
     transport.answer(404, { detail: "Round not found." });
 
     await expect(c.call()).rejects.toThrow("Round not found.");
+  });
+
+  it.each(JSON_CALLS.map((c) => [c.name, c] as const))("%s keeps the reply's status", async (_name, c) => {
+    transport.answer(404, { detail: "Round not found." });
+
+    const failure = c.call();
+    await expect(failure).rejects.toBeInstanceOf(HttpError);
+    await expect(failure).rejects.toHaveProperty("status", 404);
   });
 
   it.each(JSON_CALLS.map((c) => [c.name, c] as const))("%s hides a server error", async (_name, c) => {
