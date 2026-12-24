@@ -24,7 +24,9 @@ import {
   RoundFlowFigures,
   RoundScorecard,
   RoundShareCard,
+  StatValue,
   TeePicker,
+  ToParPill,
 } from "@/brand";
 import { LinkCoursePanel } from "../components/LinkCoursePanel";
 import { RoundComparisonSection } from "./components/RoundComparisonSection";
@@ -32,6 +34,7 @@ import { RoundSummaryCard } from "./components/RoundSummaryCard";
 import { BackToRounds, RoundActions } from "./RoundActions";
 import { useRoundDetailPageViewModel } from "./useRoundDetailPageViewModel";
 import { RoundHandicapCard } from "./components/RoundHandicapCard";
+import { HolePicker } from "@/brand";
 
 export function RoundDetailPage({ userId }: { userId: string }) {
   const { roundId } = useParams<{ roundId: string }>();
@@ -109,6 +112,7 @@ export function RoundDetailPage({ userId }: { userId: string }) {
             className={cn(
               "col-start-2 mt-1 self-start md:mt-0 md:self-end",
               viewModel.dateLine && "row-start-2 md:row-span-2 md:row-start-1",
+              editor.editing && "max-md:hidden",
             )}
           />
         )}
@@ -174,11 +178,22 @@ export function RoundDetailPage({ userId }: { userId: string }) {
         </div>
       )}
 
-      <RoundSummaryCard round={played} />
+      <RoundSummaryCard round={played} className={editor.editing ? "max-md:hidden" : undefined} />
+
+      {editor.editing && (
+        <div data-slot="round-edit-score" className="flex items-center justify-between gap-3 md:hidden">
+          <p className="text-body-lg text-foreground-secondary">Tap a hole to change it</p>
+          <span className="inline-flex items-center gap-2">
+            <StatValue size="md" className="font-bold">{played.score ?? "—"}</StatValue>
+            <ToParPill toPar={played.toPar} size="md" className="font-bold" />
+          </span>
+        </div>
+      )}
 
       <RoundScorecard
         round={played}
         teeBox={editor.activeTeeBox}
+        pick={editor.editing ? { onPick: editor.openHole } : undefined}
         edits={
           editor.editing
             ? {
@@ -188,6 +203,20 @@ export function RoundDetailPage({ userId }: { userId: string }) {
               }
             : undefined
         }
+      />
+
+      <HolePicker
+        open={editor.pickerOpen}
+        hole={viewModel.pickedHole}
+        previousHole={editor.previousHole}
+        nextHole={editor.nextHole}
+        onClose={editor.closeHole}
+        onStep={editor.stepHole}
+        onPickStrokes={editor.pickStrokes}
+        onTypeStrokes={editor.typeStrokes}
+        onPickPutts={editor.pickPutts}
+        onTypePutts={editor.typePutts}
+        onGirChange={editor.setPickedGir}
       />
 
       {!editor.editing && (

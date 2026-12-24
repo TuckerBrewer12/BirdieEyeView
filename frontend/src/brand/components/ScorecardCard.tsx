@@ -5,19 +5,32 @@ import { useFromBreakpoint } from "@/brand/useFromBreakpoint";
 
 interface ScorecardCardProps {
   bar?: ReactNode;
+  barOnPhone?: boolean;
   action?: ReactNode;
   children: (nine?: "front" | "back") => ReactNode;
   className?: string;
   "data-slot"?: string;
 }
 
-function ScorecardCard({ bar, action, children, className, "data-slot": slot = "scorecard-card" }: ScorecardCardProps) {
+function ScorecardCard({
+  bar,
+  barOnPhone = true,
+  action,
+  children,
+  className,
+  "data-slot": slot = "scorecard-card",
+}: ScorecardCardProps) {
   const wide = useFromBreakpoint("md");
 
   return (
     <Card data-slot={slot} className={cn("gap-0 py-0", className)}>
       {(bar != null || action != null) && (
-        <div className="flex min-h-10 items-center justify-between gap-4 bg-primary px-3.5 py-2.5 text-label font-semibold text-primary-foreground md:min-h-11 md:px-5 md:text-body-sm dark:bg-accent dark:text-foreground">
+        <div
+          className={cn(
+            "flex min-h-10 items-center justify-between gap-4 bg-primary px-3.5 py-2.5 text-label font-semibold text-primary-foreground md:min-h-11 md:px-5 md:text-body-sm dark:bg-accent dark:text-foreground",
+            !barOnPhone && "max-md:hidden",
+          )}
+        >
           <span className="min-w-0 truncate">{bar}</span>
           {action}
         </div>

@@ -27,7 +27,7 @@ interface ScorecardGridProps<H extends ScorecardGridHole, N extends ScorecardGri
   nineLabel: (nine: N) => string;
   withTot: boolean;
   rows: readonly ScorecardRow<H, N>[];
-  size?: "default" | "lg";
+  size?: "default" | "lg" | "pick";
   className?: string;
 }
 
@@ -42,6 +42,12 @@ const SIZE = {
     label: "pl-3 text-body-lg md:pl-4",
     labelColumn: "w-21 md:w-scorecard-label",
     totalColumn: "w-10 md:w-13",
+    holeRow: "h-scorecard-row text-body-lg font-bold text-foreground",
+  },
+  pick: {
+    label: "pl-3 text-body-lg",
+    labelColumn: "w-12",
+    totalColumn: "w-9",
     holeRow: "h-scorecard-row text-body-lg font-bold text-foreground",
   },
 } as const;
