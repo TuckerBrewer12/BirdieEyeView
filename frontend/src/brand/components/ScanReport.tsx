@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { cn } from "@/brand/cn";
-import { Button } from "@/brand/components/Button";
+import { Alert, AlertDescription, AlertRetry } from "@/brand/components/Alert";
 import { ConfirmDialog } from "@/brand/components/ConfirmDialog";
 import type { ScanReportStatus } from "@/domain/scanReport";
 
@@ -22,19 +21,17 @@ function ScanReport({ status, error, onSend, className }: ScanReportProps) {
 
   return (
     <>
-      <Button
-        variant="link"
-        data-slot="scan-report"
-        aria-disabled={sent || undefined}
-        onClick={sent ? undefined : () => setOpen(true)}
-        className={cn(
-          "font-normal text-current underline decoration-1 aria-disabled:cursor-default aria-disabled:no-underline",
-          className,
-        )}
-      >
-        {sent && <Check data-icon="inline-start" />}
-        {sent ? "Report sent" : "Report scan"}
-      </Button>
+      <Alert tone="info" role="note" data-slot="scan-report" className={className}>
+        <AlertDescription>Should this photo have worked?</AlertDescription>
+        <AlertRetry
+          aria-disabled={sent || undefined}
+          onClick={sent ? undefined : () => setOpen(true)}
+          className="aria-disabled:cursor-default aria-disabled:hover:border-input"
+        >
+          {sent && <Check data-icon="inline-start" />}
+          {sent ? "Report sent" : "Report scan"}
+        </AlertRetry>
+      </Alert>
       <ConfirmDialog
         open={open && !sent}
         onOpenChange={setOpen}

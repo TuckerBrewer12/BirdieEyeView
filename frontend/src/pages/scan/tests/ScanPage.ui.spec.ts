@@ -199,15 +199,6 @@ test("a failed scan reads the same photo again", async ({ scan }) => {
   await scan.seesReview(SCANNED_COURSE_NAME);
 });
 
-test("after a failed scan the scores can be typed in instead", async ({ scan }) => {
-  await scan.open({ scan: undefined });
-  await scan.chooseScorecard();
-  await scan.tapExtract();
-  await scan.seesScanFailed();
-  await scan.tapTypeScoresInstead();
-  await scan.seesSetup();
-});
-
 test("a failed scan can be reported, and the report says why it failed", async ({ scan }) => {
   await scan.open({ scan: undefined, reportStorage: true });
   await scan.chooseScorecard();
@@ -246,7 +237,7 @@ test("a new photo clears the report with the failed read", async ({ scan }) => {
   await scan.chooseScorecard();
   await scan.tapExtract();
   await scan.seesScanFailed();
-  await scan.chooseAnotherPhotoFromBanner();
+  await scan.chooseAnotherPhotoAfterFailure();
   await scan.seesNoReport();
 });
 
@@ -365,14 +356,27 @@ test("another photo takes the picked one's place", async ({ scan }) => {
   await scan.seesChosenCard("another-card.jpg");
 });
 
-test("a failed read offers another photo from its banner, which clears it", async ({ scan }) => {
+test("a failed read makes another photo the main button, which clears it", async ({ scan }) => {
   await scan.open({ scan: undefined });
   await scan.chooseScorecard();
   await scan.tapExtract();
   await scan.seesScanFailed();
-  await scan.chooseAnotherPhotoFromBanner();
+  await scan.chooseAnotherPhotoAfterFailure();
   await scan.seesChosenCard("another-card.jpg");
   await scan.seesNoScanFailure();
+});
+
+test("another photo after a failed read keeps the course and name", async ({ scan }) => {
+  await scan.openFromCourse(pebbleBeachCourse, { scan: undefined });
+  await scan.chooseScorecard();
+  await scan.nameOnCard("Tucker");
+  await scan.tapExtract();
+  await scan.seesScanFailed();
+  await scan.chooseAnotherPhotoAfterFailure();
+  await scan.seesChosenCard("another-card.jpg");
+  await scan.seesNoScanFailure();
+  await scan.seesPresetCourse("Pebble Beach");
+  await scan.seesNameOnCard("Tucker");
 });
 
 test("a course can be picked ahead of the scan, and cleared", async ({ scan }) => {
