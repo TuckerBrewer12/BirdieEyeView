@@ -27,7 +27,7 @@ const inputGroupAddonVariants = cva(
         "inline-start":
           "order-first pl-3.5 has-[>button]:-ml-3 has-[>kbd]:-ml-1.5 group-data-[size=inline]/input-group:pl-2.5",
         "inline-end":
-          "order-last pr-3.5 has-[>button]:-mr-3 has-[>kbd]:-mr-1.5 group-data-[size=inline]/input-group:pr-2.5",
+          "order-last pr-3.5 has-[>button]:-mr-3 has-[>kbd]:-mr-1.5 group-data-[size=inline]/input-group:pr-2.5 group-data-[size=inline]/input-group:has-[>button]:mr-0",
         "block-start":
           "order-first w-full justify-start px-2.5 pt-2 group-has-[>input]/input-group:pt-2 [.border-b]:pb-2",
         "block-end":

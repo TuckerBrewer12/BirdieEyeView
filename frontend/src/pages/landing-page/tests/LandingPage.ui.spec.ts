@@ -65,9 +65,9 @@ test("a failed scan can be reported without an account", async ({ landing }) => 
   await landing.seesReportSent();
 });
 
-test("Sign up free beside Try it goes to register", async ({ landing }) => {
+test("or sign up free, under Try it, goes to register", async ({ landing }) => {
   await landing.open();
-  await landing.tapSignUp("Sign up free");
+  await landing.tapSignUp("sign up free");
   await landing.goesTo("/register");
 });
 
