@@ -11,6 +11,7 @@ export {
   scoreWashClass,
   scoreProfileHeightClass,
   toParFill,
+  toParTextFill,
   toParMarkFill,
   verdictFill,
   verdictTextClass,
