@@ -4,11 +4,22 @@ import { cn } from "@/brand/cn";
 interface AppShellProps extends React.ComponentProps<"div"> {
   sideNav?: React.ReactNode;
   bottomNav?: React.ReactNode;
+  banner?: React.ReactNode;
 }
 
-function AppShell({ sideNav, bottomNav, className, children, ...props }: AppShellProps) {
+function AppShell({ sideNav, bottomNav, banner, className, children, ...props }: AppShellProps) {
   return (
-    <div data-slot="app-shell" className={cn("min-h-screen", className)} {...props}>
+    <div
+      data-slot="app-shell"
+      data-banner={banner != null ? "" : undefined}
+      className={cn("group/app-shell min-h-screen", className)}
+      {...props}
+    >
+      {banner != null && (
+        <div data-slot="app-shell-banner" className="sticky top-0 z-40 md:ml-rail">
+          {banner}
+        </div>
+      )}
       {sideNav != null && (
         <div data-slot="app-shell-side" className="fixed inset-y-0 left-0 z-30 hidden w-rail md:block">
           {sideNav}
