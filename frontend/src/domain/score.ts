@@ -36,6 +36,29 @@ export function scoreMixFrom(row: { [K in keyof ScoreTypeShares]: number | null 
   };
 }
 
+export interface CareerScoreTotals {
+  total_albatrosses: number;
+  total_eagles: number;
+  total_birdies: number;
+  total_pars: number;
+  total_bogeys: number;
+  total_double_bogeys: number;
+  total_triple_bogeys: number;
+  total_quad_bogeys_plus: number;
+}
+
+export function scoreCountsFromTotals(totals: CareerScoreTotals): ScoreMix {
+  return {
+    eagle: totals.total_eagles + totals.total_albatrosses,
+    birdie: totals.total_birdies,
+    par: totals.total_pars,
+    bogey: totals.total_bogeys,
+    double: totals.total_double_bogeys,
+    triple: totals.total_triple_bogeys,
+    quad: totals.total_quad_bogeys_plus,
+  };
+}
+
 export function scoreKind(
   strokes: number | null | undefined,
   par: number | null | undefined,
@@ -75,6 +98,10 @@ export function scoreKindLabel(kind: ScoreKind): string {
 
 export function scoreKindNoun(kind: ScoreKind, count: number): string {
   return count === 1 ? SCORE_KIND_LABEL[kind].one : SCORE_KIND_LABEL[kind].many;
+}
+
+export function scoreKindManyLabel(kind: ScoreKind): string {
+  return SCORE_KIND_LABEL[kind].many;
 }
 
 export function scoreKindCountLabel(kind: ScoreKind, count: number): string {

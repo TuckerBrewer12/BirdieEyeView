@@ -10,7 +10,7 @@ import { captureOptions, readyForCapture } from "../../../testing/fullPageCaptur
 
 const FROZEN_NOW = "2026-06-02T18:00:00.000Z";
 
-type WindowLabel = "Lifetime" | "Last 365 Days";
+type WindowLabel = "Lifetime" | "Last 365 days";
 type MilestoneTab = "Career" | "Putting" | "GIR";
 
 export class CareerRobot {
@@ -147,8 +147,20 @@ export class CareerRobot {
     return this;
   }
 
-  async seesNoTotal(label: string): Promise<this> {
-    await expect(this.totals().locator("[data-slot=stat-label]").getByText(label, { exact: true })).toHaveCount(0);
+  async seesShare(label: string, share: string): Promise<this> {
+    const tile = this.totals().locator("[data-slot=stat]").filter({ hasText: label });
+    await expect(tile.locator("[data-slot=stat-share]")).toHaveText(share);
+    return this;
+  }
+
+  async seesHolesBesideTitle(text: string): Promise<this> {
+    await expect(this.totals().locator("[data-slot=totals-holes]")).toHaveText(text);
+    return this;
+  }
+
+  async seesScoreMixNote(note: string | null): Promise<this> {
+    const shown = this.totals().locator("[data-slot=score-mix-note]");
+    await (note == null ? expect(shown).toHaveCount(0) : expect(shown).toHaveText(note));
     return this;
   }
 
