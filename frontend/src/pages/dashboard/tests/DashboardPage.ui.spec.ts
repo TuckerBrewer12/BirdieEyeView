@@ -88,6 +88,13 @@ test("an owner sees the user count and a tally for every scan", async ({ dashboa
   await dashboard.seesUsersAndTallies("1,284", 32, 5);
 });
 
+test("an owner can retry when the counts fail to load", async ({ dashboard }) => {
+  await dashboard.openAsOwner({});
+  await dashboard.seesCountsFailed();
+  await dashboard.retryCounts();
+  await dashboard.seesUsersAndTallies("1,284", 32, 5);
+});
+
 test("other golfers do not see the counts", async ({ dashboard }) => {
   await dashboard.open();
   await dashboard.doesNotSeeAppCounts();

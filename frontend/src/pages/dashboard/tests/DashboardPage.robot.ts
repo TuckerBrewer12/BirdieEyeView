@@ -1,7 +1,7 @@
 import { type Page } from "@playwright/test";
 import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
-import { TEST_USER, type FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
+import { FakeBackend, TEST_USER, type FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
 import {
   appCounts,
   dashboardGoalReport,
@@ -20,6 +20,7 @@ const FROZEN_NOW = "2026-06-15T18:00:00.000Z";
 
 export class DashboardRobot {
   private readonly page: Page;
+  private backend = new FakeBackend();
 
   constructor(page: Page) {
     this.page = page;
@@ -40,7 +41,7 @@ export class DashboardRobot {
   async open(seed: FakeBackendSeed = {}): Promise<this> {
     await this.page.emulateMedia({ reducedMotion: "reduce" });
     await this.page.clock.setFixedTime(new Date(FROZEN_NOW));
-    await FakeSession.install(this.page, {
+    this.backend = await FakeSession.install(this.page, {
       rounds: storedRounds,
       handicapIndex: 12.4,
       dashboard: populatedDashboard,
@@ -55,8 +56,19 @@ export class DashboardRobot {
     return this;
   }
 
-  async openAsOwner(): Promise<this> {
-    return this.open({ user: { ...TEST_USER, is_app_owner: true }, appCounts });
+  async openAsOwner(seed: FakeBackendSeed = { appCounts }): Promise<this> {
+    return this.open({ user: { ...TEST_USER, is_app_owner: true }, ...seed });
+  }
+
+  async seesCountsFailed(): Promise<this> {
+    await expect(this.page.getByRole("alert")).toContainText("User and scan counts failed to load.");
+    return this;
+  }
+
+  async retryCounts(): Promise<this> {
+    this.backend.appCounts = appCounts;
+    await this.page.getByRole("button", { name: "Retry" }).click();
+    return this;
   }
 
   private appCountsCard() {

@@ -16,6 +16,12 @@ test("an owner's user count and scan tallies, light and dark", async ({ dashboar
   await dashboard.capture("dashboard-app-counts-dark.png");
 });
 
+test("an owner's counts failed to load", async ({ dashboard }) => {
+  await dashboard.openAsOwner({});
+  await dashboard.seesCountsFailed();
+  await dashboard.capture("dashboard-app-counts-failed.png");
+});
+
 test("handicap sheet open, light and dark", async ({ dashboard }) => {
   await dashboard.open();
   await dashboard.openHandicapSheet();
