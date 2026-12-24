@@ -54,6 +54,7 @@ export class RoundsRobot {
   }
 
   async seesLoadError(): Promise<this> {
+    await expect(this.page.locator("[data-slot=page-title]")).toHaveText("Rounds");
     await expect(this.page.locator("[data-slot=alert]")).toBeVisible();
     await expect(this.page.getByText("No rounds found.")).toHaveCount(0);
     return this;

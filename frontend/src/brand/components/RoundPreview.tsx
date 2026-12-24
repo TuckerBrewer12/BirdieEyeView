@@ -250,24 +250,24 @@ function RoundCompact({ round, layout = "inline", onClick }: Omit<RoundCompactPr
       onClick={onClick}
       disabled={!onClick}
       className={cn(
-        "w-full items-center rounded-2xl",
-        stacked ? "flex gap-3 px-3 py-3" : "grid grid-cols-round-row gap-4 px-3.5 py-3",
+        "w-full items-center",
+        stacked ? "flex gap-3 px-3 py-3.5" : "grid grid-cols-round-row gap-4 px-3.5 py-4",
         onClick ? "cursor-pointer hover:bg-muted/half" : "cursor-default",
       )}
     >
       {stacked ? (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-body-lg font-semibold text-foreground">{courseName}</span>
-          <span className="text-body-sm text-muted-foreground">{date}</span>
+          <span className="truncate text-subhead text-foreground">{courseName}</span>
+          <span className="text-body text-muted-foreground">{date}</span>
         </span>
       ) : (
         <>
-          <span className="text-body text-muted-foreground">{date}</span>
-          <span className="min-w-0 truncate text-body-lg font-semibold text-foreground">{courseName}</span>
+          <span className="text-body-lg text-muted-foreground">{date}</span>
+          <span className="min-w-0 truncate text-subhead text-foreground">{courseName}</span>
           <span>{round.holes.length > 0 && <HoleScoreBars holes={round.holes} variant="strip" size="sm" />}</span>
         </>
       )}
-      <span className={cn("shrink-0 text-xl font-semibold text-foreground", !stacked && "text-right")}>
+      <span className={cn("shrink-0 text-name text-foreground", !stacked && "text-right")}>
         {round.score ?? MISSING}
       </span>
       <ToParPill toPar={round.toPar} size="row-lg" />

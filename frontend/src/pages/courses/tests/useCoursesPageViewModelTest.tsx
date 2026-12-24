@@ -77,18 +77,19 @@ describe("useCoursesPageViewModel", () => {
     expect(result.current.showEmpty).toBe(true);
   });
 
-  it("keeps the list's own order under Last played while the list sends no last played day", async () => {
+  it("opens sorted A to Z until the course list sends a last played day", async () => {
     const { result } = renderVm(new FakeCoursesRepository(populatedCourses));
     await waitFor(() => expect(result.current.loading).toBe(false));
-    expect(result.current.sortLabel).toBe("Last played");
-    expect(names(result.current.visibleCourses)).toEqual(["Half Moon Bay", "Blue Rock", "Pebble Beach"]);
+    expect(result.current.sortLabel).toBe("A–Z");
+    expect(names(result.current.visibleCourses)).toEqual(["Blue Rock", "Half Moon Bay", "Pebble Beach"]);
   });
 
-  it("puts the course played most recently first once the list sends the day", async () => {
+  it("puts the course played most recently first under Last played once the list sends the day", async () => {
     const days = ["2026-04-18", "2026-06-15", null];
     const listed = populatedCourses.map((course, i) => ({ ...course, last_played: days[i] }));
     const { result } = renderVm(new FakeCoursesRepository(listed));
     await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.selectSort("last-played"));
     expect(names(result.current.visibleCourses)).toEqual(["Blue Rock", "Half Moon Bay", "Pebble Beach"]);
   });
 
