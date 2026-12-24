@@ -5,7 +5,7 @@ import { handicapAfterFigure } from "../roundDetailModel";
 export function RoundHandicapCard({ effect }: { effect: HandicapAfterRound }) {
   const figure = handicapAfterFigure(effect);
   return (
-    <Card data-slot="round-handicap" className="min-h-16 shrink-0 self-start px-4 py-3 md:self-auto">
+    <Card data-slot="round-handicap" className="min-h-16 shrink-0 self-end px-4 py-3 md:self-auto">
       <StatTile
         layout="strip"
         label="Handicap after this round"
