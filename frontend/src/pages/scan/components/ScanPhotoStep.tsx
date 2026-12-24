@@ -1,4 +1,4 @@
-import { ArrowRight, Camera, CircleAlert } from "lucide-react";
+import { ArrowRight, Camera } from "lucide-react";
 import {
   ActionBar,
   Alert,
@@ -50,8 +50,7 @@ function ScanFailed({ step }: { step: PhotoStep }) {
   const { report } = step;
   return (
     <div className="flex flex-col gap-2">
-      <Alert tone="warning" role="alert" data-slot="scan-failed" className="px-4 py-3 text-body-lg">
-        <CircleAlert className="size-5" />
+      <Alert tone="warning" role="alert" data-slot="scan-failed" className="px-4 py-3 text-body-lg" iconClassName="size-5">
         <AlertDescription>
           <strong className="block font-semibold md:inline">{title}</strong> {detail}
         </AlertDescription>

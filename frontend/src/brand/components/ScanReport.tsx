@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Info } from "lucide-react";
+import { Check } from "lucide-react";
 import { Alert, AlertDescription, AlertRetry } from "@/brand/components/Alert";
 import { ConfirmDialog } from "@/brand/components/ConfirmDialog";
 import type { ScanReportStatus } from "@/domain/scanReport";
@@ -22,7 +22,6 @@ function ScanReport({ status, error, onSend, className }: ScanReportProps) {
   return (
     <>
       <Alert tone="info" role="note" data-slot="scan-report" className={className}>
-        <Info />
         <AlertDescription>Should this photo have worked?</AlertDescription>
         <AlertRetry
           aria-disabled={sent || undefined}

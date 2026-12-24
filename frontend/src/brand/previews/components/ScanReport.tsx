@@ -1,4 +1,3 @@
-import { CircleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/brand/components/Alert";
 import { ScanReport } from "@/brand/components/ScanReport";
 import type { ScanReportStatus } from "@/domain/scanReport";
@@ -9,7 +8,6 @@ function UnderFailure({ status }: { status: ScanReportStatus }) {
   return (
     <div className="flex flex-col gap-2">
       <Alert tone="warning" role="alert">
-        <CircleAlert />
         <AlertDescription>
           <strong className="font-semibold">Couldn't read this card.</strong> Try a flatter, brighter photo.
         </AlertDescription>
