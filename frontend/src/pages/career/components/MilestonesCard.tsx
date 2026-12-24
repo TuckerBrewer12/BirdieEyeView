@@ -95,7 +95,7 @@ export function MilestonesCard({
               >
                 {body}
                 {isNext ? (
-                  <StatusTag>{NEXT_TAG}</StatusTag>
+                  <StatusTag tone="outline">{NEXT_TAG}</StatusTag>
                 ) : (
                   <span aria-hidden className="size-4 shrink-0" />
                 )}
