@@ -183,3 +183,4 @@ export { useFromBreakpoint } from "./useFromBreakpoint";
 export { ProgressRing } from "./components/ProgressRing";
 export { RecordBadge } from "./components/RecordBadge";
 export type { RecordBadgeProps, RecordBadgeTone } from "./components/RecordBadge";
+export { RecordBadges } from "./components/RecordBadges";
