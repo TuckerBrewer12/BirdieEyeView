@@ -8,10 +8,13 @@ import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider'
 import { loadMonitoring } from './platform/monitoringLoader'
+import { isMissingOrForbidden } from './lib/userFacingErrors'
 
 loadMonitoring(import.meta.env)
 
 function shouldRetryQuery(failureCount: number, error: unknown): boolean {
+  if (isMissingOrForbidden(error)) return false;
+
   const message = (error instanceof Error ? error.message : String(error || "")).toLowerCase();
 
   if (
