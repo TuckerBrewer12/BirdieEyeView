@@ -1,4 +1,3 @@
-import { CircleAlert } from "lucide-react";
 import { Alert, AlertDescription } from "@/brand/components/Alert";
 import { ScanReport } from "@/brand/components/ScanReport";
 import type { ScanReportStatus } from "@/domain/scanReport";
@@ -8,7 +7,6 @@ const noop = () => undefined;
 function InBanner({ status }: { status: ScanReportStatus }) {
   return (
     <Alert tone="danger">
-      <CircleAlert />
       <AlertDescription>
         <strong className="font-semibold">Couldn't read this card.</strong> Try a flatter, brighter photo.{" "}
         <ScanReport status={status} error={null} onSend={noop} />
