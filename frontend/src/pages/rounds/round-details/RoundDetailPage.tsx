@@ -24,6 +24,7 @@ import {
   RoundFlowFigures,
   RoundScorecard,
   RoundShareCard,
+  StatValue,
   TeePicker,
   ToParPill,
 } from "@/brand";
@@ -183,7 +184,7 @@ export function RoundDetailPage({ userId }: { userId: string }) {
         <div data-slot="round-edit-score" className="flex items-center justify-between gap-3 md:hidden">
           <p className="text-body-lg text-foreground-secondary">Tap a hole to change it</p>
           <span className="inline-flex items-center gap-2">
-            <span className="text-2xl font-bold tabular-nums">{played.score ?? "—"}</span>
+            <StatValue size="md" className="font-bold">{played.score ?? "—"}</StatValue>
             <ToParPill toPar={played.toPar} size="md" className="font-bold" />
           </span>
         </div>
