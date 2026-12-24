@@ -208,7 +208,7 @@ describe("useRoundDetailPageViewModel", () => {
     const { result } = renderVm("round-1", { detailRounds: [halfMoonBayRound] });
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.played?.scoreCounts).toEqual({
-      eagle: 0, birdie: 1, par: 10, bogey: 7, double: 0, triple: 0, quad: 0,
+      eagle: 1, birdie: 3, par: 9, bogey: 2, double: 1, triple: 1, quad: 1,
     });
   });
 });

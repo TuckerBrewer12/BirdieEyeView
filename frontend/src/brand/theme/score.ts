@@ -98,6 +98,10 @@ export function toParFill(toPar: number | null): string {
   return color.score[toParKind(toPar)].base;
 }
 
+export function toParTextFill(toPar: number | null): string {
+  return color.score[toParKind(toPar)].text;
+}
+
 export const VERDICT_TEXT = { good: "text-primary", bad: "text-score-bogey", neutral: "" } as const;
 
 export function verdictTextClass(verdict: "good" | "bad" | "neutral" | null | undefined): string {

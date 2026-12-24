@@ -51,6 +51,16 @@ export const palette = {
   blue: { 100: "#dbeafe", 400: "#60a5fa", 600: "#2563eb", 800: "#1e40af" },
   violet: { 100: "#ede9fe", 200: "#ddd6fe", 600: "#7c3aed", 800: "#5b21b6", 900: "#4c1d95" },
   silver: { 300: "#c0c6cc" },
+  // Dark mode score text: each score's own colour a step lighter, every one 4.5:1 or more on the card and the page.
+  scoreDark: {
+    eagle: "#e28a0a",
+    birdie: "#06b482",
+    par: "#949fae",
+    bogey: "#f94840",
+    double: "#4a84fe",
+    triple: "#b28af4",
+    quad: "#906ee8",
+  },
 } as const;
 
 const {
@@ -76,6 +86,7 @@ const {
   blue,
   violet,
   silver,
+  scoreDark,
 } = palette;
 
 export interface Alias {
@@ -226,8 +237,9 @@ export const modes = {
     mutedForeground: charcoal[400],
     border: charcoal[800],
     borderStrong: charcoal[700],
-    input: alias("border-strong"),
-    fieldFill: mix("card", "input", 35),
+    input: sage[500],
+    // Mixed with border-strong, not input, so the dark field fill stays as dark as before input got lighter.
+    fieldFill: mix("card", "border-strong", 35),
     primary: fairway[400],
     primaryHover: fairway[300],
     primaryForeground: fairway[950],
@@ -243,6 +255,15 @@ export const modes = {
       danger: { text: red[400] },
     },
     chart: { series2: blue[400], grid: charcoal[850], reference: charcoal[400], muted: charcoal[700], bar: charcoal[700] },
+    score: {
+      eagle: { text: scoreDark.eagle },
+      birdie: { text: scoreDark.birdie },
+      par: { text: scoreDark.par },
+      bogey: { text: scoreDark.bogey },
+      double: { text: scoreDark.double },
+      triple: { text: scoreDark.triple },
+      quad: { text: scoreDark.quad },
+    },
   }),
 };
 
