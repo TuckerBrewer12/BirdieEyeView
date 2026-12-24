@@ -26,15 +26,18 @@ export function RoundComparisonSection({ userId, roundId, className }: RoundComp
   return (
     <Card data-slot="round-comparison" size="lg" className={className}>
       <CardHeader>
-        <CardTitle level={2} className="text-body font-medium text-foreground-secondary">
-          {headline ? `Score vs ${viewModel.against}` : "vs your average"}
+        <CardTitle level={2} className="text-subhead font-semibold">
+          vs your average
         </CardTitle>
         {headline && (
           <CardDescription
             data-slot="comparison-headline"
             className="col-start-1 flex flex-wrap items-baseline gap-x-2.5 text-subhead font-normal text-muted-foreground"
           >
-            <StatValue size="lg">{headline.value}</StatValue>
+            <span className="text-body text-foreground-secondary">Score</span>
+            <StatValue size="lg" className="font-bold">
+              {headline.value}
+            </StatValue>
             <span>vs {headline.average}</span>
             <StatDelta direction={headline.direction} tone={headline.verdict} className="text-subhead">
               {headline.amount}
@@ -65,7 +68,7 @@ export function RoundComparisonSection({ userId, roundId, className }: RoundComp
                 <span />
                 <span>This round</span>
                 <span>Average</span>
-                <span>Difference</span>
+                <span>Diff</span>
               </div>
               {viewModel.rows.map((row) => (
                 <div key={row.metric} className="grid grid-cols-versus-row items-baseline gap-2 border-t border-border py-3">

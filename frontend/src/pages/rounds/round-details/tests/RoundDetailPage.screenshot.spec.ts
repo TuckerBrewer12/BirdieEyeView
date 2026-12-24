@@ -76,7 +76,7 @@ test("vs your average, light and dark", async ({ roundDetail }) => {
   await roundDetail.seesCourse("Half Moon Bay");
   await roundDetail.seesComparison(
     "Last 20",
-    { title: "Score vs your last 20", average: "80.4", gap: "2.4" },
+    { title: "vs your average", average: "80.4", gap: "2.4" },
     { label: "Putts", average: "33.1", difference: "\u22121.1" },
   );
   await roundDetail.capture("round-detail-comparison.png");

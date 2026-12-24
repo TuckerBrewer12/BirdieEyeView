@@ -37,6 +37,38 @@ export function BackToRounds({ onClick }: { onClick: () => void }) {
   );
 }
 
+function MoreMenu({
+  variant,
+  canLink,
+  onLink,
+  onDelete,
+}: {
+  variant: "outline" | "grouped";
+  canLink: boolean;
+  onLink: () => void;
+  onDelete: () => void;
+}) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger variant={variant} chevron={false} size="icon" aria-label="More actions">
+        <MoreHorizontal />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-52">
+        {canLink && (
+          <DropdownMenuItem onClick={onLink}>
+            <Link2 />
+            Link to a course
+          </DropdownMenuItem>
+        )}
+        <DropdownMenuItem destructive onClick={onDelete}>
+          <Trash2 />
+          Delete round
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 export function RoundActions({
   editMode,
   saving,
@@ -69,33 +101,28 @@ export function RoundActions({
           </Button>
         </div>
       ) : (
-        <ButtonGroup aria-label="Round actions">
-          <Button variant="grouped" onClick={onEdit}>
-            <Pencil data-icon="inline-start" />
-            Edit
-          </Button>
-          <Button variant="grouped" disabled={sharing} onClick={onShare}>
-            <Share data-icon="inline-start" />
-            Share
-          </Button>
-          <DropdownMenu modal={false}>
-            <DropdownMenuTrigger variant="grouped" chevron={false} size="icon" aria-label="More actions">
-              <MoreHorizontal />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              {canLink && (
-                <DropdownMenuItem onClick={onLink}>
-                  <Link2 />
-                  Link to a course
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem destructive onClick={onDelete}>
-                <Trash2 />
-                Delete round
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </ButtonGroup>
+        <>
+          <div role="group" aria-label="Round actions" className="flex items-center gap-2 md:hidden">
+            <Button variant="outline" size="icon" aria-label="Edit" onClick={onEdit}>
+              <Pencil />
+            </Button>
+            <Button variant="outline" size="icon" aria-label="Share" disabled={sharing} onClick={onShare}>
+              <Share />
+            </Button>
+            <MoreMenu variant="outline" canLink={canLink} onLink={onLink} onDelete={onDelete} />
+          </div>
+          <ButtonGroup aria-label="Round actions" className="max-md:hidden">
+            <Button variant="grouped" onClick={onEdit}>
+              <Pencil data-icon="inline-start" />
+              Edit
+            </Button>
+            <Button variant="grouped" disabled={sharing} onClick={onShare}>
+              <Share data-icon="inline-start" />
+              Share
+            </Button>
+            <MoreMenu variant="grouped" canLink={canLink} onLink={onLink} onDelete={onDelete} />
+          </ButtonGroup>
+        </>
       )}
 
       <ConfirmDialog
