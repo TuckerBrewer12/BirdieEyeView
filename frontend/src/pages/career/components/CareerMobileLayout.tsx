@@ -5,7 +5,6 @@ import {
   NO_NEW_RECORDS,
   newRecordsNote,
   noRoundsInWindow,
-  scoreMixNote,
   totalsTitle,
 } from "../present";
 import type { CareerLayoutProps } from "./CareerDesktopLayout";
@@ -14,6 +13,7 @@ import { HandicapTrendCard } from "./HandicapTrendCard";
 import { MilestonesCard } from "./MilestonesCard";
 import { PlayerProfileCard } from "./PlayerProfileCard";
 import { RecordsCard } from "./RecordsCard";
+import { ScoreMixCard } from "./ScoreMixCard";
 import { TotalsCard } from "./TotalsCard";
 
 export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerLayoutProps) {
@@ -33,13 +33,8 @@ export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerL
         empty={noRoundsInWindow(career.windowDays)}
         compact
       />
-      <TotalsCard
-        title={totalsTitle(vm.timeWindow)}
-        mix={figures.scoreMix}
-        note={scoreMixNote(figures.scoreMix, vm.timeWindow)}
-        totals={figures.totals}
-        holeInOnes={figures.holeInOnes}
-      />
+      <TotalsCard title={totalsTitle(vm.timeWindow)} totals={figures.totals} />
+      <ScoreMixCard mix={career.scoreMix} holesPlayed={career.holesPlayed} />
       <PlayerProfileCard profile={career.profile} compact />
       <RecordsCard records={figures.records} onOpenRound={onOpenRound} />
       <MilestonesCard
