@@ -7,6 +7,7 @@ import { courseLabel } from "@/domain/course";
 import {
   Alert,
   AlertDescription,
+  AlertRetry,
   Button,
   Card,
   CardAction,
@@ -27,7 +28,7 @@ import {
 import { LinkCoursePanel } from "../components/LinkCoursePanel";
 import { RoundComparisonSection } from "./components/RoundComparisonSection";
 import { RoundSummaryCard } from "./components/RoundSummaryCard";
-import { RoundActions } from "./RoundActions";
+import { BackToRounds, RoundActions } from "./RoundActions";
 import { useRoundDetailPageViewModel } from "./useRoundDetailPageViewModel";
 import { RoundHandicapCard } from "./components/RoundHandicapCard";
 
@@ -43,9 +44,20 @@ export function RoundDetailPage({ userId }: { userId: string }) {
   }
   if (viewModel.loadError || !viewModel.played) {
     return (
-      <Alert tone="danger">
-        <AlertDescription>{viewModel.loadError ?? "Could not load this round."}</AlertDescription>
-      </Alert>
+      <div data-slot="round-load-error" className="flex flex-col gap-3.5 pb-6 md:gap-4">
+        <div className="flex">
+          <BackToRounds onClick={() => void navigate("/rounds")} />
+        </div>
+        <PageTitle size="heading">Round</PageTitle>
+        <Alert tone="danger">
+          <AlertDescription>{viewModel.loadError ?? "Could not load this round."}</AlertDescription>
+          {viewModel.canRetryLoad && (
+            <AlertRetry onClick={viewModel.retryLoad} disabled={viewModel.retryingLoad}>
+              {viewModel.retryingLoad ? "Retrying…" : "Retry"}
+            </AlertRetry>
+          )}
+        </Alert>
+      </div>
     );
   }
 

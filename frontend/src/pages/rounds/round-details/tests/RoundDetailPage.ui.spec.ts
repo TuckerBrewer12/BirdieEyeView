@@ -204,6 +204,33 @@ test("a first round has no average to compare with", async ({ roundDetail }) => 
   await roundDetail.seesNoComparisonYet();
 });
 
+test("a failed load keeps the title, and Retry brings the round in", async ({ roundDetail }) => {
+  await roundDetail.openFailing(halfMoonBayRound, {
+    fullCourses: [halfMoonBayCourse],
+    roundError: "Could not load this round.",
+  });
+  await roundDetail.seesLoadError("Could not load this round.");
+  await roundDetail.seesRetry();
+  roundDetail.loadRecovers();
+  await roundDetail.retry();
+  await roundDetail.seesCourse("Half Moon Bay");
+  await roundDetail.seesScore(78);
+});
+
+test("a round that isn't there offers the way back to Rounds, without Retry", async ({ roundDetail }) => {
+  await roundDetail.openFailing(halfMoonBayRound, {}, "/rounds/missing");
+  await roundDetail.seesLoadError("We couldn't find this round.");
+  await roundDetail.seesNoRetry();
+  await roundDetail.tapBack();
+  await roundDetail.isAtRounds();
+});
+
+test("someone else's round reads as not found", async ({ roundDetail }) => {
+  await roundDetail.openFailing(halfMoonBayRound, { othersRoundIds: [halfMoonBayRound.id!] });
+  await roundDetail.seesLoadError("We couldn't find this round.");
+  await roundDetail.seesNoRetry();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
