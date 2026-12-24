@@ -256,7 +256,7 @@ export class RoundDetailRobot {
   }
 
   async seesScore(score: number): Promise<this> {
-    const summary = this.page.locator('[data-slot="round-summary"]');
+    const summary = this.page.locator('[data-slot="round-summary"]:visible, [data-slot="round-edit-score"]:visible');
     await expect(summary.getByText(String(score), { exact: true }).first()).toBeVisible();
     return this;
   }

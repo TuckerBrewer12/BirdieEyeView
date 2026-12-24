@@ -5,6 +5,8 @@ import { Sheet, SheetClose, SheetContent, SheetDescription, SheetHeader, SheetTi
 import { ToggleGroup, ToggleGroupItem } from "@/brand/components/ToggleGroup";
 import { girRuledOut, type HoleScore } from "@/domain";
 
+const GIR_CHOICE = "h-11 px-5 text-body-lg font-semibold";
+
 const STROKES = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const PUTTS = [0, 1, 2, 3];
 const MORE_STROKES = 10;
@@ -196,15 +198,18 @@ function HolePicker({
               </span>
               <ToggleGroup
                 aria-labelledby={girLabel}
+                className="h-auto"
                 value={hole.gir === true ? ["hit"] : hole.gir === false ? ["missed"] : []}
                 onValueChange={(values: string[]) =>
                   onGirChange(values[0] === "hit" ? true : values[0] === "missed" ? false : null)
                 }
               >
-                <ToggleGroupItem value="hit" disabled={ruledOut}>
+                <ToggleGroupItem value="hit" disabled={ruledOut} className={GIR_CHOICE}>
                   Hit
                 </ToggleGroupItem>
-                <ToggleGroupItem value="missed">Missed</ToggleGroupItem>
+                <ToggleGroupItem value="missed" className={GIR_CHOICE}>
+                  Missed
+                </ToggleGroupItem>
               </ToggleGroup>
             </div>
 

@@ -18,7 +18,7 @@ function RoundScorecard({ round, teeBox, edits, pick, toCheck, action, className
   const courseLine = [courseLabel(round.course?.name), round.course?.location].filter(Boolean).join(" · ");
 
   return (
-    <ScorecardCard data-slot="round-scorecard" bar={courseLine} action={action} className={className}>
+    <ScorecardCard data-slot="round-scorecard" bar={courseLine} barOnPhone={!pick} action={action} className={className}>
       {(nine) =>
         nine && pick ? (
           <ScorecardTable round={round} teeBox={teeBox} pick={pick} toCheck={toCheck} nine={nine} />

@@ -24,6 +24,7 @@ import {
   RoundScorecard,
   RoundShareCard,
   TeePicker,
+  ToParPill,
 } from "@/brand";
 import { LinkCoursePanel } from "../components/LinkCoursePanel";
 import { RoundComparisonSection } from "./components/RoundComparisonSection";
@@ -103,7 +104,9 @@ export function RoundDetailPage({ userId }: { userId: string }) {
             {courseLabel(played.course?.name)}
           </PageTitle>
         </div>
-        {viewModel.handicapAfter && <RoundHandicapCard effect={viewModel.handicapAfter} />}
+        {viewModel.handicapAfter && (
+          <RoundHandicapCard effect={viewModel.handicapAfter} className={editor.editing ? "max-md:hidden" : undefined} />
+        )}
       </div>
 
       {viewModel.showLinkCourse && (
@@ -166,9 +169,17 @@ export function RoundDetailPage({ userId }: { userId: string }) {
         </div>
       )}
 
-      <RoundSummaryCard round={played} />
+      <RoundSummaryCard round={played} className={editor.editing ? "max-md:hidden" : undefined} />
 
-      {editor.editing && <p className="text-body-lg text-foreground-secondary md:hidden">Tap a hole to change it</p>}
+      {editor.editing && (
+        <div data-slot="round-edit-score" className="flex items-center justify-between gap-3 md:hidden">
+          <p className="text-body-lg text-foreground-secondary">Tap a hole to change it</p>
+          <span className="inline-flex items-center gap-2">
+            <span className="text-2xl font-bold tabular-nums">{played.score ?? "—"}</span>
+            <ToParPill toPar={played.toPar} size="md" className="font-bold" />
+          </span>
+        </div>
+      )}
 
       <RoundScorecard
         round={played}

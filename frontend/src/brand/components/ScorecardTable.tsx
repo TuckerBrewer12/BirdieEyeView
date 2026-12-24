@@ -131,7 +131,7 @@ function pickLabel(hole: HoleScore): string {
 
 function PickColumns({ holes, pick }: { holes: readonly HoleScore[]; pick: ScorecardPick }) {
   return (
-    <div data-slot="scorecard-pick" className="absolute inset-y-0 right-10 left-21 flex">
+    <div data-slot="scorecard-pick" className="absolute inset-y-0 right-9 left-12 flex">
       {holes.map((hole) => (
         <Button
           key={hole.hole}
@@ -263,13 +263,45 @@ function ScorecardTable({ round, teeBox, edits, pick, toCheck, nine, className }
     },
   ];
 
+  const pickRows: ScorecardRow<HoleScore, Nine>[] = [
+    {
+      key: "par",
+      label: "Par",
+      className: cn(ROW.figures, "text-body-lg font-medium text-foreground-secondary"),
+      cell: (hole) => show(hole.par),
+      nine: (part) => show(part.par),
+    },
+    {
+      key: "score",
+      label: "Score",
+      className: "h-11 text-body-lg font-bold text-foreground",
+      cell: (hole) => show(hole.strokes),
+      isCheck: (hole) => !!toCheck?.includes(hole.hole),
+      nine: (part) => show(part.total),
+    },
+    {
+      key: "putts",
+      label: "Putts",
+      className: cn(ROW.figures, figures),
+      cell: (hole) => show(hole.putts),
+      nine: (part) => show(part.putts),
+    },
+    {
+      key: "gir",
+      label: "GIR",
+      className: cn(ROW.figures, figures),
+      cell: (hole) => <HitMark hit={hole.gir} />,
+      nine: (part) => show(part.gir),
+    },
+  ];
+
   const grid = (
     <ScorecardGrid
       nines={nines}
       nineLabel={(part) => (part === backNine ? "In" : "Out")}
       withTot={nine == null}
-      rows={rows.filter((row) => row !== false)}
-      size="lg"
+      rows={pick ? pickRows : rows.filter((row) => row !== false)}
+      size={pick ? "pick" : "lg"}
       className={className}
     />
   );
