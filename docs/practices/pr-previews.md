@@ -18,3 +18,18 @@ The `PR preview` workflow (`.github/workflows/pr-preview.yml`) builds `frontend/
 1. Create a Vercel token at vercel.com/account/tokens.
 2. Create an empty Vercel project for previews (in an empty folder: `npx vercel link --yes --project birdieeyeview-preview`). Its `.vercel/project.json` holds `orgId` and `projectId`. Leave it unconnected from Git so Vercel doesn't build every push itself.
 3. In the repository's Settings → Secrets and variables → Actions, add the secrets `VERCEL_TOKEN`, `VERCEL_ORG_ID` and `VERCEL_PROJECT_ID`, and `PREVIEW_API_URL` (a variable or a secret) set to `https://birdieeyeview-production.up.railway.app` (the backend's public URL, without `/api`).
+
+## Building on Vercel instead of a GitHub runner
+
+`preview-bot/` is a small function that answers `/build` without waiting for a GitHub runner. GitHub sends it each comment through a webhook; it starts a build of `frontend/` on Vercel's machines, waits for it and comments the link. Vercel's Hobby plan runs one build at a time. The PR's code never sees the bot's tokens: they are set only on the bot's own production deployment, not on the previews.
+
+The bot is the production deployment of the preview project, and the previews are its preview deployments. The `Preview bot` workflow redeploys it when `preview-bot/` changes on `main`; a PR that changes it gets a preview built by its own version.
+
+To switch it on:
+
+1. Create a fine-grained GitHub token for this repository only, with **Pull requests: Read and write**. Comments from the bot appear under its owner's name.
+2. Make up a webhook secret: `openssl rand -hex 32`.
+3. In Settings → Secrets and variables → Actions, add the secrets `PREVIEW_GITHUB_TOKEN` and `PREVIEW_WEBHOOK_SECRET`.
+4. Run the `Preview bot` workflow from the Actions tab. It deploys the bot.
+5. In Settings → Webhooks, add a webhook with the payload URL `https://birdieeyeview-preview.vercel.app/api/github`, content type `application/json`, the same secret, and only the **Issue comments** event.
+6. Add the repository variable `PREVIEW_ON_VERCEL` with the value `true`, so the GitHub workflow stops answering `/build` too. Delete it to go back.
