@@ -97,7 +97,6 @@ interface StatTileProps extends Omit<React.ComponentProps<"div">, "children"> {
   tone?: StatTone;
   note?: React.ReactNode;
   layout?: "card" | "strip" | "center";
-  /** Figure size in the strip layout. */
   size?: VariantProps<typeof statValueVariants>["size"];
 }
 
