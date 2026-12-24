@@ -204,7 +204,7 @@ export class RoundDetailRobot {
 
   async seesNotLinkedBanner(): Promise<this> {
     const banner = this.page.locator('[data-slot="round-not-linked"]');
-    await expect(banner).toContainText("Link a course to see par-based stats");
+    await expect(banner).toContainText("Link this round to a course to count it in your course stats");
     await expect(banner.getByRole("button", { name: "Link a course" })).toBeVisible();
     return this;
   }
