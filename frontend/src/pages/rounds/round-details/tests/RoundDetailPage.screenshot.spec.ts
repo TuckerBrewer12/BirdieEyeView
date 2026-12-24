@@ -68,7 +68,7 @@ test("delete confirmation", async ({ roundDetail }) => {
   await roundDetail.capture("round-detail-delete-confirm.png", { fullPage: false });
 });
 
-test("vs your average", async ({ roundDetail }) => {
+test("vs your average, light and dark", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, {
     fullCourses: [halfMoonBayCourse],
     comparison: roundComparison,
@@ -80,13 +80,17 @@ test("vs your average", async ({ roundDetail }) => {
     { label: "Putts", average: "33.1", difference: "\u22121.1" },
   );
   await roundDetail.capture("round-detail-comparison.png");
+  await roundDetail.switchToDark();
+  await roundDetail.capture("round-detail-comparison-dark.png");
 });
 
-test("edit mode", async ({ roundDetail }) => {
+test("edit mode, light and dark", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.tapEdit();
   await roundDetail.seesEditing();
   await roundDetail.capture("round-detail-edit.png");
+  await roundDetail.switchToDark();
+  await roundDetail.capture("round-detail-edit-dark.png");
 });
 
 test("leaving mid-edit", async ({ roundDetail }) => {
@@ -105,10 +109,12 @@ test("edit mode on a course with no tees", async ({ roundDetail }) => {
   await roundDetail.capture("round-detail-edit-no-tees.png");
 });
 
-test("hole picker on a phone", { tag: "@phone" }, async ({ roundDetail }) => {
+test("hole picker on a phone, light and dark", { tag: "@phone" }, async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.tapEdit();
   await roundDetail.tapHole("Hole 5, par 4, score 6");
   await roundDetail.seesHolePicker(5, "Par 4 · Hcp 5");
   await roundDetail.capture("round-detail-hole-picker.png", { fullPage: false });
+  await roundDetail.switchToDark();
+  await roundDetail.capture("round-detail-hole-picker-dark.png", { fullPage: false });
 });

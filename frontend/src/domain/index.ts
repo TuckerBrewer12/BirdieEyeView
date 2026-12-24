@@ -82,6 +82,9 @@ export type {
   ScoreCounts,
 } from "./round";
 
+export { mostPlayedCourse, roundRecords } from "./records";
+export type { RecordMark, RecordMarkKind } from "./records";
+
 export type { AnalyticsFilters } from "./analyticsFilters";
 
 export { averageLine, moveOf, trendPointsFrom } from "./trend";
