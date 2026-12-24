@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { messageFrom } from "@/lib/userFacingErrors";
+import { isMissingOrForbidden, messageFrom } from "@/lib/userFacingErrors";
 import { Round, roundLine, type HandicapAfterRound, type HoleScore } from "@/domain/round";
 import { formatTeeName, getTee, teeOptions, teeRatingLabel, type TeeChoice } from "@/domain/course";
 import { formatWeekday } from "@/domain/date";
@@ -9,9 +9,13 @@ import { roundQuery } from "../roundsQueries";
 import { useDeleteRound } from "../useDeleteRound";
 import { useRoundEditorViewModel, type RoundEditorViewModel } from "./useRoundEditorViewModel";
 
+export const ROUND_UNAVAILABLE = "We couldn't find this round.";
+
 export interface RoundDetailUiState {
   loading: boolean;
   loadError: string | null;
+  canRetryLoad: boolean;
+  retryingLoad: boolean;
   played: Round | null;
   dateLine: string | null;
   handicapAfter: HandicapAfterRound | null;
@@ -28,6 +32,7 @@ export interface RoundDetailUiState {
 }
 
 export interface RoundDetailPageViewModel extends RoundDetailUiState {
+  retryLoad: () => void;
   enterEditMode: () => void;
   requestDelete: () => void;
   confirmDeleteRound: (onDeleted: () => void) => void;
@@ -43,6 +48,7 @@ export function useRoundDetailPageViewModel(
 ): RoundDetailPageViewModel {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [showLinkCourse, setShowLinkCourse] = useState(false);
+  const [retryError, setRetryError] = useState<string | null>(null);
   const { mutate: deleteRound, isPending: deleting, error: deleteError, reset: resetDelete } =
     useDeleteRound(userId, repository);
 
@@ -51,7 +57,17 @@ export function useRoundDetailPageViewModel(
     isLoading,
     isError,
     error: roundError,
+    refetch,
   } = useQuery(roundQuery(roundId, repository));
+  const unavailable = !roundId || (isError && isMissingOrForbidden(roundError));
+  const failedError = isError ? messageFrom(roundError, "Could not load this round.") : null;
+  const loadError = retryError ?? (unavailable ? ROUND_UNAVAILABLE : failedError);
+
+  const retryLoad = useCallback(() => {
+    if (!failedError) return;
+    setRetryError(failedError);
+    void refetch().finally(() => setRetryError(null));
+  }, [failedError, refetch]);
 
   const editor = useRoundEditorViewModel(userId, round, repository);
   const { start: startEditing } = editor;
@@ -75,8 +91,10 @@ export function useRoundDetailPageViewModel(
   const tee = getTee(editor.activeCourse, editor.activeTeeBox);
 
   return {
-    loading: isLoading,
-    loadError: isError ? messageFrom(roundError, "Could not load this round.") : null,
+    loading: isLoading && retryError === null,
+    loadError,
+    canRetryLoad: retryError !== null || (isError && !unavailable),
+    retryingLoad: retryError !== null,
     played,
     dateLine:
       [formatWeekday(played?.date), played?.teeBox ? formatTeeName(played.teeBox) : null, teeRatingLabel(tee)]
@@ -94,6 +112,7 @@ export function useRoundDetailPageViewModel(
     showLinkCourse,
     canLink: !!round && !editor.editing && !round.linkedCourse,
     showFlow: (played?.holes.filter((hole) => hole.runningToPar != null).length ?? 0) >= 3,
+    retryLoad,
     enterEditMode,
     requestDelete: () => setConfirmDelete(true),
     confirmDeleteRound,

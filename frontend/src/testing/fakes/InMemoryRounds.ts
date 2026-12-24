@@ -9,6 +9,7 @@ import type {
   SaveScanRequestDto,
 } from "../../types/api";
 import type { UpdateRoundBody } from "../../pages/rounds/roundsRepository";
+import { HttpError } from "../../lib/userFacingErrors";
 import { emptyCourseAnalytics } from "../fixtures/courseAnalytics";
 import { toCourseSummary } from "../fixtures/roundDetails";
 import { courseResponse } from "./courseResponses";
@@ -32,6 +33,7 @@ export interface InMemoryRoundsSeed {
   coursesError?: string | null;
   roundsError?: string | null;
   roundError?: string | null;
+  othersRoundIds?: string[];
   courseAnalyticsError?: string | null;
   searchDelaysMs?: number[];
 }
@@ -81,6 +83,7 @@ export class InMemoryRounds {
   coursesError: string | null;
   roundsError: string | null;
   roundError: string | null;
+  othersRoundIds: string[];
   courseAnalyticsError: string | null;
   searchDelaysMs: number[];
   private searchCalls = 0;
@@ -107,6 +110,7 @@ export class InMemoryRounds {
     this.coursesError = seed.coursesError ?? null;
     this.roundsError = seed.roundsError ?? null;
     this.roundError = seed.roundError ?? null;
+    this.othersRoundIds = [...(seed.othersRoundIds ?? [])];
     this.courseAnalyticsError = seed.courseAnalyticsError ?? null;
     this.searchDelaysMs = [...(seed.searchDelaysMs ?? [])];
     this.deletedIds = [];
@@ -150,7 +154,8 @@ export class InMemoryRounds {
 
   private find(roundId: string): StoredRound {
     const round = this.stored.get(roundId);
-    if (!round) throw new Error("Round not found.");
+    if (this.othersRoundIds.includes(roundId)) throw new HttpError(403, "Forbidden");
+    if (!round) throw new HttpError(404, "Round not found.");
     return round;
   }
 

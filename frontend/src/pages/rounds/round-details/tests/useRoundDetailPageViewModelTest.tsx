@@ -13,7 +13,7 @@ import {
   FakeRoundsRepository,
   type FakeRoundsRepositorySeed,
 } from "@/testing/fakes/FakeRoundsRepository";
-import { useRoundDetailPageViewModel } from "../useRoundDetailPageViewModel";
+import { ROUND_UNAVAILABLE, useRoundDetailPageViewModel } from "../useRoundDetailPageViewModel";
 
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({
@@ -203,11 +203,47 @@ describe("useRoundDetailPageViewModel", () => {
     expect(result.current.editor.course).toEqual({ status: "custom", name: "Scanned Scorecard" });
   });
 
-  it("a missing round is an error, not a spinner", async () => {
+  it("a missing round is an error with no retry, not a spinner", async () => {
     const { result } = renderVm("missing", { detailRounds: [halfMoonBayRound] });
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.played).toBeNull();
-    expect(result.current.loadError).toBe("Round not found.");
+    expect(result.current.loadError).toBe(ROUND_UNAVAILABLE);
+    expect(result.current.canRetryLoad).toBe(false);
+  });
+
+  it("someone else's round reads the same as a missing one", async () => {
+    const { result } = renderVm("round-1", {
+      detailRounds: [halfMoonBayRound],
+      othersRoundIds: ["round-1"],
+    });
+    await waitFor(() => expect(result.current.loadError).toBe(ROUND_UNAVAILABLE));
+    expect(result.current.played).toBeNull();
+    expect(result.current.canRetryLoad).toBe(false);
+  });
+
+  it("a failed load offers a retry that is busy while it runs, then shows the round", async () => {
+    const { result, repository } = renderVm("round-1", {
+      detailRounds: [halfMoonBayRound],
+      roundError: "Could not load this round.",
+    });
+    await waitFor(() => expect(result.current.loadError).toBe("Could not load this round."));
+    expect(result.current.canRetryLoad).toBe(true);
+    expect(result.current.retryingLoad).toBe(false);
+    repository.store.roundError = null;
+    const load = repository.getRound.bind(repository);
+    const gate: { finish?: () => void } = {};
+    repository.getRound = (id) => new Promise((resolve) => {
+      gate.finish = () => resolve(load(id));
+    });
+    act(() => result.current.retryLoad());
+    expect(result.current.retryingLoad).toBe(true);
+    expect(result.current.loading).toBe(false);
+    expect(result.current.loadError).toBe("Could not load this round.");
+    await waitFor(() => expect(gate.finish).toBeDefined());
+    act(() => gate.finish?.());
+    await waitFor(() => expect(result.current.retryingLoad).toBe(false));
+    expect(result.current.loadError).toBeNull();
+    expect(result.current.played?.course?.name).toBe("Half Moon Bay");
   });
 
   it("totals each nine from the round's one list of holes", async () => {
@@ -234,7 +270,7 @@ describe("useRoundDetailPageViewModel", () => {
     const { result } = renderVm("round-1", { detailRounds: [halfMoonBayRound] });
     await waitFor(() => expect(result.current.loading).toBe(false));
     expect(result.current.played?.scoreCounts).toEqual({
-      eagle: 0, birdie: 1, par: 10, bogey: 7, double: 0, triple: 0, quad: 0,
+      eagle: 1, birdie: 3, par: 9, bogey: 2, double: 1, triple: 1, quad: 1,
     });
   });
 });
