@@ -22,6 +22,22 @@ test("populated round, light and dark", async ({ roundDetail }) => {
   await roundDetail.capture("round-detail-populated-dark.png");
 });
 
+const LONG_NAME = "The Links at Spanish Bay at Pebble Beach Resort";
+const longNameCourse = { ...ratedHalfMoonBayCourse, name: LONG_NAME };
+const longNameRound = { ...ratedHalfMoonBayRound, course: longNameCourse };
+
+test("a long course name beside the updated handicap, light and dark", async ({ roundDetail }) => {
+  await roundDetail.open(longNameRound, {
+    fullCourses: [longNameCourse],
+    handicapEffects: { [longNameRound.id ?? ""]: { index_after: 12.4, index_change: -0.3 } },
+  });
+  await roundDetail.seesCourse(LONG_NAME);
+  await roundDetail.seesHandicapAfter("12.4");
+  await roundDetail.capture("round-detail-long-name.png", { fullPage: false });
+  await roundDetail.switchToDark();
+  await roundDetail.capture("round-detail-long-name-dark.png", { fullPage: false });
+});
+
 test("unlinked round", async ({ roundDetail }) => {
   await roundDetail.open(scannedRound);
   await roundDetail.seesCourse("Scanned Scorecard");

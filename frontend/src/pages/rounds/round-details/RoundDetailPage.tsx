@@ -95,10 +95,10 @@ export function RoundDetailPage({ userId }: { userId: string }) {
         </Alert>
       )}
 
-      <div data-slot="round-title" className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
-        <div className="min-w-0">
+      <div data-slot="round-title" className="flex items-start justify-between gap-3 md:items-end md:gap-6">
+        <div className="min-w-0 flex-1">
           {viewModel.dateLine && <div className="text-body text-muted-foreground">{viewModel.dateLine}</div>}
-          <PageTitle size="heading" className="mt-0.5">
+          <PageTitle size="heading" className="mt-0.5 line-clamp-2 break-words">
             {courseLabel(played.course?.name)}
           </PageTitle>
         </div>

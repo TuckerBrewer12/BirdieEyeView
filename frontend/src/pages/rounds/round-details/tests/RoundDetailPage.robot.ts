@@ -145,7 +145,7 @@ export class RoundDetailRobot {
 
   async seesHandicapAfter(index: string): Promise<this> {
     const card = this.page.locator('[data-slot="round-handicap"]');
-    await expect(card.getByText("Handicap after this round")).toBeVisible();
+    await expect(card.getByText("Updated handicap")).toBeVisible();
     await expect(card).toContainText(index);
     return this;
   }
