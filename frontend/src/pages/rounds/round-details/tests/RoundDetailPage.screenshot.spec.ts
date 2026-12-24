@@ -1,13 +1,13 @@
 import { test } from "./RoundDetailPage.robot";
 import { searchableCourses } from "../../../../testing/fixtures/courses";
 import {
-  halfMoonBayCourse,
-  halfMoonBayRound,
   pebbleBeachCourse,
-  ratedHalfMoonBayCourse,
-  ratedHalfMoonBayRound,
   roundComparison,
   scannedRound,
+  shotHalfMoonBayCourse as halfMoonBayCourse,
+  shotHalfMoonBayRound as halfMoonBayRound,
+  shotRatedHalfMoonBayCourse as ratedHalfMoonBayCourse,
+  shotRatedHalfMoonBayRound as ratedHalfMoonBayRound,
 } from "../../../../testing/fixtures/roundDetails";
 
 test("populated round, light and dark", async ({ roundDetail }) => {
