@@ -256,9 +256,13 @@
   --chart-reference: #8e9992;
   --chart-muted: #3b443e;
   --chart-bar: #3b443e;
-  --score-birdie-text: #34d399;
-  --score-bogey-text: #f87171;
-  --score-double-text: #60a5fa;
+  --score-eagle-text: #e28a0a;
+  --score-birdie-text: #06b482;
+  --score-par-text: #949fae;
+  --score-bogey-text: #f94840;
+  --score-double-text: #4a84fe;
+  --score-triple-text: #b28af4;
+  --score-quad-text: #906ee8;
 }
 
 @theme inline {

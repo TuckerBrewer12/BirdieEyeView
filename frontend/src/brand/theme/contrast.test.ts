@@ -48,11 +48,8 @@ describe("colour contrast", () => {
     expect(failures(mode, ["input"], FIELD_BORDER)).toEqual([]);
   });
 
-  it("keeps birdie, bogey and double score text at 4.5:1 on the card and the page in dark mode", () => {
-    expect(failures("dark", ["score-birdie-text", "score-bogey-text", "score-double-text"], TEXT)).toEqual([]);
-  });
-
-  it.skip("skips eagle, triple and quad score text in dark mode until their lighter dark shades are picked", () => {
-    expect(failures("dark", ["score-eagle-text", "score-triple-text", "score-quad-text"], TEXT)).toEqual([]);
+  it("keeps every score's text at 4.5:1 on the card and the page in dark mode", () => {
+    const kinds = ["eagle", "birdie", "par", "bogey", "double", "triple", "quad"];
+    expect(failures("dark", kinds.map((kind) => `score-${kind}-text`), TEXT)).toEqual([]);
   });
 });
