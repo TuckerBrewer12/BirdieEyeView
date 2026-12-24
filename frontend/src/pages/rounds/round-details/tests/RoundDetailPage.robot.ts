@@ -202,23 +202,6 @@ export class RoundDetailRobot {
     return this;
   }
 
-  async seesNotLinkedBanner(): Promise<this> {
-    const banner = this.page.locator('[data-slot="round-not-linked"]');
-    await expect(banner).toContainText("Link this round to a course to count it in your course stats");
-    await expect(banner.getByRole("button", { name: "Link a course" })).toBeVisible();
-    return this;
-  }
-
-  async seesNoNotLinkedBanner(): Promise<this> {
-    await expect(this.page.locator('[data-slot="round-not-linked"]')).toHaveCount(0);
-    return this;
-  }
-
-  async tapLinkCourseOnBanner(): Promise<this> {
-    await this.page.locator('[data-slot="round-not-linked"]').getByRole("button", { name: "Link a course" }).click();
-    return this;
-  }
-
   async seesLinkPanel(): Promise<this> {
     await expect(this.page.getByText("Link to a course", { exact: true })).toBeVisible();
     await expect(this.page.getByPlaceholder("Search courses…")).toBeVisible();

@@ -101,15 +101,6 @@ export function RoundDetailPage({ userId }: { userId: string }) {
         </PageTitle>
       </div>
 
-      {viewModel.canLink && (
-        <div data-slot="round-not-linked">
-          <Alert tone="info">
-            <AlertDescription>Link this round to a course to count it in your course stats</AlertDescription>
-            <AlertRetry onClick={viewModel.openLinkCourse}>Link a course</AlertRetry>
-          </Alert>
-        </div>
-      )}
-
       {viewModel.showLinkCourse && (
         <div className="max-w-130">
           <LinkCoursePanel

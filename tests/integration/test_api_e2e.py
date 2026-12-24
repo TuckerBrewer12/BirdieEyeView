@@ -704,7 +704,7 @@ def test_scan_pipeline_turns_an_uploaded_scorecard_into_a_saved_round(api, scan_
 
     unreviewed = {"tee_box": "White", "date": "2026-10-02", "hole_scores": extracted["hole_scores"]}
     no_course = api.client.post("/api/scan/save", headers=alice["headers"], json=unreviewed)
-    assert (no_course.status_code, no_course.json()) == (422, {"detail": "Select or enter the course for this round."})
+    assert (no_course.status_code, no_course.json()) == (422, {"detail": "Link a course or type the course name to save this round."})
     assert api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json() == []
 
     reviewed = unreviewed | {

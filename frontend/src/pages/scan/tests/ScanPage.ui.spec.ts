@@ -64,7 +64,7 @@ test("a failed save stays on the card and says why", async ({ scan }) => {
 });
 
 test("a failed save is cleared once a course is linked on the review", async ({ scan }) => {
-  const message = "Select or enter the course for this round.";
+  const message = "Link a course or type the course name to save this round.";
   await scan.open({ saveError: message, fullCourses: [pebbleBeachCourse] });
   await scan.chooseScorecard();
   await scan.tapExtract();
@@ -78,7 +78,7 @@ test("a failed save is cleared once a course is linked on the review", async ({ 
 });
 
 test("a failed save is cleared once the card's course name is kept", async ({ scan }) => {
-  const message = "Select or enter the course for this round.";
+  const message = "Link a course or type the course name to save this round.";
   await scan.open({ saveError: message });
   await scan.chooseScorecard();
   await scan.tapExtract();

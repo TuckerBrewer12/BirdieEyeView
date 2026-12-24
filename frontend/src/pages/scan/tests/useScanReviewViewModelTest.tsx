@@ -165,9 +165,9 @@ describe("useScanReviewViewModel", () => {
 
   it("forgets a failed save once the golfer links a course", async () => {
     const { result, rounds } = renderReview();
-    rounds.store.saveError = "Select or enter the course for this round.";
+    rounds.store.saveError = "Link a course or type the course name to save this round.";
     act(() => result.current.save());
-    await waitFor(() => expect(result.current.error).toBe("Select or enter the course for this round."));
+    await waitFor(() => expect(result.current.error).toBe("Link a course or type the course name to save this round."));
 
     act(() => result.current.pickCourse(pebbleBeachSummary));
 
@@ -176,9 +176,9 @@ describe("useScanReviewViewModel", () => {
 
   it("forgets a failed save once the golfer types a course name", async () => {
     const { result, rounds } = renderReview();
-    rounds.store.saveError = "Select or enter the course for this round.";
+    rounds.store.saveError = "Link a course or type the course name to save this round.";
     act(() => result.current.save());
-    await waitFor(() => expect(result.current.error).toBe("Select or enter the course for this round."));
+    await waitFor(() => expect(result.current.error).toBe("Link a course or type the course name to save this round."));
 
     act(() => result.current.nameCourse("Muni Nine"));
 

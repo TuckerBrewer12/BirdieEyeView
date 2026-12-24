@@ -15,28 +15,6 @@ import { storedRounds } from "../../../../testing/fixtures/rounds";
 test("shows the course name and score", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.seesCourse("Half Moon Bay");
-  await roundDetail.seesNoNotLinkedBanner();
-});
-
-test("a round with no course says so, and the banner's button opens the course search", async ({ roundDetail }) => {
-  await roundDetail.open(scannedRound, {
-    courses: searchableCourses,
-    fullCourses: [pebbleBeachCourse],
-  });
-  await roundDetail.seesNotLinkedBanner();
-  await roundDetail.tapLinkCourseOnBanner();
-  await roundDetail.seesLinkPanel();
-  await roundDetail.searchCourses("Pebble");
-  await roundDetail.pickCourse("Pebble Beach");
-  await roundDetail.seesCourse("Pebble Beach");
-  await roundDetail.seesNoNotLinkedBanner();
-});
-
-test("edit mode has no not-linked banner", async ({ roundDetail }) => {
-  await roundDetail.open(scannedRound, { courses: searchableCourses });
-  await roundDetail.seesNotLinkedBanner();
-  await roundDetail.tapEdit();
-  await roundDetail.seesNoNotLinkedBanner();
 });
 
 test("shows the net score the server works out off the golfer's index", async ({ roundDetail }) => {
