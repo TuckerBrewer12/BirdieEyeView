@@ -14,10 +14,13 @@ export function CareerPage({ userId }: { userId: string }) {
 
   if (!vm.career || !vm.figures) {
     return (
-      <Alert tone="danger">
-        <AlertDescription>{vm.loadError ?? "Could not load your career."}</AlertDescription>
-        <AlertRetry onClick={vm.retry} />
-      </Alert>
+      <div className="flex flex-col gap-3.5 md:gap-4">
+        <PageTitle>Career</PageTitle>
+        <Alert tone="danger">
+          <AlertDescription>{vm.loadError ?? "Could not load your career."}</AlertDescription>
+          <AlertRetry onClick={vm.retry} />
+        </Alert>
+      </div>
     );
   }
 
