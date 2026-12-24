@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "task": "cleanup-full-stack",
+  "date": "2026-12-24",
+  "branch": "agent/cleanup-full-stack/friend-emails",
+  "pr": 1039,
+  "title": "[cleanup] Full stack: stop carrying friend emails the server no longer sends",
+  "summary": "The app no longer handles friends' email addresses, which the server stopped sending in #688 and no screen showed. The test fixtures now match what the server really sends. Golfers see no difference.",
+  "reviewFirst": [
+    "friendsModel.test.ts and presentTest.ts: edited only to drop email from inputs and expected values"
+  ],
+  "stillOpen": [],
+  "next": "Review #1039. Once #1023 merges, drop the unused email from friendshipsOf and its caller.",
+  "session": "https://claude.ai/code/session_01EXYctC18WfXCkR7WNFN2KT",
+  "startedAt": "2026-12-24T10:49:34Z",
+  "finishedAt": "2026-12-24T11:04:36Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "No open PRs from this routine"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "Skipped files held by open PRs"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "ok",
+      "detail": "Removed email from the friend model, fakes and fixtures"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#1039, ready for review"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "ok",
+      "detail": "CI green on the first push; no bot findings"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Net code lines",
+      "status": "ok",
+      "detail": "-13 (+5, -18)"
+    },
+    {
+      "name": "Vitest",
+      "status": "ok",
+      "detail": "1,209 passed before and after"
+    },
+    {
+      "name": "Screenshots",
+      "status": "ok",
+      "detail": "63 passed against main with 0 differing pixels allowed"
+    },
+    {
+      "name": "UI tests",
+      "status": "ok",
+      "detail": "47 passed on the affected screens"
+    }
+  ],
+  "screenshots": []
+}
