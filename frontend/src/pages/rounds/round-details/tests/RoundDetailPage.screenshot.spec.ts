@@ -68,7 +68,7 @@ test("delete confirmation", async ({ roundDetail }) => {
   await roundDetail.capture("round-detail-delete-confirm.png", { fullPage: false });
 });
 
-test("vs your average", async ({ roundDetail }) => {
+test("vs your average, light and dark", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, {
     fullCourses: [halfMoonBayCourse],
     comparison: roundComparison,
@@ -80,13 +80,17 @@ test("vs your average", async ({ roundDetail }) => {
     { label: "Putts", average: "33.1", difference: "\u22121.1" },
   );
   await roundDetail.capture("round-detail-comparison.png");
+  await roundDetail.switchToDark();
+  await roundDetail.capture("round-detail-comparison-dark.png");
 });
 
-test("edit mode", async ({ roundDetail }) => {
+test("edit mode, light and dark", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.tapEdit();
   await roundDetail.seesEditing();
   await roundDetail.capture("round-detail-edit.png");
+  await roundDetail.switchToDark();
+  await roundDetail.capture("round-detail-edit-dark.png");
 });
 
 test("leaving mid-edit", async ({ roundDetail }) => {
