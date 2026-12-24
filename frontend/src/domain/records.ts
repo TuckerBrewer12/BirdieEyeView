@@ -3,14 +3,7 @@ import type { RoundSummary } from "./round";
 
 export const ROUNDS_BEFORE_RECORDS = 10;
 
-export type RecordMarkKind =
-  | "lowest-score"
-  | "highest-score"
-  | "fewest-putts"
-  | "most-putts"
-  | "most-gir"
-  | "fewest-gir"
-  | "most-played";
+export type RecordMarkKind = "lowest-score" | "highest-score" | "fewest-putts" | "most-putts" | "most-played";
 
 export interface RecordMark {
   kind: RecordMarkKind;
@@ -31,8 +24,6 @@ const ROUND_RULES: readonly RoundRule[] = [
   { kind: "highest-score", figure: (round) => round.score, beats: more },
   { kind: "fewest-putts", figure: (round) => round.putts, beats: fewer },
   { kind: "most-putts", figure: (round) => round.putts, beats: more },
-  { kind: "most-gir", figure: (round) => round.gir, beats: more },
-  { kind: "fewest-gir", figure: (round) => round.gir, beats: fewer },
 ];
 
 const FULL_ROUND_HOLES = FRONT_HOLES.length + BACK_HOLES.length;

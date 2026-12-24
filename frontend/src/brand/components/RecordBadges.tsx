@@ -1,4 +1,4 @@
-import { CircleDot, Flag, Repeat, Target, type LucideIcon } from "lucide-react";
+import { CircleDot, Flag, Repeat, type LucideIcon } from "lucide-react";
 import { cn } from "@/brand/cn";
 import { RecordBadge, type RecordBadgeTone } from "@/brand/components/RecordBadge";
 import type { RecordMark, RecordMarkKind } from "@/domain/records";
@@ -25,18 +25,6 @@ const LOOK: Record<RecordMarkKind, RecordLook> = {
     tone: "bad",
     label: "Most putts",
     detail: (value) => `${value} putts, the most in any of your rounds.`,
-  },
-  "most-gir": {
-    icon: Target,
-    tone: "good",
-    label: "Most GIR",
-    detail: (value) => `${pluralize(value, "green")} in regulation, your most in a round.`,
-  },
-  "fewest-gir": {
-    icon: Target,
-    tone: "bad",
-    label: "Fewest GIR",
-    detail: (value) => `${pluralize(value, "green")} in regulation, your fewest in a round.`,
   },
   "most-played": {
     icon: Repeat,
