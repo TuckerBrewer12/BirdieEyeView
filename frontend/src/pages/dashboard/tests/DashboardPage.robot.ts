@@ -83,6 +83,7 @@ export class DashboardRobot {
   }
 
   async seesLoadError(): Promise<this> {
+    await expect(this.page.locator("[data-slot=page-title]")).toHaveText("Dashboard");
     await expect(this.page.getByRole("alert")).toContainText("Dashboard data failed to load.");
     await expect(this.page.getByRole("button", { name: "Retry" })).toBeVisible();
     return this;
