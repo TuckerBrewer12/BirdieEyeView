@@ -4,7 +4,6 @@ import type { FriendshipAnswer } from "../../data/friendsModel";
 export interface FakeGolfer {
   id: string;
   name: string | null;
-  email: string | null;
   friendCode: string;
 }
 
@@ -72,10 +71,8 @@ export class InMemoryFriendships {
       id: existing?.id ?? `friendship-new-${++this.created}`,
       requester_id: this.userId,
       requester_name: "Test Golfer",
-      requester_email: "test@example.com",
       addressee_id: golfer.id,
       addressee_name: golfer.name,
-      addressee_email: golfer.email,
       status: "pending",
       created_at: existing?.created_at ?? NOW,
       updated_at: NOW,
