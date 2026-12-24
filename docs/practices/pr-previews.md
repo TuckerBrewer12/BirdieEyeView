@@ -27,9 +27,9 @@ The bot is the production deployment of the preview project, and the previews ar
 
 To switch it on:
 
-1. Create a fine-grained GitHub token for this repository only, with **Pull requests: Read and write**. Comments from the bot appear under its owner's name.
+1. Create a [fine-grained GitHub token](https://github.com/settings/personal-access-tokens/new) for this repository only, with **Issues** and **Pull requests** set to read and write. The bot's comments appear under its owner's name, and previews stop when it expires.
 2. Make up a webhook secret: `openssl rand -hex 32`.
-3. In Settings → Secrets and variables → Actions, add the secrets `PREVIEW_GITHUB_TOKEN` and `PREVIEW_WEBHOOK_SECRET`.
-4. Run the `Preview bot` workflow from the Actions tab. It deploys the bot.
+3. In Settings → Secrets and variables → Actions, add both as the secrets `PREVIEW_GITHUB_TOKEN` and `PREVIEW_WEBHOOK_SECRET`.
+4. Merge a change to `preview-bot/`, or run the `Preview bot` workflow from the Actions tab. It deploys the bot and checks that it can be reached.
 5. In Settings → Webhooks, add a webhook with the payload URL `https://birdieeyeview-preview.vercel.app/api/github`, content type `application/json`, the same secret, and only the **Issue comments** event.
-6. Add the repository variable `PREVIEW_ON_VERCEL` with the value `true`, so the GitHub workflow stops answering `/build` too. Delete it to go back.
+6. In Settings → Secrets and variables → Actions → Variables, add `PREVIEW_ON_VERCEL` with the value `true`, so the GitHub workflow stops answering `/build` too. Delete it to go back.
