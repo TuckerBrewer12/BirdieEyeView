@@ -40,7 +40,7 @@ export function useCoursesPageViewModel(
 ): CoursesPageViewModel {
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
-  const [sort, setSort] = useState<CourseSort>("last-played");
+  const [sort, setSort] = useState<CourseSort>("name");
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);

@@ -29,9 +29,9 @@ test("tapping a course opens its page and back returns to the list", async ({ co
 
 test("picking a sort reorders the list", async ({ courses }) => {
   await courses.open(populatedCourses, { rounds: storedRounds });
-  await courses.seesFirstCourse("Half Moon Bay");
-  await courses.sortBy("A–Z");
   await courses.seesFirstCourse("Blue Rock");
+  await courses.sortBy("Most played");
+  await courses.seesFirstCourse("Half Moon Bay");
 });
 
 test("the most played course carries a badge that says so", async ({ courses }) => {
