@@ -58,7 +58,7 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
       )}
 
       {toCheck.length > 0 && (
-        <Alert tone="warning" variant="outline" data-slot="scores-to-check">
+        <Alert tone="warning" data-slot="scores-to-check">
           <AlertTitle>{pluralize(toCheck.length, "score")} to check</AlertTitle>
           <AlertDescription>{ringedBelow(toCheck)}</AlertDescription>
         </Alert>
