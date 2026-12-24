@@ -185,6 +185,21 @@ describe("useScanReviewViewModel", () => {
     await waitFor(() => expect(result.current.error).toBeNull());
   });
 
+  it("marks the course field once a save goes out with no course, until one is named", async () => {
+    const { result, rounds } = renderReview();
+    rounds.store.saveError = "Link a course or type the course name to save this round.";
+    expect(result.current.courseMissing).toBe(true);
+    expect(result.current.courseInvalid).toBe(false);
+
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.courseInvalid).toBe(true));
+
+    act(() => result.current.nameCourse("Muni Nine"));
+
+    expect(result.current.courseMissing).toBe(false);
+    expect(result.current.courseInvalid).toBe(false);
+  });
+
   it("keeps a save in flight going when a course is linked meanwhile", async () => {
     const { result, scan } = renderReview();
     scan.save = () => new Promise<string>(() => {});

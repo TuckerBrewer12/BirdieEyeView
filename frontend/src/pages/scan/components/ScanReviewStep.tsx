@@ -12,6 +12,7 @@ import {
   CollapsibleTrigger,
   CourseLinkSearch,
   Field,
+  FieldDescription,
   FieldLabel,
   Input,
   PageTitle,
@@ -152,7 +153,12 @@ function CourseField({ review }: { review: ScanReviewViewModel }) {
         customName={review.customName ? formatCourseName(review.customName) : undefined}
         onClear={review.changeCourse}
         clearLabel="Change course"
+        invalid={review.courseInvalid}
+        describedBy={review.courseMissing ? "review-course-hint" : undefined}
       />
+      {review.courseMissing && (
+        <FieldDescription id="review-course-hint">Link a course or type its name to save</FieldDescription>
+      )}
       {nameToKeep && (
         <Button
           variant="linkMuted"

@@ -59,7 +59,7 @@ export {
   teeSwatchVariants,
   toggleVariants,
 } from "./components/variants";
-export { Field, FieldLabel, FieldError } from "./components/Field";
+export { Field, FieldLabel, FieldDescription, FieldError } from "./components/Field";
 export { Checkbox, Input } from "./components/Input";
 export { LoadingState } from "./components/LoadingState";
 export { EmptyNote, EmptyCard } from "./components/EmptyNote";

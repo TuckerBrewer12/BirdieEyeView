@@ -77,6 +77,20 @@ test("a failed save is cleared once a course is linked on the review", async ({ 
   await scan.seesNoSaveFailure(message);
 });
 
+test("the course field asks for a course, and turns red after saving without one", async ({ scan }) => {
+  const message = "Link a course or type the course name to save this round.";
+  await scan.open({ saveError: message });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesCourseHint({ invalid: false });
+  await scan.tapSave();
+  await scan.seesSaveFailed(message);
+  await scan.seesCourseHint({ invalid: true });
+  await scan.keepCardName(SCANNED_COURSE_NAME);
+  await scan.seesNoCourseHint();
+});
+
 test("a failed save is cleared once the card's course name is kept", async ({ scan }) => {
   const message = "Link a course or type the course name to save this round.";
   await scan.open({ saveError: message });
