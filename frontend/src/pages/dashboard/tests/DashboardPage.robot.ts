@@ -1,8 +1,9 @@
 import { type Page } from "@playwright/test";
 import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
-import type { FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
+import { TEST_USER, type FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
 import {
+  appCounts,
   dashboardGoalReport,
   dashboardUser,
   emptyDashboard,
@@ -51,6 +52,27 @@ export class DashboardRobot {
     await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
     await this.seesGreeting();
     await expect(this.page.locator("[data-slot=last-round-card]").locator("visible=true")).toBeVisible();
+    return this;
+  }
+
+  async openAsOwner(): Promise<this> {
+    return this.open({ user: { ...TEST_USER, is_app_owner: true }, appCounts });
+  }
+
+  private appCountsCard() {
+    return this.page.getByRole("region", { name: "Users and scans" });
+  }
+
+  async seesUsersAndTallies(users: string, worked: number, failed: number): Promise<this> {
+    await expect(this.appCountsCard().getByText(users, { exact: true })).toBeAttached();
+    await expect(this.appCountsCard().getByRole("img", { name: `${worked} worked, ${failed} failed` })).toBeVisible();
+    await expect(this.appCountsCard().locator("[data-slot=tally-mark][data-worked=true]")).toHaveCount(worked);
+    await expect(this.appCountsCard().locator("[data-slot=tally-mark][data-worked=false]")).toHaveCount(failed);
+    return this;
+  }
+
+  async doesNotSeeAppCounts(): Promise<this> {
+    await expect(this.appCountsCard()).toHaveCount(0);
     return this;
   }
 

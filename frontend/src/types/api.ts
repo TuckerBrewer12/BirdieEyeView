@@ -16,6 +16,7 @@ export type NinesDto = Schemas["Nines"];
 export type RoundDto = Schemas["RoundResponse"];
 export type RoundSummaryDto = Schemas["RoundSummaryResponse"];
 export type DashboardDto = Schemas["DashboardResponse"];
+export type AppCountsDto = Schemas["AppCountsResponse"];
 export type ScoreMixDto = Schemas["ScoreMix"];
 export type WhsBreakdownDto = Schemas["WhsBreakdown"];
 export type CourseAnalyticsDto = Schemas["CourseAnalyticsResponse"];

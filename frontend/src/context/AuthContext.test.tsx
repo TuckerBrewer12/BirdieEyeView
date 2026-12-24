@@ -155,6 +155,7 @@ describe("AuthProvider", () => {
       });
 
       expect(session).toEqual({
+        isAppOwner: false,
         userId: "u-1",
         name: "Tucker",
         email: "tucker@example.com",

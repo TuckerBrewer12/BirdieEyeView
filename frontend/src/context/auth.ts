@@ -6,6 +6,7 @@ export interface AuthState {
   name: string | null;
   email: string | null;
   emailVerified: boolean;
+  isAppOwner: boolean;
 }
 
 export interface AuthContextValue extends AuthState, AuthActions {

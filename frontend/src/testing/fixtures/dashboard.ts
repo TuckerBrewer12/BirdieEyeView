@@ -1,4 +1,5 @@
 import type {
+  AppCountsDto,
   DashboardDto,
   GoalReportDto,
   HandicapTrendRowDto,
@@ -155,4 +156,16 @@ export const dashboardGoalReport: GoalReportDto = {
       data: {},
     },
   ],
+};
+
+export const appCounts: AppCountsDto = {
+  users: 1284,
+  verified_users: 1190,
+  new_users_30_days: 96,
+  users_with_a_round: 742,
+  users_with_a_round_30_days: 318,
+  scans_worked: 32,
+  scans_failed: 5,
+  scans_counted_since: "2026-06-01T09:00:00Z",
+  recent_scans: Array.from({ length: 37 }, (_, i) => ![3, 11, 12, 24, 35].includes(i)),
 };

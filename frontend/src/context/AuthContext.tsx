@@ -16,6 +16,7 @@ const EMPTY_AUTH_STATE: AuthState = {
   name: null,
   email: null,
   emailVerified: false,
+  isAppOwner: false,
 };
 
 function authStateFrom(user: AuthUserDto): AuthState {
@@ -24,6 +25,7 @@ function authStateFrom(user: AuthUserDto): AuthState {
     name: user.name,
     email: user.email,
     emailVerified: !!user.email_verified,
+    isAppOwner: !!user.is_app_owner,
   };
 }
 
@@ -32,7 +34,8 @@ function sameAuthState(a: AuthState, b: AuthState): boolean {
     a.userId === b.userId &&
     a.name === b.name &&
     a.email === b.email &&
-    a.emailVerified === b.emailVerified
+    a.emailVerified === b.emailVerified &&
+    a.isAppOwner === b.isAppOwner
   );
 }
 

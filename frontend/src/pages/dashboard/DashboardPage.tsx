@@ -1,6 +1,9 @@
+import { useAuth } from "@/context/auth";
+import { useAppCounts } from "./useAppCounts";
 import { useDashboardPageViewModel } from "./useDashboardPageViewModel";
 import { DashboardMobileLayout } from "./components/DashboardMobileLayout";
 import { DashboardDesktopLayout } from "./components/DashboardDesktopLayout";
+import { AppCountsCard } from "./components/AppCountsCard";
 import { HandicapBreakdownSheet } from "./components/HandicapBreakdownSheet";
 import { Alert, AlertDescription, AlertRetry, LoadingState, PageTitle } from "@/brand";
 
@@ -10,6 +13,8 @@ interface DashboardPageProps {
 
 export function DashboardPage({ userId }: DashboardPageProps) {
   const vm = useDashboardPageViewModel(userId);
+  const { isAppOwner } = useAuth();
+  const app = useAppCounts(isAppOwner);
 
   if (vm.loading) {
     return <LoadingState>Loading dashboard...</LoadingState>;
@@ -37,6 +42,13 @@ export function DashboardPage({ userId }: DashboardPageProps) {
       <div className="hidden md:block">
         <DashboardDesktopLayout vm={vm} />
       </div>
+      {app.counts && <AppCountsCard counts={app.counts} className="mt-3 max-w-240 md:mt-4" />}
+      {app.failed && (
+        <Alert tone="danger" className="mt-3 max-w-240 md:mt-4">
+          <AlertDescription>User and scan counts failed to load.</AlertDescription>
+          <AlertRetry onClick={app.retry} />
+        </Alert>
+      )}
       <HandicapBreakdownSheet
         open={vm.handicapSheetOpen}
         onClose={vm.closeHandicapSheet}

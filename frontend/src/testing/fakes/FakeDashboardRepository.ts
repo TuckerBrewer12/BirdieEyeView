@@ -1,9 +1,10 @@
-import type { DashboardDto, GoalReportDto, UserDto } from "../../types/api";
+import type { AppCountsDto, DashboardDto, GoalReportDto, UserDto } from "../../types/api";
 import type { DashboardRepository } from "../../pages/dashboard/dashboardRepository";
 
 export interface FakeDashboardRepositorySeed {
   dashboard?: DashboardDto;
   dashboardError?: Error;
+  appCounts?: AppCountsDto;
   user?: UserDto | null;
   goalReport?: GoalReportDto | null;
 }
@@ -11,12 +12,15 @@ export interface FakeDashboardRepositorySeed {
 export class FakeDashboardRepository implements DashboardRepository {
   private readonly dashboard: DashboardDto | undefined;
   private readonly dashboardError: Error | undefined;
+  appCounts: AppCountsDto | undefined;
+  appCountsRequests = 0;
   private readonly user: UserDto | null | undefined;
   private readonly goalReport: GoalReportDto | null | undefined;
 
   constructor(seed: FakeDashboardRepositorySeed = {}) {
     this.dashboard = seed.dashboard;
     this.dashboardError = seed.dashboardError;
+    this.appCounts = seed.appCounts;
     this.user = seed.user;
     this.goalReport = seed.goalReport;
   }
@@ -25,6 +29,12 @@ export class FakeDashboardRepository implements DashboardRepository {
     if (this.dashboardError) throw this.dashboardError;
     if (!this.dashboard) throw new Error("Dashboard data failed to load.");
     return this.dashboard;
+  }
+
+  async getAppCounts(): Promise<AppCountsDto> {
+    this.appCountsRequests += 1;
+    if (!this.appCounts) throw new Error("Counts failed to load.");
+    return this.appCounts;
   }
 
   async getUser(): Promise<UserDto> {

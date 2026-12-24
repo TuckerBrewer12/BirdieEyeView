@@ -1,4 +1,5 @@
 import {
+  formatCount,
   formatCourseName,
   formatDayShort,
   formatSigned,
@@ -10,7 +11,7 @@ import {
 } from "@/domain";
 import { teeRatingLabel } from "@/domain/course";
 import type { UserDto } from "@/types/api";
-import type { BestRound, WhsRound } from "./model";
+import type { AppCounts, BestRound, WhsRound } from "./model";
 
 export const FIRST_ROUND = {
   title: "Scan your first round",
@@ -74,4 +75,20 @@ export function adjustmentLabel(adjustment: number): string | null {
 
 export function whsContextNote(countUsed: number): string {
   return `The World Handicap System uses your best ${countUsed || "N"} ${pluralNoun(countUsed || 2, "differential")} from the last 20 rounds. Differentials measure how well you played relative to the course difficulty.`;
+}
+
+export function userFacts(counts: AppCounts): { label: string; value: string }[] {
+  return [
+    { label: "Verified email", value: formatCount(counts.verified) },
+    { label: "New, last 30 days", value: formatCount(counts.newLast30Days) },
+    { label: "Saved a round", value: formatCount(counts.savedARound) },
+    { label: "Saved one, last 30 days", value: formatCount(counts.savedARoundLast30Days) },
+  ];
+}
+
+export function tallyNote(counts: AppCounts): string {
+  const since = formatDayShort(counts.scansCountedSince);
+  if (since == null) return "The first scan adds the first mark.";
+  const hidden = counts.scansWorked + counts.scansFailed - counts.recentScans.length;
+  return hidden > 0 ? `Counting since ${since}. Showing the last ${counts.recentScans.length}.` : `Counting since ${since}.`;
 }

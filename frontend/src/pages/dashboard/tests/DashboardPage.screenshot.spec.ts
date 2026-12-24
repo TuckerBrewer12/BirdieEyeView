@@ -8,6 +8,14 @@ test("populated dashboard, light and dark", async ({ dashboard }) => {
   await dashboard.capture("dashboard-populated-dark.png");
 });
 
+test("an owner's user count and scan tallies, light and dark", async ({ dashboard }) => {
+  await dashboard.openAsOwner();
+  await dashboard.seesUsersAndTallies("1,284", 32, 5);
+  await dashboard.capture("dashboard-app-counts.png");
+  await dashboard.switchToDark();
+  await dashboard.capture("dashboard-app-counts-dark.png");
+});
+
 test("handicap sheet open, light and dark", async ({ dashboard }) => {
   await dashboard.open();
   await dashboard.openHandicapSheet();

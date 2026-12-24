@@ -6,6 +6,7 @@ export const queryKeys = {
     ["round-comparison", userId, roundId] as const,
   allRoundComparisons: (userId: string) => ["round-comparison", userId] as const,
   dashboard: (userId: string) => ["dashboard", userId] as const,
+  appCounts: () => ["app-counts"] as const,
   courses: (userId: string, search = "") => ["courses", userId, search] as const,
   allCourseLists: (userId: string) => ["courses", userId] as const,
   course: (courseId: string | undefined) => ["course", courseId] as const,

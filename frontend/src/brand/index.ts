@@ -83,6 +83,8 @@ export type { AvatarProps } from "./components/Avatar";
 export type { CountBadgeProps } from "./components/CountBadge";
 export type { PersonRowProps } from "./components/PersonRow";
 export { PageTitle } from "./components/PageTitle";
+export { TallyMarks } from "./components/TallyMarks";
+export { TickerNumber } from "./components/TickerNumber";
 export { Meter } from "./components/Meter";
 export {
   Stat,

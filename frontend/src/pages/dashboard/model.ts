@@ -1,5 +1,5 @@
 import type { ScoreMix } from "@/domain/score";
-import type { DashboardDto, GoalReportDto, WhsBreakdownDto } from "@/types/api";
+import type { AppCountsDto, DashboardDto, GoalReportDto, WhsBreakdownDto } from "@/types/api";
 
 export type ChangeVerdict = NonNullable<DashboardDto["scoring_average_verdict"]>;
 
@@ -102,5 +102,31 @@ export function goalProgress(scoringGoal: number | null | undefined, report: Goa
   return {
     target: scoringGoal,
     progressPct: report?.progress_pct ?? null,
+  };
+}
+
+export interface AppCounts {
+  users: number;
+  verified: number;
+  newLast30Days: number;
+  savedARound: number;
+  savedARoundLast30Days: number;
+  scansWorked: number;
+  scansFailed: number;
+  scansCountedSince: string | null;
+  recentScans: boolean[];
+}
+
+export function appCountsFrom(dto: AppCountsDto): AppCounts {
+  return {
+    users: dto.users,
+    verified: dto.verified_users,
+    newLast30Days: dto.new_users_30_days,
+    savedARound: dto.users_with_a_round,
+    savedARoundLast30Days: dto.users_with_a_round_30_days,
+    scansWorked: dto.scans_worked,
+    scansFailed: dto.scans_failed,
+    scansCountedSince: dto.scans_counted_since,
+    recentScans: dto.recent_scans,
   };
 }

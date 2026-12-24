@@ -571,6 +571,7 @@ export const chart = {
     levelDrop: 18,
   },
   progressRing: { size: 96, radius: 40, stroke: 10, strokeThick: 11 },
+  tally: { width: 26, height: 24, step: 6, stroke: 2.5, slashDrop: 6 },
   donut: { size: 96, outer: 46, inner: 30, padAngle: 0.04, corner: 2 },
   sparkline: {
     width: 300,

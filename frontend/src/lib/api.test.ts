@@ -96,6 +96,7 @@ interface Call {
 
 const CALLS: Call[] = [
   { name: "getDashboard", call: () => api.getDashboard("u1"), method: "GET", url: "/api/stats/dashboard/u1" },
+  { name: "getAppCounts", call: () => api.getAppCounts(), method: "GET", url: "/api/stats/app" },
   {
     name: "getRoundsForUser",
     call: () => api.getRoundsForUser("u1"),

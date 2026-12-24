@@ -82,3 +82,13 @@ test.describe("on a phone", () => {
     await dashboard.isAtScan();
   });
 });
+
+test("an owner sees the user count and a tally for every scan", async ({ dashboard }) => {
+  await dashboard.openAsOwner();
+  await dashboard.seesUsersAndTallies("1,284", 32, 5);
+});
+
+test("other golfers do not see the counts", async ({ dashboard }) => {
+  await dashboard.open();
+  await dashboard.doesNotSeeAppCounts();
+});

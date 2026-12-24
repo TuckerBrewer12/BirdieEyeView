@@ -1,6 +1,7 @@
 import type { AnalyticsFilters } from "@/domain/analyticsFilters";
 import type { BenchmarkTarget } from "@/domain/benchmark";
 import type {
+  AppCountsDto,
   AnalyticsDto,
   AuthUserDto,
   BenchmarkComparisonDto,
@@ -175,6 +176,8 @@ export const api = {
 
   getDashboard: (userId: string) =>
     fetchJSON<DashboardDto>(`/stats/dashboard/${userId}`),
+
+  getAppCounts: () => fetchJSON<AppCountsDto>("/stats/app"),
 
   getRoundsForUser: (userId: string, limit = 100, offset = 0) =>
     fetchJSON<RoundSummaryDto[]>(`/rounds/user/${userId}?limit=${limit}&offset=${offset}`),

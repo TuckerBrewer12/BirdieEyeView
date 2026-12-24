@@ -8,6 +8,8 @@ import type { FriendshipAnswer } from "../../data/friendsModel";
 import type { UpdateRoundBody } from "../../pages/rounds/roundsRepository";
 import type {
   AnalyticsDto,
+  AppCountsDto,
+  AuthUserDto,
   BenchmarkComparisonDto,
   DashboardDto,
   GoalReportDto,
@@ -22,7 +24,9 @@ import { AUTH_MESSAGES } from "./FakeAuth";
 import { HttpError } from "../../lib/userFacingErrors";
 import { analyticsForCourse } from "./analyticsResponses";
 
-export const TEST_USER = {
+type FakeUser = Omit<AuthUserDto, "access_token" | "is_app_owner"> & { is_app_owner?: boolean };
+
+export const TEST_USER: FakeUser = {
   user_id: "user-1",
   name: "Test Golfer",
   email: "test@example.com",
@@ -43,9 +47,10 @@ export type FakeAuthEndpoint =
   | "reset-password";
 
 export interface FakeBackendSeed extends InMemoryRoundsSeed {
-  user?: typeof TEST_USER;
+  user?: FakeUser;
   profile?: UserDto;
   dashboard?: DashboardDto;
+  appCounts?: AppCountsDto;
   analytics?: AnalyticsDto | null;
   analyticsByGolfer?: Record<string, AnalyticsDto>;
   analyticsFailsAtLimit?: number | null;
@@ -72,9 +77,10 @@ export interface FakeReply {
 }
 
 export class FakeBackend {
-  user: typeof TEST_USER;
+  user: FakeUser;
   profile: UserDto | undefined;
   dashboard: DashboardDto | undefined;
+  appCounts: AppCountsDto | undefined;
   analytics: AnalyticsDto | null | undefined;
   analyticsFailsAtLimit: number | null;
   analyticsByGolfer: Partial<Record<string, AnalyticsDto>>;
@@ -108,6 +114,7 @@ export class FakeBackend {
       user,
       profile,
       dashboard,
+      appCounts,
       analytics,
       analyticsFailsAtLimit,
       analyticsByGolfer,
@@ -136,6 +143,7 @@ export class FakeBackend {
     this.user = user ?? TEST_USER;
     this.profile = profile;
     this.dashboard = dashboard;
+    this.appCounts = appCounts;
     this.analytics = analytics;
     this.analyticsFailsAtLimit = analyticsFailsAtLimit ?? null;
     this.analyticsByGolfer = analyticsByGolfer ?? {};
@@ -438,6 +446,12 @@ export class FakeBackend {
         ...(changes.scoring_goal !== undefined ? { scoring_goal: changes.scoring_goal } : {}),
       };
       return { status: 200, body: this.profile };
+    }
+
+    if (verb === "GET" && path.endsWith("/api/stats/app")) {
+      if (!this.user.is_app_owner) return { status: 403, body: { detail: "Forbidden" } };
+      if (!this.appCounts) return { status: 500, body: { detail: "Something went wrong." } };
+      return { status: 200, body: this.appCounts };
     }
 
     if (verb === "GET" && /\/api\/stats\/dashboard\/[^/]+$/.test(path)) {
