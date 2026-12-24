@@ -74,7 +74,6 @@ export {
   InputGroupInput,
 } from "./components/InputGroup";
 export { PageHeader } from "./components/PageHeader";
-export { ButtonGroup } from "./components/ButtonGroup";
 export { HolePicker } from "./components/HolePicker";
 export { Avatar } from "./components/Avatar";
 export { CountBadge } from "./components/CountBadge";

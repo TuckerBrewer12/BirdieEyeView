@@ -4,6 +4,7 @@ import { useLeaveGuard } from "@/app/useLeaveGuard";
 import { useShareRound } from "@/platform/useShareRound";
 import { roundShareMessage } from "@/domain/share";
 import { courseLabel } from "@/domain/course";
+import { cn } from "@/brand/cn";
 import {
   Alert,
   AlertDescription,
@@ -97,15 +98,22 @@ export function RoundDetailPage({ userId }: { userId: string }) {
         </Alert>
       )}
 
-      <div data-slot="round-title" className="flex flex-col gap-3 md:flex-row md:items-end md:justify-between md:gap-6">
-        <div className="min-w-0">
-          {viewModel.dateLine && <div className="text-body text-muted-foreground">{viewModel.dateLine}</div>}
-          <PageTitle size="heading" className="mt-0.5">
-            {courseLabel(played.course?.name)}
-          </PageTitle>
-        </div>
+      <div data-slot="round-title" className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 md:gap-x-6">
+        {viewModel.dateLine && (
+          <div className="col-span-2 text-body text-muted-foreground md:col-span-1">{viewModel.dateLine}</div>
+        )}
+        <PageTitle size="heading" className="col-start-1 mt-0.5 line-clamp-2 break-words">
+          {courseLabel(played.course?.name)}
+        </PageTitle>
         {viewModel.handicapAfter && (
-          <RoundHandicapCard effect={viewModel.handicapAfter} className={editor.editing ? "max-md:hidden" : undefined} />
+          <RoundHandicapCard
+            effect={viewModel.handicapAfter}
+            className={cn(
+              "col-start-2 mt-1 self-start md:mt-0 md:self-end",
+              viewModel.dateLine && "row-start-2 md:row-span-2 md:row-start-1",
+              editor.editing && "max-md:hidden",
+            )}
+          />
         )}
       </div>
 
