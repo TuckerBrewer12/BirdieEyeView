@@ -112,8 +112,7 @@ export class ScanRobot {
   }
 
   async seesRowOrder(rows: string[]): Promise<this> {
-    const order = this.page.locator("[data-slot=card-row-order]");
-    await expect(order.locator("[data-row-index]")).toHaveText(rows.map((row, i) => (i === 0 ? `Name${row}` : row)));
+    await expect(this.rowOrder().locator("[data-slot=card-row-label]")).toHaveText(rows);
     return this;
   }
 
@@ -144,12 +143,13 @@ export class ScanRobot {
 
   async dragNameTo(row: string): Promise<this> {
     const order = this.rowOrder();
-    await order.getByText("Name", { exact: true }).dragTo(order.getByText(row, { exact: true }));
+    await order.locator("[data-slot=card-row-name]").dragTo(order.getByText(row, { exact: true }));
     return this;
   }
 
   async seesNameBeside(row: string): Promise<this> {
-    await expect(this.rowOrder().locator("[data-row-index]").filter({ hasText: "Name" })).toContainText(row);
+    const named = this.rowOrder().locator("[data-row-index]").filter({ has: this.page.locator("[data-slot=card-row-name]") });
+    await expect(named).toContainText(row);
     return this;
   }
 

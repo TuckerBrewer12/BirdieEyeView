@@ -59,6 +59,7 @@ function CardFactsForm({ card, onChange, idPrefix = "card" }: CardFactsFormProps
         <CardRowOrder
           rows={rows}
           nameRow={nameRowOf(card)}
+          golfer={card.name}
           onChange={(rowOrder, nameRow) => onChange({ rowOrder, nameRow })}
         />
       )}
