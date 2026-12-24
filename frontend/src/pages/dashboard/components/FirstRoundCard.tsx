@@ -17,11 +17,11 @@ export function FirstRoundCard({ compact = false, className }: FirstRoundCardPro
       data-slot="first-round-card"
       render={<section aria-labelledby={titleId} />}
       corner={compact ? "lead-phone" : "lead"}
-      className={cn("items-start gap-2.5", compact ? "px-5 py-6" : "max-w-115 p-5.5", className)}
+      className={cn("gap-2.5", compact ? "px-5 py-6" : "w-full max-w-115 p-5.5", className)}
     >
       <span
         aria-hidden
-        className="flex size-12 items-center justify-center rounded-full bg-foreground text-card [&_svg]:size-icon-lg [&_svg]:stroke-icon-active"
+        className="flex size-12 items-center justify-center self-start rounded-full bg-foreground text-card [&_svg]:size-icon-lg [&_svg]:stroke-icon-active"
       >
         <ScanLine />
       </span>
