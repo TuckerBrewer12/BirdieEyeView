@@ -18,7 +18,6 @@ export function ProfileSection({ profile }: { profile: ProfileViewModel }) {
   const goal = profile.goal;
   return (
     <div data-slot="profile-section" className="flex flex-col gap-4">
-      <p className="px-1 text-body-sm text-muted-foreground">Your last 20 rounds at every course.</p>
       <GoalCard
         goal={goal}
         onGoalChange={profile.setGoal}

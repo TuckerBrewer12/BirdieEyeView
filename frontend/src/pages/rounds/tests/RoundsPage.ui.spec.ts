@@ -1,7 +1,7 @@
 import { test } from "./RoundsPage.robot";
 import { searchableCourses } from "../../../testing/fixtures/courses";
 import type { StoredRound } from "../../../testing/fakes/roundResponses";
-import { nRounds, storedRounds } from "../../../testing/fixtures/rounds";
+import { nRounds, recordRounds, storedRounds } from "../../../testing/fixtures/rounds";
 
 test("All is the scope by default", async ({ rounds }) => {
   await rounds.open(storedRounds);
@@ -82,6 +82,13 @@ test("picking a sort leaves the Best scope", async ({ rounds }) => {
   await rounds.sortBy("Newest");
   await rounds.seesScopePressed("All");
   await rounds.seesFirstRound("Half Moon Bay");
+});
+
+test("a record badge beside the course opens its note and stays on the list", async ({ rounds }) => {
+  await rounds.open(recordRounds);
+  await rounds.tapBadge("Blue Rock", "Lowest score");
+  await rounds.seesBadgeNote("69 is your best round.");
+  await rounds.seesRoundCount(10);
 });
 
 test("tapping a round opens its detail page", async ({ rounds }) => {
