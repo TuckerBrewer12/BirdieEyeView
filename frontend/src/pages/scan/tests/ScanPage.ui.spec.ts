@@ -64,7 +64,7 @@ test("a failed save stays on the card and says why", async ({ scan }) => {
 });
 
 test("a failed save is cleared once a course is linked on the review", async ({ scan }) => {
-  const message = "Select or enter the course for this round.";
+  const message = "Link a course or type the course name to save this round.";
   await scan.open({ saveError: message, fullCourses: [pebbleBeachCourse] });
   await scan.chooseScorecard();
   await scan.tapExtract();
@@ -77,8 +77,22 @@ test("a failed save is cleared once a course is linked on the review", async ({ 
   await scan.seesNoSaveFailure(message);
 });
 
+test("the course field asks for a course, and turns red after saving without one", async ({ scan }) => {
+  const message = "Link a course or type the course name to save this round.";
+  await scan.open({ saveError: message });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesCourseHint({ invalid: false });
+  await scan.tapSave();
+  await scan.seesSaveFailed(message);
+  await scan.seesCourseHint({ invalid: true });
+  await scan.keepCardName(SCANNED_COURSE_NAME);
+  await scan.seesNoCourseHint();
+});
+
 test("a failed save is cleared once the card's course name is kept", async ({ scan }) => {
-  const message = "Select or enter the course for this round.";
+  const message = "Link a course or type the course name to save this round.";
   await scan.open({ saveError: message });
   await scan.chooseScorecard();
   await scan.tapExtract();
@@ -199,15 +213,6 @@ test("a failed scan reads the same photo again", async ({ scan }) => {
   await scan.seesReview(SCANNED_COURSE_NAME);
 });
 
-test("after a failed scan the scores can be typed in instead", async ({ scan }) => {
-  await scan.open({ scan: undefined });
-  await scan.chooseScorecard();
-  await scan.tapExtract();
-  await scan.seesScanFailed();
-  await scan.tapTypeScoresInstead();
-  await scan.seesSetup();
-});
-
 test("a failed scan can be reported, and the report says why it failed", async ({ scan }) => {
   await scan.open({ scan: undefined, reportStorage: true });
   await scan.chooseScorecard();
@@ -246,7 +251,7 @@ test("a new photo clears the report with the failed read", async ({ scan }) => {
   await scan.chooseScorecard();
   await scan.tapExtract();
   await scan.seesScanFailed();
-  await scan.chooseAnotherPhotoFromBanner();
+  await scan.chooseAnotherPhotoAfterFailure();
   await scan.seesNoReport();
 });
 
@@ -365,14 +370,27 @@ test("another photo takes the picked one's place", async ({ scan }) => {
   await scan.seesChosenCard("another-card.jpg");
 });
 
-test("a failed read offers another photo from its banner, which clears it", async ({ scan }) => {
+test("a failed read makes another photo the main button, which clears it", async ({ scan }) => {
   await scan.open({ scan: undefined });
   await scan.chooseScorecard();
   await scan.tapExtract();
   await scan.seesScanFailed();
-  await scan.chooseAnotherPhotoFromBanner();
+  await scan.chooseAnotherPhotoAfterFailure();
   await scan.seesChosenCard("another-card.jpg");
   await scan.seesNoScanFailure();
+});
+
+test("another photo after a failed read keeps the course and name", async ({ scan }) => {
+  await scan.openFromCourse(pebbleBeachCourse, { scan: undefined });
+  await scan.chooseScorecard();
+  await scan.nameOnCard("Tucker");
+  await scan.tapExtract();
+  await scan.seesScanFailed();
+  await scan.chooseAnotherPhotoAfterFailure();
+  await scan.seesChosenCard("another-card.jpg");
+  await scan.seesNoScanFailure();
+  await scan.seesPresetCourse("Pebble Beach");
+  await scan.seesNameOnCard("Tucker");
 });
 
 test("a course can be picked ahead of the scan, and cleared", async ({ scan }) => {

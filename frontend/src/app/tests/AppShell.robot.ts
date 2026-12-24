@@ -147,6 +147,44 @@ export class AppShellRobot {
     return this;
   }
 
+  private offlineBar(): Locator {
+    return this.page.locator("[data-slot=offline-bar]");
+  }
+
+  async goesOffline(): Promise<this> {
+    await this.page.context().setOffline(true);
+    return this;
+  }
+
+  async comesBackOnline(): Promise<this> {
+    await this.page.context().setOffline(false);
+    return this;
+  }
+
+  async seesText(text: string): Promise<this> {
+    await expect(this.page.locator("main").getByText(text).first()).toBeVisible();
+    return this;
+  }
+
+  async seesOfflineBar(): Promise<this> {
+    await expect(this.offlineBar()).toBeVisible();
+    await expect(this.offlineBar()).toHaveText("You’re offline. Saves wait until you’re back online.");
+    await expect(this.offlineBar()).toHaveRole("status");
+    return this;
+  }
+
+  async doesNotSeeOfflineBar(): Promise<this> {
+    await expect(this.offlineBar()).toHaveCount(0);
+    return this;
+  }
+
+  async seesPageHeaderBelowOfflineBar(): Promise<this> {
+    const bar = await this.offlineBar().boundingBox();
+    const header = await this.page.locator("[data-slot=page-header]").boundingBox();
+    expect(header?.y ?? 0).toBeGreaterThanOrEqual((bar?.y ?? 0) + (bar?.height ?? Infinity) - 1);
+    return this;
+  }
+
   async capture(name: string): Promise<this> {
     await readyForCapture(this.page);
     await expect(this.page).toHaveScreenshot(name, captureOptions());

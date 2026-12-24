@@ -109,7 +109,7 @@ class ScanService:
         if scan.course_name:
             return await self._plan_user_course(scan, scanned)
 
-        raise ScanSaveRejected(["Select or enter the course for this round."])
+        raise ScanSaveRejected(["Link a course or type the course name to save this round."])
 
     async def _plan_user_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
         if not scanned.name:

@@ -90,13 +90,23 @@ export class LandingRobot {
 
   async seesScanFailed(): Promise<this> {
     await expect(this.page.getByRole("alert")).toContainText("Couldn't read this card.");
+    await expect(this.page.getByRole("alert").getByRole("button")).toHaveCount(0);
     await expect(this.page.getByText(CARD_NAME)).toBeVisible();
     await expect(this.page.getByRole("button", { name: "Scan my scorecard" })).toBeVisible();
     return this;
   }
 
+  private reportBanner() {
+    return this.page.getByRole("note").filter({ hasText: "Should this photo have worked?" });
+  }
+
+  async seesReportOffered(): Promise<this> {
+    await expect(this.reportBanner().getByRole("button", { name: "Report scan" })).toBeVisible();
+    return this;
+  }
+
   async tapReportScan(): Promise<this> {
-    await this.page.getByRole("alert").getByRole("button", { name: "Report scan" }).click();
+    await this.reportBanner().getByRole("button", { name: "Report scan" }).click();
     return this;
   }
 
@@ -108,7 +118,7 @@ export class LandingRobot {
   }
 
   async seesReportSent(): Promise<this> {
-    await expect(this.page.getByRole("alert").getByRole("button", { name: "Report sent" })).toBeVisible();
+    await expect(this.reportBanner().getByRole("button", { name: "Report sent" })).toBeVisible();
     const sent = this.backend?.reportRequests ?? [];
     expect(sent).toHaveLength(1);
     expect(sent[0].metadata).not.toContain(CARD_NAME);

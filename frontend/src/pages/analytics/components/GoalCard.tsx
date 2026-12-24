@@ -1,4 +1,18 @@
-import { Alert, AlertDescription, Card, CardAction, CardHeader, CardTitle, Meter, PickerMenu, ScoreGoalChart, StatLabel, StatValue } from "@/brand";
+import { Check } from "lucide-react";
+import {
+  Alert,
+  AlertDescription,
+  Card,
+  CardAction,
+  CardHeader,
+  CardTitle,
+  Meter,
+  PickerMenu,
+  ScoreGoalChart,
+  StatLabel,
+  StatusTag,
+  StatValue,
+} from "@/brand";
 import type { GoalStanding } from "../profileModel";
 import { GOAL_COPY, GOAL_MENU_OPTIONS, attemptsLabel, goalFigures, goalLabel, goalProgressLabel } from "../profilePresent";
 
@@ -15,8 +29,11 @@ export function GoalCard({ goal, onGoalChange, saving, saveError }: GoalCardProp
     <Card size="lg" data-slot="goal-card" className="grid grid-cols-1 gap-5 px-(--card-spacing) md:grid-cols-analytics-goal md:gap-7">
       <div className="flex flex-col gap-3.5">
         <CardHeader className="items-center px-0">
-          <CardTitle level={2} className="text-body-lg font-semibold">
+          <CardTitle level={2} className="flex items-center gap-2.5 text-body-lg font-semibold">
             {GOAL_COPY.title}
+            {goal?.reached && (
+              <StatusTag icon={Check}>{GOAL_COPY.reached}</StatusTag>
+            )}
           </CardTitle>
           <CardAction className="self-center">
             <PickerMenu
@@ -36,17 +53,17 @@ export function GoalCard({ goal, onGoalChange, saving, saveError }: GoalCardProp
         )}
         {goal ? (
           <>
-            <div className="grid grid-cols-3">
+            <div className="flex justify-between gap-4">
               {goalFigures(goal).map((figure) => (
                 <div key={figure.label} className="flex flex-col gap-1.5">
-                  <StatLabel>{figure.label}</StatLabel>
+                  <StatLabel className="whitespace-nowrap">{figure.label}</StatLabel>
                   <StatValue size="card-sm" tone={figure.tone}>
                     {figure.value}
                   </StatValue>
                 </div>
               ))}
             </div>
-            <Meter value={goal.progressPct} aria-label={goalProgressLabel(label)} />
+            {!goal.reached && <Meter value={goal.progressPct} aria-label={goalProgressLabel(label)} />}
           </>
         ) : (
           <p className="text-body text-muted-foreground">{GOAL_COPY.empty}</p>

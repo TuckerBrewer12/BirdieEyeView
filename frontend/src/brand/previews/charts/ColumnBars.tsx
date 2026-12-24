@@ -27,6 +27,20 @@ export default function ColumnBarsPreview() {
           columns={threePutts.map((value, i) => ({ key: String(i), value, marked: value >= 3 }))}
         />
       </Card>
+      <Card className="gap-3 px-4">
+        <div className="text-label font-semibold text-muted-foreground">With an axis, the average dashed and every sixth round marked</div>
+        <ColumnBars
+          aria-label="Three-putts each round, with an axis"
+          ticks={[0, 1, 2, 3, 4]}
+          reference={{ value: 1.6, label: "Avg 1.6" }}
+          columns={threePutts.map((value, i) => ({
+            key: String(i),
+            value,
+            marked: value >= 3,
+            label: i === 0 ? "Round 1" : (i + 1) % 6 === 0 ? String(i + 1) : undefined,
+          }))}
+        />
+      </Card>
     </div>
   );
 }
