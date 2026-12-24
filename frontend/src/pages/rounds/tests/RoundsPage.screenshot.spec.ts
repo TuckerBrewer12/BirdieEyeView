@@ -3,7 +3,7 @@ import { searchableCourses } from "../../../testing/fixtures/courses";
 import { recordRounds, storedRounds } from "../../../testing/fixtures/rounds";
 
 test("populated list, light and dark", async ({ rounds }) => {
-  await rounds.open(storedRounds);
+  await rounds.open(recordRounds);
   await rounds.seesCourse("Half Moon Bay");
   await rounds.capture("rounds-populated.png");
   await rounds.switchToDark();

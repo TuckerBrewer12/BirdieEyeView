@@ -44,6 +44,13 @@ describe("roundRecords", () => {
     ]);
   });
 
+  it("marks the most and fewest greens in regulation", () => {
+    const greens = [...season(8), { ...round("most", 20, 76), gir: 14 }, { ...round("fewest", 21, 84), gir: 2 }];
+    const records = roundRecords(greens);
+    expect(kindsOf(records, "most")).toContain("most-gir");
+    expect(kindsOf(records, "fewest")).toContain("fewest-gir");
+  });
+
   it("gives a tie to the most recent round", () => {
     const tied = [round("older", 2, 68), ...season(8), round("newer", 25, 68)];
     expect(kindsOf(roundRecords(tied), "newer")).toContain("lowest-score");
