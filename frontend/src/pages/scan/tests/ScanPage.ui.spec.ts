@@ -348,6 +348,24 @@ test("the scan is told the golfer's name, the scores to par, and the card's rows
   );
 });
 
+test("a tapped row moves up with the arrow button", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.markOnCard("Putts");
+  await scan.markOnCard("Shots to green");
+  await scan.tapRow("Shots to green");
+  await scan.moveTappedRowUp();
+  await scan.seesRowOrder(["Score", "Shots to green", "Putts"]);
+});
+
+test("tapping an empty name box puts the name on that row", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.markOnCard("Putts");
+  await scan.tapNameBox("Putts");
+  await scan.seesNameBeside("Putts");
+});
+
 test("Name goes back beside the score when its row comes off the card, as the note says", async ({ scan }) => {
   await scan.open();
   await scan.chooseScorecard();

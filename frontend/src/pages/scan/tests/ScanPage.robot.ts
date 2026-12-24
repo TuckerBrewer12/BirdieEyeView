@@ -147,6 +147,21 @@ export class ScanRobot {
     return this;
   }
 
+  async tapRow(row: string): Promise<this> {
+    await this.rowOrder().getByRole("button", { name: row, exact: true }).click();
+    return this;
+  }
+
+  async moveTappedRowUp(): Promise<this> {
+    await this.rowOrder().getByRole("button", { name: /^Move .+ up$/ }).click();
+    return this;
+  }
+
+  async tapNameBox(row: string): Promise<this> {
+    await this.rowOrder().getByRole("button", { name: `Put your name on the ${row.toLowerCase()} row` }).click();
+    return this;
+  }
+
   async seesNameBeside(row: string): Promise<this> {
     const named = this.rowOrder().locator("[data-row-index]").filter({ has: this.page.locator("[data-slot=card-row-name]") });
     await expect(named).toContainText(row);
