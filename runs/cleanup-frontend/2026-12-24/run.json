@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "task": "cleanup-frontend",
+  "date": "2026-12-24",
+  "branch": "agent/cleanup-frontend/one-dashboard-layout",
+  "pr": 1037,
+  "title": "[cleanup] Frontend: one dashboard layout for phone and desktop",
+  "summary": "The dashboard's phone and desktop layouts are now one file, so a dashboard change is made once. Golfers see no difference.",
+  "reviewFirst": [
+    "components/DashboardLayout.tsx: the best round card comes before the score mix on phones and after it on desktop, as before"
+  ],
+  "stillOpen": [],
+  "next": "Review #1037. The Playwright page robots and the two Career layouts repeat code too, but open PRs hold those files.",
+  "session": "https://claude.ai/code/session_01EXYct8sXndhmooNZs4nB3m",
+  "startedAt": "2026-12-24T09:15:00Z",
+  "finishedAt": "2026-12-24T09:29:36Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "No open PRs from this routine"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "Skipped files held by open PRs"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "ok",
+      "detail": "Merged the two layouts; removed two unused props and an unused type re-export"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#1037, ready for review"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "ok",
+      "detail": "CI green on the first push; no bot findings"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Net code lines",
+      "status": "ok",
+      "detail": "-67 (+57, -124)"
+    },
+    {
+      "name": "Unit tests",
+      "status": "ok",
+      "detail": "1,209 before and after"
+    },
+    {
+      "name": "Dashboard screenshots",
+      "status": "ok",
+      "detail": "14 tests, 0 pixels different from main"
+    },
+    {
+      "name": "Dashboard and app shell UI tests",
+      "status": "ok",
+      "detail": "21 passed"
+    }
+  ],
+  "screenshots": []
+}
