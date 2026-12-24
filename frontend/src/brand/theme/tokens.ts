@@ -461,6 +461,7 @@ export const gridColumns = {
   "analytics-goal": "17.5rem minmax(0, 1fr)",
   "par-bar": "2.75rem minmax(0, 1fr) 2.75rem",
   "peak-table": "minmax(0, 1fr) 4.375rem 4.375rem 5rem",
+  "peak-table-phone": "minmax(0, 1fr) 2.75rem 3.5rem 3.25rem",
   "state-grid": "6rem repeat(2, minmax(0, 1fr))",
 };
 
