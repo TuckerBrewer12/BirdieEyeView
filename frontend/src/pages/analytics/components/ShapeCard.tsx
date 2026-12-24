@@ -65,21 +65,21 @@ export function ShapeCard({ profile }: { profile: ProfileViewModel }) {
 
         {showStanding && (
           <div data-slot="shape-standing" className="flex flex-1 flex-col gap-4">
-            <div className="flex flex-col gap-1">
+            <div className="flex flex-col gap-1.5">
               <span className="flex items-baseline gap-1.5">
                 <StatValue size="card">{ahead.length}</StatValue>
-                <span className="text-body-lg font-semibold text-muted-foreground">{lines.of}</span>
+                <span className="text-lg font-semibold text-muted-foreground">{lines.of}</span>
               </span>
-              <span className="text-body text-foreground-secondary">{lines.ahead}</span>
+              <span className="text-base text-foreground-secondary">{lines.ahead}</span>
             </div>
             {standingGroups(profile.standing).map((group) => (
-              <div key={group.title} className="flex flex-col gap-2 border-t border-border pt-3">
-                <span className={cn("text-eyebrow uppercase", verdictTextClass(group.tone))}>{group.title}</span>
+              <div key={group.title} className="flex flex-col gap-2.5 border-t border-border pt-3.5">
+                <span className={cn("text-base font-bold", verdictTextClass(group.tone))}>{group.title}</span>
                 {group.rows.map((row) => (
-                  <div key={row.axis} className="flex justify-between text-body-lg">
+                  <div key={row.axis} className="flex justify-between text-base">
                     <span>{row.axis}</span>
-                    <span className="text-body text-muted-foreground">
-                      <b className={cn("text-body-lg", verdictTextClass(group.tone))}>{row.mine}</b> {row.against}
+                    <span className="text-body-lg text-muted-foreground">
+                      <b className={cn("text-base", verdictTextClass(group.tone))}>{row.mine}</b> {row.against}
                     </span>
                   </div>
                 ))}

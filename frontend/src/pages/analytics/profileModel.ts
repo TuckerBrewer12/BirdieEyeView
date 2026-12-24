@@ -58,6 +58,7 @@ export interface GoalStanding {
   gap: number | null;
   progressPct: number | null;
   onTrack: boolean;
+  reached: boolean;
   lowestScore: number | null;
   attempts: GoalAttempt[];
   savers: Saver[];
@@ -78,6 +79,7 @@ export function goalStandingFrom(
     gap: report?.gap ?? null,
     progressPct: report?.progress_pct ?? null,
     onTrack: report?.on_track ?? false,
+    reached: (report?.rounds_meeting_goal ?? 0) > 0,
     lowestScore: report?.lowest_score ?? lowestScore,
     attempts: goalAttemptsFrom(report?.attempts ?? []).slice(-ATTEMPTS_SHOWN),
     savers: (report?.savers ?? []).slice(0, SAVERS_SHOWN).map((saver) => ({
