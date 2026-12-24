@@ -11,7 +11,6 @@ function EmptyNote({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
-/** The solid disc with a white icon that leads an empty state (Prop-11); it inverts in dark mode. */
 function EmptyIcon({ className, children }: { className?: string; children: React.ReactNode }) {
   return (
     <span
