@@ -1,4 +1,3 @@
-import { CircleAlert, CircleCheck } from "lucide-react";
 import { Alert, AlertDescription } from "@/brand";
 
 interface AuthNoticeProps {
@@ -13,7 +12,6 @@ export function AuthNotice({ tone, children, id }: AuthNoticeProps) {
 
   return (
     <Alert tone={success ? "success" : "danger"}>
-      {success ? <CircleCheck /> : <CircleAlert />}
       <AlertDescription id={id}>{children}</AlertDescription>
     </Alert>
   );
