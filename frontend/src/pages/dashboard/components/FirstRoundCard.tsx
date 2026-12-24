@@ -1,7 +1,7 @@
 import { useId } from "react";
 import { Link } from "react-router-dom";
 import { ScanLine } from "lucide-react";
-import { Button, Card, CardDescription, CardHeader, CardTitle } from "@/brand";
+import { Button, Card, CardDescription, CardHeader, CardTitle, EmptyIcon } from "@/brand";
 import { cn } from "@/brand/cn";
 import { FIRST_ROUND } from "../present";
 
@@ -19,12 +19,9 @@ export function FirstRoundCard({ compact = false, className }: FirstRoundCardPro
       corner={compact ? "lead-phone" : "lead"}
       className={cn("gap-2.5", compact ? "px-5 py-6" : "w-full max-w-115 p-5", className)}
     >
-      <span
-        aria-hidden
-        className="flex size-12 items-center justify-center self-start rounded-full bg-foreground text-card [&_svg]:size-icon-lg [&_svg]:stroke-icon-active"
-      >
+      <EmptyIcon className="self-start">
         <ScanLine />
-      </span>
+      </EmptyIcon>
       <CardHeader className="min-w-0 gap-1.5 px-0">
         <CardTitle id={titleId} level={2} className="text-lg font-semibold">
           {FIRST_ROUND.title}
