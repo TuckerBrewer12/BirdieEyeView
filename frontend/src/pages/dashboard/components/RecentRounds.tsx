@@ -24,7 +24,7 @@ export function RecentRounds({ rounds, compact = false }: RecentRoundsProps) {
       </CardHeader>
       <Collection
         items={rounds}
-        className="gap-0"
+        layout="divided"
         keyFor={(round) => round.id}
         empty="No other rounds yet"
         renderItem={(round) => (

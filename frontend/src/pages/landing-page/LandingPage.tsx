@@ -11,7 +11,7 @@ export function LandingPage() {
   const viewModel = useTryItYourselfViewModel();
   usePreloadAfterPageLoad(AFTER_SCAN);
   return (
-    <div className="flex min-h-screen flex-col bg-card">
+    <div className="flex min-h-screen flex-col bg-card md:bg-background">
       <PublicNav />
       {viewModel.step === "review" ? (
         <Suspense fallback={null}>
