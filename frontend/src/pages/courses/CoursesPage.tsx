@@ -7,6 +7,7 @@ import {
   CoursePreview,
   PageHeader,
   PageTitle,
+  PickerMenu,
   SearchField,
 } from "@/brand";
 import { pluralize } from "@/domain/format";
@@ -24,19 +25,27 @@ export function CoursesPage({ userId }: CoursesPageProps) {
 
       <div className="flex flex-col gap-3.5 pb-6 md:gap-4">
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-3.5">
-          <div className="flex min-w-0 items-baseline gap-2.5">
+          <div className="flex min-w-0 flex-1 items-baseline gap-2.5">
             <PageTitle>Courses</PageTitle>
             <span data-slot="course-count" className="text-body-lg font-semibold text-muted-foreground">
               {viewModel.visibleCourses.length}
             </span>
           </div>
+          <PickerMenu
+            aria-label="Sort by"
+            label={viewModel.sortLabel}
+            value={viewModel.sort}
+            options={viewModel.sortOptions}
+            onChange={viewModel.selectSort}
+            prefix="Sort"
+          />
           <SearchField
             placeholder="Search courses"
             aria-label="Search courses"
             value={viewModel.search}
             onChange={viewModel.setSearch}
             loading={viewModel.loading}
-            className="basis-full md:max-w-75 md:flex-1 md:basis-auto"
+            className="basis-full md:w-75 md:flex-none md:basis-auto"
           />
         </div>
 
@@ -55,7 +64,11 @@ export function CoursesPage({ userId }: CoursesPageProps) {
             loadingLabel="Loading courses..."
             empty={viewModel.showEmpty ? "No courses found." : undefined}
             renderItem={(course) => (
-              <CoursePreview course={course} onClick={() => void navigate(`/courses/${course.id}`)} />
+              <CoursePreview
+                course={course}
+                records={viewModel.recordsFor(course.id)}
+                onClick={() => void navigate(`/courses/${course.id}`)}
+              />
             )}
           />
         </Card>
