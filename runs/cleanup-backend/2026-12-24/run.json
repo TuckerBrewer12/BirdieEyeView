@@ -1,0 +1,77 @@
+{
+  "version": 1,
+  "task": "cleanup-backend",
+  "date": "2026-12-24",
+  "branch": "agent/cleanup-backend/one-known-total",
+  "pr": 1038,
+  "title": "[cleanup] Backend: one rule for totals with an unknown part",
+  "summary": "Rounds, courses and tees now add up partial figures through one shared rule instead of about a dozen copies. Golfers see no difference.",
+  "reviewFirst": [
+    "models/round.py, get_intended_holes: now asks the course for both the 9-hole and the 18-hole layout"
+  ],
+  "stillOpen": [],
+  "next": "Review #1038. HoleScore.get_score_type and models/scoring.py are only used by tests and can go once #957 merges.",
+  "session": "https://claude.ai/code/session_01EXYctC6VyUnewj1nFVMfTD",
+  "startedAt": "2026-12-24T09:52:05Z",
+  "finishedAt": "2026-12-24T10:04:34Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "No open PRs from this routine"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "Skipped files held by open PRs"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "ok",
+      "detail": "Added total_if_known, merged the three per-nine totals, deleted unused code"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#1038, ready for review"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "ok",
+      "detail": "CI green on the first push; no bot findings"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Net code lines",
+      "status": "ok",
+      "detail": "-33 (+45, -78)"
+    },
+    {
+      "name": "Unit tests",
+      "status": "ok",
+      "detail": "1,210 passed before and after"
+    },
+    {
+      "name": "PostgreSQL integration tests",
+      "status": "ok",
+      "detail": "253 passed before and after"
+    },
+    {
+      "name": "Random-round comparison",
+      "status": "ok",
+      "detail": "5,712 rounds, every figure identical to main"
+    },
+    {
+      "name": "OpenAPI schema",
+      "status": "ok",
+      "detail": "No change"
+    }
+  ],
+  "screenshots": []
+}
