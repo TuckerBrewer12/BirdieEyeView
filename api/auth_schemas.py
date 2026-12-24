@@ -69,6 +69,7 @@ class AuthUserResponse(BaseModel):
     name: str
     email: str
     email_verified: bool = True
+    is_app_owner: bool = False
     access_token: str | None = None
 
 

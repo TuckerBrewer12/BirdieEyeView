@@ -6,13 +6,14 @@ from api.messages import (
     COURSE_ID_MUST_BE_A_VALID_UUID, FORBIDDEN, FRIEND_ID_IS_REQUIRED, NO_BENCHMARK_FOR_THAT_HANDICAP, NO_ROUNDS_FOUND,
     NO_SCORING_GOAL, ROUND_NOT_IN_HISTORY, USER_NOT_FOUND,
 )
-from api.dependencies import get_current_user, get_db, get_histories, get_self
+from api.dependencies import get_app_owner, get_current_user, get_db, get_histories, get_self
 from api.input_validation import ensure_uuid_str
 from models import User
 from api.course_analytics_responses import course_analytics
 from api import stats_answers as answers
 from api.analytics_schemas import AnalyticsResponse
 from api.stats_schemas import (
+    AppCountsResponse,
     BenchmarkComparisonResponse,
     CourseAnalyticsResponse,
     DashboardResponse,
@@ -38,6 +39,11 @@ async def get_dashboard(
     histories: HistoryCache = Depends(get_histories),
 ):
     return await answers.dashboard(db, await histories.load(user), user)
+
+
+@router.get("/app", response_model=AppCountsResponse, dependencies=[Depends(get_app_owner)])
+async def get_app_counts(db: DatabaseManager = Depends(get_db)):
+    return await db.app_counts.load()
 
 
 @router.get("/analytics/{user_id}", response_model=AnalyticsResponse)

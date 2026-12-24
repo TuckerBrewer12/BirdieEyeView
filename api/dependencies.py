@@ -136,6 +136,21 @@ async def get_optional_current_user(
     return await db.users.get_user(payload["sub"]) if payload else None
 
 
+def is_app_owner_email(email: Optional[str]) -> bool:
+    owners = {owner.strip().lower() for owner in env_str("APP_OWNER_EMAILS").split(",") if owner.strip()}
+    return bool(email) and email.strip().lower() in owners
+
+
+def is_app_owner(user: User) -> bool:
+    return bool(user.email_verified) and is_app_owner_email(user.email)
+
+
+async def get_app_owner(current_user: User = Depends(get_current_user)) -> User:
+    if not is_app_owner(current_user):
+        raise HTTPException(403, FORBIDDEN)
+    return current_user
+
+
 async def get_self(user_id: UUID, current_user: User = Depends(get_current_user)) -> User:
     if str(current_user.id) != str(user_id):
         raise HTTPException(403, FORBIDDEN)

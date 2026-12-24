@@ -116,6 +116,10 @@
   rounds, hole scores, goal, home course or handicap fields, user tees, or a course (holes,
   tees, yardages, ratings) they have a round on. Cached stats are valid while it is unchanged.
 
+  SCAN ATTEMPTS  (migration 019)
+  ──────────────────────────────
+  users.scan_attempts (id PK, worked, created_at) gets one row per scan, with no link to who scanned.
+
   RELATIONSHIPS
   ─────────────
   courses.courses.user_id         ──► users.users.id              (CASCADE)

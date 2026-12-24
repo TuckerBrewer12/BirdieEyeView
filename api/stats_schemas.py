@@ -228,3 +228,15 @@ class CourseAnalyticsResponse(ResponseModel):
     gir_front_nine: Optional[float] = None
     gir_back_nine: Optional[float] = None
     gir_total: Optional[float] = None
+
+
+class AppCountsResponse(ResponseModel):
+    users: int
+    verified_users: int
+    new_users_30_days: int
+    users_with_a_round: int
+    users_with_a_round_30_days: int
+    scans_worked: int
+    scans_failed: int
+    scans_counted_since: Optional[datetime] = None
+    recent_scans: List[bool] = Field(description="Whether each of the latest scans worked, oldest first.")

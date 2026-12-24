@@ -349,6 +349,71 @@
         "title": "AnalyticsResponse",
         "type": "object"
       },
+      "AppCountsResponse": {
+        "properties": {
+          "new_users_30_days": {
+            "title": "New Users 30 Days",
+            "type": "integer"
+          },
+          "recent_scans": {
+            "description": "Whether each of the latest scans worked, oldest first.",
+            "items": {
+              "type": "boolean"
+            },
+            "title": "Recent Scans",
+            "type": "array"
+          },
+          "scans_counted_since": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scans Counted Since"
+          },
+          "scans_failed": {
+            "title": "Scans Failed",
+            "type": "integer"
+          },
+          "scans_worked": {
+            "title": "Scans Worked",
+            "type": "integer"
+          },
+          "users": {
+            "title": "Users",
+            "type": "integer"
+          },
+          "users_with_a_round": {
+            "title": "Users With A Round",
+            "type": "integer"
+          },
+          "users_with_a_round_30_days": {
+            "title": "Users With A Round 30 Days",
+            "type": "integer"
+          },
+          "verified_users": {
+            "title": "Verified Users",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "users",
+          "verified_users",
+          "new_users_30_days",
+          "users_with_a_round",
+          "users_with_a_round_30_days",
+          "scans_worked",
+          "scans_failed",
+          "scans_counted_since",
+          "recent_scans"
+        ],
+        "title": "AppCountsResponse",
+        "type": "object"
+      },
       "AuthUserResponse": {
         "properties": {
           "access_token": {
@@ -369,6 +434,11 @@
           "email_verified": {
             "default": true,
             "title": "Email Verified",
+            "type": "boolean"
+          },
+          "is_app_owner": {
+            "default": false,
+            "title": "Is App Owner",
             "type": "boolean"
           },
           "name": {
@@ -9074,6 +9144,32 @@
           }
         ],
         "summary": "Get Analytics",
+        "tags": [
+          "stats"
+        ]
+      }
+    },
+    "/api/stats/app": {
+      "get": {
+        "operationId": "get_app_counts_api_stats_app_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppCountsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get App Counts",
         "tags": [
           "stats"
         ]

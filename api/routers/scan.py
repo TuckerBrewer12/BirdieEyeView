@@ -3,6 +3,7 @@ import time
 from typing import Annotated, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, File, HTTPException
+from fastapi.exceptions import RequestValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,24 @@ async def prefetch_ocr(form: Annotated[ScanOcrRequest, File()]):
     return OcrTextResponse(ocr_text=markdown_text)
 
 
-@router.post("/extract", response_model=ScanResponse)
+async def tally_scan(db: DatabaseManager = Depends(get_db)):
+    async def record(worked: bool) -> None:
+        try:
+            await db.app_counts.record_scan(worked)
+        except Exception:
+            logger.warning("Scan tally not saved", exc_info=True)
+
+    try:
+        yield
+    except RequestValidationError:
+        raise
+    except Exception:
+        await record(False)
+        raise
+    await record(True)
+
+
+@router.post("/extract", response_model=ScanResponse, dependencies=[Depends(tally_scan)])
 async def extract_scan(
     form: Annotated[ScanExtractRequest, File()],
     db: DatabaseManager = Depends(get_db),

@@ -36,6 +36,7 @@ BUDGETS_KB = {
     "/api/users/me/friends": 1,
     "/api/rounds/user/{user_id}?limit=100&offset=0": 171,
     "/api/rounds/{round_id}": 8,
+    "/api/stats/app": 1,
     "/api/stats/dashboard/{user_id}": 22,
     "/api/stats/analytics/{user_id}?limit=500": 409,
     "/api/stats/{user_id}/played-courses": 2,
@@ -94,6 +95,7 @@ def _measure_every_route(monkeypatch) -> dict[str, int]:
     monkeypatch.setenv("DATABASE_URL", url)
     monkeypatch.setenv("SECRET_KEY", "payload-budget-only-secret-key-not-used-elsewhere")
     monkeypatch.setenv("APP_ENV", "development")
+    monkeypatch.setenv("APP_OWNER_EMAILS", EMAIL)
     links: list[str] = []
     monkeypatch.setattr(auth, "send_verification_email", AsyncMock(side_effect=lambda to, link: links.append(link)))
 

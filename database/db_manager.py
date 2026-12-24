@@ -2,6 +2,7 @@ import asyncpg
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
+from database.repositories.app_counts_repo import AppCountsRepositoryDB
 from database.repositories.course_repo import CourseRepositoryDB
 from database.repositories.user_repo import UserRepositoryDB
 from database.repositories.round_repo import RoundRepositoryDB
@@ -17,6 +18,7 @@ class DatabaseManager:
         self.rounds = RoundRepositoryDB(pool, self.courses)
         self.user_tees = UserTeeRepositoryDB(pool)
         self.friendships = FriendshipRepositoryDB(pool)
+        self.app_counts = AppCountsRepositoryDB(pool)
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator:

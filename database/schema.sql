@@ -300,6 +300,12 @@ CREATE TABLE IF NOT EXISTS users.stats_versions (
     version BIGINT NOT NULL DEFAULT 1
 );
 
+CREATE TABLE IF NOT EXISTS users.scan_attempts (
+    id BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    worked BOOLEAN NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE OR REPLACE FUNCTION users.bump_stats_versions(user_ids UUID[])
 RETURNS VOID AS $$
     INSERT INTO users.stats_versions AS v (user_id)

@@ -349,6 +349,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stats/app": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get App Counts */
+        get: operations["get_app_counts_api_stats_app_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stats/compare/{user_id}/{round_id}": {
         parameters: {
             query?: never;
@@ -618,6 +635,30 @@ export interface components {
             three_putts_trend: components["schemas"]["ThreePuttsTrendRow"][];
             tour_short_game: components["schemas"]["TourShortGame"] | null;
         };
+        /** AppCountsResponse */
+        AppCountsResponse: {
+            /** New Users 30 Days */
+            new_users_30_days: number;
+            /**
+             * Recent Scans
+             * @description Whether each of the latest scans worked, oldest first.
+             */
+            recent_scans: boolean[];
+            /** Scans Counted Since */
+            scans_counted_since: string | null;
+            /** Scans Failed */
+            scans_failed: number;
+            /** Scans Worked */
+            scans_worked: number;
+            /** Users */
+            users: number;
+            /** Users With A Round */
+            users_with_a_round: number;
+            /** Users With A Round 30 Days */
+            users_with_a_round_30_days: number;
+            /** Verified Users */
+            verified_users: number;
+        };
         /** AuthUserResponse */
         AuthUserResponse: {
             /** Access Token */
@@ -629,6 +670,11 @@ export interface components {
              * @default true
              */
             email_verified: boolean;
+            /**
+             * Is App Owner
+             * @default false
+             */
+            is_app_owner: boolean;
             /** Name */
             name: string;
             /** User Id */
@@ -3402,6 +3448,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_app_counts_api_stats_app_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppCountsResponse"];
                 };
             };
         };

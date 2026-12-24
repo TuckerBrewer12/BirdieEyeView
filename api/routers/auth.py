@@ -35,7 +35,9 @@ from services.auth_tokens import (
     hash_password_async,
     verify_password_async,
 )
-from api.dependencies import bearer_scheme, client_ip, get_current_user, get_db, get_histories, request_token
+from api.dependencies import (
+    bearer_scheme, client_ip, get_current_user, get_db, get_histories, is_app_owner, is_app_owner_email, request_token,
+)
 from analytics.history_cache import HistoryCache
 from api.stats_answers import warm, warm_stats_afterwards
 from api.login_rate_limiter import InMemoryLoginRateLimiter
@@ -212,6 +214,7 @@ async def login(
         name=auth_user["name"] or "",
         email=auth_user["email"] or "",
         email_verified=True,
+        is_app_owner=is_app_owner_email(auth_user["email"]),
         access_token=token,
     )
 
@@ -272,4 +275,5 @@ async def me(current_user: User = Depends(get_current_user)):
         name=current_user.name or "",
         email=current_user.email or "",
         email_verified=bool(current_user.email_verified),
+        is_app_owner=is_app_owner(current_user),
     )
