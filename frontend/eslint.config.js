@@ -84,7 +84,7 @@ const UI_IGNORES = [
 ]
 
 export default defineConfig([
-  globalIgnores(['dist', 'playwright-report', 'test-results', 'playwright/.cache']),
+  globalIgnores(['dist', 'dist-browser-tests', 'playwright-report', 'test-results', 'playwright/.cache']),
   {
     linterOptions: {
       reportUnusedDisableDirectives: 'error',
