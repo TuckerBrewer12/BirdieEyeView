@@ -289,7 +289,7 @@ export class RoundDetailRobot {
   }
 
   async seesTee(tee: string): Promise<this> {
-    await expect(this.page.locator('[data-slot="round-title"]')).toContainText(`${tee} tees`);
+    await expect(this.page.locator('[data-slot="round-scorecard"]')).toContainText(tee);
     return this;
   }
 

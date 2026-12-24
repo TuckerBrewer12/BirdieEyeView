@@ -97,6 +97,7 @@ interface StatTileProps extends Omit<React.ComponentProps<"div">, "children"> {
   tone?: StatTone;
   note?: React.ReactNode;
   layout?: "card" | "strip" | "center";
+  size?: VariantProps<typeof statValueVariants>["size"];
 }
 
 const TREND_TONE: Record<StatTone, SparklineTone> = { good: "good", bad: "bad", neutral: "primary" };
@@ -110,6 +111,7 @@ function StatTile({
   tone = "neutral",
   note,
   layout = "card",
+  size = "lg",
   className,
   ...props
 }: StatTileProps) {
@@ -137,7 +139,7 @@ function StatTile({
       <div data-slot="stat-tile" className={cn("flex min-w-0 flex-col gap-1.5", className)} {...props}>
         <StatLabel>{label}</StatLabel>
         <div className="flex items-baseline gap-2">
-          <StatValue size="lg">{value}</StatValue>
+          <StatValue size={size}>{value}</StatValue>
           {move}
         </div>
         {line("w-full")}
