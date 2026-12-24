@@ -11,6 +11,21 @@ function EmptyNote({ className, ...props }: React.ComponentProps<"p">) {
   );
 }
 
+function EmptyIcon({ className, children }: { className?: string; children: React.ReactNode }) {
+  return (
+    <span
+      aria-hidden
+      data-slot="empty-icon"
+      className={cn(
+        "flex size-12 shrink-0 items-center justify-center rounded-full bg-foreground text-card [&_svg]:size-icon-lg [&_svg]:stroke-icon-active",
+        className,
+      )}
+    >
+      {children}
+    </span>
+  );
+}
+
 function EmptyCard({
   icon,
   title,
@@ -32,17 +47,12 @@ function EmptyCard({
         className,
       )}
     >
-      <span
-        aria-hidden
-        className="flex size-12 items-center justify-center rounded-full bg-foreground text-card [&_svg]:size-icon-lg [&_svg]:stroke-icon-active"
-      >
-        {icon}
-      </span>
+      <EmptyIcon>{icon}</EmptyIcon>
       {title != null && <h2 className="text-subhead text-foreground">{title}</h2>}
-      <p className="text-body text-muted-foreground">{children}</p>
+      <p className="text-sm text-foreground-secondary">{children}</p>
       {action != null && <div className="mt-1">{action}</div>}
     </div>
   );
 }
 
-export { EmptyNote, EmptyCard };
+export { EmptyNote, EmptyCard, EmptyIcon };

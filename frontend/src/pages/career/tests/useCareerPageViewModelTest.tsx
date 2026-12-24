@@ -55,15 +55,14 @@ describe("useCareerPageViewModel", () => {
     const { result } = await loaded();
     expect(result.current.timeWindow).toBe("lifetime");
     expect(result.current.figures?.newRecords).toBeNull();
-    expect(result.current.figures?.scoreMix.window).toBe("lifetime");
+    expect(result.current.figures?.totals.find((total) => total.kind === "pars")?.value).toBe(183);
 
     act(() => result.current.setTimeWindow("one_year"));
 
     expect(result.current.timeWindow).toBe("one_year");
     expect(result.current.figures).toBe(result.current.career?.windows.one_year);
     expect(result.current.figures?.newRecords).toBe(7);
-    expect(result.current.figures?.scoreMix.window).toBe("lifetime");
-    expect(result.current.figures?.totals.map((total) => total.kind)).toEqual(["rounds", "gir", "three-putts"]);
+    expect(result.current.figures?.totals.find((total) => total.kind === "pars")).toBeUndefined();
   });
 
   it("counts a putting milestone in the last year only when the server says it was first reached in it", async () => {

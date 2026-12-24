@@ -31,7 +31,7 @@ export function CareerPage({ userId }: { userId: string }) {
         <EmptyCard
           icon={<Trophy />}
           title={EMPTY_COPY.title}
-          action={<Button render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button>}
+          action={<Button size="lg" render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button>}
           className="mt-2"
         >
           {EMPTY_MESSAGE}

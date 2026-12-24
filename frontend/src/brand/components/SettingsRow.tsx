@@ -109,7 +109,7 @@ function SettingsRow<V extends string = string>(props: SettingsRowProps<V>) {
         <ListRow slot="settings-row" size="sm" className="flex-col items-stretch gap-2.5 py-3 md:flex-row md:items-center md:py-1.5">
           {text}
           <ToggleGroup
-            look="boxed"
+            fill
             aria-labelledby={labelId}
             className="w-full md:w-fit"
             value={[props.value]}

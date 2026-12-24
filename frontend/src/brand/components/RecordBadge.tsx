@@ -60,10 +60,10 @@ function RecordBadge({ icon: Icon, tone, label, detail, size = "md", className }
         >
           <Popover.Popup
             data-slot="record-badge-detail"
-            className="max-w-60 rounded-xl border border-border bg-card px-3 py-2.5 text-body-sm text-card-foreground shadow-card outline-none"
+            className="max-w-60 rounded-xl bg-foreground px-3.5 py-3 text-body-sm text-background shadow-card outline-none"
           >
-            <Popover.Title className="font-bold text-card-foreground">{label}</Popover.Title>
-            <Popover.Description className="mt-0.5 text-muted-foreground">{detail}</Popover.Description>
+            <Popover.Title className="text-sm font-bold text-background">{label}</Popover.Title>
+            <Popover.Description className="mt-0.5 text-background">{detail}</Popover.Description>
           </Popover.Popup>
         </Popover.Positioner>
       </Popover.Portal>
