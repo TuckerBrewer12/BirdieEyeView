@@ -679,7 +679,7 @@ export const chart = {
     width: size["hole-w"],
     height: size["hole-h"],
     circle: 9.5,
-    dot: 5,
+    dot: 6.5,
     stroke: 1.5,
     strokeThin: 1.25,
     corner: { par: 3, outer: 2.5, box: 2, inner: 1.5 },
