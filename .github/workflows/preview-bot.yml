@@ -62,3 +62,8 @@ jobs:
             args+=(--env "${name}=${!name}")
           done
           npx --yes vercel@69.1.0 deploy --prod --yes "${args[@]}"
+          answer="$(curl -sS -X POST https://birdieeyeview-preview.vercel.app/api/github)"
+          if [[ "$answer" != "Bad signature" ]]; then
+            echo "::error::The bot is deployed but GitHub can't reach it. Check Deployment Protection on the Vercel project."
+            exit 1
+          fi

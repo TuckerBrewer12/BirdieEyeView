@@ -2,7 +2,7 @@ const BUILD_SCRIPT = `set -euo pipefail
 repo="$1" sha="$2"
 curl -fsSL "https://codeload.github.com/$repo/tar.gz/$sha" |
   tar xz --strip-components=2 --exclude='*-snapshots' --exclude='*/frontend/ios' --exclude='*/frontend/android' --wildcards '*/frontend/*'
-if ! cmp -s package-lock.json node_modules/.preview-lock.json; then
+if [[ "$(< package-lock.json)" != "$(cat node_modules/.preview-lock.json 2>/dev/null)" ]]; then
   npm ci --ignore-scripts --no-audit --no-fund
   cp package-lock.json node_modules/.preview-lock.json
 fi
