@@ -1,4 +1,4 @@
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, EmptyNote, ScoreMixBar } from "@/brand";
+import { Card, CardAction, CardContent, CardHeader, CardTitle, EmptyNote, ScoreMixBar } from "@/brand";
 import type { ScoreMix } from "@/domain";
 import { pluralize } from "@/domain/format";
 
@@ -13,7 +13,7 @@ export function ScoreMixCard({ mix, holesPlayed, className }: ScoreMixCardProps)
     <Card data-slot="score-mix-card" className={className}>
       <CardHeader>
         <CardTitle>Career Score Mix</CardTitle>
-        <CardDescription>{pluralize(holesPlayed, "hole")}</CardDescription>
+        <CardAction className="self-center text-sm text-muted-foreground">{pluralize(holesPlayed, "hole")}</CardAction>
       </CardHeader>
       <CardContent>
         {holesPlayed > 0 ? (

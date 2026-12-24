@@ -56,13 +56,15 @@ The check itself never regenerates baselines, so it can always fail.
 
 | Check | Workflow | Gates |
 |---|---|---|
-| `Frontend (test \| lint \| types \| build \| ui)` | `tests.yml` | Unit tests, ESLint, tsc, production build, behavior |
-| `Frontend visual regression` | `screenshots.yml` | Rendered output against committed baselines |
+| `Frontend unit tests`, `Frontend checks and build`, `Frontend UI tests` | `tests.yml` | Vitest; ESLint, tsc, production build; behavior |
+| `Screenshots (n/4)` | `screenshots.yml` | Rendered output against committed baselines |
 | `Frontend coverage comment` | `frontend-coverage-bot.yml` | PR comment: Vitest changed-line % plus AI screenshot/UI test counts |
-| `Repo invariants` | `tests.yml` | Includes the no-baseline-regeneration rule |
+| `Python and repo checks` | `tests.yml` | Includes the no-baseline-regeneration rule |
 
-On a backend-only PR the frontend steps skip (via the `changes` job) but the
-checks still report green, so they stay safe to mark required. Both Playwright
+On a backend-only PR the frontend steps skip but the checks still report green,
+so they stay safe to mark required. Both Playwright suites run against a
+development-mode build (`npm run serve:browser-tests`) with the fonts bundled
+from `src/testing/fonts/`, so they need no network. Both Playwright
 jobs upload `playwright-report/` and `test-results/` on failure, which is where
 the trace and the actual/diff images land.
 

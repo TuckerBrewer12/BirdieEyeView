@@ -38,7 +38,7 @@ export function PeakCard({ peak, impacts, target }: PeakCardProps) {
       </div>
       {impacts.length > 0 && (
         <div data-slot="peak-table" className="flex flex-col">
-          <div className="hidden grid-cols-peak-table gap-2 pb-2 text-body-sm font-semibold text-muted-foreground md:grid">
+          <div data-slot="peak-head" className="grid grid-cols-peak-table-phone gap-1.5 pb-2 text-body-sm font-semibold text-muted-foreground md:grid-cols-peak-table md:gap-2">
             {PEAK_COPY.columns.map((column, i) => (
               <span key={column} className={i > 0 ? "text-right" : undefined}>
                 {column}
@@ -48,7 +48,7 @@ export function PeakCard({ peak, impacts, target }: PeakCardProps) {
           {impacts.map((impact) => {
             const row = peakRow(impact);
             return (
-              <div key={impact.kind} data-slot="peak-row" className="grid grid-cols-peak-table items-center gap-2 border-t border-border py-2.5 text-body-lg">
+              <div key={impact.kind} data-slot="peak-row" className="grid grid-cols-peak-table-phone items-center gap-1.5 border-t border-border py-2.5 text-body-lg md:grid-cols-peak-table md:gap-2">
                 <span>{row.label}</span>
                 <b className="text-right">{row.peak}</b>
                 <span className="text-right text-muted-foreground">{row.average}</span>
