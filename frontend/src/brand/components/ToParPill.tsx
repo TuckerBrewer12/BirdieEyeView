@@ -7,7 +7,7 @@ const SIZE = {
   sm: "px-2 py-0.5 text-body-sm",
   md: "px-2.5 py-0.5 text-body",
   lg: "px-3 py-1 text-body-lg",
-  xl: "inline-flex h-7 min-w-10 items-center justify-center px-2.5 text-body-lg font-bold md:h-8 md:min-w-pill-xl md:px-3 md:text-subhead",
+  xl: "inline-flex h-5 min-w-7.5 items-center justify-center px-1.75 text-body-sm font-semibold md:h-8 md:min-w-pill-xl md:px-3 md:text-subhead md:font-bold",
 } as const;
 
 const GROUND = {

@@ -147,9 +147,8 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
     optional.handicap && {
       key: "handicap",
       label: "Hcp",
-      wideOnly: true,
-      className: SMALL,
-      labelClassName: "text-muted-foreground",
+      className: cn(ROW.figures, "text-body-lg font-medium text-foreground-secondary"),
+      labelClassName: "text-foreground-secondary",
       cell: (hole) => show(hole.handicap),
     },
     {
@@ -174,8 +173,8 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
     {
       key: "to-par",
       label: "To par",
-      className: cn(ROW.small, "text-body font-semibold"),
-      labelClassName: "text-muted-foreground",
+      className: cn(ROW.figures, "text-body-lg font-medium"),
+      labelClassName: "text-foreground",
       cell: (hole) => <ToParFigure toPar={hole.toPar} size="inherit" empty="-" />,
       nine: (part) => <ToParFigure toPar={part.toPar} size="inherit" empty="-" />,
       tot: <ToParFigure toPar={round.toPar} size="inherit" empty="-" />,

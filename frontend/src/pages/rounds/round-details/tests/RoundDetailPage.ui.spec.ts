@@ -188,13 +188,13 @@ test("vs your average opens on the last 20 and switches window", async ({ roundD
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse], comparison: roundComparison });
   await roundDetail.seesComparison(
     "Last 20",
-    { title: "Score vs your last 20", average: "80.4", gap: "2.4" },
+    { title: "vs your average", average: "80.4", gap: "2.4" },
     { label: "Putts", average: "33.1", difference: "\u22121.1" },
   );
   await roundDetail.tapComparisonWindow("Last 5");
   await roundDetail.seesComparison(
     "Last 5",
-    { title: "Score vs your last 5", average: "81.4", gap: "3.4" },
+    { title: "vs your average", average: "81.4", gap: "3.4" },
     { label: "Putts", average: "33.6", difference: "\u22121.6" },
   );
 });
