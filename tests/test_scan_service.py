@@ -436,7 +436,7 @@ async def test_typed_name_reuses_users_exact_name_course():
 async def test_round_without_course_is_rejected():
     service, db, _ = make_service()
 
-    with pytest.raises(ScanSaveRejected, match="Select or enter the course"):
+    with pytest.raises(ScanSaveRejected, match="Link a course or type the course name"):
         await save(service, make_save_request(course_name=None))
     assert_nothing_written(db)
 

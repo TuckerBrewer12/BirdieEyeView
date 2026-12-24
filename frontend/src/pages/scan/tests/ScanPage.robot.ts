@@ -295,6 +295,19 @@ export class ScanRobot {
     return this;
   }
 
+  async seesCourseHint({ invalid }: { invalid: boolean }): Promise<this> {
+    const field = this.page.getByRole("combobox", { name: "Course" });
+    await expect(field).toHaveAccessibleDescription("Link a course or type its name to save");
+    if (invalid) await expect(field).toHaveAttribute("aria-invalid", "true");
+    else await expect(field).not.toHaveAttribute("aria-invalid");
+    return this;
+  }
+
+  async seesNoCourseHint(): Promise<this> {
+    await expect(this.page.getByText("Link a course or type its name to save", { exact: true })).toHaveCount(0);
+    return this;
+  }
+
   async seesNoSaveFailure(message: string): Promise<this> {
     await expect(this.page.getByRole("alert").filter({ hasText: message })).toHaveCount(0);
     return this;
