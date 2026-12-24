@@ -2,10 +2,12 @@ import type { LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "@/brand/cn";
 
-type StatusTagTone = "gold";
+// gold: a solid tag for something reached, like a goal. outline: a quiet tag for a label, like the next milestone.
+type StatusTagTone = "gold" | "outline";
 
 const TONE: Record<StatusTagTone, string> = {
-  gold: "bg-score-eagle-base text-score-eagle-on-base",
+  gold: "gap-1 bg-score-eagle-base px-2.5 py-0.5 text-body text-score-eagle-on-base",
+  outline: "border border-primary bg-card px-2 text-label text-primary",
 };
 
 interface StatusTagProps {
@@ -20,11 +22,7 @@ function StatusTag({ icon: Icon, tone = "gold", children, className }: StatusTag
     <span
       data-slot="status-tag"
       data-tone={tone}
-      className={cn(
-        "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-body font-bold whitespace-nowrap",
-        TONE[tone],
-        className,
-      )}
+      className={cn("inline-flex shrink-0 items-center rounded-full font-bold whitespace-nowrap", TONE[tone], className)}
     >
       {Icon && <Icon aria-hidden className="size-3.5 stroke-icon-active" />}
       {children}
