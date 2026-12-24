@@ -1,6 +1,6 @@
 import { ChartNoAxesColumn } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Alert, AlertDescription, AlertRetry, Button, EmptyCard, LoadingState, TabBar } from "@/brand";
+import { Alert, AlertDescription, AlertRetry, Button, EmptyCard, LoadingState, PageTitle, TabBar } from "@/brand";
 import { AnalyticsHeader } from "./components/AnalyticsHeader";
 import { ApproachSection } from "./components/ApproachSection";
 import { BallStrikingSection } from "./components/BallStrikingSection";
@@ -29,10 +29,13 @@ export function AnalyticsPage({ userId }: AnalyticsPageProps) {
 
   if (!vm.analytics) {
     return (
-      <Alert tone="danger">
-        <AlertDescription>{vm.loadError ?? "Could not load your analytics."}</AlertDescription>
-        <AlertRetry onClick={vm.retry} />
-      </Alert>
+      <div className="flex flex-col gap-3.5 md:gap-4">
+        <PageTitle>Analytics</PageTitle>
+        <Alert tone="danger">
+          <AlertDescription>{vm.loadError ?? "Could not load your analytics."}</AlertDescription>
+          <AlertRetry onClick={vm.retry} />
+        </Alert>
+      </div>
     );
   }
 
@@ -43,7 +46,7 @@ export function AnalyticsPage({ userId }: AnalyticsPageProps) {
         <EmptyCard
           icon={<ChartNoAxesColumn />}
           title={vm.offerScan ? EMPTY_COPY.title : undefined}
-          action={vm.offerScan ? <Button render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button> : undefined}
+          action={vm.offerScan ? <Button size="lg" render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button> : undefined}
         >
           {emptyMessage(vm.emptyAtCourse)}
         </EmptyCard>

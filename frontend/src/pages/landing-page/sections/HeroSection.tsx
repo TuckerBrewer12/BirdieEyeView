@@ -25,8 +25,8 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
         transition={tokens.motion.entrance}
         className="flex flex-col gap-4 md:gap-5"
       >
-        <PageTitle size="display">Scan your scorecard.</PageTitle>
-        <p className="max-w-105 text-lg text-muted-foreground">
+        <PageTitle size="display" className="font-bold">Scan your scorecard.</PageTitle>
+        <p className="max-w-105 text-lg text-foreground-secondary">
           Course, tees and every score,{" "}
           <br />
           read from one photo.

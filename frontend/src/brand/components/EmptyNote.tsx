@@ -39,7 +39,7 @@ function EmptyCard({
         {icon}
       </span>
       {title != null && <h2 className="text-subhead text-foreground">{title}</h2>}
-      <p className="text-body text-muted-foreground">{children}</p>
+      <p className="text-sm text-foreground-secondary">{children}</p>
       {action != null && <div className="mt-1">{action}</div>}
     </div>
   );
