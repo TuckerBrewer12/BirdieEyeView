@@ -108,7 +108,7 @@ test("edit mode on a course with no tees", async ({ roundDetail }) => {
 test("hole picker on a phone", { tag: "@phone" }, async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.tapEdit();
-  await roundDetail.tapHole("Hole 5, par 4, score 5");
+  await roundDetail.tapHole("Hole 5, par 4, score 6");
   await roundDetail.seesHolePicker(5, "Par 4 · Hcp 5");
   await roundDetail.capture("round-detail-hole-picker.png", { fullPage: false });
 });

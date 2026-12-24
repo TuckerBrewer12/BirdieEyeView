@@ -248,18 +248,18 @@ test.describe("on a phone", () => {
   test("two holes changed in the hole picker are kept after saving", async ({ roundDetail }) => {
     await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
     await roundDetail.tapEdit();
-    await roundDetail.tapHole("Hole 5, par 4, score 5");
+    await roundDetail.tapHole("Hole 5, par 4, score 6");
     await roundDetail.seesHolePicker(5, "Par 4 · Hcp 5");
     await roundDetail.focusIsInHolePicker();
-    await roundDetail.seesPickedInHole("Score", "5");
+    await roundDetail.seesPickedInHole("Score", "6");
     await roundDetail.pickInHole("Score", "7");
     await roundDetail.stepToHole(6);
     await roundDetail.pickInHole("Score", "5");
     await roundDetail.tapDone();
     await roundDetail.seesFocusOnHole("Hole 6, par 4, score 5");
-    await roundDetail.seesScore(81);
+    await roundDetail.seesScore(80);
     await roundDetail.tapSave();
-    await roundDetail.seesScore(81);
+    await roundDetail.seesScore(80);
   });
 
   test("the hole picker clears a number tapped again, takes 10 or more, and follows the GIR rule", async ({
