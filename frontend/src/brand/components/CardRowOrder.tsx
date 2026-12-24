@@ -57,7 +57,6 @@ function CardRowOrder({ rows, nameRow, golfer = "", onChange, className }: CardR
   };
   const startRow = (row: CardRow) => {
     dragging.current = { type: "row", row };
-    setPicked(row);
   };
   const startName = (event: React.SyntheticEvent) => {
     event.stopPropagation();
@@ -112,7 +111,7 @@ function CardRowOrder({ rows, nameRow, golfer = "", onChange, className }: CardR
                   onDragStart={startName}
                   onDragEnd={end}
                   onTouchStart={startName}
-                  className="relative z-0 flex w-max min-w-full cursor-grab touch-none items-center justify-center gap-1 rounded-lg bg-foreground px-2 text-meta font-bold whitespace-nowrap text-card select-none active:cursor-grabbing"
+                  className="relative z-0 flex w-max min-w-full cursor-grab touch-none! items-center justify-center gap-1 rounded-lg bg-foreground px-2 text-meta font-bold whitespace-nowrap text-card select-none active:cursor-grabbing"
                 >
                   <GripVertical aria-hidden className="size-icon-xs shrink-0" />
                   {chip}
@@ -131,10 +130,13 @@ function CardRowOrder({ rows, nameRow, golfer = "", onChange, className }: CardR
               draggable
               aria-pressed={row === selected}
               onClick={() => setPicked(row === selected ? null : row)}
-              onDragStart={() => startRow(row)}
+              onDragStart={() => {
+                startRow(row);
+                setPicked(row);
+              }}
               onDragEnd={end}
               onTouchStart={() => startRow(row)}
-              className="relative z-10 flex min-w-0 flex-1 cursor-grab touch-none items-stretch border-l border-border bg-card text-left select-none active:cursor-grabbing"
+              className="relative z-10 flex min-w-0 flex-1 cursor-grab touch-none! items-stretch border-l border-border bg-card text-left select-none active:cursor-grabbing"
             >
               <span className="flex w-28 shrink-0 items-center gap-1.5 pr-1.5 pl-2 md:w-36">
                 <GripVertical aria-hidden className="size-icon-sm shrink-0 text-muted-foreground" />
