@@ -26,7 +26,7 @@ interface MilestonesCardProps {
   className?: string;
 }
 
-const ROW = "flex h-8.5 w-full items-center gap-2.5 text-left";
+const ROW = "flex h-milestone-row w-full items-center gap-2.5 text-left";
 
 function dotClass(milestone: Milestone, isNext: boolean): string {
   if (isNext) return "border-2 border-primary";

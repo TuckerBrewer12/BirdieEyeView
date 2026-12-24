@@ -383,6 +383,7 @@ export const size = {
   dropzone: 340,
   chart: 180,
   "chart-trend": 190,
+  "milestone-row": 34,
   "chart-compact": 150,
   "chart-wide": "45rem",
   "chart-flow": "30.75rem",
