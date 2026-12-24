@@ -22,6 +22,7 @@ export {
 } from "./components/Card";
 export { AppShell } from "./components/AppShell";
 export type { AppShellProps } from "./components/AppShell";
+export { OfflineBar } from "./components/OfflineBar";
 export { AuthCard } from "./components/AuthCard";
 export type { AuthCardProps } from "./components/AuthCard";
 export { BrandMark } from "./components/BrandMark";
