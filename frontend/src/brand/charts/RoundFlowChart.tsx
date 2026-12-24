@@ -4,7 +4,7 @@ import { curveStepAfter, line } from "d3-shape";
 import { cn } from "@/brand/cn";
 import { ToParFigure } from "@/brand/components/ToParFigure";
 import { paddedExtent } from "@/brand/charts/scales";
-import { scoreKindLabel, scoreWashClass, toParFill, toParLabel, tokens } from "@/brand/theme";
+import { scoreKindLabel, scoreWashClass, toParLabel, toParTextFill, tokens } from "@/brand/theme";
 import type { HoleScore, Round } from "@/domain";
 import { pluralize } from "@/domain/format";
 import type { ScoreKind } from "@/domain/score";
@@ -79,7 +79,7 @@ export function RoundFlowChart({ round }: RoundFlowChartProps) {
                 <path
                   d={`M${x(worst.firstHole) + tokens.space.dot} ${bracketY + bracket.tick} V${bracketY} H${x(worst.lastHole + 1) - tokens.space.dot} V${bracketY + bracket.tick}`}
                   fill="none"
-                  stroke={toParFill(worst.toPar)}
+                  stroke={toParTextFill(worst.toPar)}
                   strokeWidth={tokens.lineWidth.outline}
                   strokeLinejoin="round"
                 />
@@ -90,7 +90,7 @@ export function RoundFlowChart({ round }: RoundFlowChartProps) {
                   fontSize={tokens.type.label.size}
                   fontFamily={tokens.font.sans}
                   fontWeight="600"
-                  fill={toParFill(worst.toPar)}
+                  fill={toParTextFill(worst.toPar)}
                 >
                   {toParLabel(worst.toPar)} over holes {worst.firstHole}–{worst.lastHole}
                 </text>
@@ -142,7 +142,7 @@ export function RoundFlowChart({ round }: RoundFlowChartProps) {
               fontSize={tokens.type["body-sm"].size}
               fontFamily={tokens.font.sans}
               fontWeight="700"
-              fill={toParFill(final.runningToPar)}
+              fill={toParTextFill(final.runningToPar)}
             >
               {toParLabel(final.runningToPar)}
             </text>

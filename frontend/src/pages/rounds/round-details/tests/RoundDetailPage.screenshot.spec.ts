@@ -26,6 +26,19 @@ test("unlinked round", async ({ roundDetail }) => {
   await roundDetail.capture("round-detail-unlinked.png");
 });
 
+test("load failed", async ({ roundDetail }) => {
+  await roundDetail.openFailing(halfMoonBayRound, { roundError: "Could not load this round." });
+  await roundDetail.seesLoadError("Could not load this round.");
+  await roundDetail.capture("round-detail-load-error.png");
+});
+
+test("round not found", async ({ roundDetail }) => {
+  await roundDetail.openFailing(halfMoonBayRound, {}, "/rounds/missing");
+  await roundDetail.seesLoadError("We couldn't find this round.");
+  await roundDetail.seesNoRetry();
+  await roundDetail.capture("round-detail-not-found.png");
+});
+
 test("course link panel open", async ({ roundDetail }) => {
   await roundDetail.open(scannedRound, { courses: searchableCourses, fullCourses: [pebbleBeachCourse] });
   await roundDetail.tapLinkCourse();
