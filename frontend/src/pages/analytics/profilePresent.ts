@@ -51,6 +51,7 @@ export function goalLabel(target: number | null): string | null {
 export const GOAL_COPY = {
   title: "Goal",
   pick: "Pick a goal",
+  reached: "Reached",
   empty: "Pick a score to break and see how far off it you are.",
 } as const;
 
@@ -65,7 +66,9 @@ export function goalFigures(goal: GoalStanding): { label: string; value: string;
     { label: "Best", value: goal.lowestScore != null ? String(goal.lowestScore) : "—", tone: "good" },
     goal.onTrack
       ? { label: "Under by", value: formatOneDecimal(gap != null ? Math.abs(gap) : null), tone: "good" }
-      : { label: "To go", value: formatOneDecimal(gap), tone: gap != null ? "bad" : "neutral" },
+      : goal.reached
+        ? { label: "Average to goal", value: formatOneDecimal(gap), tone: "neutral" }
+        : { label: "To go", value: formatOneDecimal(gap), tone: gap != null ? "bad" : "neutral" },
   ];
 }
 
