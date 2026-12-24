@@ -137,7 +137,7 @@ function EmptyTrend({ compact, children }: { compact: boolean; children: ReactNo
     <div
       className={cn(
         "flex items-center justify-center text-sm text-muted-foreground",
-        compact ? "h-chart-compact" : "h-chart-short",
+        compact ? "h-chart-compact" : "h-chart-trend",
       )}
     >
       {children}

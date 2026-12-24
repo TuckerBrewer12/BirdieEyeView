@@ -26,7 +26,7 @@ interface MilestonesCardProps {
   className?: string;
 }
 
-const ROW = "flex w-full items-center gap-2.5 py-1.5 text-left";
+const ROW = "flex h-8.5 w-full items-center gap-2.5 text-left";
 
 function dotClass(milestone: Milestone, isNext: boolean): string {
   if (isNext) return "border-2 border-primary";
@@ -57,7 +57,7 @@ export function MilestonesCard({
       </CardHeader>
       <CardContent>
         <Collection
-          className="grid grid-cols-1 gap-x-6 @md:grid-cols-2"
+          className="grid grid-cols-1 gap-x-6 gap-y-0 @md:grid-cols-2"
           items={milestones}
           keyFor={milestoneKey}
           empty={empty}
