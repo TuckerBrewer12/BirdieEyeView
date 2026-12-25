@@ -32,19 +32,15 @@ function savedKeys(userId: string): QueryKey[] {
   ];
 }
 
-function parseVisit(saved: string | null): SavedVisit | null {
-  try {
-    return JSON.parse(saved ?? "null") as SavedVisit | null;
-  } catch {
-    return null;
-  }
-}
-
 function readLastVisit(shape: string): SavedVisit | null {
   const userId = sessionTokenUserId();
-  const saved = parseVisit(readPreference(LAST_VISIT_KEY));
-  if (userId !== null && saved?.session?.userId === userId && saved.shape === shape) return saved;
-  forgetPreference(LAST_VISIT_KEY);
+  try {
+    const saved = JSON.parse(readPreference(LAST_VISIT_KEY) ?? "null") as SavedVisit | null;
+    if (saved && userId !== null && saved.session.userId === userId && saved.shape === shape) return saved;
+    forgetPreference(LAST_VISIT_KEY);
+  } catch {
+    forgetPreference(LAST_VISIT_KEY);
+  }
   return null;
 }
 
