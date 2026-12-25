@@ -158,10 +158,10 @@ describe("keepLastVisit", () => {
       expect(roundsIn(reopened.client)).toBeUndefined();
     });
 
-    it("trusts nothing read before a change that failed, which the server may have kept", async () => {
+    it.each(["is saved", "times out"])("trusts nothing read during one that %s", async (end) => {
       const { client } = await visit();
-      const timesOut = () => new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), 2000));
-      void change(client, timesOut).catch(() => undefined);
+      const slow = () => new Promise((saved, failed) => setTimeout(end === "is saved" ? saved : failed, 2000));
+      void change(client, slow).catch(() => undefined);
       await answered(client, queryKeys.rounds("u-1"), ["round-1"]);
       await vi.advanceTimersByTimeAsync(3000);
 
