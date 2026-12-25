@@ -21,6 +21,10 @@ class RoundSource(Protocol):
     async def get_rounds_for_user(self, user_id: str, *, limit: Optional[int]) -> List[Round]: ...
 
 
+class ManyRoundsSource(Protocol):
+    async def get_rounds_for_users(self, user_ids: Sequence[str]) -> Dict[str, List[Round]]: ...
+
+
 @dataclass(frozen=True)
 class RoundWindow:
     rounds: List[Round]
@@ -48,6 +52,11 @@ class PlayerHistory:
         if user is None or user.id is None:
             return cls(user, [])
         return cls(user, await source.get_rounds_for_user(str(user.id), limit=None))
+
+    @classmethod
+    async def load_many(cls, source: ManyRoundsSource, users: Sequence[User]) -> List["PlayerHistory"]:
+        rounds = await source.get_rounds_for_users([str(user.id) for user in users])
+        return [cls(user, rounds.get(str(user.id), [])) for user in users]
 
     def window(
         self,

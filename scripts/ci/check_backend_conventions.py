@@ -187,7 +187,7 @@ def _player_history_findings(tree: ast.AST, filename: str) -> Iterator[Finding]:
         if not isinstance(node, ast.Call):
             continue
         name = _called_name(node)
-        if name == "get_rounds_for_user":
+        if name in {"get_rounds_for_user", "get_rounds_for_users"}:
             yield node.lineno, (
                 "a golfer's rounds are loaded by PlayerHistory through histories.load(user) (Depends(get_histories)); "
                 "take history.rounds or history.window(...) instead."

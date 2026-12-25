@@ -1,7 +1,7 @@
 import json
 import secrets
 from datetime import datetime, timezone
-from typing import List, Optional, Tuple
+from typing import List, Optional, Sequence, Tuple
 from uuid import UUID
 
 import asyncpg
@@ -30,6 +30,16 @@ class UserRepositoryDB:
         async with self._pool.acquire() as conn:
             row = await conn.fetchrow("SELECT * FROM users.users WHERE id = $1", UUID(user_id))
             return user_from_row(row) if row else None
+
+    async def get_users_with_stats_versions(self, user_ids: Sequence[str]) -> List[Tuple[User, Optional[int]]]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT u.*, v.version AS stats_version
+                   FROM users.users u LEFT JOIN users.stats_versions v ON v.user_id = u.id
+                   WHERE u.id = ANY($1::uuid[])""",
+                [UUID(user_id) for user_id in user_ids],
+            )
+        return [(user_from_row(row), row["stats_version"]) for row in rows]
 
     async def get_user_by_email(self, email: str) -> Optional[User]:
         normalized = self._normalize_email(email)
