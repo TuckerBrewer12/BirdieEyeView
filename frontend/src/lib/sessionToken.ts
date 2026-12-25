@@ -1,4 +1,5 @@
 const ACCESS_TOKEN_KEY = "bev_access_token";
+const MAY_HAVE_SESSION_KEY = "bev_may_have_session";
 const LEGACY_ACCESS_TOKEN_KEYS = ["scanscore_access_token"];
 
 export interface TokenStorage {
@@ -21,6 +22,19 @@ function getSessionToken(): string | null {
 
 export function hasSessionToken(): boolean {
   return getSessionToken() !== null;
+}
+
+export function mayHaveSession(): boolean {
+  return hasSessionToken() || storage?.getItem(MAY_HAVE_SESSION_KEY) === "1";
+}
+
+export function rememberSessionCheck(signedIn: boolean): void {
+  try {
+    if (signedIn) storage?.setItem(MAY_HAVE_SESSION_KEY, "1");
+    else storage?.removeItem(MAY_HAVE_SESSION_KEY);
+  } catch {
+    return;
+  }
 }
 
 export function setSessionToken(token: string | null): void {
