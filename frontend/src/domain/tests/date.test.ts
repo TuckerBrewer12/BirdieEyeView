@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { dayParts, formatDay, formatDayShort, formatWeekday, isoDay, parseDay } from "../date";
 
 describe("the test timezone", () => {
@@ -93,5 +93,51 @@ describe("dayParts", () => {
   it("is null for a missing or unparseable date", () => {
     expect(dayParts(null)).toBeNull();
     expect(dayParts("not a date")).toBeNull();
+  });
+});
+
+describe("date formatters", () => {
+  const Native = Intl.DateTimeFormat;
+
+  afterEach(() => {
+    Intl.DateTimeFormat = Native;
+    vi.resetModules();
+    process.env.TZ = "America/Los_Angeles";
+  });
+
+  it("are built on first use and then reused", async () => {
+    let built = 0;
+    Intl.DateTimeFormat = new Proxy(Native, {
+      construct(target, args) {
+        built += 1;
+        return Reflect.construct(target, args) as Intl.DateTimeFormat;
+      },
+    });
+    vi.resetModules();
+    const fresh = await import("../date");
+    expect(built).toBe(0);
+
+    for (let day = 10; day < 30; day += 1) {
+      expect(fresh.formatDayShort(`2026-06-${day}`)).toBe(`Jun ${day}`);
+    }
+    expect(built).toBe(1);
+  });
+
+  it("keep the calendar day after the golfer flies across the date line", () => {
+    expect(formatDayShort("2026-06-15")).toBe("Jun 15");
+    process.env.TZ = "Pacific/Auckland";
+    expect(new Date(2026, 5, 15, 12).toISOString()).toBe("2026-06-15T00:00:00.000Z");
+    expect(formatDayShort("2026-06-15")).toBe("Jun 15");
+  });
+
+  it("write every day as toLocaleDateString does", () => {
+    for (let day = new Date(2023, 0, 1, 12); day.getFullYear() < 2025; day.setDate(day.getDate() + 1)) {
+      const native = (options: Intl.DateTimeFormatOptions) => day.toLocaleDateString("en-US", options);
+      expect(formatDayShort(isoDay(day))).toBe(native({ month: "short", day: "numeric" }));
+      expect(formatDay(isoDay(day))).toBe(native({ month: "short", day: "numeric", year: "numeric" }));
+      expect(formatWeekday(isoDay(day))).toBe(
+        native({ weekday: "short", month: "short", day: "numeric", year: "numeric" }),
+      );
+    }
   });
 });
