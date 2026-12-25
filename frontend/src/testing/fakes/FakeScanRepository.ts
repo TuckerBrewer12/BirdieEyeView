@@ -8,6 +8,7 @@ export interface FakeScanRepositorySeed {
   text?: string | null;
   extractError?: string;
   holdExtract?: boolean;
+  holdRead?: boolean;
   store?: InMemoryRounds;
 }
 
@@ -17,6 +18,7 @@ export class FakeScanRepository implements ScanRepository {
   readonly store: InMemoryRounds;
   private readonly seed: FakeScanRepositorySeed;
   private release: (() => void) | null = null;
+  private settleRead: { finish: () => void; fail: (error: Error) => void } | null = null;
 
   constructor(seed: FakeScanRepositorySeed = {}) {
     this.seed = seed;
@@ -29,6 +31,11 @@ export class FakeScanRepository implements ScanRepository {
 
   async readText(photo: File): Promise<string | null> {
     this.readPhotos.push(photo);
+    if (this.seed.holdRead) {
+      await new Promise<void>((finish, fail) => {
+        this.settleRead = { finish, fail };
+      });
+    }
     return this.seed.text ?? null;
   }
 
@@ -48,6 +55,18 @@ export class FakeScanRepository implements ScanRepository {
 
   async save(request: SaveScanRequestDto): Promise<string> {
     return this.store.saveScan(request);
+  }
+
+  get cardReads(): number {
+    return this.readPhotos.length + this.extractRequests.filter((request) => request.ocrText === null).length;
+  }
+
+  finishRead(): void {
+    this.settleRead?.finish();
+  }
+
+  failRead(): void {
+    this.settleRead?.fail(new Error("The text could not be read."));
   }
 
   finishExtract(): void {
