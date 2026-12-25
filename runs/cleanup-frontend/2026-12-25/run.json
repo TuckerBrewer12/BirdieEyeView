@@ -1,0 +1,32 @@
+{
+  "version": 1,
+  "task": "cleanup-frontend",
+  "date": "2026-12-25",
+  "branch": "agent/cleanup-frontend/test-setup-once",
+  "pr": 1071,
+  "title": "[cleanup] Frontend: write shared test setup once and drop unused test helpers",
+  "summary": "Frontend tests share one React Query wrapper and one light-and-dark screenshot helper instead of copying them, and test helpers nothing called are gone. The app itself is unchanged.",
+  "reviewFirst": [
+    "src/testing/queryWrapper.tsx: each call gives one query client with retries off; some old copies made a client per render, and one left retries on",
+    "pages/auth/tests/queryWrapper.tsx stays as a one-line re-export until #966 and #969 merge"
+  ],
+  "stillOpen": ["8 screenshot tests (RadarChart, TotalsCard, Career) fail here and on #1055, which changes no frontend file; #1045 updates their baselines"],
+  "next": "Move the other 14 hook tests to the shared wrapper once open PRs release them.",
+  "session": "https://claude.ai/code/session_01EXYctCUtdKfegMWVgdVVvY",
+  "startedAt": "2026-12-25T09:17:00Z",
+  "finishedAt": "2026-12-25T09:28:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "#1037 is green with nothing to answer"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "Picked from the slop audit; skipped files held by open PRs"},
+    {"id": "build", "label": "Build", "status": "ok", "detail": "30 test files, fixtures and fakes changed"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#1071, ready for review"},
+    {"id": "fix", "label": "CI and bots", "status": "ok", "detail": "No bot findings; 8 inherited screenshot failures"}
+  ],
+  "checks": [
+    {"name": "Net code lines", "status": "ok", "detail": "-24 code, -146 tests"},
+    {"name": "Unit tests", "status": "ok", "detail": "1,239 before and after"},
+    {"name": "Kit screenshots", "status": "ok", "detail": "12 tests, 0 pixels different from main"},
+    {"name": "UI tests", "status": "ok", "detail": "64 passed"}
+  ],
+  "screenshots": []
+}
