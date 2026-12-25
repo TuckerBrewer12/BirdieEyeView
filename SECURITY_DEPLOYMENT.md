@@ -81,6 +81,17 @@ The middleware treats a request as signed in only when its bearer token or sessi
 
 The per-IP limits are keyed by the client IP (`client_ip` in `api/dependencies.py`); the per-email signup and auth limits use an email fingerprint instead. Behind a proxy, set `TRUST_PROXY_HEADERS=true` and `TRUSTED_PROXY_CIDRS` to the address range the proxy connects from; the IP is then read from `X-Forwarded-For` right to left, skipping trusted proxies, so a client can't choose its own. On Railway, check both settings: if trust is off and the app sees Railway's proxy as every request's peer, all visitors share one set of limits.
 
+### Serving the API from the web app's address
+
+Set `API_PROXY_URL` on the web service and it passes `/api/` on to the API, so browsers skip the second connection and the CORS preflights. Do it in this order:
+
+1. On the API service, add the private network's range to `TRUSTED_PROXY_CIDRS`, with `TRUST_PROXY_HEADERS=true`. Without this, all visitors share one set of limits.
+2. Make sure the API listens on the private network. Railway environments made before October 16, 2025 use IPv6 only there, and `--host 0.0.0.0` listens on IPv4 only.
+3. On the web service, set `API_PROXY_URL=http://<api>.railway.internal:<port>`. Check that `/api/health` on the web app's address answers, and that the API's logs show visitors' addresses.
+4. Remove `VITE_API_BASE_URL` from the web service and redeploy it. To go back, set it again.
+
+The web server passes on the `X-Forwarded-For` it receives, which Railway's edge writes itself. Don't expose the web server without a proxy that does the same.
+
 The limiters keep their counts in memory, per process. That's correct for the single uvicorn process the app runs as; running more processes or replicas would give each its own counts.
 
 Key environment controls:
