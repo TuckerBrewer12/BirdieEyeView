@@ -49,7 +49,6 @@ async function answered(client: QueryClient, queryKey: QueryKey, data: unknown) 
 
 const roundsIn = (client: QueryClient, userId = "u-1") => client.getQueryData(queryKeys.rounds(userId));
 
-
 describe("keepLastVisit", () => {
   beforeEach(() => {
     vi.useFakeTimers();
