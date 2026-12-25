@@ -126,10 +126,11 @@ def history_lines(source: str, filename: str) -> list[int]:
     return [lineno for lineno, message in check_source(textwrap.dedent(source), filename) if "PlayerHistory" in message]
 
 
-def test_rounds_load_through_player_history_only():
-    source = """
+@pytest.mark.parametrize("call", ["get_rounds_for_user(str(user.id), limit=None)", "get_rounds_for_users([str(user.id)])"])
+def test_rounds_load_through_player_history_only(call):
+    source = f"""
     async def route(db, user):
-        return await db.rounds.get_rounds_for_user(str(user.id), limit=None)
+        return await db.rounds.{call}
     """
     assert history_lines(source, "api/routers/stats.py") == [3]
     assert history_lines(source, "analytics/player_history.py") == []
