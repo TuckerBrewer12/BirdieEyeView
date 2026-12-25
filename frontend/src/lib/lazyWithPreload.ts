@@ -2,11 +2,20 @@ import { lazy, useEffect, type ComponentType, type LazyExoticComponent } from "r
 
 export type PreloadableComponent<P> = LazyExoticComponent<ComponentType<P>> & { preload: () => Promise<unknown> };
 
+export function resolvedSynchronously<C>(component: C): Promise<{ default: C }> {
+  const thenable = { then: (resolve: (module: { default: C }) => void) => resolve({ default: component }) };
+  return thenable as unknown as Promise<{ default: C }>;
+}
+
 export function lazyWithPreload<P extends object>(load: () => Promise<ComponentType<P>>): PreloadableComponent<P> {
   let loading: Promise<{ default: ComponentType<P> }> | undefined;
+  let loaded: ComponentType<P> | undefined;
   const preload = () => {
     loading ??= load().then(
-      (component) => ({ default: component }),
+      (component) => {
+        loaded = component;
+        return { default: component };
+      },
       (error: unknown) => {
         loading = undefined;
         throw error;
@@ -14,7 +23,7 @@ export function lazyWithPreload<P extends object>(load: () => Promise<ComponentT
     );
     return loading;
   };
-  return Object.assign(lazy(preload), { preload });
+  return Object.assign(lazy(() => (loaded ? resolvedSynchronously(loaded) : preload())), { preload });
 }
 
 function imagesSettled(): Promise<unknown> {
