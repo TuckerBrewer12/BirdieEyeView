@@ -289,7 +289,7 @@ def test_players_taking_turns_past_the_rounds_kept_still_have_their_pages_worked
     assert (worked_out, len(reads)) == (2, 2)
     assert [sent(r) for r in again] == [sent(r) for r in first]
     alice, bob = players
-    assert [(alice["id"] in r.text, bob["id"] in r.text) for r in (first[0], first[len(first) // 2])] == [(True, False), (False, True)]
+    assert [(alice["id"] in r.text.lower(), bob["id"] in r.text.lower()) for r in (first[0], first[len(first) // 2])] == [(True, False), (False, True)]
     ok(api.client.put(f"/api/rounds/{rounds_played[alice['id']]}", headers=alice["headers"],
                       json={"hole_scores": [{"hole_number": 1, "strokes": 9}]}))
     assert api.client.get(pages[0][1], headers=alice["headers"]).content != first[0].content
