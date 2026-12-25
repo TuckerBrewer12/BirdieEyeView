@@ -5,7 +5,7 @@ description: "Cleanup lane for BirdieEyeView: one behaviour-preserving refactor 
 
 # Cleanup lane
 
-One behaviour-preserving refactor per run. Follow `.claude/skills/agent-pr/SKILL.md` for the run; this skill is the change and its evidence.
+One behaviour-preserving refactor per run. In a scheduled run, follow `.claude/skills/agent-pr/SKILL.md` for the run; this skill is the change and its evidence. When a person asks in chat, use only what this skill says about making the change, then open an ordinary PR as `AGENTS.md` > Pull requests says.
 
 Apply, from `.claude/vendor/`: `pstack/skills/principle-subtract-before-you-add`, `principle-migrate-callers-then-delete-legacy-apis` and `blast-radius`, and `cursor-team-kit/skills/deslop`.
 

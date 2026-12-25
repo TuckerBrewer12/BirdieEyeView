@@ -64,7 +64,7 @@ Name the stages the change touches (step 6 lists them) and which checks can see 
 
 ### 2. Baseline
 
-The base is the branch the change merges into (`backend-refactor` for a feature branch) at its current commit: `git fetch origin`, then `git rev-parse origin/<base>`.
+The base is the branch the change merges into (`main` for a feature branch) at its current commit: `git fetch origin`, then `git rev-parse origin/<base>`.
 
 - **Free:** run step 3 on the base before the first edit. When the capture replay passes there, `FIXTURE_MINIMUMS` is the per-case baseline. A case failing on the base is a known failure, not the change's; record it.
 - **Live:** reuse a recorded run when it matches: `git fetch origin eval-results`, read `git show origin/eval-results:index.json`, and take the newest run of the same suite with `dirty` false, no operational errors, today's models (`MISTRAL_OCR_MODEL`, `GEMINI_MERGE_MODEL`), and no scan change since: `git diff --quiet <run.commit> origin/<base> -- api services models scripts/quick_scan_eval.py tests/test_scorecards requirements.txt`. If that commit is not available locally after `git fetch origin <sha>`, the run does not match.

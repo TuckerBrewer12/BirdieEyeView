@@ -15,11 +15,11 @@ Run this only when the user explicitly asks to commit, push, or write the PR tex
 
 1. Run `git branch --show-current` and `git status --short`.
 2. Confirm the branch:
-   - Feature branches come off `backend-refactor`, the parent branch for the refactor roadmap, and their PRs target it.
-   - Never commit to `main` or `backend-refactor`. If the work sits on one of them, stop and ask which branch to use.
+   - Feature branches come off `main`, and their PRs target it.
+   - Never commit to `main`. If the work sits on it, stop and ask which branch to use.
    - Skill changes follow Skill Changes below.
 3. Check whether the branch's PR already merged: `gh pr list --state merged --head <branch>`. PRs are squash-merged, so commit ancestry does not show it. On a feature branch, a merged PR means new commits need a new branch; ask the user.
-4. A branch stacked on another unmerged branch: once the parent's PR merges, merge `origin/backend-refactor` into it (a merge, not a rebase, so no force-push is needed) and rerun the gates.
+4. A branch stacked on another unmerged branch: once the parent's PR merges, merge `origin/main` into it (a merge, not a rebase, so no force-push is needed) and rerun the gates.
 5. Confirm the Final Gates in `.codex/skills/implementation-loop/SKILL.md` passed in this session on the code being committed. If code changed since, or they ran in another session, rerun them. Do not restate or skip them here. Stop and report a failure; do not commit over it.
 
 ## 2. Decide What Goes In
@@ -57,11 +57,11 @@ Optionally prove commit 1 stands alone: check it out in a temporary worktree (`g
 
 ### Commit Messages
 
-Match `git log origin/backend-refactor`:
+Match `git log origin/main`:
 
 - Imperative subject in sentence case, no trailing period, about 70 characters at most.
 - A body saying what changed and why, in plain prose or short bullets, wrapped near 72 columns.
-- End with the attribution line from the session's instructions.
+- End with Tucker's `Co-Authored-By:` line from `AGENTS.md` > Commits, then the attribution lines from the session's instructions.
 
 Use a heredoc so the lines survive:
 
@@ -71,22 +71,22 @@ Subject line
 
 Body.
 
-<attribution line>
+<Tucker's line, then the session's lines>
 EOF
 ```
 
 ## 4. Push
 
-`git push -u origin <branch>`. Never force-push, and never push to `backend-refactor` or `main`, unless the user explicitly says so. If the push is rejected, stop and report it.
+`git push -u origin <branch>`. Never force-push, and never push to `main`, unless the user explicitly says so. If the push is rejected, stop and report it.
 
 ## 5. PR Text
 
 Write the description; never run `gh pr create`.
 
-- Give a title (it becomes the squash commit's subject, so write it like one) and the base branch, `backend-refactor` unless the user said otherwise.
+- Give a title (it becomes the squash commit's subject, so write it like one) and the base branch, `main` unless the user said otherwise.
 - The body follows `.github/pull_request_template.md` exactly: `## What?` then `## Why?`, nothing else around them.
 - Write for a reader who was not in the session: no artifact names, plan option codes (1A, 3B), or session shorthand. Name the roadmap step when there is one.
-- Keep each section self-contained, with a clear end. Short paragraphs or bullets, one idea each. What lists files, behavior, contract changes, the frontend impact (or "no frontend change"), and tests by layer; Why gives the problem and the reason. Nothing from What continues into Why.
+- Keep each section self-contained, with a clear end. What opens with one sentence saying what changed, then only what the diff can't show: a contract change, a behavior change, a frontend impact. Why gives the problem and the reason. Keep it to the length in `AGENTS.md` > Pull requests. Nothing from What continues into Why.
 - When the PR has several commits, say what each commit holds so the reviewer can read them apart.
 - For a change in `$parser-eval`'s scope, What gives the eval result per suite (baseline → after) and any regression the user accepted, with the reason.
 - End the body with `🤖 Generated with [Claude Code](https://claude.com/claude-code)`.
@@ -97,7 +97,7 @@ PRs #719 and #720 (`gh pr view <n> --json body`) show the style.
 
 Changes to `.codex/skills/` (and their `.claude/skills/` wrappers) ship on branch `update-codex-skills`, in the worktree `.claude/worktrees/update-codex-skills`:
 
-- This branch is reused: earlier PRs from it have merged, and that is expected. Before committing, `git fetch` and merge `origin/backend-refactor` into it.
+- This branch is reused: earlier PRs from it have merged, and that is expected. Before committing, `git fetch` and merge `origin/main` into it.
 - Commit skill changes separately from app changes, and never on a feature branch.
 - Other sessions may be editing in the same worktree. Stage only the files this session changed.
 

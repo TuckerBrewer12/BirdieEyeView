@@ -9,7 +9,7 @@ Read and follow `.codex/skills/ship-pr/SKILL.md`. That file is the single source
 
 Differences for Claude Code:
 
-- The attribution line for commits is the `Co-Authored-By:` line in the session's system instructions; use exactly that one.
+- Commits end with Tucker's line from `AGENTS.md` > Commits, followed by the attribution lines in the session's instructions.
 - Use the session's scratchpad directory for patches and temporary worktrees.
 - `$<skill-name>` means `.codex/skills/<skill-name>/SKILL.md`.
 - Apply any "Continuous Skill Improvement" edits to the `.codex/skills/` file, never to this wrapper. `quick_validate.py` is not available; check the frontmatter by hand instead.
