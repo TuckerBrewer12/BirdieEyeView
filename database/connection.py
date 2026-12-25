@@ -1,7 +1,19 @@
 import asyncio
+import logging
+import socket
 import asyncpg
 from contextlib import asynccontextmanager
 from typing import AsyncIterator, Optional
+
+logger = logging.getLogger(__name__)
+
+KEEPALIVE_OPTIONS = (
+    ("SOL_SOCKET", "SO_KEEPALIVE", 1),
+    ("IPPROTO_TCP", "TCP_KEEPIDLE", 60),
+    ("IPPROTO_TCP", "TCP_KEEPINTVL", 10),
+    ("IPPROTO_TCP", "TCP_KEEPCNT", 3),
+    ("IPPROTO_TCP", "TCP_USER_TIMEOUT", 30_000),
+)
 
 
 @asynccontextmanager
@@ -16,6 +28,22 @@ async def write_transaction(pool: asyncpg.Pool, connection=None) -> AsyncIterato
 
 async def keep_session_state(_connection: asyncpg.Connection) -> None:
     return None
+
+
+async def detect_dropped_connection(connection: asyncpg.Connection) -> None:
+    transport = getattr(connection, "_transport", None)
+    sock = transport.get_extra_info("socket") if transport is not None else None
+    if sock is None:
+        logger.warning("TCP keepalive is off: asyncpg did not expose the connection's socket")
+        return
+    if sock.family == getattr(socket, "AF_UNIX", None):
+        return
+    try:
+        for level, option, value in KEEPALIVE_OPTIONS:
+            if hasattr(socket, option):
+                sock.setsockopt(getattr(socket, level), getattr(socket, option), value)
+    except OSError as exc:
+        logger.warning("TCP keepalive is incomplete: %s", exc)
 
 
 class DatabasePool:
@@ -51,6 +79,8 @@ class DatabasePool:
                 password=None if dsn else password,
                 min_size=min_size,
                 max_size=max_size,
+                max_inactive_connection_lifetime=0,
+                init=detect_dropped_connection,
                 reset=keep_session_state,
                 **pool_kwargs,
             )
