@@ -29,13 +29,6 @@ export class AnalyticsRobot {
     return this.visible(this.page.getByText(new RegExp(`^${count} rounds?$`)));
   }
 
-  async dark(): Promise<this> {
-    await this.page.addInitScript(() => {
-      localStorage.setItem("theme", "dark");
-    });
-    return this;
-  }
-
   async switchToDark(): Promise<this> {
     await switchToDark(this.page);
     return this;

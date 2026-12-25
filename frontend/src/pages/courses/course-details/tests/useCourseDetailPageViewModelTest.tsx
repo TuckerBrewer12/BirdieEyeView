@@ -1,19 +1,13 @@
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect } from "vitest";
-import type { ReactNode } from "react";
 import { halfMoonBayAnalytics } from "@/testing/fixtures/courseAnalytics";
 import { halfMoonBayCourse } from "@/testing/fixtures/roundDetails";
 import { FakeCoursesRepository } from "@/testing/fakes/FakeCoursesRepository";
+import { queryWrapper } from "@/testing/queryWrapper";
 import { useCourseDetailPageViewModel } from "../useCourseDetailPageViewModel";
 
-function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-}
-
 function renderVm(repository: FakeCoursesRepository, courseId = "course-hmb") {
-  return renderHook(() => useCourseDetailPageViewModel("user-1", courseId, repository), { wrapper });
+  return renderHook(() => useCourseDetailPageViewModel("user-1", courseId, repository), { wrapper: queryWrapper() });
 }
 
 describe("useCourseDetailPageViewModel", () => {

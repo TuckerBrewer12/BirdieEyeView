@@ -1,15 +1,12 @@
 import { test } from "@playwright/test";
 import { BrandKitRobot } from "../../BrandKit.robot";
+import { captureFrameLightAndDark } from "../../previewScreenshot";
 
 test.describe("RoundScorecard", () => {
   test.use({ viewport: { width: 960, height: 1260 } });
 
   test("light and dark", async ({ page }) => {
-    const kit = new BrandKitRobot(page);
-    await kit.openFrame("RoundScorecard");
-    await kit.captureFrame("round-scorecard.png");
-    await kit.switchToDark();
-    await kit.captureFrame("round-scorecard-dark.png");
+    await captureFrameLightAndDark(page, "RoundScorecard", "round-scorecard");
   });
 
   test.describe("on a phone", () => {

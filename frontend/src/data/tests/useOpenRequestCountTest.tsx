@@ -1,19 +1,14 @@
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect } from "vitest";
-import type { ReactNode } from "react";
 import { golfers, populatedFriendships } from "@/testing/fixtures/friendships";
 import { FakeFriendsRepository } from "@/testing/fakes/FakeFriendsRepository";
+import { queryWrapper } from "@/testing/queryWrapper";
 import { useRespondToRequest } from "@/pages/social/useRespondToRequest";
 import { useOpenRequestCount } from "../useOpenRequestCount";
 
 function setup() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const repository = new FakeFriendsRepository({ friendships: populatedFriendships, golfers });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  return { repository, wrapper };
+  return { repository, wrapper: queryWrapper() };
 }
 
 describe("useOpenRequestCount", () => {
