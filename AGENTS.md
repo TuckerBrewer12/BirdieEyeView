@@ -12,6 +12,8 @@ CI runs everything below; the scripts and lint messages say what to do. Run the 
 cd frontend && npm test && npm run lint && npm run typecheck && npm run test:ui -- --workers=1 <spec>
 ```
 
+While editing the frontend, `npm run lint:quick` lints only the files that changed. It can miss a problem your edit causes in another file, so run `npm run lint` before you push.
+
 After changing an API request or response model: `python scripts/dump_openapi.py && (cd frontend && npm run gen:api)`. After `frontend/src/brand/theme/tokens.ts`: `npm run gen:tokens`. Never edit the generated files by hand. Screenshot baselines come from CI's image; refresh them with the `update-screenshots` PR label, not locally.
 
 ## Judgment the checks can't make
