@@ -78,6 +78,27 @@ function savedDataShape(): string {
   return hash.digest('hex').slice(0, 12)
 }
 
+function appShellWorker(): Plugin {
+  const read = (file: string) => readFileSync(path.resolve(__dirname, 'worker', file), 'utf8')
+  return {
+    name: 'app-shell-worker',
+    apply: (_, { command, mode }) => command === 'build' && mode === 'production',
+    enforce: 'post',
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const page = bundle['index.html']
+        if (page?.type !== 'asset') return this.error('No index.html to keep in the app shell')
+        const files = Object.keys(bundle).filter((file) => /^assets\/.*\.(js|css)$/.test(file)).sort().map((file) => `/${file}`)
+        const id = createHash('sha256').update(String(page.source)).update(files.join()).digest('hex').slice(0, 12)
+        const release = `const RELEASE = ${JSON.stringify({ id, files })};\n`
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: release + read('appShell.js') })
+        this.emitFile({ type: 'asset', fileName: 'sw-off.js', source: read('appShellOff.js') })
+      },
+    },
+  }
+}
+
 export default defineConfig({
   define: {
     'import.meta.env.VITE_SAVED_DATA_SHAPE': JSON.stringify(savedDataShape()),
@@ -111,6 +132,7 @@ export default defineConfig({
           }),
         ]
       : []),
+    appShellWorker(),
     ...(uploadSourceMaps ? sentrySourceMaps() : []),
   ],
   build: {
@@ -126,7 +148,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}', 'src/**/*Test.{ts,tsx}', 'eslint/**/*.test.js', 'server/**/*.test.js', 'scripts/**/*.test.js'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'src/**/*Test.{ts,tsx}', 'eslint/**/*.test.js', 'server/**/*.test.js', 'scripts/**/*.test.js', 'worker/**/*.test.js'],
     exclude: ['src/**/*.screenshot.spec.ts', 'src/**/*.ui.spec.ts', 'src/**/*.capture.spec.ts'],
     coverage: {
       provider: 'v8',

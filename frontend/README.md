@@ -68,6 +68,27 @@ from `src/testing/fonts/`, so they need no network. Both Playwright
 jobs upload `playwright-report/` and `test-results/` on failure, which is where
 the trace and the actual/diff images land.
 
+## App shell worker
+
+In a production web build, `worker/appShell.js` becomes `/sw.js`. It keeps the
+page and its hashed `/assets/` files on the device of anyone who has signed in,
+so the app opens without waiting for the network. It ignores `/api`, other
+origins and every other file. The phone apps, `npm run dev` and Playwright
+builds never register it.
+
+- **New release:** the first open after a deploy shows the release already on
+  the device and fetches the new one in the background; the next open shows it.
+  Every open checks the page with the server, so if the new files never arrived
+  the next open comes from the network instead.
+- **Switch it off for everyone:** set `APP_SHELL_OFF=true` on the frontend
+  service and let it restart (no build needed). `/sw.js` then serves
+  `worker/appShellOff.js`, which deletes the kept files and unregisters the
+  worker the next time each person opens the app; the open after that comes from
+  the network.
+- **Removing it from the code:** switch it off first and leave it off for a
+  month. Without `/sw.js`, installed workers stay: they show the old release
+  once, then load every open from the network.
+
 ## Before pushing
 
 ```bash

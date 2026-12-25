@@ -36,6 +36,15 @@ test("reopening shows the last visit's rounds before the server answers", async 
   await shell.seesCurrent("Rounds");
 });
 
+test("reopening with no connection shows the last visit's rounds and the offline bar", async ({ shell }) => {
+  await shell.open("/rounds");
+  await shell.visitIsKept();
+  await shell.connectionIsLostWhileAway();
+  await shell.reopen();
+  await shell.seesRound("Half Moon Bay");
+  await shell.seesOfflineBar();
+});
+
 test("signing out, then going back, stays on the landing page", async ({ shell, page }) => {
   await shell.open("/rounds");
   await shell.tapNav("Courses");

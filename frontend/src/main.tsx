@@ -1,7 +1,7 @@
 import "./platform/installWebAdapters"
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryCache, QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { MotionGlobalConfig } from 'framer-motion'
 import './index.css'
@@ -30,7 +30,12 @@ function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   return failureCount < 1;
 }
 
+function noticeOffline(): void {
+  if (!navigator.onLine) onlineManager.setOnline(false)
+}
+
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: noticeOffline }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,
