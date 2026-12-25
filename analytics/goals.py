@@ -6,7 +6,9 @@ from typing import Any, Dict, List, Optional
 from analytics import eligibility as el
 from analytics.greens import overall_gir_percentage, overall_scrambling
 from analytics.putting import three_putts_per_round
-from analytics.scoring import score_type_distribution_per_round, scoring_by_par, scoring_by_yardage_buckets
+from analytics.scoring import (
+    score_type_distribution_per_round, scoring_by_par, scoring_by_yardage_buckets, yardage_bucket_holes,
+)
 from analytics.holes import course_difficulty_profile_by_hole
 from analytics.peak import peak_gap, peak_meets_goal
 from models.round import Round
@@ -100,7 +102,7 @@ def _achilles_heel(ctx: _GoalContext) -> Optional[dict]:
     if not buckets:
         return None
     worst = max(buckets, key=lambda b: b["average_to_par"])
-    rounds_with_yardage = sum(1 for r in ctx.rounds if scoring_by_yardage_buckets([r]))
+    rounds_with_yardage = sum(1 for r in ctx.rounds if any(yardage_bucket_holes(r)))
     per_round = worst["average_to_par"] * worst["sample_size"] / max(rounds_with_yardage, 1)
     if per_round < YARDAGE_MIN_STROKES:
         return None
@@ -175,7 +177,7 @@ def _par5_opportunity(ctx: _GoalContext) -> Optional[dict]:
     row = next((r for r in scoring_by_par(ctx.rounds) if r["par"] == 5), None)
     if not row or row["sample_size"] < MIN_PAR5_HOLES or row["average_to_par"] <= PAR5_MIN_AVERAGE_TO_PAR:
         return None
-    rounds_with_par5 = sum(1 for r in ctx.rounds if any(p["par"] == 5 for p in scoring_by_par([r])))
+    rounds_with_par5 = sum(1 for r in ctx.rounds if any(par == 5 for _, _, par in el.observed_holes([r])))
     per_round = row["sample_size"] / max(rounds_with_par5, 1)
     save = min(row["average_to_par"] - PAR5_TARGET_TO_PAR, PAR5_MAX_GAIN_PER_HOLE) * per_round
     if save < MIN_PAR5_STROKES:

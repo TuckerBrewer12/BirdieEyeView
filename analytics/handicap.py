@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
+from functools import cache
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from analytics import eligibility as el
@@ -38,9 +39,13 @@ _WHS_TABLE: List[tuple[int, float]] = [
 ]
 
 
+@cache
+def _rounding_step(places: int) -> Decimal:
+    return Decimal(1).scaleb(-places)
+
+
 def round_half_up(value: float, places: int = 0) -> float:
-    step = Decimal(1).scaleb(-places)
-    return float(Decimal(str(value)).quantize(step, rounding=ROUND_HALF_UP))
+    return float(Decimal(str(value)).quantize(_rounding_step(places), rounding=ROUND_HALF_UP))
 
 
 @round_fact
@@ -118,31 +123,21 @@ def _eligible(
     return [d for d in early if d.value < seed_handicap] + late
 
 
-def _select(eligible: List[_Differential], use_last_n: int) -> Tuple[List[_Differential], float]:
-    recent = eligible[-use_last_n:]
+def _select(recent: List[_Differential]) -> Tuple[List[_Differential], float]:
     count, adjustment = _WHS_TABLE[min(len(recent) - 3, len(_WHS_TABLE) - 1)]
     ordered = sorted(enumerate(recent), key=lambda item: (item[1].value, -item[0]))
     return [d for _, d in ordered[:count]], adjustment
 
 
 def _index_from(
-    differentials: List[_Differential],
-    *,
-    use_last_n: int,
-    seed_handicap: Optional[float],
-    transition_rounds: int,
-    seed_set_at: Optional[datetime],
+    recent: List[_Differential], seed_handicap: Optional[float]
 ) -> Tuple[Optional[float], List[_Differential]]:
-    eligible = _eligible(
-        differentials, seed_handicap=seed_handicap, transition_rounds=transition_rounds, seed_set_at=seed_set_at,
-    )
-    recent = eligible[-use_last_n:]
     if len(recent) < 3:
         if seed_handicap is None:
             return None, []
         best = min([seed_handicap] + [d.value for d in recent])
         return round_half_up(min(best, MAX_HANDICAP_INDEX), 1), []
-    used, adjustment = _select(eligible, use_last_n)
+    used, adjustment = _select(recent)
     index = sum(d.value for d in used) / len(used) + adjustment
     return round_half_up(min(index, MAX_HANDICAP_INDEX), 1), used
 
@@ -178,13 +173,13 @@ def handicap_index(
     seed_set_at: Optional[datetime] = None,
 ) -> Optional[float]:
     _check_window(use_last_n)
-    index, _ = _index_from(
+    eligible = _eligible(
         _differentials(el.chronological(rounds)),
-        use_last_n=use_last_n,
         seed_handicap=seed_handicap,
         transition_rounds=transition_rounds,
         seed_set_at=seed_set_at,
     )
+    index, _ = _index_from(eligible[-use_last_n:], seed_handicap)
     return index
 
 
@@ -196,18 +191,21 @@ def handicap_trend(
     seed_set_at: Optional[datetime] = None,
 ) -> List[Dict[str, Any]]:
     ordered = el.chronological(rounds)
-    differentials = _differentials(ordered)
-    by_round = {id(d.round_obj): d for d in differentials}
-    options = {"use_last_n": WHS_WINDOW, "seed_handicap": seed_handicap,
-               "transition_rounds": transition_rounds, "seed_set_at": seed_set_at}
+    by_round = {id(d.round_obj): d for d in _differentials(ordered)}
 
     results: List[Dict[str, Any]] = []
-    seen: List[_Differential] = []
+    recent: List[_Differential] = []
+    transition_left = transition_rounds
+    index, used = _index_from(recent, seed_handicap)
     for i, round_obj in enumerate(ordered, start=1):
         this = by_round.get(id(round_obj))
         if this is not None:
-            seen.append(this)
-        index, _ = _index_from(list(seen), **options)
+            recent += _eligible(
+                [this], seed_handicap=seed_handicap, transition_rounds=transition_left, seed_set_at=seed_set_at,
+            )
+            recent = recent[-WHS_WINDOW:]
+            transition_left = max(transition_left - 1, 0)
+            index, used = _index_from(recent, seed_handicap)
         results.append(
             {
                 "round_index": i,
@@ -219,15 +217,13 @@ def handicap_trend(
             }
         )
 
-    _, used = _index_from(differentials, **options)
     used_ids = {id(d.round_obj) for d in used}
     threshold = max((d.value for d in used), default=None)
     for entry, round_obj in zip(results, ordered):
         entry["hi_threshold"] = threshold
         if entry["differential"] is not None:
             entry["used_in_hi"] = id(round_obj) in used_ids
-    eligible = _eligible(differentials, seed_handicap=seed_handicap, transition_rounds=transition_rounds, seed_set_at=seed_set_at)[-WHS_WINDOW:]
-    eligible_ids = {id(d.round_obj) for d in eligible}
+    eligible_ids = {id(d.round_obj) for d in recent}
     for entry, round_obj in zip(results, ordered):
         entry["differential_status"] = differential_status(entry["differential"], bool(entry["used_in_hi"]), entry["hi_threshold"] if id(round_obj) in eligible_ids else None)
     return results
@@ -267,9 +263,10 @@ def index_window(rounds: Iterable[Round], use_last_n: int = WHS_WINDOW, *,
     _check_window(use_last_n)
     ordered = el.chronological(rounds)
     differentials = _differentials(ordered)
-    options = {"seed_handicap": seed_handicap, "transition_rounds": transition_rounds, "seed_set_at": seed_set_at}
-    eligible = _eligible(differentials, **options)[-use_last_n:]
-    index, used = _index_from(differentials, use_last_n=use_last_n, **options)
+    eligible = _eligible(
+        differentials, seed_handicap=seed_handicap, transition_rounds=transition_rounds, seed_set_at=seed_set_at,
+    )[-use_last_n:]
+    index, used = _index_from(eligible, seed_handicap)
     used_ids = {id(d.round_obj) for d in used}
     eligible_ids = {id(d.round_obj) for d in eligible}
     count, adjustment = whs_window(len(eligible))
