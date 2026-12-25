@@ -1,7 +1,18 @@
 import { useCallback, useRef, useState } from "react";
 import { toPng } from "html-to-image";
+import { tokens } from "@/brand/theme";
 import type { ShareMessage } from "@/domain/share";
 import { downloadDataUrl } from "@/platform/downloadDataUrl";
+
+const chartColors = [tokens.color.card, tokens.color.primary, tokens.color.borderStrong];
+const motion = /^(animation|transition|timeline|view|scroll|overscroll)-/;
+const logicalTwin = /-(block|inline)(-|$)|^(block|inline)-size$|-(start|end)-(start|end)-/;
+
+function pictureStyles(): string[] {
+  return Array.from(getComputedStyle(document.documentElement)).filter((name) =>
+    name.startsWith("--") ? chartColors.includes(`var(${name})`) : !motion.test(name) && !logicalTwin.test(name),
+  );
+}
 
 export function useShareRound() {
   const cardRef = useRef<HTMLDivElement>(null);
@@ -11,7 +22,10 @@ export function useShareRound() {
     if (!cardRef.current) return;
     setSharing(true);
     try {
-      const dataUrl = await toPng(cardRef.current, { pixelRatio: 2, cacheBust: true });
+      const dataUrl = await toPng(cardRef.current, {
+        pixelRatio: 2,
+        includeStyleProperties: pictureStyles(),
+      });
       const blob = await (await fetch(dataUrl)).blob();
       const file = new File([blob], "round.png", { type: "image/png" });
 

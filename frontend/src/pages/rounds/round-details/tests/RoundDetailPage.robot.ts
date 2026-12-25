@@ -7,6 +7,12 @@ import { formatCourseName } from "../../../../domain/course";
 import { switchToDark } from "../../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../../testing/fullPageCapture";
 
+interface SharedPicture {
+  lineDrawn: boolean;
+  copied: string[];
+  fontRequests: string[];
+}
+
 export class RoundDetailRobot {
   private readonly page: Page;
   private backend: FakeBackend | null = null;
@@ -345,6 +351,51 @@ export class RoundDetailRobot {
   async seesNoComparisonYet(): Promise<this> {
     await expect(this.page.getByText("No earlier rounds to compare with yet.")).toBeVisible();
     return this;
+  }
+
+  async sharesPicture(): Promise<SharedPicture> {
+    const fontRequests: string[] = [];
+    await this.page.evaluate(() => {
+      const setProperty = CSSStyleDeclaration.prototype.setProperty;
+      const copied = new Set<string>();
+      CSSStyleDeclaration.prototype.setProperty = function (name, ...rest) {
+        copied.add(name);
+        setProperty.call(this, name, ...rest);
+      };
+      navigator.canShare = () => true;
+      navigator.share = async (data) => {
+        const image = await createImageBitmap(data!.files![0]);
+        const canvas = document.createElement("canvas");
+        canvas.width = image.width;
+        canvas.height = image.height;
+        const context = canvas.getContext("2d")!;
+        context.drawImage(image, 0, 0);
+        const card = document.querySelector('[data-slot="round-share-card"]')!;
+        const origin = card.getBoundingClientRect();
+        const chart = card.querySelector('[data-slot="running-to-par-line"] svg')!.getBoundingClientRect();
+        const pixels = context.getImageData(
+          (chart.x - origin.x) * 2,
+          (chart.y - origin.y) * 2,
+          chart.width * 2,
+          chart.height * 2,
+        ).data;
+        const colors = new Set<string>();
+        for (let i = 0; i < pixels.length; i += 4) colors.add(pixels.slice(i, i + 4).join());
+        context.fillStyle = getComputedStyle(card.querySelector('[data-slot="running-to-par-line"] path')!).stroke;
+        context.fillRect(0, 0, 1, 1);
+        const line = context.getImageData(0, 0, 1, 1).data.join();
+        Object.assign(window, { shared: { lineDrawn: colors.has(line), copied: [...copied] } });
+      };
+    });
+    this.page.on("request", (request) => {
+      if (request.url().includes(".woff2")) fontRequests.push(request.url());
+    });
+    await this.page.getByRole("button", { name: "Share", exact: true }).click();
+    await this.page.waitForFunction(() => "shared" in window);
+    const shared = await this.page.evaluate(
+      () => (window as unknown as { shared: Omit<SharedPicture, "fontRequests"> }).shared,
+    );
+    return { ...shared, fontRequests };
   }
 
   async capture(name: string, options: { fullPage?: boolean } = {}): Promise<this> {
