@@ -66,6 +66,7 @@ export function comparisonFrom(dto: RoundComparisonDto): Partial<Record<Comparis
 }
 
 export interface SummaryFigure {
+  key: "net" | "putts" | "greens";
   label: string;
   value: string;
   unit?: string;
@@ -74,11 +75,13 @@ export interface SummaryFigure {
 export function summaryFigures(round: Round): SummaryFigure[] {
   return [
     {
+      key: "net",
       label: round.courseHandicap != null ? `Net · hcp ${round.courseHandicap}` : "Net",
       value: round.netScore?.toString() ?? "—",
     },
-    { label: "Putts", value: round.putts?.toString() ?? "—" },
+    { key: "putts", label: "Putts", value: round.putts?.toString() ?? "—" },
     {
+      key: "greens",
       label: "Greens",
       value: round.gir?.toString() ?? "—",
       unit: round.gir != null ? `/${round.holesPlayed}` : undefined,
