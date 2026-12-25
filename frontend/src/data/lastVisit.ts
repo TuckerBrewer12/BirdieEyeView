@@ -38,7 +38,6 @@ function readLastVisit(shape: string): SavedVisit | null {
     const saved = JSON.parse(readPreference(LAST_VISIT_KEY) ?? "null") as SavedVisit | null;
     if (saved && userId !== null && saved.session.userId === userId && saved.shape === shape) return saved;
   } catch {
-    // Damaged JSON is dropped like any other visit that can't be restored.
   }
   forgetPreference(LAST_VISIT_KEY);
   return null;
