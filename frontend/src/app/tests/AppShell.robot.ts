@@ -26,13 +26,6 @@ export class AppShellRobot {
     return this.nav().getByRole("button", { name: "More", exact: true });
   }
 
-  async dark(): Promise<this> {
-    await this.page.addInitScript(() => {
-      localStorage.setItem("theme", "dark");
-    });
-    return this;
-  }
-
   async switchToDark(): Promise<this> {
     await switchToDark(this.page);
     return this;

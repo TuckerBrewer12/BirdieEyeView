@@ -59,8 +59,6 @@ export class FakeAnalyticsRepository implements AnalyticsRepository {
   private release: (() => void) | null = null;
   private heldReport: Promise<void> | null = null;
   private releaseReport: (() => void) | null = null;
-  private heldBenchmark: Promise<void> | null = null;
-  private releaseBenchmark: (() => void) | null = null;
 
   constructor(seed: FakeAnalyticsSeed) {
     this.seed = seed;
@@ -89,17 +87,6 @@ export class FakeAnalyticsRepository implements AnalyticsRepository {
   finishGoalReport(): void {
     this.releaseReport?.();
     this.heldReport = null;
-  }
-
-  holdBenchmark(): void {
-    this.heldBenchmark = new Promise((resolve) => {
-      this.releaseBenchmark = resolve;
-    });
-  }
-
-  finishBenchmark(): void {
-    this.releaseBenchmark?.();
-    this.heldBenchmark = null;
   }
 
   async getAnalytics(_userId: string, filters: AnalyticsFilters): Promise<AnalyticsDto> {
@@ -143,7 +130,6 @@ export class FakeAnalyticsRepository implements AnalyticsRepository {
   async getBenchmarkComparison(_userId: string, target: BenchmarkTarget): Promise<BenchmarkComparison> {
     const key = benchmarkKey(target);
     this.benchmarkRequests.push(key);
-    if (this.heldBenchmark) await this.heldBenchmark;
     const found = this.seed.benchmarks?.[key];
     if (!found) throw new Error("No benchmark to compare with.");
     return benchmarkComparisonFrom(found);

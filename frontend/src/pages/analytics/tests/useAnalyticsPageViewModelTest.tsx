@@ -1,11 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import type { ReactNode } from "react";
 import { FakeAnalyticsRepository, type FakeAnalyticsSeed } from "@/testing/fakes/FakeAnalyticsRepository";
 import { populatedFriendships } from "@/testing/fixtures/friendships";
 import { labAnalytics, labBenchmarks, labGoalReport, labUser } from "@/testing/fixtures/lab";
 import { sampleGolfer } from "@/testing/fixtures/sampleGolfer";
+import { queryWrapper, testQueryClient } from "@/testing/queryWrapper";
 import { DEFAULT_FILTERS, type AnalyticsTab } from "../model";
 import { PROFILE_FILTERS } from "../profileModel";
 import { useAnalyticsPageViewModel } from "../useAnalyticsPageViewModel";
@@ -31,14 +30,11 @@ const labGolfer: FakeAnalyticsSeed = {
 };
 
 function setup(seed: FakeAnalyticsSeed = golfer, configure?: (repository: FakeAnalyticsRepository) => void, tab?: AnalyticsTab) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const client = testQueryClient();
   const repository = new FakeAnalyticsRepository(seed);
   configure?.(repository);
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
   const userId = seed.user?.id ?? USER_ID;
-  const { result } = renderHook(() => useAnalyticsPageViewModel(userId, { initialTab: tab, repository }), { wrapper });
+  const { result } = renderHook(() => useAnalyticsPageViewModel(userId, { initialTab: tab, repository }), { wrapper: queryWrapper(client) });
   return { client, repository, result };
 }
 

@@ -18,13 +18,6 @@ export class SocialRobot {
     return this.page.getByLabel("Friend code");
   }
 
-  async dark(): Promise<this> {
-    await this.page.addInitScript(() => {
-      localStorage.setItem("theme", "dark");
-    });
-    return this;
-  }
-
   async switchToDark(): Promise<this> {
     await switchToDark(this.page);
     return this;
@@ -141,11 +134,6 @@ export class SocialRobot {
 
   async seesFriend(name: string): Promise<this> {
     await expect(this.page.getByText(name, { exact: true })).toBeVisible();
-    return this;
-  }
-
-  async doesNotSeeFriend(name: string): Promise<this> {
-    await expect(this.page.getByText(name, { exact: true })).toHaveCount(0);
     return this;
   }
 

@@ -1,25 +1,20 @@
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect } from "vitest";
-import type { ReactNode } from "react";
 import { storedRounds } from "@/testing/fixtures/rounds";
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import {
   FakeRoundsRepository,
   type FakeRoundsRepositorySeed,
 } from "@/testing/fakes/FakeRoundsRepository";
+import { queryWrapper } from "@/testing/queryWrapper";
 import { useLinkCoursePanelViewModel } from "../components/useLinkCoursePanelViewModel";
 
 function renderVm(seed: FakeRoundsRepositorySeed = { rounds: storedRounds, courses: [pebbleBeach] }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
   const repository = new FakeRoundsRepository(seed);
   const linked: string[] = [];
   const view = renderHook(
     () => useLinkCoursePanelViewModel("user-1", "round-4", () => linked.push("round-4"), repository),
-    { wrapper },
+    { wrapper: queryWrapper() },
   );
   return { ...view, repository, linked };
 }
