@@ -30,7 +30,7 @@ as_postgres() {
 
 database() {
   local bin
-  bin=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1)
+  bin=$(ls -d /usr/lib/postgresql/*/bin 2>/dev/null | sort -V | tail -1 || true)
   if [ -z "$bin" ]; then echo "No Postgres here: skip tests/integration or set TEST_DATABASE_URL yourself."; return; fi
   if ! "$bin/pg_isready" -q -h 127.0.0.1 -p "$PG_PORT"; then
     if [ ! -d "$PG_DIR" ]; then
