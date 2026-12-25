@@ -79,12 +79,13 @@ async def lifespan(app: FastAPI):
 
     connect_timeout = max(1.0, env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
     retry_seconds = max(2, env_int("DB_CONNECT_RETRY_SECONDS", 5))
+    answer_within = max(1.0, env_float("DB_ANSWER_TIMEOUT_SECONDS", 15.0))
     app.state.db_manager = None
     app.state.db_connect_error = None
 
     async def _connect_db(log_level: int = logging.WARNING) -> bool:
         try:
-            await db.initialize(dsn=dsn, connect_timeout=connect_timeout)
+            await db.initialize(dsn=dsn, connect_timeout=connect_timeout, answer_within=answer_within)
             app.state.db_manager = DatabaseManager(db.pool)
             app.state.db_connect_error = None
             return True

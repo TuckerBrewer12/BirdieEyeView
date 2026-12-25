@@ -18,13 +18,7 @@ KEEPALIVE_OPTIONS = (
     ("IPPROTO_TCP", "TCP_USER_TIMEOUT", 30_000),
 )
 
-STATEMENT_TIMEOUT_SECONDS = 10
-SILENT_SERVER_TIMEOUT_SECONDS = 15
-ACQUIRE_TIMEOUT_SECONDS = 15
-SERVER_TIMEOUTS = {
-    "statement_timeout": f"{STATEMENT_TIMEOUT_SECONDS}s",
-    "idle_in_transaction_session_timeout": f"{SILENT_SERVER_TIMEOUT_SECONDS}s",
-}
+SILENCE_CHECKS = 15
 UNAVAILABLE_ERRORS = (
     OSError, asyncpg.PostgresConnectionError, asyncpg.OperatorInterventionError, asyncpg.TooManyConnectionsError,
 )
@@ -60,19 +54,45 @@ async def detect_dropped_connection(connection: asyncpg.Connection) -> None:
         logger.warning("TCP keepalive is incomplete: %s", exc)
 
 
+class _Silence:
+    def __init__(self, connection: asyncpg.Connection):
+        self._connection = connection
+        self.limit = 0.0
+        self.found = False
+
+    def __enter__(self) -> None:
+        self._checks_left = SILENCE_CHECKS
+        self._wait()
+
+    def __exit__(self, *_error) -> None:
+        self._timer.cancel()
+
+    def _wait(self) -> None:
+        self._timer = asyncio.get_running_loop().call_later(self.limit / SILENCE_CHECKS, self._check)
+
+    def _check(self) -> None:
+        self._checks_left -= 1
+        if self._checks_left:
+            self._wait()
+        else:
+            self.found = True
+            self._connection.terminate()
+
+
 def _drop_when_silent(method):
     @functools.wraps(method)
     async def run(connection, *args, **kwargs):
-        try:
+        with connection.silence:
             return await method(connection, *args, **kwargs)
-        except TimeoutError:
-            connection.terminate()
-            raise
     return run
 
 
 class BoundedConnection(asyncpg.Connection):
-    __slots__ = ()
+    __slots__ = ("silence",)
+
+    def __init__(self, *args):
+        super().__init__(*args)
+        self.silence = _Silence(self)
 
     execute = _drop_when_silent(asyncpg.Connection.execute)
     executemany = _drop_when_silent(asyncpg.Connection.executemany)
@@ -80,9 +100,9 @@ class BoundedConnection(asyncpg.Connection):
     fetchrow = _drop_when_silent(asyncpg.Connection.fetchrow)
     fetchval = _drop_when_silent(asyncpg.Connection.fetchval)
 
-    async def close(self, **options) -> None:
+    async def close(self, **_options) -> None:
         with suppress(TimeoutError):
-            await super().close(**options)
+            await super().close(timeout=self.silence.limit)
 
 
 def _is_lost(connection) -> bool:
@@ -93,16 +113,36 @@ def _is_lost(connection) -> bool:
 
 
 class BoundedPool(asyncpg.Pool):
+    def __init__(self, answer_within: float, **options):
+        async def prepare(connection: asyncpg.Connection) -> None:
+            connection.silence.limit = answer_within
+            await detect_dropped_connection(connection)
+
+        super().__init__(
+            **options,
+            max_queries=50_000,
+            loop=None,
+            record_class=asyncpg.Record,
+            connection_class=BoundedConnection,
+            init=prepare,
+            server_settings={
+                "statement_timeout": f"{2_000 * answer_within:.0f}",
+                "idle_in_transaction_session_timeout": f"{1_000 * answer_within:.0f}",
+            },
+        )
+
     @asynccontextmanager
     async def acquire(self, **options) -> AsyncIterator:
         try:
-            async with super().acquire(**{"timeout": ACQUIRE_TIMEOUT_SECONDS, **options}) as connection:
+            async with super().acquire(**options) as connection:
+                silence = connection.silence
                 try:
                     yield connection
                 except Exception as exc:
+                    if silence.found:
+                        await self.expire_connections()
                     if not _is_lost(connection):
                         raise
-                    await self.expire_connections()
                     raise DatabaseUnavailableError from exc
         except UNAVAILABLE_ERRORS as exc:
             raise DatabaseUnavailableError from exc
@@ -125,6 +165,7 @@ class DatabasePool:
         min_size: int = 2,
         max_size: int = 10,
         connect_timeout: Optional[float] = None,
+        answer_within: Optional[float] = None,
     ) -> None:
         async with self._lifecycle_lock:
             if self._pool is not None:
@@ -132,7 +173,11 @@ class DatabasePool:
             pool_kwargs = {}
             if connect_timeout is not None:
                 pool_kwargs["timeout"] = max(float(connect_timeout), 1.0)
-            self._pool = await BoundedPool(
+            if answer_within is None:
+                create_pool = functools.partial(asyncpg.create_pool, init=detect_dropped_connection)
+            else:
+                create_pool = functools.partial(BoundedPool, answer_within)
+            self._pool = await create_pool(
                 dsn=dsn,
                 host=None if dsn else host,
                 port=None if dsn else port,
@@ -141,15 +186,8 @@ class DatabasePool:
                 password=None if dsn else password,
                 min_size=min_size,
                 max_size=max_size,
-                max_queries=50_000,
                 max_inactive_connection_lifetime=0,
-                init=detect_dropped_connection,
                 reset=keep_session_state,
-                loop=None,
-                connection_class=BoundedConnection,
-                record_class=asyncpg.Record,
-                command_timeout=SILENT_SERVER_TIMEOUT_SECONDS,
-                server_settings=SERVER_TIMEOUTS,
                 **pool_kwargs,
             )
 

@@ -78,6 +78,7 @@ def test_unhandled_api_error_returns_generic_detail(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_lifespan_initializes_and_closes_database(monkeypatch):
+    monkeypatch.setenv("DB_ANSWER_TIMEOUT_SECONDS", "40")
     app = api_main.FastAPI()
     monkeypatch.setattr(api_main, "validate_deployment_security", MagicMock())
     monkeypatch.setattr(api_main.db, "initialize", AsyncMock())
@@ -91,6 +92,7 @@ async def test_lifespan_initializes_and_closes_database(monkeypatch):
         )
 
     api_main.db.initialize.assert_awaited_once()
+    assert api_main.db.initialize.await_args.kwargs["answer_within"] == 40
     api_main.db.close.assert_awaited_once()
 
 

@@ -21,7 +21,7 @@ async def test_concurrent_initialization_and_close_share_one_pool(monkeypatch):
         return pool
 
     factory = AsyncMock(side_effect=create_pool)
-    monkeypatch.setattr("database.connection.BoundedPool", factory)
+    monkeypatch.setattr("database.connection.asyncpg.create_pool", factory)
     database = DatabasePool()
     await asyncio.gather(database.initialize(), database.initialize())
     factory.assert_awaited_once()
@@ -35,7 +35,7 @@ async def test_concurrent_initialization_and_close_share_one_pool(monkeypatch):
 async def test_failed_initialization_can_retry(monkeypatch):
     pool = AsyncMock()
     factory = AsyncMock(side_effect=[OSError("offline"), pool])
-    monkeypatch.setattr("database.connection.BoundedPool", factory)
+    monkeypatch.setattr("database.connection.asyncpg.create_pool", factory)
     database = DatabasePool()
     with pytest.raises(OSError):
         await database.initialize()
