@@ -1,23 +1,41 @@
 import { test } from "./RoundDetailPage.robot";
 import { searchableCourses } from "../../../../testing/fixtures/courses";
 import {
-  halfMoonBayCourse,
-  halfMoonBayRound,
   pebbleBeachCourse,
-  ratedHalfMoonBayCourse,
-  ratedHalfMoonBayRound,
   roundComparison,
   scannedRound,
+  shotHalfMoonBayCourse as halfMoonBayCourse,
+  shotHalfMoonBayRound as halfMoonBayRound,
+  shotRatedHalfMoonBayCourse as ratedHalfMoonBayCourse,
+  shotRatedHalfMoonBayRound as ratedHalfMoonBayRound,
 } from "../../../../testing/fixtures/roundDetails";
 
 test("populated round, light and dark", async ({ roundDetail }) => {
   await roundDetail.open(ratedHalfMoonBayRound, {
     fullCourses: [ratedHalfMoonBayCourse],
+    handicapEffects: { [ratedHalfMoonBayRound.id ?? ""]: { index_after: 12.4, index_change: -0.3 } },
   });
   await roundDetail.seesCourse("Half Moon Bay");
+  await roundDetail.seesHandicapAfter("12.4");
   await roundDetail.capture("round-detail-populated.png");
   await roundDetail.switchToDark();
   await roundDetail.capture("round-detail-populated-dark.png");
+});
+
+const LONG_NAME = "The Links at Spanish Bay at Pebble Beach Resort";
+const longNameCourse = { ...ratedHalfMoonBayCourse, name: LONG_NAME };
+const longNameRound = { ...ratedHalfMoonBayRound, course: longNameCourse };
+
+test("a long course name beside the updated handicap, light and dark", async ({ roundDetail }) => {
+  await roundDetail.open(longNameRound, {
+    fullCourses: [longNameCourse],
+    handicapEffects: { [longNameRound.id ?? ""]: { index_after: 12.4, index_change: -0.3 } },
+  });
+  await roundDetail.seesCourse(LONG_NAME);
+  await roundDetail.seesHandicapAfter("12.4");
+  await roundDetail.capture("round-detail-long-name.png", { fullPage: false });
+  await roundDetail.switchToDark();
+  await roundDetail.capture("round-detail-long-name-dark.png", { fullPage: false });
 });
 
 test("unlinked round", async ({ roundDetail }) => {
@@ -66,21 +84,29 @@ test("delete confirmation", async ({ roundDetail }) => {
   await roundDetail.capture("round-detail-delete-confirm.png", { fullPage: false });
 });
 
-test("vs your average", async ({ roundDetail }) => {
+test("vs your average, light and dark", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, {
     fullCourses: [halfMoonBayCourse],
     comparison: roundComparison,
   });
   await roundDetail.seesCourse("Half Moon Bay");
-  await roundDetail.seesComparison("L20", { label: "Score", average: "80.4", difference: "\u22122.4" });
+  await roundDetail.seesComparison(
+    "Last 20",
+    { title: "vs your average", average: "80.4", gap: "2.4" },
+    { label: "Putts", average: "33.1", difference: "\u22121.1" },
+  );
   await roundDetail.capture("round-detail-comparison.png");
+  await roundDetail.switchToDark();
+  await roundDetail.capture("round-detail-comparison-dark.png");
 });
 
-test("edit mode", async ({ roundDetail }) => {
+test("edit mode, light and dark", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.tapEdit();
   await roundDetail.seesEditing();
   await roundDetail.capture("round-detail-edit.png");
+  await roundDetail.switchToDark();
+  await roundDetail.capture("round-detail-edit-dark.png");
 });
 
 test("leaving mid-edit", async ({ roundDetail }) => {

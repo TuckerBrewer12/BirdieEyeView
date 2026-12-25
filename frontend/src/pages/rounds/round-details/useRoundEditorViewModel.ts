@@ -1,7 +1,7 @@
 import { useCallback, useReducer, useState } from "react";
 import { useCourseSearch } from "@/data/useCourseSearch";
 import { messageFrom } from "@/lib/userFacingErrors";
-import type { CourseEdit, HoleEdits, RoundDetail } from "@/domain";
+import { Round, type CourseEdit, type HoleEdits, type RoundDetail } from "@/domain";
 import type { CourseSummary } from "@/domain/course";
 import type { CourseDto } from "@/types/api";
 import { roundsRepository, type RoundsRepository } from "../roundsRepository";
@@ -100,6 +100,7 @@ export function useRoundEditorViewModel(
   const activeCourse =
     editor.editing && editor.course.status === "linked" ? editor.course.course : round?.linkedCourse ?? null;
   const playedName = round?.playedName ?? null;
+  const parOf = (hole: number) => (round ? Round.holePar(round, activeCourse, hole) : null);
 
   return {
     editing: editor.editing,
@@ -121,8 +122,8 @@ export function useRoundEditorViewModel(
     start,
     cancel,
     save,
-    setScore: (hole, field, value) => dispatch({ type: "setScore", hole, field, value }),
-    setGir: (hole, value) => dispatch({ type: "setGir", hole, value }),
+    setScore: (hole, field, value) => dispatch({ type: "setScore", hole, field, value, par: parOf(hole) }),
+    setGir: (hole, value) => dispatch({ type: "setGir", hole, value, par: parOf(hole) }),
     setTeeBox: (teeBox) => dispatch({ type: "setTeeBox", teeBox }),
     searchCourses: search.setQuery,
     pickCourse,

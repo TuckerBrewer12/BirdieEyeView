@@ -10,6 +10,7 @@ export {
   FOLDED_SCORE_KINDS,
   foldedCount,
   foldedKindLabel,
+  girRuledOut,
   scoreMixFrom,
   strokesToPar,
   toParLabel,
@@ -70,6 +71,7 @@ export { formatHandicapIndex, formatCourseHandicap } from "./handicap";
 export { Round, roundDayAndTee, roundLine } from "./round";
 export type {
   CourseEdit,
+  HandicapAfterRound,
   HoleEdits,
   HoleScore,
   HoleSummary,

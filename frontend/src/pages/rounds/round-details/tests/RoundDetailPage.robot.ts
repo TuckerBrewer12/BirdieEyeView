@@ -128,6 +128,33 @@ export class RoundDetailRobot {
     return this;
   }
 
+  async typePutts(hole: number, putts: number): Promise<this> {
+    await this.page.getByLabel(`Hole ${hole} putts`).fill(String(putts));
+    return this;
+  }
+
+  async tapGreen(hole: number): Promise<this> {
+    await this.page.getByRole("button", { name: new RegExp(`^Hole ${hole} green: `) }).click();
+    return this;
+  }
+
+  async seesGreen(hole: number, word: "hit" | "missed" | "not recorded"): Promise<this> {
+    await expect(this.page.getByRole("button", { name: `Hole ${hole} green: ${word}`, exact: true })).toBeVisible();
+    return this;
+  }
+
+  async seesHandicapAfter(index: string): Promise<this> {
+    const card = this.page.locator('[data-slot="round-handicap"]');
+    await expect(card.getByText("Updated handicap")).toBeVisible();
+    await expect(card).toContainText(index);
+    return this;
+  }
+
+  async seesNoHandicapAfter(): Promise<this> {
+    await expect(this.page.locator('[data-slot="round-handicap"]')).toHaveCount(0);
+    return this;
+  }
+
   async tapSave(): Promise<this> {
     await this.page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(this.page.getByRole("button", { name: "Edit", exact: true })).toBeVisible();
@@ -168,7 +195,7 @@ export class RoundDetailRobot {
   }
 
   async seesTee(tee: string): Promise<this> {
-    await expect(this.page.locator('[data-slot="round-title"]')).toContainText(`${tee} tees`);
+    await expect(this.page.locator('[data-slot="round-scorecard"]')).toContainText(tee);
     return this;
   }
 
@@ -327,10 +354,17 @@ export class RoundDetailRobot {
     return this;
   }
 
-  async seesComparison(window: string, row: { label: string; average: string; difference: string }): Promise<this> {
+  async seesComparison(
+    window: string,
+    score: { title: string; average: string; gap: string },
+    row: { label: string; average: string; difference: string },
+  ): Promise<this> {
     const card = this.page.locator('[data-slot="round-comparison"]');
-    await expect(card.getByText("vs your average")).toBeVisible();
+    await expect(card.getByRole("heading", { name: score.title })).toBeVisible();
     await expect(card.getByRole("button", { name: window, exact: true })).toHaveAttribute("aria-pressed", "true");
+    const headline = card.locator('[data-slot="comparison-headline"]');
+    await expect(headline).toContainText(`vs ${score.average}`);
+    await expect(headline).toContainText(score.gap);
     const line = card.getByText(row.label, { exact: true }).locator("..");
     await expect(line).toContainText(row.average);
     await expect(line).toContainText(row.difference);

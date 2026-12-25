@@ -3,6 +3,7 @@ import {
   SCORE_KINDS,
   formatAverageToPar,
   formatAverageToParTenths,
+  girRuledOut,
   playedScoreKinds,
   scoreKind,
   scoreCountsFromTotals,
@@ -82,6 +83,25 @@ describe("strokesToPar", () => {
     expect(strokesToPar(3, 4)).toBe(-1);
     expect(strokesToPar(4, 4)).toBe(0);
     expect(strokesToPar(6, 4)).toBe(2);
+  });
+});
+
+describe("girRuledOut", () => {
+  it("rules a green out when strokes to the green are more than par minus 2", () => {
+    expect(girRuledOut(4, 1, 4)).toBe(true);
+    expect(girRuledOut(6, 1, 5)).toBe(true);
+  });
+
+  it("leaves a green possible at par minus 2 or fewer strokes to it", () => {
+    expect(girRuledOut(4, 2, 4)).toBe(false);
+    expect(girRuledOut(3, 2, 3)).toBe(false);
+    expect(girRuledOut(5, 3, 4)).toBe(false);
+  });
+
+  it("rules nothing out while a number is missing", () => {
+    expect(girRuledOut(null, 1, 4)).toBe(false);
+    expect(girRuledOut(4, null, 4)).toBe(false);
+    expect(girRuledOut(4, 1, null)).toBe(false);
   });
 });
 

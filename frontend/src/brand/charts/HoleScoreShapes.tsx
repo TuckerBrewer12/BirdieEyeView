@@ -13,7 +13,7 @@ const { width, height: VB_H, circle: r, dot, stroke, strokeThin, corner, inset, 
 const SQUARE_BOX = {
   default: "size-hole-h",
   lg: "size-hole-lg",
-  scorecard: "size-hole-h md:size-hole-lg",
+  scorecard: "size-hole-h md:size-hole-w",
 } as const;
 
 export function HoleShape({

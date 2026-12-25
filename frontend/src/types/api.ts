@@ -39,6 +39,7 @@ export type MilestoneEventDto = Schemas["MilestoneEvent"];
 export type MilestoneAchievementDto = Schemas["MilestoneAchievement"];
 export type PlayedCourseDto = Schemas["PlayedCourseResponse"];
 export type RoundComparisonDto = Schemas["RoundComparisonResponse"];
+export type RoundHandicapEffectDto = { index_after?: number | null; index_change?: number | null };
 export type PeakGameDto = Schemas["PeakGame"];
 export type PeakImpactDto = Schemas["PeakImpact"];
 export type GoalReportDto = Schemas["GoalReportResponse"];

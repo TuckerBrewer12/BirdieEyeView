@@ -144,11 +144,11 @@ describe("useRoundEditorViewModel", () => {
     act(() => result.current.start());
     expect(result.current.dirty).toBe(false);
 
-    const hole1 = halfMoonBayRound.hole_scores.find((hole) => hole.hole_number === 1);
-    const saved = hole1?.strokes ?? null;
-    act(() => result.current.setScore(1, "strokes", (saved ?? 0) + 1));
+    const hole10 = halfMoonBayRound.hole_scores.find((hole) => hole.hole_number === 10);
+    const saved = hole10?.strokes ?? null;
+    act(() => result.current.setScore(10, "strokes", (saved ?? 0) + 1));
     expect(result.current.dirty).toBe(true);
-    act(() => result.current.setScore(1, "strokes", saved));
+    act(() => result.current.setScore(10, "strokes", saved));
     expect(result.current.dirty).toBe(false);
 
     act(() => result.current.setTeeBox("White"));

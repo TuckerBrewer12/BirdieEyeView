@@ -1,4 +1,5 @@
 import { chooseCompatibleTee, teeColors } from "@/domain/course";
+import { girRuledOut } from "@/domain/score";
 import type { CourseEdit, HoleEdits, RoundDetail, RoundEdits } from "@/domain";
 import type { CourseDto } from "@/types/api";
 
@@ -9,8 +10,8 @@ export type OpenRoundEditor = Extract<RoundEditor, { editing: true }>;
 export type RoundEditAction =
   | { type: "start"; round: RoundDetail }
   | { type: "stop" }
-  | { type: "setScore"; hole: number; field: "strokes" | "putts"; value: number | null }
-  | { type: "setGir"; hole: number; value: boolean | null }
+  | { type: "setScore"; hole: number; field: "strokes" | "putts"; value: number | null; par: number | null }
+  | { type: "setGir"; hole: number; value: boolean | null; par: number | null }
   | { type: "setTeeBox"; teeBox: string }
   | { type: "linkCourse"; course: CourseDto }
   | { type: "useCustomName"; name: string }
@@ -27,7 +28,7 @@ function courseEditFromRound(round: RoundDetail): CourseEdit {
 
 function holesFrom(round: RoundDetail): HoleEdits {
   const holes: HoleEdits = {};
-  for (const hole of round.holes) holes[hole.hole] = { strokes: hole.strokes, putts: hole.putts };
+  for (const hole of round.holes) holes[hole.hole] = { strokes: hole.strokes, putts: hole.putts, gir: hole.gir };
   return holes;
 }
 
@@ -54,19 +55,18 @@ export function roundEditor(state: RoundEditor, action: RoundEditAction): RoundE
   if (!state.editing) return state;
 
   switch (action.type) {
-    case "setScore":
-      return {
-        ...state,
-        holes: {
-          ...state.holes,
-          [action.hole]: { ...state.holes[action.hole], [action.field]: action.value },
-        },
-      };
-    case "setGir":
-      return {
-        ...state,
-        holes: { ...state.holes, [action.hole]: { ...state.holes[action.hole], gir: action.value } },
-      };
+    case "setScore": {
+      const current: HoleEdits[number] = state.holes[action.hole] ?? {};
+      const hole: HoleEdits[number] =
+        action.field === "strokes" ? { ...current, strokes: action.value } : { ...current, putts: action.value };
+      if (hole.gir && girRuledOut(hole.strokes, hole.putts, action.par)) hole.gir = false;
+      return { ...state, holes: { ...state.holes, [action.hole]: hole } };
+    }
+    case "setGir": {
+      const current: HoleEdits[number] = state.holes[action.hole] ?? {};
+      const gir = action.value && girRuledOut(current.strokes, current.putts, action.par) ? false : action.value;
+      return { ...state, holes: { ...state.holes, [action.hole]: { ...current, gir } } };
+    }
     case "setTeeBox":
       return { ...state, teeBox: action.teeBox };
     case "linkCourse":
