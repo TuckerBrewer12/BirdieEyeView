@@ -1,5 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "ignore": ["src/testing/fonts/fonts.css", "worker/*.js"],
+  "ignore": ["worker/*.js"],
   "ignoreDependencies": ["@capacitor/filesystem", "@capacitor/haptics", "@capacitor/status-bar"]
 }

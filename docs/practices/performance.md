@@ -15,7 +15,7 @@ Nine runs per side (`RUNS=9`, the default), alternating order, with medians and 
 ## What the harness gets right
 
 - **Exact milestones.** Times come from a `requestAnimationFrame` probe in the page (hero, hero photo, dashboard handicap, Analytics round count), never from Playwright's `waitFor`, which polls every 500 ms once a wait runs long and buckets the numbers.
-- **A working HTTP cache.** Chrome trusts the local certificate through `--ignore-certificate-errors-spki-list`; with a certificate error it caches nothing, and repeat visits look like first visits. `page.route` also turns the cache off, so Google Fonts are blocked by `--host-resolver-rules` instead.
+- **A working HTTP cache.** Chrome trusts the local certificate through `--ignore-certificate-errors-spki-list`; with a certificate error it caches nothing, and repeat visits look like first visits. `page.route` also turns the cache off.
 - **Brotli.** Chrome only asks for brotli over HTTPS, which is why the builds sit behind `tls_proxy.mjs`.
 - **Real data shapes.** Filters are checked against the seeded data: the Scheffler rounds are all older than a year, so a `1y` timeframe matches nothing. Use a course filter to exercise a filtered read.
 

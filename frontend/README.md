@@ -63,10 +63,11 @@ The check itself never regenerates baselines, so it can always fail.
 
 On a backend-only PR the frontend steps skip but the checks still report green,
 so they stay safe to mark required. Both Playwright suites run against a
-development-mode build (`npm run serve:browser-tests`) with the fonts bundled
-from `src/testing/fonts/`, so they need no network. Both Playwright
-jobs upload `playwright-report/` and `test-results/` on failure, which is where
-the trace and the actual/diff images land.
+development-mode build (`npm run serve:browser-tests`). Every build serves the
+app's own fonts from `src/brand/fonts/` (licence in `public/fonts/OFL.txt`), so
+they need no network. Both Playwright jobs upload `playwright-report/` and
+`test-results/` on failure, which is where the trace and the actual/diff images
+land.
 
 ## App shell worker
 

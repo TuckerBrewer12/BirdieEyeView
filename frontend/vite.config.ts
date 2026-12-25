@@ -27,21 +27,6 @@ function isBrowserTestBuild({ command, mode }: ConfigEnv): boolean {
   return command === 'build' && mode === 'development'
 }
 
-function bundleFontsForBrowserTests(): Plugin {
-  const googleFonts = /<link\b[^>]*https:\/\/fonts\.[^>]*>\s*/g
-  return {
-    name: 'bundle-fonts-for-browser-tests',
-    apply: (_, env) => isBrowserTestBuild(env),
-    transformIndexHtml: {
-      order: 'pre',
-      handler: (html) => ({
-        html: html.replace(googleFonts, ''),
-        tags: [{ tag: 'link', attrs: { rel: 'stylesheet', href: '/src/testing/fonts/fonts.css' }, injectTo: 'head-prepend' }],
-      }),
-    },
-  }
-}
-
 function dropBrandHarnessFromBuilds(): Plugin {
   const app = path.resolve(__dirname, 'src/App.tsx')
   const stub = '\0brand-harness-stub'
@@ -107,7 +92,6 @@ export default defineConfig({
     'import.meta.env.VITE_SENTRY_ENVIRONMENT': JSON.stringify(sentryEnvironment),
   },
   plugins: [
-    bundleFontsForBrowserTests(),
     dropBrandHarnessFromBuilds(),
     react(),
     tailwindcss(),

@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createStaticServer, loadDist } from "./staticServer.js";
 
 const ENTRY = "/assets/index-abc123.js";
+const FONT = "/assets/dm-sans-latin-abc123.woff2";
 const ENTRY_SOURCE = `export const holes = [${Array.from({ length: 200 }, (_, i) => i).join(", ")}];\n`;
 
 async function writeDist(files) {
@@ -71,6 +72,7 @@ describe("createStaticServer", () => {
       [ENTRY]: ENTRY_SOURCE,
       "/dot.svg": "<svg/>",
       "/site.webmanifest": "{}",
+      [FONT]: "wOF2",
     });
     server = createStaticServer(await loadDist(dir));
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -95,6 +97,15 @@ describe("createStaticServer", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("application/manifest+json");
+  });
+
+  it("serves a font as a font, uncompressed and cached for good", async () => {
+    const res = await request(port, FONT, { "accept-encoding": "br" });
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("font/woff2");
+    expect(res.headers["content-encoding"]).toBeUndefined();
+    expect(res.headers["cache-control"]).toContain("immutable");
   });
 
   it("answers an unknown asset with 404, not index.html", async () => {
