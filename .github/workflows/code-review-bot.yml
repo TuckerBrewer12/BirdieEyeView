@@ -23,9 +23,6 @@ jobs:
       pull-requests: write
     env:
       BOT_PATHSPEC: ". :!frontend/openapi.json :!frontend/src/types/api.gen.ts :!frontend/src/brand/theme/tokens.gen.css :!frontend/package-lock.json"
-    outputs:
-      has_fixes: ${{ steps.review.outputs.has_fixes }}
-      findings: ${{ steps.review.outputs.findings }}
 
     if: >-
       github.event.pull_request.draft == false &&
@@ -44,7 +41,6 @@ jobs:
           echo "$HOME/.cursor/bin" >> "$GITHUB_PATH"
 
       - name: Review
-        id: review
         env:
           BOT_NAME: "🐞 Code Review Bot"
           BOT_PROMPT: .github/review-bots/code-review.md
