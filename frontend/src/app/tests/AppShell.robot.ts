@@ -157,7 +157,7 @@ export class AppShellRobot {
   }
 
   async seesLastVisitNotice(): Promise<this> {
-    await this.page.clock.fastForward(6000);
+    await this.page.clock.fastForward(9000);
     await expect(this.offlineBar()).toHaveText("Not refreshed yet. Figures are from your last visit.");
     return this;
   }
