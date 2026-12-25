@@ -12,7 +12,7 @@ export type TourLayout = keyof typeof TOUR_LAYOUTS;
 export const WIDE_FRAME_MEDIA = fromBreakpoint("sm");
 
 export function tourImage(screen: TourScreen, layout: TourLayout): string {
-  return `/demo-tour/${screen}-${layout}.png`;
+  return `/demo-tour/${screen}-${layout}.webp`;
 }
 
 export const HANDICAP_TAP: Record<TourLayout, { x: number; y: number }> = {
