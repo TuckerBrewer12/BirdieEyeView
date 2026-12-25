@@ -7,6 +7,7 @@ import { sentryVitePlugin } from '@sentry/vite-plugin'
 import path from 'path'
 import { createHash } from 'crypto'
 import { readdirSync, readFileSync } from 'fs'
+import { apiUrl, configureApiBaseUrl } from './src/lib/apiBase'
 
 const collectCoverage = process.env.VITE_COVERAGE === 'true'
 const sentryRelease = process.env.RAILWAY_GIT_COMMIT_SHA || ''
@@ -25,6 +26,18 @@ function sentrySourceMaps(): Plugin[] {
 
 function isBrowserTestBuild({ command, mode }: ConfigEnv): boolean {
   return command === 'build' && mode === 'development'
+}
+
+function connectToApiEarly(): Plugin {
+  return {
+    name: 'connect-to-api-early',
+    configResolved: ({ env }) => configureApiBaseUrl(env.VITE_API_BASE_URL),
+    transformIndexHtml() {
+      const api = apiUrl('/')
+      if (api === '/') return []
+      return [{ tag: 'link', attrs: { rel: 'preconnect', href: api }, injectTo: 'head-prepend' }]
+    },
+  }
 }
 
 function dropBrandHarnessFromBuilds(): Plugin {
@@ -92,6 +105,7 @@ export default defineConfig({
   },
   plugins: [
     dropBrandHarnessFromBuilds(),
+    connectToApiEarly(),
     react(),
     tailwindcss(),
     ...(collectCoverage
