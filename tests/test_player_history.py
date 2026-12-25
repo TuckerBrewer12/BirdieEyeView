@@ -112,3 +112,43 @@ async def test_nobody_signed_in_has_no_history_and_no_index():
     history = await PlayerHistory.load(source, None)
 
     assert source.requests == [] and history.rounds == [] and history.handicap_index is None
+
+
+SEEDS = {
+    "none": {},
+    "dated": {"handicap": 9.0, "last_handicap_update": START + timedelta(days=11)},
+    "undated": {"handicap": 9.0},
+}
+
+
+@pytest.mark.parametrize("seed", SEEDS.values(), ids=SEEDS)
+def test_each_trend_row_is_the_index_of_the_rounds_up_to_it(seed):
+    user, rounds = make_user(uuid4(), **seed), [_round(f"r{i}", i, over=i * 7 % 23) for i in range(45)]
+
+    trend = hcap.player_handicap_trend(user, rounds)
+
+    assert [row["handicap_index"] for row in trend] == [
+        hcap.player_handicap_index(user, rounds[:played]) for played in range(1, len(rounds) + 1)
+    ]
+
+
+def test_the_trend_looks_at_each_round_once(monkeypatch):
+    examined = []
+    eligible = hcap._eligible
+
+    def counted(differentials, **seed):
+        examined.extend(differentials)
+        return eligible(differentials, **seed)
+
+    monkeypatch.setattr(hcap, "_eligible", counted)
+    hcap.handicap_trend([_round(f"r{i}", i) for i in range(60)])
+
+    assert len(examined) == 60
+
+
+def test_achievements_are_worked_out_once_a_day():
+    history = PlayerHistory(None, [_round("r1", 1)])
+    today = START.date() + timedelta(days=2)
+
+    assert history.achievements(today) is history.achievements(today)
+    assert history.achievements(today + timedelta(days=400)) != history.achievements(today)

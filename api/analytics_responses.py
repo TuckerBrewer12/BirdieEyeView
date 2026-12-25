@@ -10,7 +10,6 @@ from analytics import putting
 from analytics import scoring
 from analytics import benchmarks
 from analytics import windows
-from analytics.achievements import notable_achievements
 from analytics.benchmarks import player_shape
 from analytics.headline import headline
 from analytics.peak import peak_game
@@ -41,7 +40,6 @@ def analytics_response(
     today: Optional[date] = None,
 ) -> AnalyticsResponse:
     rounds = window.rounds
-    user = history.user
     eighteen = el.complete_rounds(rounds, el.EIGHTEEN)
     nine = el.complete_rounds(rounds, el.NINE)
     scores = [s for s in (r.calculate_total_score() for r in eighteen) if s is not None]
@@ -55,9 +53,7 @@ def analytics_response(
     average_putts = _average([r.get_total_putts() for r in eighteen if r.get_total_putts() is not None])
     three_putts = putting.three_putt_averages(rounds)
     shape = player_shape(rounds) or {}
-    achievements = notable_achievements(
-        history.rounds, reference_date=today, home_course_id=user.home_course_id if user else None
-    )
+    achievements = history.achievements(today)
 
     next_level = benchmarks.next_level_handicap(player_index)
 
