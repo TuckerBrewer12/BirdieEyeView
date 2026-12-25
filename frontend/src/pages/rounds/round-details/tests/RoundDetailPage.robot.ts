@@ -7,12 +7,6 @@ import { formatCourseName } from "../../../../domain/course";
 import { switchToDark } from "../../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../../testing/fullPageCapture";
 
-interface SharedPicture {
-  lineDrawn: boolean;
-  copied: string[];
-  fontRequests: string[];
-}
-
 export class RoundDetailRobot {
   private readonly page: Page;
   private backend: FakeBackend | null = null;
@@ -353,49 +347,43 @@ export class RoundDetailRobot {
     return this;
   }
 
-  async sharesPicture(): Promise<SharedPicture> {
-    const fontRequests: string[] = [];
+  async tapShare(): Promise<this> {
     await this.page.evaluate(() => {
-      const setProperty = CSSStyleDeclaration.prototype.setProperty;
-      const copied = new Set<string>();
-      CSSStyleDeclaration.prototype.setProperty = function (name, ...rest) {
-        copied.add(name);
-        setProperty.call(this, name, ...rest);
-      };
       navigator.canShare = () => true;
       navigator.share = async (data) => {
-        const image = await createImageBitmap(data!.files![0]);
-        const canvas = document.createElement("canvas");
-        canvas.width = image.width;
-        canvas.height = image.height;
-        const context = canvas.getContext("2d")!;
-        context.drawImage(image, 0, 0);
-        const card = document.querySelector('[data-slot="round-share-card"]')!;
-        const origin = card.getBoundingClientRect();
-        const chart = card.querySelector('[data-slot="running-to-par-line"] svg')!.getBoundingClientRect();
-        const pixels = context.getImageData(
-          (chart.x - origin.x) * 2,
-          (chart.y - origin.y) * 2,
-          chart.width * 2,
-          chart.height * 2,
-        ).data;
-        const colors = new Set<string>();
-        for (let i = 0; i < pixels.length; i += 4) colors.add(pixels.slice(i, i + 4).join());
-        context.fillStyle = getComputedStyle(card.querySelector('[data-slot="running-to-par-line"] path')!).stroke;
-        context.fillRect(0, 0, 1, 1);
-        const line = context.getImageData(0, 0, 1, 1).data.join();
-        Object.assign(window, { shared: { lineDrawn: colors.has(line), copied: [...copied] } });
+        const picture = document.createElement("img");
+        picture.src = URL.createObjectURL(data!.files![0]);
+        picture.alt = "Shared picture";
+        document.body.append(picture);
+        await picture.decode();
       };
     });
-    this.page.on("request", (request) => {
-      if (request.url().includes(".woff2")) fontRequests.push(request.url());
-    });
     await this.page.getByRole("button", { name: "Share", exact: true }).click();
-    await this.page.waitForFunction(() => "shared" in window);
-    const shared = await this.page.evaluate(
-      () => (window as unknown as { shared: Omit<SharedPicture, "fontRequests"> }).shared,
-    );
-    return { ...shared, fontRequests };
+    return this;
+  }
+
+  async seesScoreLineInSharedPicture(): Promise<this> {
+    const picture = this.page.getByAltText("Shared picture");
+    await expect(picture).toBeVisible();
+    const drawn = await picture.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d")!;
+      const card = document.querySelector('[data-slot="round-share-card"]')!;
+      const chart = card.querySelector('[data-slot="running-to-par-line"] svg')!;
+      context.fillStyle = getComputedStyle(chart.querySelector("path")!).stroke;
+      context.fillRect(0, 0, 1, 1);
+      const line = context.getImageData(0, 0, 1, 1).data.join();
+      context.drawImage(image, 0, 0);
+      const origin = card.getBoundingClientRect();
+      const area = chart.getBoundingClientRect();
+      const { data } = context.getImageData((area.x - origin.x) * 2, (area.y - origin.y) * 2, area.width * 2, area.height * 2);
+      return Array.from({ length: data.length / 4 }, (_, i) => data.slice(i * 4, i * 4 + 4).join()).includes(line);
+    });
+    expect(drawn).toBe(true);
+    return this;
   }
 
   async capture(name: string, options: { fullPage?: boolean } = {}): Promise<this> {

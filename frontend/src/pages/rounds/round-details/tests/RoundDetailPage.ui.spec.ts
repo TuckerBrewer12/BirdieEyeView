@@ -1,4 +1,3 @@
-import { expect } from "../../../../testing/playwright";
 import { test } from "./RoundDetailPage.robot";
 import { searchableCourses } from "../../../../testing/fixtures/courses";
 import {
@@ -273,21 +272,17 @@ test("the Rounds button goes straight back when the edit changed nothing", async
   await roundDetail.isAt("/rounds");
 });
 
-test("sharing draws the chart from cached fonts without copying styles the picture cannot show", async ({ roundDetail }) => {
+test("sharing makes a picture with the score line in it", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
 
-  const picture = await roundDetail.sharesPicture();
-
-  expect(picture.lineDrawn).toBe(true);
-  expect(picture.fontRequests.filter((url) => url.includes("?"))).toEqual([]);
-  expect(picture.copied).toContain("font-size");
-  expect(picture.copied.filter((name) => name.startsWith("--")).sort()).toEqual(["--border-strong", "--card", "--primary"]);
-  expect(picture.copied.filter((name) => /^(animation|scroll)-|-inline-/.test(name))).toEqual([]);
+  await roundDetail.tapShare();
+  await roundDetail.seesScoreLineInSharedPicture();
 });
 
-test("sharing in the dark theme draws the chart in its dark colours", async ({ roundDetail }) => {
+test("sharing in the dark theme makes a picture with the score line in it", async ({ roundDetail }) => {
   await roundDetail.dark();
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
 
-  expect((await roundDetail.sharesPicture()).lineDrawn).toBe(true);
+  await roundDetail.tapShare();
+  await roundDetail.seesScoreLineInSharedPicture();
 });

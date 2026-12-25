@@ -14,7 +14,7 @@ function pictureStyles(): string[] {
   );
 }
 
-export function useShareRound() {
+export function useShareRound(draw: typeof toPng = toPng) {
   const cardRef = useRef<HTMLDivElement>(null);
   const [sharing, setSharing] = useState(false);
 
@@ -22,7 +22,7 @@ export function useShareRound() {
     if (!cardRef.current) return;
     setSharing(true);
     try {
-      const dataUrl = await toPng(cardRef.current, {
+      const dataUrl = await draw(cardRef.current, {
         pixelRatio: 2,
         includeStyleProperties: pictureStyles(),
       });
@@ -41,7 +41,7 @@ export function useShareRound() {
     } finally {
       setSharing(false);
     }
-  }, []);
+  }, [draw]);
 
   return { cardRef, share, sharing };
 }
