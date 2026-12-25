@@ -2,6 +2,7 @@ from typing import Dict, List, Optional
 
 from analytics.handicap import round_course_handicap, round_net_score
 from analytics.best_rounds import best_round_ranks, worst_round_ranks
+from analytics.settled_round import settle
 from api.course_responses import course_detail
 from api.round_schemas import (
     HoleScoreResponse,
@@ -93,6 +94,7 @@ def round_summary(
 
 
 def round_list(rounds: List[Round]) -> List[RoundSummaryResponse]:
+    rounds = [settle(r) for r in rounds]
     best: Dict[int, int] = best_round_ranks(rounds)
     worst: Dict[int, int] = worst_round_ranks(rounds)
     return [round_summary(r, best.get(i), worst.get(i)) for i, r in enumerate(rounds)]

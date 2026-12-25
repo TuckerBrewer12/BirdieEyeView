@@ -4,6 +4,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from analytics import eligibility as el
 from analytics.handicap import round_half_up
+from analytics.settled_round import round_fact
 from models.round import Round
 
 
@@ -21,12 +22,17 @@ def putts_per_round(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
     return results
 
 
+@round_fact
+def _three_putt_rate(round_obj: Round) -> el.Rate:
+    putts = [score.putts for score in el.scored_holes(round_obj) if score.putts is not None]
+    return el.Rate(sum(1 for count in putts if count >= 3), len(putts))
+
+
 def three_putts_per_round(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
     results: List[Dict[str, Any]] = []
     for index, round_obj in enumerate(rounds, start=1):
-        scores_with_putts = [score for score in el.scored_holes(round_obj) if score.putts is not None]
-        holes_with_putt_data = len(scores_with_putts)
-        rate = el.Rate(sum(1 for score in scores_with_putts if score.putts >= 3), holes_with_putt_data)
+        rate = _three_putt_rate(round_obj)
+        holes_with_putt_data = rate.opportunities
         three_putt_count = rate.successes if holes_with_putt_data else None
         three_putt_percentage = rate.percentage
 
