@@ -152,7 +152,7 @@ function serveFile(req, res, file, cacheControl) {
   send(res, 200, variant.body, file.contentType, headers);
 }
 
-export function createStaticServer(files, { appShellOff = false } = {}) {
+export function createStaticServer(files, { apiProxy, appShellOff = false } = {}) {
   const indexHtml = files.get("/index.html");
   return http.createServer((req, res) => {
     const rawUrl = req.url || "/";
@@ -170,11 +170,15 @@ export function createStaticServer(files, { appShellOff = false } = {}) {
     }
 
     if (pathname === "/api" || pathname.startsWith("/api/")) {
+      if (apiProxy) {
+        apiProxy(req, res);
+        return;
+      }
       send(
         res,
         502,
         JSON.stringify({
-          detail: "Frontend service cannot serve API routes. Set VITE_API_BASE_URL to your backend URL (including https://).",
+          detail: "Frontend service cannot serve API routes. Set API_PROXY_URL on it, or build with VITE_API_BASE_URL set to your backend URL (including https://).",
         }),
         "application/json; charset=utf-8",
         { "Cache-Control": "no-store" },
