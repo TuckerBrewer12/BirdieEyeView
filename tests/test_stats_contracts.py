@@ -29,17 +29,16 @@ async def test_dashboard_totals_complete_rounds_by_format(monkeypatch):
     user_id = uuid4()
     db = make_mock_database()
     db.users.get_user = AsyncMock(return_value=make_user(user_id))
-    db.rounds.get_round_summaries_for_user = AsyncMock(return_value=[
+    db.rounds.get_rounds_for_user = AsyncMock(return_value=[
         summary(80), summary(90), summary(40, holes=9, putts=15, gir=4), summary(72, complete=False),
     ])
-    db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
 
-    dashboard = await stats.get_dashboard(user=make_user(user_id), db=db, histories=histories_of(db))
+    dashboard = await stats.get_dashboard(user=make_user(user_id), histories=histories_of(db))
 
     assert (dashboard.scoring_average, dashboard.best_round) == (85.0, 80)
     assert (dashboard.scoring_average_nine, dashboard.best_round_nine, dashboard.average_putts_nine) == (40.0, 40, 15.0)
     assert dashboard.total_rounds == 4
-    assert db.rounds.get_round_summaries_for_user.await_args.kwargs["limit"] is None
+    assert db.rounds.get_rounds_for_user.await_args.kwargs["limit"] is None
 
 
 def analytics_db(user, oldest_first):
@@ -183,14 +182,13 @@ async def test_unfiltered_analytics_reads_the_rounds_once_and_pages_from_them():
 async def test_dashboard_reads_the_rounds_once_until_they_change():
     user = make_user(uuid4())
     db = make_mock_database()
-    db.rounds.get_round_summaries_for_user = AsyncMock(return_value=[])
     db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
     histories = histories_of(db)
 
-    first = await stats.get_dashboard(user=user, db=db, histories=histories)
-    again = await stats.get_dashboard(user=user, db=db, histories=histories)
+    first = await stats.get_dashboard(user=user, histories=histories)
+    again = await stats.get_dashboard(user=user, histories=histories)
     db.rounds.get_stats_version.return_value = 1
-    await stats.get_dashboard(user=user, db=db, histories=histories)
+    await stats.get_dashboard(user=user, histories=histories)
 
     assert again is first
-    assert (db.rounds.get_rounds_for_user.await_count, db.rounds.get_round_summaries_for_user.await_count) == (2, 2)
+    assert db.rounds.get_rounds_for_user.await_count == 2
