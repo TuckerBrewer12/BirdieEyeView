@@ -1,5 +1,6 @@
 import asyncio
 import uuid
+from unittest.mock import AsyncMock
 
 import asyncpg
 import pytest
@@ -7,6 +8,7 @@ import pytest
 from analytics.history_cache import HistoryCache
 from api import stats_answers
 from api.dependencies import app_histories
+from api.error_responses import UNEXPECTED_ERROR
 from database.repositories.round_repo import RoundRepositoryDB
 from tests.integration.test_api_e2e import PASSWORD, _create_master_course, api, custom_course, save_round
 
@@ -277,15 +279,28 @@ def test_players_taking_turns_past_the_rounds_kept_still_have_their_pages_worked
     def read():
         return [ok(api.client.get(url, headers=headers)) for headers, url in pages]
 
+    def sent(response):
+        return response.content, {name: value for name, value in response.headers.items() if name != "x-request-id"}
+
     first = read()
     worked_out = len(reads)
     again = read()
 
     assert (worked_out, len(reads)) == (2, 2)
-    assert [(r.content, r.headers["etag"], r.headers["content-type"]) for r in again] == [
-        (r.content, r.headers["etag"], r.headers["content-type"]) for r in first
-    ]
-    alice = players[0]
+    assert [sent(r) for r in again] == [sent(r) for r in first]
+    alice, bob = players
+    assert [(alice["id"] in r.text, bob["id"] in r.text) for r in (first[0], first[len(first) // 2])] == [(True, False), (False, True)]
     ok(api.client.put(f"/api/rounds/{rounds_played[alice['id']]}", headers=alice["headers"],
                       json={"hole_scores": [{"hole_number": 1, "strokes": 9}]}))
     assert api.client.get(pages[0][1], headers=alice["headers"]).content != first[0].content
+
+
+def test_a_page_that_does_not_fit_its_documented_shape_is_an_error_and_is_not_kept(api, monkeypatch):
+    alice = api.user("alice@example.com")
+    courses = AsyncMock(side_effect=[[{"id": None}], []])
+    monkeypatch.setattr(RoundRepositoryDB, "get_played_courses_for_user", courses)
+    monkeypatch.setattr(api.client._transport, "raise_server_exceptions", False)
+    replies = [api.client.get(f"/api/stats/{alice['id']}/played-courses", headers=alice["headers"]) for _ in range(3)]
+
+    assert [(r.status_code, r.json()) for r in replies] == [(500, {"detail": UNEXPECTED_ERROR}), (200, []), (200, [])]
+    assert courses.await_count == 2

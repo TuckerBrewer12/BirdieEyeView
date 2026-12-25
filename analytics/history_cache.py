@@ -1,8 +1,7 @@
 import asyncio
-import inspect
 from collections import OrderedDict
 from datetime import date
-from typing import Any, Awaitable, Callable, Dict, Hashable, Optional, Protocol, Tuple, TypeVar, Union
+from typing import Awaitable, Callable, Dict, Hashable, Optional, Protocol, Tuple
 
 from analytics.answer_cache import ANSWER_BYTES_KEPT, AnswerCache
 from analytics.dashboard import today as utc_today
@@ -10,7 +9,6 @@ from analytics.player_history import PlayerHistory, RoundSource
 from models import User
 
 ROUNDS_KEPT = 2_000
-T = TypeVar("T")
 
 
 class VersionedRoundSource(RoundSource, Protocol):
@@ -36,7 +34,7 @@ class HistoryCache:
         self.source = source
         self.answers = AnswerCache(answer_bytes)
         self.warming = asyncio.Lock()
-        self.working: "Dict[Hashable, asyncio.Future[Any]]" = {}
+        self.working: "Dict[Hashable, asyncio.Future[bytes]]" = {}
         self._today = today
         self._rounds_kept = rounds
         self._round_count = 0
@@ -101,25 +99,25 @@ class PlayerAnswers:
         self._key = key
         self._history: Optional[PlayerHistory] = None
 
-    def kept(self, question: Hashable) -> Optional[bytes]:
-        return self._histories.answers.get(self._user_id, question, self._key)
+    async def answer(self, question: Hashable, work_out: Callable[[PlayerHistory], Awaitable[bytes]]) -> bytes:
+        answers, working = self._histories.answers, self._histories.working
+        asked = (self._user_id, question, self._key)
+        while True:
+            kept = answers.get(*asked)
+            if kept is not None:
+                return kept
+            if asked not in working:
+                working[asked] = asyncio.ensure_future(self._work_out(question, work_out))
+                working[asked].add_done_callback(lambda _: working.pop(asked))
+                return await working[asked]
+            shared = working[asked]
+            await asyncio.wait([shared])
+            if not shared.cancelled():
+                return shared.result()
 
-    async def work_out(self, question: Hashable, work: Callable[[PlayerHistory], Union[T, Awaitable[T]]]) -> T:
-        working = self._histories.working
-        task = (self._user_id, self._key, question)
-        if task in working:
-            return await working[task]
-        working[task] = asyncio.ensure_future(self._work_out(question, work))
-        try:
-            return await working[task]
-        finally:
-            del working[task]
-
-    async def _work_out(self, question: Hashable, work: Callable[[PlayerHistory], Union[T, Awaitable[T]]]) -> T:
+    async def _work_out(self, question: Hashable, work_out: Callable[[PlayerHistory], Awaitable[bytes]]) -> bytes:
         if self._history is None:
             self._history = await self._histories.load_at(self._user, self._key)
-        answer: Any = work(self._history)
-        if inspect.isawaitable(answer):
-            answer = await answer
+        answer = await work_out(self._history)
         self._histories.answers.keep(self._user_id, question, self._key, answer)
         return answer

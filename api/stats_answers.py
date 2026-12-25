@@ -1,9 +1,12 @@
 import asyncio
+import inspect
 import logging
 from datetime import date
-from typing import Awaitable, Callable, Hashable, List, Optional, TypeVar, Union
+from functools import cache
+from typing import Any, Callable, Hashable, List, Optional
 
 from fastapi import BackgroundTasks, Depends, Response
+from pydantic import TypeAdapter
 
 from analytics import dashboard as dash
 from analytics.goals import goal_report
@@ -23,72 +26,84 @@ logger = logging.getLogger(__name__)
 PAGE_ANALYTICS_LIMITS = (50, 20, 500)
 PAGE_GOAL_LIMIT = 50
 WARM_PAUSE_SECONDS = 0.1
-T = TypeVar("T")
+WARM_TURN_SECONDS = 30
+
+response_type = cache(TypeAdapter)
 
 
 async def answer(
-    player: PlayerAnswers, question: Hashable, work_out: Callable[[PlayerHistory], Union[T, Awaitable[T]]]
-) -> Union[T, Response]:
-    kept = player.kept(question)
-    if kept is not None:
-        return Response(kept, media_type="application/json")
-    return await player.work_out(question, work_out)
+    player: PlayerAnswers, question: Hashable, response_model: Any, work_out: Callable[[PlayerHistory], Any]
+) -> Response:
+    async def page(history: PlayerHistory) -> bytes:
+        answer = work_out(history)
+        if inspect.isawaitable(answer):
+            answer = await answer
+        sent_as = response_type(response_model)
+        return sent_as.dump_json(sent_as.validate_python(answer, from_attributes=True), by_alias=True)
+
+    return Response(await player.answer(question, page), media_type="application/json")
 
 
-async def dashboard(
-    db: DatabaseManager, player: PlayerAnswers, user: User
-) -> Union[DashboardResponse, Response]:
+async def dashboard(db: DatabaseManager, player: PlayerAnswers, user: User) -> Response:
     async def work_out(history: PlayerHistory) -> DashboardResponse:
         summaries = await db.rounds.get_round_summaries_for_user(str(user.id), limit=None, offset=0)
         return dashboard_response(summaries, history, dash.today())
 
-    return await answer(player, ("dashboard",), work_out)
+    return await answer(player, ("dashboard",), DashboardResponse, work_out)
 
 
 async def analytics(
     player: PlayerAnswers, limit: int, course_id: Optional[str] = None, since: Optional[date] = None
-) -> Union[AnalyticsResponse, Response]:
+) -> Response:
     def work_out(history: PlayerHistory) -> AnalyticsResponse:
         return analytics_response(
             history, history.window(limit=limit, course_id=course_id, since=since), dash.today()
         )
 
-    return await answer(player, ("analytics", limit, course_id, since), work_out)
+    return await answer(player, ("analytics", limit, course_id, since), AnalyticsResponse, work_out)
 
 
-async def goal(player: PlayerAnswers, user: User, limit: int) -> Union[GoalReportResponse, Response]:
+async def goal(player: PlayerAnswers, user: User, limit: int) -> Response:
     def work_out(history: PlayerHistory) -> GoalReportResponse:
         rounds = history.window(limit=limit).rounds
         home_course_rounds = history.window(course_id=HOME_COURSE).rounds or None
         report = goal_report(rounds, user.scoring_goal, home_course_rounds, scoring_goal_nine=user.scoring_goal_nine)
         return goal_report_response(report)
 
-    return await answer(player, ("goal", limit), work_out)
+    return await answer(player, ("goal", limit), GoalReportResponse, work_out)
 
 
-async def played_courses(
-    db: DatabaseManager, player: PlayerAnswers, user: User
-) -> Union[List[PlayedCourseResponse], Response]:
-    async def work_out(_: PlayerHistory) -> List[PlayedCourseResponse]:
-        courses = await db.rounds.get_played_courses_for_user(str(user.id))
-        return [PlayedCourseResponse(**course) for course in courses]
-
-    return await answer(player, ("played-courses",), work_out)
+async def played_courses(db: DatabaseManager, player: PlayerAnswers, user: User) -> Response:
+    return await answer(
+        player,
+        ("played-courses",),
+        List[PlayedCourseResponse],
+        lambda _: db.rounds.get_played_courses_for_user(str(user.id)),
+    )
 
 
 async def warm(db: DatabaseManager, histories: HistoryCache, user_id: str) -> None:
+    async with histories.warming:
+        turn = asyncio.ensure_future(_warm(db, histories, user_id))
+        try:
+            await asyncio.wait([turn], timeout=WARM_TURN_SECONDS)
+        except asyncio.CancelledError:
+            turn.cancel()
+            raise
+
+
+async def _warm(db: DatabaseManager, histories: HistoryCache, user_id: str) -> None:
     try:
-        async with histories.warming:
-            user = await db.users.get_user(user_id)
-            if user is None:
-                return
-            player = await histories.player(user)
-            await dashboard(db, player, user)
-            if user.scoring_goal is not None or user.scoring_goal_nine is not None:
-                await goal(player, user, PAGE_GOAL_LIMIT)
-            for limit in PAGE_ANALYTICS_LIMITS:
-                await asyncio.sleep(WARM_PAUSE_SECONDS)
-                await analytics(player, limit)
+        user = await db.users.get_user(user_id)
+        if user is None:
+            return
+        player = await histories.player(user)
+        await dashboard(db, player, user)
+        if user.scoring_goal is not None or user.scoring_goal_nine is not None:
+            await goal(player, user, PAGE_GOAL_LIMIT)
+        for limit in PAGE_ANALYTICS_LIMITS:
+            await asyncio.sleep(WARM_PAUSE_SECONDS)
+            await analytics(player, limit)
     except Exception:
         logger.warning("Warming stats failed", exc_info=True)
 

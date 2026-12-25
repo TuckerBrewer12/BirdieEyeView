@@ -37,3 +37,20 @@ async def test_players_who_open_the_app_together_are_warmed_one_at_a_time():
     await asyncio.gather(*(stats_answers.warm(db, histories, player) for player in ("alice", "bob", "carol")))
 
     assert (db.users.get_user.await_count, most_at_once) == (3, 1)
+
+
+@pytest.mark.asyncio
+async def test_a_warm_up_that_never_ends_gives_up_its_turn(monkeypatch):
+    monkeypatch.setattr(stats_answers, "WARM_TURN_SECONDS", 0.01)
+    started = []
+
+    async def get_user(player):
+        started.append(player)
+        if player == "stuck":
+            await asyncio.Event().wait()
+
+    db, histories = SimpleNamespace(users=SimpleNamespace(get_user=get_user)), SimpleNamespace(warming=asyncio.Lock())
+    async with asyncio.timeout(2):
+        await asyncio.gather(*(stats_answers.warm(db, histories, player) for player in ("stuck", "next")))
+
+    assert started == ["stuck", "next"]

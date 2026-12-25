@@ -109,9 +109,8 @@ async def get_benchmark_comparison(
         return await answers.answer(
             await histories.player(user),
             ("benchmark", handicap, limit),
-            lambda history: BenchmarkComparisonResponse.model_validate(
-                benchmarks.handicap_comparison(history.window(limit=limit).rounds, handicap)
-            ),
+            BenchmarkComparisonResponse,
+            lambda history: benchmarks.handicap_comparison(history.window(limit=limit).rounds, handicap),
         )
     if friend_id is None:
         raise HTTPException(422, FRIEND_ID_IS_REQUIRED)
@@ -128,16 +127,18 @@ async def get_round_comparison(
     user: User = Depends(get_self),
     histories: HistoryCache = Depends(get_histories),
 ):
-    def work_out(history: PlayerHistory) -> RoundComparisonResponse:
+    def work_out(history: PlayerHistory) -> dict:
         rounds = history.rounds
         if not rounds:
             raise HTTPException(404, NO_ROUNDS_FOUND)
         round_index = next((i for i, r in enumerate(rounds) if str(r.id) == str(round_id)), None)
         if round_index is None:
             raise HTTPException(404, ROUND_NOT_IN_HISTORY)
-        return RoundComparisonResponse.model_validate(round_comparison.round_vs_average(rounds, round_index))
+        return round_comparison.round_vs_average(rounds, round_index)
 
-    return await answers.answer(await histories.player(user), ("comparison", str(round_id)), work_out)
+    return await answers.answer(
+        await histories.player(user), ("comparison", str(round_id)), RoundComparisonResponse, work_out
+    )
 
 
 @router.get("/course-analytics/{user_id}/{course_id}", response_model=CourseAnalyticsResponse)
@@ -149,5 +150,6 @@ async def get_course_analytics(
     return await answers.answer(
         await histories.player(user),
         ("course", str(course_id)),
+        CourseAnalyticsResponse,
         lambda history: course_analytics(str(course_id), history.window(course_id=str(course_id))),
     )
