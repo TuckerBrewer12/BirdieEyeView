@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { StrictMode, Suspense } from "react";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { lazyWithPreload } from "./lazyWithPreload";
@@ -24,6 +24,29 @@ describe("lazyWithPreload", () => {
 
     expect(await screen.findByText("Hello Scottie")).toBeInTheDocument();
     expect(loads).toBe(1);
+  });
+
+  it.each([
+    { mode: "in StrictMode", strict: true },
+    { mode: "outside StrictMode", strict: false },
+  ])("never renders the fallback once preloaded: $mode", async ({ strict }) => {
+    const LazyGreeting = lazyWithPreload(async () => Greeting);
+    let fallbackRenders = 0;
+    const Fallback = () => {
+      fallbackRenders += 1;
+      return null;
+    };
+    await LazyGreeting.preload();
+
+    const page = (
+      <Suspense fallback={<Fallback />}>
+        <LazyGreeting name="Scottie" />
+      </Suspense>
+    );
+    render(strict ? <StrictMode>{page}</StrictMode> : page);
+
+    expect(screen.getByText("Hello Scottie")).toBeInTheDocument();
+    expect(fallbackRenders).toBe(0);
   });
 
   it("tries again after a failed load", async () => {
