@@ -29,7 +29,6 @@ export function monitoringOptions(env: MonitoringEnv): BrowserOptions | null {
   return {
     dsn,
     environment: env.VITE_SENTRY_ENVIRONMENT || (env.PROD ? "production" : "development"),
-    release: env.VITE_SENTRY_RELEASE || undefined,
     dataCollection: {
       userInfo: false,
       cookies: false,
