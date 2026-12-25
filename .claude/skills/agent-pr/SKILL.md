@@ -17,7 +17,9 @@ Vendored skills this builds on, in `.claude/vendor/`: `cursor-team-kit/skills/ge
 ```bash
 R=repos/TuckerBrewer12/BirdieEyeView
 gh api "$R/pulls?state=open&per_page=100" --jq '.[] | select(any(.labels[]; .name == "lane:<lane>")) | "\(.number) \(.head.ref)"'
-gh api "$R/commits/<sha>/check-runs?per_page=100" --jq '.check_runs[] | "\(.name) \(.status) \(.conclusion)"'
+python3 scripts/agents/wait_for_checks.py <pr>             # returns at the first failure or when all are green
+python3 scripts/agents/wait_for_checks.py <pr> --only Bot  # just the review bots
+python3 scripts/agents/open_pr_files.py                    # "<pr><tab><file>" for every open PR, to see what is taken
 gh api "$R/issues/<n>/comments"; gh api "$R/pulls/<n>/comments"; gh api "$R/pulls/<n>/reviews"
 gh api "$R/pulls" -f title='<title>' -f head='<branch>' -f base='main' -F body=@/tmp/body.md -F draft=true
 gh api "$R/issues/<n>/labels" -f 'labels[]=agent' -f 'labels[]=lane:<lane>'
@@ -112,7 +114,7 @@ If the push is rejected, fetch, rebase onto `origin/factory-artifacts` and retry
 
 ## 6. CI, bots, ready
 
-- Watch the check runs on the head commit until they finish, then wait a few minutes for the review bots and read every comment. Fix and reply as in step 1. Repeat up to 3 rounds (`loop-on-ci`, `get-pr-comments`).
+- Wait with `python3 scripts/agents/wait_for_checks.py <pr>`, never a fixed `sleep`: it returns within 10 seconds of an answer. Fix a failure as soon as it shows, or add `--all` when the failure is inherited. Then wait for the review bots with `--only Bot` and read every comment. Fix and reply as in step 1. Repeat up to 3 rounds (`loop-on-ci`, `get-pr-comments`).
 - When checks pass and every comment has an answer, mark it ready for review. Otherwise keep it a draft and put a **Still open** line at the top of the body saying what fails and why.
 - Replace the box's ` — in progress (…)` with ` — #<pr>` as soon as the draft PR exists (` — #<pr>, #<pr>` when stacked, bottom first). A later run ticks the box once the last one merges.
 - Never merge, never push to `main` or a branch you didn't create, and never disable, skip or loosen a test, lint rule, screenshot threshold or bot to get green.
