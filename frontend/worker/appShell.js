@@ -26,8 +26,9 @@ async function keepRelease() {
 }
 
 async function dropOldReleases() {
-  const others = (await caches.keys()).filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE);
-  await Promise.all(others.slice(0, -1).map((name) => caches.delete(name)));
+  const earlier = (await caches.keys()).filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE);
+  const olderThanAnOpenTabCanUse = earlier.slice(0, -1);
+  await Promise.all(olderThanAnOpenTabCanUse.map((name) => caches.delete(name)));
 }
 
 async function checkPage() {
