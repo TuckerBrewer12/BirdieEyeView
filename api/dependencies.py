@@ -7,7 +7,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from typing import Any, Optional
 
 from api.messages import (
-    CROSS_SITE_REQUEST_REFUSED, FORBIDDEN, INVALID_OR_EXPIRED_TOKEN, NOT_AUTHENTICATED, USER_NOT_FOUND,
+    CROSS_SITE_REQUEST_REFUSED, FORBIDDEN, INVALID_OR_EXPIRED_TOKEN, NOT_AUTHENTICATED,
 )
 from api.error_responses import SERVICE_UNAVAILABLE
 from config import env_bool, env_str
@@ -98,13 +98,11 @@ def request_token(request: Request, credentials: Optional[HTTPAuthorizationCrede
     return token
 
 
-async def _session_payload(db: DatabaseManager, token: str) -> Optional[dict]:
+async def _session_user(db: DatabaseManager, token: str) -> Optional[User]:
     payload = decode_access_token(token)
     if not payload or not payload.get("sub") or not payload.get("jti"):
         return None
-    if not await db.users.session_is_active(payload["jti"], payload["sub"]):
-        return None
-    return payload
+    return await db.users.get_session_user(payload["jti"], payload["sub"])
 
 
 async def get_current_user(
@@ -115,12 +113,9 @@ async def get_current_user(
     token = request_token(request, credentials)
     if not token:
         raise HTTPException(401, NOT_AUTHENTICATED)
-    payload = await _session_payload(db, token)
-    if not payload:
-        raise HTTPException(401, INVALID_OR_EXPIRED_TOKEN)
-    user = await db.users.get_user(payload["sub"])
+    user = await _session_user(db, token)
     if not user:
-        raise HTTPException(401, USER_NOT_FOUND)
+        raise HTTPException(401, INVALID_OR_EXPIRED_TOKEN)
     return user
 
 
@@ -132,8 +127,7 @@ async def get_optional_current_user(
     token = request_token(request, credentials)
     if not token:
         return None
-    payload = await _session_payload(db, token)
-    return await db.users.get_user(payload["sub"]) if payload else None
+    return await _session_user(db, token)
 
 
 async def get_self(user_id: UUID, current_user: User = Depends(get_current_user)) -> User:
