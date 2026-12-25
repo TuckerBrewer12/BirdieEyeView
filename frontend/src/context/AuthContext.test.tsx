@@ -1,11 +1,13 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { configureSessionStorage } from "@/lib/sessionToken";
 import { USER_FACING_ERRORS } from "@/lib/userFacingErrors";
 import { useAuth } from "./auth";
 import { AuthProvider } from "./AuthContext";
 
 const TOKEN_KEY = "bev_access_token";
+const MAY_HAVE_SESSION_KEY = "bev_may_have_session";
 
 const PLAYER = {
   user_id: "u-1",
@@ -90,6 +92,7 @@ describe("AuthProvider", () => {
   });
   afterEach(() => {
     vi.unstubAllGlobals();
+    configureSessionStorage(localStorage);
     localStorage.clear();
   });
 
@@ -141,6 +144,67 @@ describe("AuthProvider", () => {
 
       expect(result.current.userId).toBeNull();
       expect(localStorage.getItem(TOKEN_KEY)).toBe("tok-1");
+    });
+  });
+
+  describe("the note that this browser may be signed in", () => {
+    const note = () => localStorage.getItem(MAY_HAVE_SESSION_KEY);
+
+    it("is kept, without saying who, when the session check finds a player", async () => {
+      server.me = json(200, PLAYER);
+
+      await renderAuth();
+
+      expect(note()).toBe("1");
+    });
+
+    it.each([401, 403])("is removed on a %i", async (status) => {
+      server.me = json(status, { detail: "Not authenticated" });
+      localStorage.setItem(MAY_HAVE_SESSION_KEY, "1");
+
+      await renderAuth();
+
+      expect(note()).toBeNull();
+    });
+
+    it.each([
+      ["a server error", "1", () => json(500, { detail: "boom" })],
+      ["a server error", null, () => json(500, { detail: "boom" })],
+      ["a network error", "1", () => new TypeError("Failed to fetch")],
+    ])("is untouched by %s when it was %s", async (_name, before, failure) => {
+      server.me = failure();
+      if (before) localStorage.setItem(MAY_HAVE_SESSION_KEY, before);
+
+      await renderAuth();
+
+      expect(note()).toBe(before);
+    });
+
+    it("survives logging out, until the next session check", async () => {
+      server.me = json(200, PLAYER);
+      const { result } = await renderAuth();
+
+      await act(() => result.current.logout());
+      expect(note()).toBe("1");
+
+      server.me = json(401, { detail: "Not authenticated" });
+      await act(() => result.current.refreshSession());
+      expect(note()).toBeNull();
+    });
+
+    it("can't stop a player signing back in when storage is full", async () => {
+      server.me = json(200, PLAYER);
+      configureSessionStorage({
+        getItem: () => null,
+        setItem: () => {
+          throw new DOMException("full", "QuotaExceededError");
+        },
+        removeItem: () => undefined,
+      });
+
+      const { result } = await renderAuth();
+
+      expect(result.current.userId).toBe("u-1");
     });
   });
 
