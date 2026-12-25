@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "task": "cleanup-backend",
+  "date": "2026-12-25",
+  "branch": "agent/cleanup-backend/unread-hole-figures",
+  "pr": 1072,
+  "title": "[cleanup] Backend: delete analytics figures and test helpers nothing uses",
+  "summary": "Deletes a per-hole consistency rank and several overall counts that only tests read, plus test helpers and imports with no callers. Golfers see no difference.",
+  "reviewFirst": [
+    "tests/test_analytics.py, tests/test_analytics_metrics.py: two tests of the deleted rank are gone"
+  ],
+  "stillOpen": [],
+  "next": "Review #1038 and #1072. Once #852 and #1002 settle, overall_gir_percentage can return its figure alone.",
+  "session": "https://claude.ai/code/session_01EXYctBdKLvDQfABFC9TtRv",
+  "startedAt": "2026-12-25T09:47:00Z",
+  "finishedAt": "2026-12-25T10:00:50Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#1038 is green, has no open comments and merges cleanly"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "Skipped files held by open PRs"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "ok",
+      "detail": "Deleted unread figures and uncalled test code"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#1072, ready for review"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "ok",
+      "detail": "CI green on the first push; no bot findings"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Net code lines",
+      "status": "ok",
+      "detail": "-43 (+21, -64)"
+    },
+    {
+      "name": "Net test lines",
+      "status": "ok",
+      "detail": "-139 (+17, -156)"
+    },
+    {
+      "name": "Unit tests",
+      "status": "ok",
+      "detail": "1,219 passed before, 1,217 after (two tests of the deleted rank removed)"
+    },
+    {
+      "name": "PostgreSQL integration tests",
+      "status": "ok",
+      "detail": "259 passed after"
+    },
+    {
+      "name": "Random-golfer comparison",
+      "status": "ok",
+      "detail": "600 golfers, every figure identical to main"
+    },
+    {
+      "name": "OpenAPI schema",
+      "status": "ok",
+      "detail": "No change"
+    }
+  ],
+  "screenshots": []
+}
