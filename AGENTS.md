@@ -7,7 +7,7 @@ BirdieEyeView turns a photo of a paper golf scorecard into a round, then tracks 
 CI runs everything below; the scripts and lint messages say what to do. Run the narrowest first.
 
 ```bash
-.venv/bin/python -m pytest -q --ignore=tests/integration   # tests/integration needs TEST_DATABASE_URL (a disposable DB)
+.venv/bin/python -m pytest -q -n 4 --ignore=tests/integration   # tests/integration needs TEST_DATABASE_URL (a disposable DB); run it with -n 4 too
 .venv/bin/ruff check . && for c in scripts/ci/check_*.py; do .venv/bin/python "$c"; done
 cd frontend && npm test && npm run lint && npm run typecheck && npm run test:ui -- --workers=1 <spec>
 ```
