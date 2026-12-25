@@ -3,6 +3,7 @@ import { Suspense, useCallback, useEffect, type ReactNode } from "react";
 import { AuthProvider } from "./context/AuthContext";
 import { useAuth } from "./context/auth";
 import { ScanSessionProvider } from "./pages/scan/ScanSessionProvider";
+import type { LastVisit } from "./data/lastVisit";
 import { needsSignIn, returnPathFrom, signInReturnFor } from "./pages/auth/signInReturnModel";
 import { LandingPage } from "./pages/landing-page";
 import {
@@ -51,7 +52,7 @@ function BrandRoutes() {
   );
 }
 
-function RootRoutes() {
+function RootRoutes({ lastVisit }: { lastVisit: LastVisit }) {
   const location = useLocation();
 
   if (import.meta.env.DEV && location.pathname.startsWith("/__brand__")) {
@@ -59,7 +60,7 @@ function RootRoutes() {
   }
 
   return (
-    <AuthProvider>
+    <AuthProvider lastVisit={lastVisit}>
       <UserScanSession>
         <PrefetchSignedInPages />
         <Suspense fallback={null}>
@@ -154,11 +155,11 @@ function SignedOutRoutes({ signedOutByUser }: { signedOutByUser: boolean }) {
   );
 }
 
-export default function App() {
+export default function App({ lastVisit }: { lastVisit: LastVisit }) {
   return (
     <BrowserRouter>
       <ScrollToTop />
-      <RootRoutes />
+      <RootRoutes lastVisit={lastVisit} />
     </BrowserRouter>
   );
 }

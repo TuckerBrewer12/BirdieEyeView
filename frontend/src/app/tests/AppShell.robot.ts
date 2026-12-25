@@ -3,6 +3,7 @@ import { test as base, expect } from "../../testing/playwright";
 import { FakeSession } from "../../testing/fakes/FakeSession";
 import { FakeBackend, type FakeBackendSeed } from "../../testing/fakes/FakeBackend";
 import { storedRounds } from "../../testing/fixtures/rounds";
+import { sessionTokenFor } from "../../testing/sessionTokens";
 import { switchToDark } from "../../testing/theme";
 import { captureOptions, readyForCapture } from "../../testing/fullPageCapture";
 
@@ -116,6 +117,32 @@ export class AppShellRobot {
 
   async seesMenuClosed(): Promise<this> {
     await expect(this.menu()).toBeHidden();
+    return this;
+  }
+
+  async visitIsKept(): Promise<this> {
+    await this.page.evaluate((token) => {
+      localStorage.setItem("bev_access_token", token);
+      window.dispatchEvent(new Event("focus"));
+    }, sessionTokenFor("user-1"));
+    await expect
+      .poll(() => this.page.evaluate(() => localStorage.getItem("bev_last_visit") ?? ""))
+      .toContain("round-1");
+    return this;
+  }
+
+  async serverGoesQuiet(): Promise<this> {
+    await this.page.route("**/api/**", () => new Promise(() => undefined));
+    return this;
+  }
+
+  async reopen(): Promise<this> {
+    await this.page.reload();
+    return this;
+  }
+
+  async seesRound(course: string): Promise<this> {
+    await expect(this.page.locator("main").getByText(course).first()).toBeVisible();
     return this;
   }
 

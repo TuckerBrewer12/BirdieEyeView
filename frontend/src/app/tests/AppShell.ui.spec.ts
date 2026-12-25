@@ -27,6 +27,15 @@ test("a session that runs out asks to sign in, then returns to the same page", a
   await shell.seesCurrent("Courses");
 });
 
+test("reopening shows the last visit's rounds before the server answers", async ({ shell }) => {
+  await shell.open("/rounds");
+  await shell.visitIsKept();
+  await shell.serverGoesQuiet();
+  await shell.reopen();
+  await shell.seesRound("Half Moon Bay");
+  await shell.seesCurrent("Rounds");
+});
+
 test("signing out, then going back, stays on the landing page", async ({ shell, page }) => {
   await shell.open("/rounds");
   await shell.tapNav("Courses");
