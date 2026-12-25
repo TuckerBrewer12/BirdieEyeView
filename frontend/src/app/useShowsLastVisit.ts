@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useQueryClient, type Query } from "@tanstack/react-query";
 
-const REFRESH_TAKES_MS = 5000;
+const REFRESH_TAKES_MS = 8000;
 const FRESH_MS = 30_000;
 
 function everySecond(onTick: () => void): () => void {
