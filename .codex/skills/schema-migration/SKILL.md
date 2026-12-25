@@ -136,7 +136,7 @@ Restart the Railway service after a migration that drops or retypes a column of 
 
 With `TEST_DATABASE_URL` set to the disposable database:
 
-1. `.venv/bin/python -m pytest -q tests/integration`: every repository and E2E test on the new `schema.sql`, and the replay test.
+1. `.venv/bin/python -m pytest -q -n 4 tests/integration`: every repository and E2E test on the new `schema.sql`, and the replay test.
 2. The upgrade from the previous state, with representative rows (for a backfill or a preflight, include the rows it must handle or refuse):
 
    ```bash

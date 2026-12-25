@@ -1,5 +1,8 @@
 import time
 
+import bcrypt
+import pytest
+
 from services.auth_tokens import (
     create_access_token,
     decode_access_token,
@@ -18,6 +21,21 @@ def test_password_hash_and_verify_roundtrip():
     assert hashed != plain
     assert verify_password(plain, hashed) is True
     assert verify_password("wrong-password", hashed) is False
+
+
+@pytest.mark.parametrize(("configured", "used"), [(None, 12), ("4", 12), ("13", 13)])
+def test_password_hashes_never_cost_less_than_twelve_rounds(monkeypatch, configured, used):
+    asked_for = []
+    cheap_salt = bcrypt.gensalt()
+    monkeypatch.setattr(bcrypt, "gensalt", lambda rounds: asked_for.append(rounds) or cheap_salt)
+    if configured is None:
+        monkeypatch.delenv("BCRYPT_ROUNDS", raising=False)
+    else:
+        monkeypatch.setenv("BCRYPT_ROUNDS", configured)
+
+    hash_password("Sup3rSecurePassword!")
+
+    assert asked_for == [used]
 
 
 def test_access_token_includes_expected_claims(monkeypatch):
