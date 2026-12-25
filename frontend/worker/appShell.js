@@ -27,7 +27,6 @@ async function keepRelease() {
 
 async function dropOldReleases() {
   const others = (await caches.keys()).filter((name) => name.startsWith(CACHE_PREFIX) && name !== CACHE);
-  // A tab still open on the previous release loads its pages from that release's files.
   await Promise.all(others.slice(0, -1).map((name) => caches.delete(name)));
 }
 
