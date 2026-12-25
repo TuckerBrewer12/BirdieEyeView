@@ -13,6 +13,7 @@ import {
 import { useSignOut } from "@/app/useSignOut";
 import { useAuth } from "@/context/auth";
 import { useTheme } from "@/context/theme";
+import { courseLabel } from "@/domain/course";
 import { GolfGroup } from "./components/GolfGroup";
 import { HomeCourseSheet } from "./components/HomeCourseSheet";
 import { PreferencesSection } from "./components/PreferencesSection";
@@ -25,6 +26,10 @@ export function SettingsPage({ userId }: { userId: string }) {
   const guard = useLeaveGuard(viewModel.dirty);
 
   if (viewModel.loading) return <LoadingState>Loading settings…</LoadingState>;
+
+  const homeCourse = viewModel.homeCourseLoading
+    ? "Loading…"
+    : viewModel.homeCourse && courseLabel(viewModel.homeCourse.name);
 
   return (
     <div>
@@ -57,7 +62,7 @@ export function SettingsPage({ userId }: { userId: string }) {
               handicap={viewModel.handicapInput}
               handicapError={viewModel.handicapError}
               onHandicapChange={viewModel.setHandicapInput}
-              homeCourse={viewModel.homeCourse}
+              homeCourse={homeCourse}
               onOpenHomeCourse={viewModel.openHomeCourse}
               friendCode={viewModel.friendCode}
             />
@@ -89,7 +94,7 @@ export function SettingsPage({ userId }: { userId: string }) {
       <HomeCourseSheet
         open={viewModel.homeCourseOpen}
         onClose={viewModel.closeHomeCourse}
-        homeCourse={viewModel.homeCourse}
+        homeCourse={homeCourse}
         query={viewModel.courseQuery}
         results={viewModel.courseResults}
         searching={viewModel.searchingCourses}

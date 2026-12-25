@@ -3,7 +3,6 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import type { ReactNode } from "react";
 import { queryKeys } from "@/data/queryKeys";
-import { courseLabel } from "@/domain/course";
 import { pebbleBeach, pebbleBeachSummary, populatedCourses } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import { courseResponse } from "@/testing/fakes/courseResponses";
@@ -40,7 +39,7 @@ describe("useSettingsPageViewModel", () => {
 
     expect(result.current.friendCode).toBe("ABCD-9999");
     expect(result.current.handicapInput).toBe("+2.5");
-    await waitFor(() => expect(result.current.homeCourse).toBe(courseLabel(pebbleBeachSummary.name)));
+    await waitFor(() => expect(result.current.homeCourse?.name).toBe(pebbleBeachSummary.name));
     expect(result.current.getUpdates).toBe(false);
     expect(result.current.dirty).toBe(false);
     expect(result.current.canSave).toBe(false);
@@ -76,7 +75,7 @@ describe("useSettingsPageViewModel", () => {
     expect(repository.searchQueries).toEqual(["pebble"]);
 
     act(() => result.current.pickHomeCourse(result.current.courseResults[0]));
-    expect(result.current.homeCourse).toBe(courseLabel(pebbleBeachSummary.name));
+    expect(result.current.homeCourse?.name).toBe(pebbleBeachSummary.name);
     expect(result.current.courseQuery).toBe("");
     expect(result.current.dirty).toBe(true);
   });
@@ -113,7 +112,7 @@ describe("useSettingsPageViewModel", () => {
     expect(repository.device).toEqual({ getUpdates: false });
     expect(result.current.dirty).toBe(false);
     expect(result.current.handicapInput).toBe("+1.2");
-    expect(result.current.homeCourse).toBe(courseLabel(pebbleBeachSummary.name));
+    expect(result.current.homeCourse?.name).toBe(pebbleBeachSummary.name);
   });
 
   it("clears the handicap and home course when they are emptied", async () => {
@@ -208,7 +207,7 @@ describe("useSettingsPageViewModel", () => {
 
     act(() => finish({ ...repository.user, handicap: 5 }));
     await waitFor(() => expect(result.current.handicapInput).toBe("5"));
-    expect(result.current.homeCourse).toBe(courseLabel(pebbleBeachSummary.name));
+    expect(result.current.homeCourse?.name).toBe(pebbleBeachSummary.name);
     expect(result.current.dirty).toBe(true);
   });
 
@@ -242,9 +241,9 @@ describe("useSettingsPageViewModel", () => {
       repo.getCourse = () => new Promise((resolve) => { finish = resolve; });
     });
 
-    expect(result.current.homeCourse).toBe("Loading…");
+    expect(result.current.homeCourseLoading).toBe(true);
     act(() => finish(courseResponse(pebbleBeachCourse)));
-    await waitFor(() => expect(result.current.homeCourse).toBe(courseLabel(pebbleBeachCourse.name)));
+    await waitFor(() => expect(result.current.homeCourse?.name).toBe(pebbleBeachCourse.name));
   });
 
   it("does not turn a home course that fails to load into a page error", async () => {
@@ -252,7 +251,8 @@ describe("useSettingsPageViewModel", () => {
       repo.courseError = new Error("Course not found.");
     });
 
-    await waitFor(() => expect(result.current.homeCourse).toBe("Unknown course"));
+    await waitFor(() => expect(result.current.homeCourseLoading).toBe(false));
+    expect(result.current.homeCourse).toEqual({ id: pebbleBeachSummary.id, name: null });
     expect(result.current.loadError).toBeNull();
   });
 
@@ -264,7 +264,7 @@ describe("useSettingsPageViewModel", () => {
     act(() => result.current.save());
 
     await waitFor(() => expect(result.current.saved).toBe(true));
-    expect(result.current.homeCourse).toBe(courseLabel(pebbleBeachSummary.name));
+    expect(result.current.homeCourse?.name).toBe(pebbleBeachSummary.name);
     expect(client.getQueryData(queryKeys.course(pebbleBeachSummary.id))).toBeUndefined();
   });
 

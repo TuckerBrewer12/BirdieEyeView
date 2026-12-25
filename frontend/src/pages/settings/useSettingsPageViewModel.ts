@@ -4,7 +4,7 @@ import { useUser } from "@/data/useUser";
 import { formatHandicapInputValue, parseHandicapInput } from "@/domain/handicap";
 import { useCourseSearch } from "@/data/useCourseSearch";
 import { messageFrom } from "@/lib/userFacingErrors";
-import { courseLabel, type CourseSummary } from "@/domain/course";
+import type { CourseSummary } from "@/domain/course";
 import { useCourse } from "@/pages/courses/useCourse";
 import { changedFields, formChanged, userChangesFrom, type HomeCourse, type SettingsForm } from "./model";
 import { settingsRepository, type SettingsRepository } from "./settingsRepository";
@@ -17,7 +17,8 @@ export interface SettingsPageViewModel {
   handicapInput: string;
   handicapError: string | null;
   setHandicapInput: (value: string) => void;
-  homeCourse: string | null;
+  homeCourse: HomeCourse | null;
+  homeCourseLoading: boolean;
   homeCourseOpen: boolean;
   openHomeCourse: () => void;
   closeHomeCourse: () => void;
@@ -118,7 +119,8 @@ export function useSettingsPageViewModel(
     handicapInput: form.handicapInput,
     handicapError,
     setHandicapInput: (handicapInput) => edit({ handicapInput }),
-    homeCourse: homeCourseLoading ? "Loading…" : form.homeCourse && courseLabel(form.homeCourse.name),
+    homeCourse: form.homeCourse,
+    homeCourseLoading,
     homeCourseOpen,
     openHomeCourse: () => setHomeCourseOpen(true),
     closeHomeCourse: () => {
