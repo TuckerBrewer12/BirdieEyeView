@@ -78,23 +78,15 @@ def gir_per_round(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
 
 
 def overall_gir_percentage(rounds: Iterable[Round]) -> Dict[str, Optional[float]]:
-    total_holes = 0
-    total_gir = 0
-    rounds_with_data = 0
-
-    for round_obj in rounds:
-        observed = [s.green_in_regulation for s in el.scored_holes(round_obj) if s.green_in_regulation is not None]
-        if observed:
-            rounds_with_data += 1
-        total_holes += len(observed)
-        total_gir += sum(1 for hit in observed if hit)
-
+    recorded = [
+        score.green_in_regulation for round_obj in rounds for score in el.scored_holes(round_obj)
+        if score.green_in_regulation is not None
+    ]
+    total_gir = sum(recorded)
     return {
-        "rounds_with_data": float(rounds_with_data),
-        "holes_played": float(total_holes),
-        "total_gir": float(total_gir),
-        "total_missed_gir": float(total_holes - total_gir),
-        "gir_percentage": (total_gir / total_holes) * 100 if total_holes else None,
+        "holes_played": len(recorded),
+        "total_gir": total_gir,
+        "gir_percentage": (total_gir / len(recorded)) * 100 if recorded else None,
     }
 
 

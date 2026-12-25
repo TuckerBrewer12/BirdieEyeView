@@ -66,27 +66,12 @@ def putts_per_gir(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
     return results
 
 
-def overall_putts_per_gir(rounds: Iterable[Round]) -> Dict[str, Optional[float]]:
-    total_putts_on_gir = 0
-    total_gir = 0
-    rounds_with_data = 0
-
-    for round_obj in rounds:
-        known = [
-            score.putts for score in el.scored_holes(round_obj)
-            if score.green_in_regulation is True and score.putts is not None
-        ]
-        if known:
-            rounds_with_data += 1
-        total_gir += len(known)
-        total_putts_on_gir += sum(known)
-
-    return {
-        "rounds_with_data": float(rounds_with_data),
-        "total_gir": float(total_gir),
-        "total_putts_on_gir": float(total_putts_on_gir),
-        "putts_per_gir": (total_putts_on_gir / total_gir) if total_gir else None,
-    }
+def overall_putts_per_gir(rounds: Iterable[Round]) -> Optional[float]:
+    known = [
+        score.putts for round_obj in rounds for score in el.scored_holes(round_obj)
+        if score.green_in_regulation is True and score.putts is not None
+    ]
+    return sum(known) / len(known) if known else None
 
 
 def putts_per_hole(rounds: Iterable[Round]) -> Dict[str, Any]:

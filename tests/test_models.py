@@ -1,5 +1,4 @@
 import pytest
-from datetime import datetime
 from pydantic import ValidationError
 
 from models import Course, Hole, Tee, HoleScore, Round, User, UserTee

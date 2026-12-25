@@ -2,16 +2,11 @@ from analytics import benchmarks
 from models import HoleScore, Round
 
 
-def _round(strokes_by_par, round_id=None):
-    return Round(id=round_id, hole_scores=[
+def _round(strokes_by_par):
+    return Round(hole_scores=[
         HoleScore(hole_number=i + 1, strokes=strokes, par_played=par, putts=2)
         for i, (par, strokes) in enumerate(strokes_by_par)
     ])
-
-
-def _scored(total, round_id):
-    base, extra = divmod(total, 18)
-    return _round([(4, base + 1)] * extra + [(4, base)] * (18 - extra), round_id)
 
 
 def test_each_handicap_and_goal_has_one_shape():
