@@ -18,7 +18,6 @@ function fromRounds(userId: string): QueryKey[] {
 
 function fromUser(userId: string): QueryKey[] {
   return [
-    queryKeys.settings(userId),
     queryKeys.allRounds(),
     queryKeys.allCourses(),
     queryKeys.dashboard(userId),

@@ -12,6 +12,7 @@ export function useUpdateUser(
   return useMutation({
     mutationFn: (changes: UserChangesDto) => repository.updateUser(userId, changes),
     onSuccess: async (user) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.user(userId) });
       queryClient.setQueryData(queryKeys.user(userId), user);
       await userChanged(queryClient, userId);
     },

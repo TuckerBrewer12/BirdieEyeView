@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import type { ReactNode } from "react";
 import { FakeSettingsRepository } from "@/testing/fakes/FakeSettingsRepository";
+import type { UserDto } from "@/types/api";
 import { queryKeys } from "../queryKeys";
 import { useUpdateUser } from "../useUpdateUser";
 
@@ -27,10 +28,28 @@ describe("useUpdateUser", () => {
     expect(client.getQueryData<{ scoring_goal: number | null }>(queryKeys.user("user-1"))?.scoring_goal).toBe(79);
   });
 
+  it("keeps the saved user when an older read is still on its way", async () => {
+    const { client, repository, result } = setup();
+    let finishRead: (user: UserDto) => void = () => {};
+    const beforeSave = repository.user;
+    const read = client
+      .fetchQuery({
+        queryKey: queryKeys.user("user-1"),
+        queryFn: () => new Promise<UserDto>((resolve) => { finishRead = resolve; }),
+      })
+      .catch(() => undefined);
+
+    act(() => result.current.mutate({ handicap: 4 }));
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    finishRead(beforeSave);
+    await read;
+
+    expect(client.getQueryData<UserDto>(queryKeys.user("user-1"))?.handicap).toBe(4);
+  });
+
   it("marks the figures that start from the profile stale", async () => {
     const { client, result } = setup();
     const keys = [
-      queryKeys.settings("user-1"),
       queryKeys.round("round-1"),
       queryKeys.course("course-1"),
       queryKeys.dashboard("user-1"),
