@@ -45,7 +45,7 @@ git grep -n -I -i -e '<name>' origin/<production branch>
 git grep -n -I -E 'FROM \{|INTO \{|UPDATE \{|JOIN \{|information_schema|pg_catalog' -- '*.py'
 ```
 
-- Production runs what Railway deploys, not your branch: feature PRs merge into `backend-refactor`, which reaches production only when it merges into `main`. Ask the user which branch production deploys if you are not sure.
+- Production runs what Railway deploys, not your branch: feature PRs merge into `main`. Ask the user which branch production deploys if you are not sure.
 - Search a column by its bare name too: rows are read as `row["<column>"]`, written through allow-lists (`ROUND_FIELDS` in `round_repo.py`) and mapped in `database/converters.py`. Repositories read whole rows with `SELECT *`, so check what the converter does with each key.
 - A model field with the same name may or may not be persisted; trace it. If the column reaches a response, it is in `frontend/openapi.json`: run `$api-contract-change` for that part.
 - An index's name appears only in schema files; its users are queries whose filter or order matches its expression. A GIN `gin_trgm_ops` index serves `LIKE`/`ILIKE '%q%'`, regex matches and the `%` operator, but not a bare `similarity(...) > x` filter. Prove it on the test database with `EXPLAIN` (`SET LOCAL enable_seqscan = off` inside a rolled-back transaction shows whether it can be used); production's `idx_scan` (step 3) shows whether it is.
