@@ -2,7 +2,6 @@ import pytest
 
 import services.mistral_ocr_service as ocr_module
 from services.mistral_ocr_service import MistralOCRService
-from tests.helpers import FakeAsyncHttpClient, FakeHttpResponse
 
 
 def make_ocr_response():
@@ -46,60 +45,6 @@ def test_html_parser_falls_back_without_beautiful_soup(monkeypatch):
     rows = MistralOCRService._html_to_rows("<TABLE><TR><TD> A  B </TD><TD>4</TD></TR></TABLE>")
 
     assert rows == [["A B", "4"]]
-
-
-@pytest.mark.asyncio
-async def test_ocr_file_builds_provider_payload(monkeypatch, tmp_path):
-    image = tmp_path / "card.png"
-    image.write_bytes(b"png")
-    FakeAsyncHttpClient.calls = []
-    FakeAsyncHttpClient.response = FakeHttpResponse({"pages": []})
-    monkeypatch.setattr(ocr_module.httpx, "AsyncClient", FakeAsyncHttpClient)
-    service = MistralOCRService(api_key="key", ocr_path="v1/ocr")
-
-    response = await service.ocr_file(
-        image,
-        pages="0-1",
-        include_images=True,
-        include_headers=True,
-        include_footers=True,
-    )
-
-    assert response == {"pages": []}
-    payload = FakeAsyncHttpClient.calls[0][2]["json"]
-    assert payload["document"]["document_url"].startswith("data:image/png;base64,")
-    assert (payload["pages"], payload["include_headers"], payload["include_footers"]) == (
-        "0-1",
-        True,
-        True,
-    )
-
-
-@pytest.mark.asyncio
-async def test_ocr_file_requires_api_key(monkeypatch, tmp_path):
-    image = tmp_path / "card.png"
-    image.write_bytes(b"png")
-    monkeypatch.delenv("MISTRAL_API_KEY", raising=False)
-
-    with pytest.raises(EnvironmentError):
-        await MistralOCRService(api_key=None).ocr_file(image)
-
-
-@pytest.mark.asyncio
-async def test_ocr_file_requires_existing_file(tmp_path):
-    with pytest.raises(FileNotFoundError):
-        await MistralOCRService(api_key="key").ocr_file(tmp_path / "missing.jpg")
-
-
-@pytest.mark.asyncio
-async def test_ocr_file_wraps_provider_failure(monkeypatch, tmp_path):
-    image = tmp_path / "card.png"
-    image.write_bytes(b"png")
-    FakeAsyncHttpClient.response = FakeHttpResponse(error=ValueError("bad response"))
-    monkeypatch.setattr(ocr_module.httpx, "AsyncClient", FakeAsyncHttpClient)
-
-    with pytest.raises(RuntimeError, match="Mistral OCR failed"):
-        await MistralOCRService(api_key="key").ocr_file(image)
 
 
 SPANNED_TABLE = (

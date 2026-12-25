@@ -17,7 +17,7 @@ const MANAGED = new Set([...Object.keys(COLORS), "safe-to-merge", "needs-human-r
 const TEST = /(^|\/)(tests?|__tests__)\/|\.(test|spec)\.[jt]sx?$|-snapshots\/|(^|\/)conftest\.py$/;
 const DOCS = /^(?!\.(claude|codex|github)\/|docs\/adr\/)(docs\/|.*\.md$)/;
 const MIGRATION = /^database\/(migrations\/|schema\.sql$)/;
-const SCAN = /^services\/(mistral_|gemini_|scorecard_|scan_(?!report_))/;
+const SCAN = /^services\/(mistral_|paddle_|gemini_|scorecard_|scan_(?!report_))/;
 const HIGH = [
   MIGRATION,
   /^(api\/(auth_[^/]*|routers\/auth)\.py|services\/auth_[^/]*\.py)$/,

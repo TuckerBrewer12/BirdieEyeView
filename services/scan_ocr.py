@@ -2,9 +2,10 @@ import logging
 from pathlib import Path
 from typing import List, Optional
 
-from config import env_bool, env_str
+from config import env_bool
 from services.gemini_table_merger import merge_split_tables
 from services.mistral_ocr_service import MistralOCRService
+from services.paddle_ocr_service import PaddleOCRService
 
 logger = logging.getLogger(__name__)
 
@@ -16,12 +17,10 @@ class OcrTextTooLong(ValueError):
 
 
 LOG_SENSITIVE_OCR_DEBUG = env_bool("LOG_SENSITIVE_OCR_DEBUG", False)
-MISTRAL_OCR_MODEL = env_str("MISTRAL_OCR_MODEL") or "mistral-ocr-latest"
 
 
 async def read_scorecard(ocr_path: Path, diagnostics: Optional[List[str]] = None) -> str:
-    svc = MistralOCRService()
-    ocr_resp = await svc.ocr_file(ocr_path)
+    ocr_resp = await PaddleOCRService().ocr_file(ocr_path)
 
     pages = ocr_resp.get("pages")
     if LOG_SENSITIVE_OCR_DEBUG and isinstance(pages, list):
@@ -37,7 +36,7 @@ async def read_scorecard(ocr_path: Path, diagnostics: Optional[List[str]] = None
                 html_table = table.get("content")
                 if isinstance(html_table, str) and html_table.strip():
                     logger.debug(
-                        "Mistral HTML table page=%d table=%d:\n%s",
+                        "OCR HTML table page=%d table=%d:\n%s",
                         page_idx,
                         table_idx,
                         html_table,
@@ -47,9 +46,9 @@ async def read_scorecard(ocr_path: Path, diagnostics: Optional[List[str]] = None
     if len(raw_markdown) > MAX_OCR_TEXT_CHARS:
         raise OcrTextTooLong
     if LOG_SENSITIVE_OCR_DEBUG:
-        logger.debug("Mistral raw markdown:\n%s", raw_markdown)
+        logger.debug("OCR raw markdown:\n%s", raw_markdown)
     else:
-        logger.info("Mistral OCR produced markdown chars=%d", len(raw_markdown))
+        logger.info("OCR produced markdown chars=%d", len(raw_markdown))
     markdown = await merge_split_tables(raw_markdown, diagnostics=diagnostics)
     if len(markdown) > MAX_OCR_TEXT_CHARS:
         raise OcrTextTooLong

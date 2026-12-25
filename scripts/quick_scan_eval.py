@@ -589,7 +589,7 @@ def exit_code_for_run(run: SuiteRun) -> int:
 
 
 def _validate_provider_keys() -> None:
-    missing = [name for name in ("MISTRAL_API_KEY", "GOOGLE_API_KEY") if not os.environ.get(name)]
+    missing = [name for name in ("PADDLE_OCR_URL", "PADDLE_OCR_API_KEY", "GOOGLE_API_KEY") if not os.environ.get(name)]
     if missing:
         raise EvalConfigurationError(f"Missing required environment variables: {', '.join(missing)}")
 
@@ -605,7 +605,7 @@ def results_metadata(environment=None):
             return None
         return result.stdout.strip() if result.returncode == 0 else None
 
-    from services.scan_ocr import MISTRAL_OCR_MODEL
+    from services.paddle_ocr_service import PADDLE_OCR_MODEL
     from services.gemini_table_merger import GEMINI_MERGE_MODEL
 
     state = git("status", "--porcelain", "--untracked-files=normal", "--", "api", "services", "scripts", "models", "analytics", "database")
@@ -619,7 +619,7 @@ def results_metadata(environment=None):
         "head_commit": environment.get("SCAN_EVAL_HEAD_COMMIT") or None,
         "pr": int(environment["SCAN_EVAL_PR"]) if environment.get("SCAN_EVAL_PR") else None,
         "run_url": environment.get("SCAN_EVAL_RUN_URL") or None,
-        "models": {"ocr": MISTRAL_OCR_MODEL, "merge": GEMINI_MERGE_MODEL},
+        "models": {"ocr": PADDLE_OCR_MODEL, "merge": GEMINI_MERGE_MODEL},
     }
 
 
@@ -761,7 +761,7 @@ def main(argv: Optional[list[str]] = None) -> int:
         from scripts.eval_results import ResultsError, encode
         try:
             payload = results_payload(run, suite=suite, metadata=results_metadata())
-            payload = redact_payload(payload, [os.environ.get(key) for key in ("MISTRAL_API_KEY", "GOOGLE_API_KEY")])
+            payload = redact_payload(payload, [os.environ.get(key) for key in ("PADDLE_OCR_API_KEY", "GOOGLE_API_KEY")])
             if args.results_json:
                 args.results_json.parent.mkdir(parents=True, exist_ok=True)
                 args.results_json.write_bytes(encode(payload))
