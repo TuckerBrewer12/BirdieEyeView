@@ -1,13 +1,24 @@
 import type { ReactNode } from "react";
-import { Check, ChevronRight } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, Collection, RowButton } from "@/brand";
+import { ChevronRight } from "lucide-react";
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Collection,
+  RowButton,
+  StatusTag,
+} from "@/brand";
 import { cn } from "@/brand/cn";
 import type { Milestone } from "../model";
-import { milestoneKey, milestoneLabel } from "../present";
+import { ACHIEVED, NEXT_TAG, milestoneKey, milestoneLabel } from "../present";
 
 interface MilestonesCardProps {
   title: string;
   milestones: Milestone[];
+  next?: Milestone | null;
   note?: string | null;
   empty?: string;
   onOpenRound: (roundId: string) => void;
@@ -15,11 +26,22 @@ interface MilestonesCardProps {
   className?: string;
 }
 
-const ROW = "flex w-full items-center gap-3 py-1.5 text-left";
+const ROW = "flex h-milestone-row w-full items-center gap-2.5 text-left";
+
+function dotClass(milestone: Milestone, isNext: boolean): string {
+  if (isNext) return "border-2 border-primary";
+  return milestone.achieved ? "bg-primary" : "bg-border";
+}
+
+function labelClass(milestone: Milestone, isNext: boolean): string {
+  if (isNext) return "font-semibold text-foreground";
+  return milestone.achieved ? "font-medium text-foreground" : "text-muted-foreground";
+}
 
 export function MilestonesCard({
   title,
   milestones,
+  next = null,
   note,
   empty,
   onOpenRound,
@@ -31,52 +53,52 @@ export function MilestonesCard({
       <CardHeader>
         <CardTitle>{title}</CardTitle>
         {note && <CardDescription>{note}</CardDescription>}
+        {controls != null && <CardAction wrap>{controls}</CardAction>}
       </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        {controls}
+      <CardContent>
         <Collection
-          className="grid grid-cols-1 gap-x-6 @md:grid-cols-2"
+          className="grid grid-cols-1 gap-x-6 gap-y-0 @md:grid-cols-2"
           items={milestones}
           keyFor={milestoneKey}
           empty={empty}
           renderItem={(milestone) => {
+            const isNext = milestone === next;
             const body = (
               <>
-                <span
-                  aria-hidden
-                  className={cn("size-2.5 shrink-0 rounded-full", milestone.achieved ? "bg-primary" : "bg-border")}
-                />
-                <span
-                  className={cn(
-                    "min-w-0 flex-1 truncate text-sm",
-                    milestone.achieved ? "font-medium text-foreground" : "text-muted-foreground",
-                  )}
-                >
+                <span aria-hidden className={cn("size-2 shrink-0 rounded-full", dotClass(milestone, isNext))} />
+                <span className={cn("min-w-0 flex-1 truncate text-sm", labelClass(milestone, isNext))}>
                   {milestoneLabel(milestone)}
                 </span>
-                {milestone.achieved && (
-                  <>
-                    <Check aria-hidden className="size-4 shrink-0 text-primary" />
-                    <span className="sr-only">Achieved</span>
-                  </>
-                )}
+                {milestone.achieved && <span className="sr-only">{ACHIEVED}</span>}
               </>
             );
             const roundId = milestone.achieved ? milestone.roundId : null;
-            return roundId ? (
-              <RowButton
+            if (roundId) {
+              return (
+                <RowButton
+                  data-slot="milestone-row"
+                  data-achieved="true"
+                  className={cn(ROW, "rounded-md hover:bg-muted/strong focus-visible:outline-2 focus-visible:outline-ring")}
+                  onClick={() => onOpenRound(roundId)}
+                >
+                  {body}
+                  <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                </RowButton>
+              );
+            }
+            return (
+              <div
                 data-slot="milestone-row"
-                data-achieved="true"
-                className={cn(ROW, "rounded-md hover:bg-muted/strong focus-visible:outline-2 focus-visible:outline-ring")}
-                onClick={() => onOpenRound(roundId)}
+                data-achieved={String(milestone.achieved)}
+                data-next={isNext ? "true" : undefined}
+                className={cn(ROW, isNext && "-mx-2 rounded-md bg-muted/half px-2")}
               >
                 {body}
-                <ChevronRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
-              </RowButton>
-            ) : (
-              <div data-slot="milestone-row" data-achieved={String(milestone.achieved)} className={ROW}>
-                {body}
-                <span aria-hidden className="size-4 shrink-0" />
+                {isNext ? (
+                  <StatusTag tone="outline">{NEXT_TAG}</StatusTag>
+                ) : (
+                  <span aria-hidden className="size-4 shrink-0" />
+                )}
               </div>
             );
           }}

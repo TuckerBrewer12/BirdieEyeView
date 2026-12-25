@@ -1,17 +1,10 @@
 import { PageTitle } from "@/brand";
 import type { Career, CareerWindowFigures } from "../model";
-import {
-  MILESTONE_GROUP_TITLE,
-  NO_NEW_RECORDS,
-  newRecordsNote,
-  noRoundsInWindow,
-  scoreMixNote,
-  totalsTitle,
-} from "../present";
+import { noRoundsInWindow, scoreMixNote, totalsTitle } from "../present";
 import type { CareerPageViewModel } from "../useCareerPageViewModel";
+import { CareerMilestones } from "./CareerMilestones";
 import { CareerWindowPicker } from "./CareerWindowPicker";
 import { HandicapTrendCard } from "./HandicapTrendCard";
-import { MilestonesCard } from "./MilestonesCard";
 import { PlayerProfileCard } from "./PlayerProfileCard";
 import { RecordsCard } from "./RecordsCard";
 import { TotalsCard } from "./TotalsCard";
@@ -36,6 +29,7 @@ export function CareerDesktopLayout({ vm, career, figures, onOpenRound }: Career
           className="lg:col-span-2"
           trend={figures.handicapTrend}
           handicapIndex={career.handicapIndex}
+          peakIndex={figures.peakIndex}
           empty={noRoundsInWindow(career.windowDays)}
         />
         <TotalsCard
@@ -47,15 +41,7 @@ export function CareerDesktopLayout({ vm, career, figures, onOpenRound }: Career
         />
         <PlayerProfileCard profile={career.profile} />
         <RecordsCard records={figures.records} onOpenRound={onOpenRound} />
-        <MilestonesCard
-          title={MILESTONE_GROUP_TITLE.scoring}
-          milestones={figures.scoring}
-          note={figures.newRecords != null ? newRecordsNote(figures.newRecords, career.windowDays) : null}
-          empty={NO_NEW_RECORDS}
-          onOpenRound={onOpenRound}
-        />
-        <MilestonesCard title={MILESTONE_GROUP_TITLE.putting} milestones={figures.putting} onOpenRound={onOpenRound} />
-        <MilestonesCard title={MILESTONE_GROUP_TITLE.gir} milestones={figures.gir} onOpenRound={onOpenRound} />
+        <CareerMilestones vm={vm} career={career} figures={figures} onOpenRound={onOpenRound} />
       </div>
     </div>
   );

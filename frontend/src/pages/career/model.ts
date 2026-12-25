@@ -57,6 +57,7 @@ export type Milestone = (
 
 export interface CareerWindowFigures {
   handicapTrend: RoundTrendPoint[];
+  peakIndex: number | null;
   records: CareerRecord[];
   scoreMix: CareerScoreMix;
   totals: CareerTotal[];
@@ -65,6 +66,7 @@ export interface CareerWindowFigures {
   newRecords: number | null;
   putting: Milestone[];
   gir: Milestone[];
+  next: Record<MilestoneGroup, Milestone | null>;
 }
 
 export interface Career {
@@ -183,17 +185,36 @@ function thresholdMilestones(rows: ThresholdRow[], kind: "putt-break" | "gir-bre
   }));
 }
 
+function peakOf(trend: RoundTrendPoint[]): number | null {
+  const known = trend.flatMap((point) => (point.handicapIndex != null ? [point.handicapIndex] : []));
+  return known.length > 0 ? Math.max(...known) : null;
+}
+
+function nextFor(milestones: Milestone[], timeWindow: CareerWindow): Milestone | null {
+  return timeWindow === "lifetime" ? (milestones.find((milestone) => !milestone.achieved) ?? null) : null;
+}
+
 function windowFrom(a: Achievements, trend: RoundTrendPoint[], timeWindow: CareerWindow): CareerWindowFigures {
+  const scoring = scoringMilestones(a, timeWindow);
+  const putting = thresholdMilestones(a.putting_milestones.lifetime.putt_breaks, "putt-break", timeWindow);
+  const gir = thresholdMilestones(a.gir_milestones.lifetime.gir_breaks, "gir-break", timeWindow);
+  const handicapTrend = timeWindow === "lifetime" ? trend : trend.filter((point) => point.inWindow);
   return {
-    handicapTrend: timeWindow === "lifetime" ? trend : trend.filter((point) => point.inWindow),
+    handicapTrend,
+    peakIndex: peakOf(handicapTrend),
     records: recordsFrom(a, timeWindow),
     scoreMix: lifetimeScoreMix(a),
     totals: totalsFrom(a, timeWindow),
     holeInOnes: holeInOnesFrom(a, timeWindow),
-    scoring: scoringMilestones(a, timeWindow),
+    scoring,
     newRecords: timeWindow === "lifetime" ? null : a.round_milestones.one_year.new_personal_records_achieved_count,
-    putting: thresholdMilestones(a.putting_milestones.lifetime.putt_breaks, "putt-break", timeWindow),
-    gir: thresholdMilestones(a.gir_milestones.lifetime.gir_breaks, "gir-break", timeWindow),
+    putting,
+    gir,
+    next: {
+      scoring: nextFor(scoring, timeWindow),
+      putting: nextFor(putting, timeWindow),
+      gir: nextFor(gir, timeWindow),
+    },
   };
 }
 
