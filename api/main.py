@@ -44,7 +44,7 @@ from services.auth_tokens import decode_access_token
 from config import env_bool, env_float, env_int, env_str
 from api.dependencies import client_ip
 from api.monitoring import init_monitoring, record_scan_failure
-from api.error_responses import UNEXPECTED_ERROR
+from api.error_responses import SERVICE_UNAVAILABLE, UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
 from api.schemas import ErrorResponse
 from api.scan_report_schemas import REPORT_PATH
@@ -59,7 +59,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from models import Round, User  # noqa: F401 — Round must be imported for User.model_rebuild()
 from database.connection import db
 from database.db_manager import DatabaseManager
-from database.exceptions import DuplicateError, IntegrityError, NotFoundError
+from database.exceptions import DatabaseUnavailableError, DuplicateError, IntegrityError, NotFoundError
 
 User.model_rebuild()
 
@@ -79,12 +79,13 @@ async def lifespan(app: FastAPI):
 
     connect_timeout = max(1.0, env_float("DB_CONNECT_TIMEOUT_SECONDS", 8.0))
     retry_seconds = max(2, env_int("DB_CONNECT_RETRY_SECONDS", 5))
+    answer_within = max(1.0, env_float("DB_ANSWER_TIMEOUT_SECONDS", 15.0))
     app.state.db_manager = None
     app.state.db_connect_error = None
 
     async def _connect_db(log_level: int = logging.WARNING) -> bool:
         try:
-            await db.initialize(dsn=dsn, connect_timeout=connect_timeout)
+            await db.initialize(dsn=dsn, connect_timeout=connect_timeout, answer_within=answer_within)
             app.state.db_manager = DatabaseManager(db.pool)
             app.state.db_connect_error = None
             return True
@@ -417,6 +418,13 @@ def create_app() -> FastAPI:
         (NotFoundError, 404, ITEM_NOT_FOUND), (DuplicateError, 409, ITEM_CONFLICT), (IntegrityError, 422, CHANGES_INVALID),
     ):
         app.add_exception_handler(error, _database_error_response(status_code, detail))
+
+    @app.exception_handler(DatabaseUnavailableError)
+    async def database_unavailable_response(request: Request, exc: DatabaseUnavailableError):
+        logging.getLogger(__name__).error(
+            "Database unavailable: method=%s path=%s", request.method, request.url.path, exc_info=exc,
+        )
+        return JSONResponse(status_code=503, content={"detail": SERVICE_UNAVAILABLE})
 
     default_openapi = app.openapi
     app.openapi = lambda: app.openapi_schema or _document_error_responses(default_openapi())
