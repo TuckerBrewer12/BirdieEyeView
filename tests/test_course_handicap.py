@@ -16,10 +16,10 @@ from analytics.handicap import (
 )
 from api.course_responses import course_detail
 from api.round_responses import round_detail, round_list
-from api.routers import courses, rounds, stats as stats_router
+from api.routers import courses, rounds
 from api.routers.scan import _add_course_handicaps
 from models import Course, Hole, HoleScore, Round, Tee, User
-from tests.helpers import histories_of, make_mock_database
+from tests.helpers import histories_of, make_mock_database, stats_pages as stats_router
 
 PARS = [4, 5, 4, 3, 4, 4, 3, 4, 5, 4, 4, 3, 4, 5, 3, 4, 4, 5]
 

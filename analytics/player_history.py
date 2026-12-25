@@ -1,10 +1,7 @@
-import asyncio
-import inspect
-from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import date, timedelta
 from functools import cached_property
-from typing import Any, Awaitable, Callable, Dict, Hashable, List, Literal, Optional, Protocol, Sequence, TypeVar, Union
+from typing import Any, Dict, List, Literal, Optional, Protocol, Sequence
 
 from analytics import best_rounds
 from analytics import eligibility as el
@@ -15,8 +12,6 @@ from models import Round, User
 
 HOME_COURSE = "home"
 Timeframe = Literal["ytd", "1y"]
-ANSWERS_KEPT = 32
-T = TypeVar("T")
 
 
 class RoundSource(Protocol):
@@ -47,8 +42,6 @@ class PlayerHistory:
         self.newest_first = [settle(r) for r in newest_first]
         self.rounds = el.chronological(reversed(self.newest_first))
         self._achievements: Dict[Optional[date], Dict[str, Any]] = {}
-        self._answers: "OrderedDict[Hashable, Any]" = OrderedDict()
-        self._working: "Dict[Hashable, asyncio.Future[Any]]" = {}
 
     @classmethod
     async def load(cls, source: RoundSource, user: Optional[User]) -> "PlayerHistory":
@@ -77,24 +70,6 @@ class PlayerHistory:
         if limit is not None:
             picked = picked[:limit]
         return RoundWindow(el.chronological(reversed(picked)), picked)
-
-    async def answer(self, question: Hashable, work_out: Callable[[], Union[T, Awaitable[T]]]) -> T:
-        if question in self._answers:
-            self._answers.move_to_end(question)
-            return self._answers[question]
-        if question in self._working:
-            return await self._working[question]
-        answer: Any = work_out()
-        if inspect.isawaitable(answer):
-            self._working[question] = asyncio.ensure_future(answer)
-            try:
-                answer = await self._working[question]
-            finally:
-                del self._working[question]
-        self._answers[question] = answer
-        while len(self._answers) > ANSWERS_KEPT:
-            self._answers.popitem(last=False)
-        return answer
 
     def last_full_rounds(self, count: int) -> List[Round]:
         return best_rounds.full_rounds(self.rounds)[-count:]
