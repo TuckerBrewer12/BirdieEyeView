@@ -9,7 +9,7 @@ import { createHash } from 'crypto'
 import { readdirSync, readFileSync } from 'fs'
 
 const collectCoverage = process.env.VITE_COVERAGE === 'true'
-const sentryRelease = process.env.VITE_SENTRY_RELEASE || process.env.RAILWAY_GIT_COMMIT_SHA || ''
+const sentryRelease = process.env.RAILWAY_GIT_COMMIT_SHA || ''
 const sentryEnvironment = process.env.VITE_SENTRY_ENVIRONMENT || process.env.RAILWAY_ENVIRONMENT_NAME || ''
 const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN && sentryRelease)
 
@@ -17,7 +17,7 @@ function sentrySourceMaps(): Plugin[] {
   return sentryVitePlugin({
     org: 'birdieeyeview',
     project: 'birdieeyeview-frontend',
-    release: { deploy: sentryEnvironment ? { env: sentryEnvironment } : false },
+    release: { inject: 'html', deploy: sentryEnvironment ? { env: sentryEnvironment } : false },
     sourcemaps: { delete: true },
     errorHandler: (error) => console.warn(`Sentry source map upload skipped: ${error.message}`),
   })
@@ -88,7 +88,6 @@ export default defineConfig({
   define: {
     'import.meta.env.VITE_SAVED_DATA_SHAPE': JSON.stringify(process.env.LAST_VISIT_OFF === 'true' ? '' : savedDataShape()),
     __SENTRY_DEBUG__: false,
-    'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(sentryRelease),
     'import.meta.env.VITE_SENTRY_ENVIRONMENT': JSON.stringify(sentryEnvironment),
   },
   plugins: [

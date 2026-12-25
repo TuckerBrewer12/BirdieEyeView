@@ -10,7 +10,7 @@ import {
   spanToJSON,
 } from "@sentry/react";
 import { render, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { configureApiBaseUrl } from "@/lib/apiBase";
 import { createElement } from "react";
 import { BrowserRouter, Route } from "react-router-dom";
@@ -37,6 +37,7 @@ function captureEnvelopes() {
 
 afterEach(async () => {
   await close();
+  vi.unstubAllGlobals();
   configureApiBaseUrl(undefined);
   window.history.replaceState(null, "", "/");
 });
@@ -47,10 +48,9 @@ describe("monitoringOptions", () => {
     expect(monitoringOptions({ VITE_SENTRY_DSN: "  " })).toBeNull();
   });
 
-  it("names the environment and release from the build", () => {
-    const options = monitoringOptions({ VITE_SENTRY_DSN: DSN, VITE_SENTRY_RELEASE: "abc123", PROD: true });
+  it("names the environment from the build", () => {
+    const options = monitoringOptions({ VITE_SENTRY_DSN: DSN, PROD: true });
     expect(options?.environment).toBe("production");
-    expect(options?.release).toBe("abc123");
     expect(monitoringOptions({ VITE_SENTRY_DSN: DSN, VITE_SENTRY_ENVIRONMENT: "pr-12" })?.environment).toBe("pr-12");
   });
 
@@ -89,6 +89,19 @@ describe("scrubbing", () => {
     expect(envelope).not.toContain("839201");
     expect(envelope).not.toContain("golfer");
     expect(envelope).not.toContain("ip_address");
+  });
+});
+
+describe("release", () => {
+  it("comes from the page, so a deploy does not rename the app's files", async () => {
+    const { sent, transport } = captureEnvelopes();
+    vi.stubGlobal("SENTRY_RELEASE", { id: "abc123" });
+    init({ ...monitoringOptions({ VITE_SENTRY_DSN: DSN })!, transport, integrations: [] });
+
+    captureException(new Error("chart failed"));
+    await flush(2000);
+
+    expect(sent.join("\n")).toContain('"release":"abc123"');
   });
 });
 

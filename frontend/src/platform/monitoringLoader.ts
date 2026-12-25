@@ -3,7 +3,6 @@ type Monitoring = typeof import("./monitoring");
 export interface MonitoringEnv {
   VITE_SENTRY_DSN?: string;
   VITE_SENTRY_ENVIRONMENT?: string;
-  VITE_SENTRY_RELEASE?: string;
   VITE_SENTRY_TRACES_SAMPLE_RATE?: string;
   PROD?: boolean;
 }
