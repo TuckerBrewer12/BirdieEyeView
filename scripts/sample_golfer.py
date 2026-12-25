@@ -9,14 +9,19 @@ from uuid import NAMESPACE_URL, UUID, uuid5
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from fastapi.encoders import jsonable_encoder
+from pydantic import TypeAdapter
 
 from analytics.best_rounds import best_round
 from analytics.history_cache import HistoryCache
 from api.analytics_responses import analytics_response
+from api.analytics_schemas import AnalyticsResponse
 from analytics.player_history import PlayerHistory
 from api.round_responses import round_detail
 from analytics import dashboard as dashboard_module
 from api.routers import stats
+from api.stats_schemas import (
+    BenchmarkComparisonResponse, DashboardResponse, GoalReportResponse, PlayedCourseResponse,
+)
 from api.user_schemas import UserResponse
 from models import Course, Hole, HoleScore, Round, Tee, User
 
@@ -179,6 +184,10 @@ def _a_year_on(rounds: list[Round]):
     return response.notable_achievements, response.handicap_trend
 
 
+def _sent(model, page):
+    return TypeAdapter(model).validate_json(page.body)
+
+
 async def _responses() -> tuple[dict, dict]:
     rounds = _season()
     db = _database(rounds)
@@ -187,14 +196,14 @@ async def _responses() -> tuple[dict, dict]:
     last_day = max(r.date for r in rounds).date()
     dashboard_module.today = lambda: last_day + timedelta(days=1)
 
-    dashboard = await stats.get_dashboard(user=USER, db=db, histories=histories)
-    analytics = await stats.get_analytics(user_id, 50, None, None, db, USER, histories)
-    goal_report = await stats.get_goal_report(limit=20, user=USER, histories=histories)
-    played_courses = await stats.get_played_courses(user=USER, db=db, histories=histories)
-    links_analytics = await stats.get_analytics(user_id, 50, HALF_MOON_BAY.id, None, db, USER, histories)
+    dashboard = _sent(DashboardResponse, await stats.get_dashboard(user=USER, db=db, histories=histories))
+    analytics = _sent(AnalyticsResponse, await stats.get_analytics(user_id, 50, None, None, db, USER, histories))
+    goal_report = _sent(GoalReportResponse, await stats.get_goal_report(limit=20, user=USER, histories=histories))
+    played_courses = _sent(list[PlayedCourseResponse], await stats.get_played_courses(user=USER, db=db, histories=histories))
+    links_analytics = _sent(AnalyticsResponse, await stats.get_analytics(user_id, 50, HALF_MOON_BAY.id, None, db, USER, histories))
 
     benchmarks = {
-        f"handicap:{handicap}": await stats.get_benchmark_comparison(against="handicap", handicap=handicap, friend_id=None, limit=50, user=USER, db=db, histories=histories)
+        f"handicap:{handicap}": _sent(BenchmarkComparisonResponse, await stats.get_benchmark_comparison(against="handicap", handicap=handicap, friend_id=None, limit=50, user=USER, db=db, histories=histories))
         for handicap in (0, 5, 10, 15, 20, 25)
     }
 
