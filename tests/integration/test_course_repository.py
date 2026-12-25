@@ -248,6 +248,23 @@ async def test_gap_fill_matches_a_differently_named_tee_by_yardage(database_mana
     assert [(t.color, t.course_rating, t.hole_yardages[1]) for t in loaded.tees] == [("Blue", 71.2, 400)]
 
 
+async def test_gap_fill_fills_unknown_values_and_never_overwrites_known_ones(database_manager):
+    course = await _unrated_course(database_manager)
+    async with database_manager._pool.acquire() as conn:
+        await conn.execute("UPDATE courses.holes SET par = NULL WHERE course_id = $1 AND hole_number = 2", UUID(course.id))
+        await conn.execute("UPDATE courses.holes SET handicap = NULL WHERE course_id = $1 AND hole_number IN (3, 4)", UUID(course.id))
+        await conn.execute("UPDATE courses.tee_yardages SET yardage = 0 WHERE hole_number = 1")
+        await conn.execute("DELETE FROM courses.tee_yardages WHERE hole_number IN (2, 3)")
+
+    scanned = [Hole(number=1, par=5, handicap=4), Hole(number=2, par=5, handicap=3), Hole(number=3, par=5, handicap=3)]
+    await database_manager.courses.fill_course_gaps(course.id, scanned, "Blue", yardages={1: 450, 2: 0, 4: 450})
+
+    loaded = await database_manager.courses.get_course(course.id)
+    assert [(hole.par, hole.handicap) for hole in loaded.holes[:4]] == [(4, 1), (5, 2), (4, 3), (4, None)]
+    yardages = loaded.get_tee("Blue").hole_yardages
+    assert [yardages.get(number) for number in (1, 2, 3, 4)] == [0, 0, None, 400]
+
+
 async def test_gap_fill_drops_a_handicap_another_hole_already_has(database_manager):
     course = await _unrated_course(database_manager)
     async with database_manager._pool.acquire() as conn:

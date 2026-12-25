@@ -131,6 +131,17 @@ async def test_explicit_owned_course_saves_in_one_transaction_without_provider()
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize("overrides, holes_per_call", [({}, [9, 0]), ({"all_tees": []}, [9])])
+async def test_owned_course_gets_its_holes_filled_once(overrides, holes_per_call):
+    service, db, _ = make_service()
+    db.courses.get_course.return_value = make_course(owner="user-1")
+
+    await save(service, make_save_request(course_id=str(uuid4()), **overrides))
+
+    assert [len(call.args[1]) for call in db.courses.fill_course_gaps.await_args_list] == holes_per_call
+
+
+@pytest.mark.asyncio
 async def test_hole_scores_take_par_and_handicap_from_course():
     service, db, _ = make_service()
     db.courses.get_course.return_value = make_course(owner="user-1")
