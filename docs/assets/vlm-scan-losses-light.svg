@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="388" viewBox="0 0 960 388" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif" role="img" aria-labelledby="t d">
+<title id="t">Where the open models lose cells</title>
+<desc id="d">1,116 graded cells per model. Qwen3.5-4B: 495 correct, 135 wrong, 486 on 9 rejected cases. Qwen3.5-2B: 280 correct, 80 wrong, 756 on 14 rejected cases. Gemma 4 E4B: 137 correct, 385 wrong, 594 on 11 rejected cases. MiniCPM-V 4.6: 47 correct, 61 wrong, 1008 on 20 rejected cases.</desc>
+<rect x="0.5" y="0.5" width="959" height="387" rx="16" fill="#ffffff" stroke="#e2e5df"/>
+<text x="40" y="48" font-size="12" font-weight="600" fill="#2d7a3a" text-anchor="start" letter-spacing="1.2">SCAN EVAL · WHERE CELLS ARE LOST</text>
+<text x="40" y="72" font-size="14" font-weight="500" fill="#15201a" text-anchor="start">A case is rejected when the app can’t find the player’s row or a hole is missing from it</text>
+<text x="40" y="108" font-size="12" font-weight="600" fill="#69756d" text-anchor="start">Model</text>
+<text x="290" y="108" font-size="12" font-weight="600" fill="#69756d" text-anchor="start">All 1,116 cells</text>
+<text x="920" y="108" font-size="12" font-weight="600" fill="#69756d" text-anchor="end">Correct when accepted</text>
+<line x1="40" y1="118" x2="920" y2="118" stroke="#e2e5df"/>
+<text x="40" y="150" font-size="14" font-weight="600" fill="#15201a" text-anchor="start">Qwen3.5-4B</text>
+<text x="40" y="168" font-size="12" font-weight="400" fill="#69756d" text-anchor="start">9 of 22 cases rejected</text>
+<rect x="290.0" y="136" width="206.5" height="26" rx="4" fill="#2d7a3a"><title>Qwen3.5-4B: 495 cells correct</title></rect>
+<text x="393.2" y="154" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">495</text>
+<rect x="498.5" y="136" width="54.9" height="26" rx="4" fill="#d6c85a"><title>Qwen3.5-4B: 135 cells wrong</title></rect>
+<text x="525.9" y="154" font-size="12" font-weight="600" fill="#15201a" text-anchor="middle">135</text>
+<rect x="555.3" y="136" width="202.7" height="26" rx="4" fill="#e8961a"><title>Qwen3.5-4B: 486 cells on rejected cases</title></rect>
+<text x="656.7" y="154" font-size="12" font-weight="600" fill="#15201a" text-anchor="middle">486</text>
+<text x="920" y="154" font-size="15" font-weight="600" fill="#15201a" text-anchor="end">79%</text>
+<text x="920" y="170" font-size="11" font-weight="400" fill="#69756d" text-anchor="end">13 cases</text>
+<text x="40" y="202" font-size="14" font-weight="600" fill="#15201a" text-anchor="start">Qwen3.5-2B</text>
+<text x="40" y="220" font-size="12" font-weight="400" fill="#69756d" text-anchor="start">14 of 22 cases rejected</text>
+<rect x="290.0" y="188" width="115.9" height="26" rx="4" fill="#2d7a3a"><title>Qwen3.5-2B: 280 cells correct</title></rect>
+<text x="348.0" y="206" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">280</text>
+<rect x="407.9" y="188" width="31.7" height="26" rx="4" fill="#d6c85a"><title>Qwen3.5-2B: 80 cells wrong</title></rect>
+<text x="423.8" y="206" font-size="12" font-weight="600" fill="#15201a" text-anchor="middle">80</text>
+<rect x="441.6" y="188" width="316.4" height="26" rx="4" fill="#e8961a"><title>Qwen3.5-2B: 756 cells on rejected cases</title></rect>
+<text x="599.8" y="206" font-size="12" font-weight="600" fill="#15201a" text-anchor="middle">756</text>
+<text x="920" y="206" font-size="15" font-weight="600" fill="#15201a" text-anchor="end">78%</text>
+<text x="920" y="222" font-size="11" font-weight="400" fill="#69756d" text-anchor="end">8 cases</text>
+<text x="40" y="254" font-size="14" font-weight="600" fill="#15201a" text-anchor="start">Gemma 4 E4B</text>
+<text x="40" y="272" font-size="12" font-weight="400" fill="#69756d" text-anchor="start">11 of 22 cases rejected</text>
+<rect x="290.0" y="240" width="55.7" height="26" rx="4" fill="#2d7a3a"><title>Gemma 4 E4B: 137 cells correct</title></rect>
+<text x="317.8" y="258" font-size="12" font-weight="600" fill="#ffffff" text-anchor="middle">137</text>
+<rect x="347.7" y="240" width="160.1" height="26" rx="4" fill="#d6c85a"><title>Gemma 4 E4B: 385 cells wrong</title></rect>
+<text x="427.8" y="258" font-size="12" font-weight="600" fill="#15201a" text-anchor="middle">385</text>
+<rect x="509.8" y="240" width="248.2" height="26" rx="4" fill="#e8961a"><title>Gemma 4 E4B: 594 cells on rejected cases</title></rect>
+<text x="633.9" y="258" font-size="12" font-weight="600" fill="#15201a" text-anchor="middle">594</text>
+<text x="920" y="258" font-size="15" font-weight="600" fill="#15201a" text-anchor="end">26%</text>
+<text x="920" y="274" font-size="11" font-weight="400" fill="#69756d" text-anchor="end">11 cases</text>
+<text x="40" y="306" font-size="14" font-weight="600" fill="#15201a" text-anchor="start">MiniCPM-V 4.6</text>
+<text x="40" y="324" font-size="12" font-weight="400" fill="#69756d" text-anchor="start">20 of 22 cases rejected</text>
+<rect x="290.0" y="292" width="17.8" height="26" rx="4" fill="#2d7a3a"><title>MiniCPM-V 4.6: 47 cells correct</title></rect>
+<text x="298.9" y="310" font-size="10" font-weight="600" fill="#ffffff" text-anchor="middle">47</text>
+<rect x="309.8" y="292" width="23.7" height="26" rx="4" fill="#d6c85a"><title>MiniCPM-V 4.6: 61 cells wrong</title></rect>
+<text x="321.6" y="310" font-size="10" font-weight="600" fill="#15201a" text-anchor="middle">61</text>
+<rect x="335.5" y="292" width="422.5" height="26" rx="4" fill="#e8961a"><title>MiniCPM-V 4.6: 1008 cells on rejected cases</title></rect>
+<text x="546.7" y="310" font-size="12" font-weight="600" fill="#15201a" text-anchor="middle">1,008</text>
+<text x="920" y="310" font-size="15" font-weight="600" fill="#15201a" text-anchor="end">44%</text>
+<text x="920" y="326" font-size="11" font-weight="400" fill="#69756d" text-anchor="end">2 cases</text>
+<rect x="40" y="354" width="12" height="12" rx="3" fill="#2d7a3a"/>
+<text x="58" y="364" font-size="12" font-weight="400" fill="#4b5750" text-anchor="start">Correct</text>
+<rect x="134" y="354" width="12" height="12" rx="3" fill="#d6c85a"/>
+<text x="152" y="364" font-size="12" font-weight="400" fill="#4b5750" text-anchor="start">Wrong</text>
+<rect x="230" y="354" width="12" height="12" rx="3" fill="#e8961a"/>
+<text x="248" y="364" font-size="12" font-weight="400" fill="#4b5750" text-anchor="start">On a rejected case</text>
+</svg>
