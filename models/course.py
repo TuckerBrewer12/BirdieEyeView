@@ -1,7 +1,7 @@
 from pydantic import Field, PrivateAttr, model_serializer, model_validator
 from typing import Annotated, Any, List, Literal, Optional
 
-from .base import BaseGolfModel, checked_list
+from .base import BaseGolfModel, checked_list, total_if_known
 from .hole import HOLES_PER_NINE, HOLES_PER_ROUND, Hole
 from .hole_layout import FRONT_NINE, BACK_NINE, FULL_ROUND
 from .tee import Tee
@@ -81,9 +81,7 @@ class Course(BaseGolfModel):
 
     def _par_for(self, numbers: tuple[int, ...]) -> Optional[int]:
         holes = [self.get_hole(n) for n in numbers]
-        if any(hole is None or hole.par is None for hole in holes):
-            return None
-        return sum(hole.par for hole in holes)
+        return total_if_known(hole.par if hole else None for hole in holes)
 
     @property
     def calculated_par(self) -> Optional[int]:
