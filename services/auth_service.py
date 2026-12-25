@@ -32,14 +32,7 @@ async def end_sessions(db: DatabaseManager, *tokens: Optional[str]) -> None:
             await db.users.end_session(payload["jti"])
 
 
-async def send_one_time_link(
-    db: DatabaseManager,
-    user: User,
-    token_type: str,
-    ttl_minutes: int,
-    link_for: Callable[[str], str],
-    send: Callable,
-) -> None:
+async def issue_one_time_token(db: DatabaseManager, user: User, token_type: str, ttl_minutes: int) -> str:
     raw_token = generate_one_time_token()
     await db.users.create_auth_token(
         user_id=str(user.id),
@@ -47,8 +40,12 @@ async def send_one_time_link(
         token_hash=hash_one_time_token(raw_token),
         expires_at=datetime.now(timezone.utc) + timedelta(minutes=ttl_minutes),
     )
+    return raw_token
+
+
+async def send_one_time_link(user: User, token_type: str, link: str, send: Callable) -> None:
     try:
-        await send(user.email or "", link_for(raw_token))
+        await send(user.email or "", link)
     except Exception:
         logger.exception("Auth %s email send failed: user_id=%s", token_type, user.id)
 
