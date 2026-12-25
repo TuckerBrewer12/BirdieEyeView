@@ -1,0 +1,68 @@
+{
+  "version": 1,
+  "task": "cleanup-full-stack",
+  "date": "2026-12-25",
+  "branch": "agent/cleanup-full-stack/bot-fix-list",
+  "pr": 1080,
+  "title": "[cleanup] Full stack: stop building the review bots' unread fix list",
+  "summary": "The five review bots no longer build a list of findings to fix after each review. Nothing has read that list since Dec 21, when fix PRs became opt-in through a /fix reply. Reviews, suggestions and /fix work as before.",
+  "reviewFirst": [
+    "run-bot.sh: the post_review.py call is a plain command, stopped by set -e when it fails",
+    "tests/test_review_bots.py: assertions on fixable.json went with the file"
+  ],
+  "stillOpen": [],
+  "next": "Review #1039 and #1080.",
+  "session": "https://claude.ai/code/session_01EXYct8zBdVVNcdjUzuF2Hi",
+  "startedAt": "2026-12-25T10:49:26Z",
+  "finishedAt": "2026-12-25T10:59:26Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#1039 is green, has no comments and merges cleanly"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "Took finding 39-1 from the slop audit; no open PR holds its files"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "ok",
+      "detail": "Removed the list, its job outputs and its test lines"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#1080, ready for review"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "ok",
+      "detail": "CI green on the first push; Code Review Bot found no bugs"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Net code lines",
+      "status": "ok",
+      "detail": "-66 (+9, -75)"
+    },
+    {
+      "name": "Python unit tests",
+      "status": "ok",
+      "detail": "1,219 passed before and after"
+    },
+    {
+      "name": "Review bot runs",
+      "status": "ok",
+      "detail": "100 of 100 generated runs matched main, in exit code and every GitHub call"
+    }
+  ],
+  "screenshots": []
+}
