@@ -25,12 +25,8 @@ PAGE_GOAL_LIMIT = 50
 WARM_PAUSE_SECONDS = 0.1
 
 
-async def dashboard(db: DatabaseManager, history: PlayerHistory, user: User) -> DashboardResponse:
-    async def work_out() -> DashboardResponse:
-        summaries = await db.rounds.get_round_summaries_for_user(str(user.id), limit=None, offset=0)
-        return dashboard_response(summaries, history, dash.today())
-
-    return await history.answer(("dashboard",), work_out)
+async def dashboard(history: PlayerHistory) -> DashboardResponse:
+    return await history.answer(("dashboard",), lambda: dashboard_response(history, dash.today()))
 
 
 async def analytics(
@@ -66,7 +62,7 @@ async def warm(db: DatabaseManager, histories: HistoryCache, user_id: str) -> No
         if user is None:
             return
         history = await histories.load(user)
-        await dashboard(db, history, user)
+        await dashboard(history)
         if user.scoring_goal is not None or user.scoring_goal_nine is not None:
             await goal(history, user, PAGE_GOAL_LIMIT)
         for limit in PAGE_ANALYTICS_LIMITS:

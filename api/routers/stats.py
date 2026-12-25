@@ -34,10 +34,9 @@ MAX_ANALYTICS_ROUNDS = 500
 @router.get("/dashboard/{user_id}", response_model=DashboardResponse)
 async def get_dashboard(
     user: User = Depends(get_self),
-    db: DatabaseManager = Depends(get_db),
     histories: HistoryCache = Depends(get_histories),
 ):
-    return await answers.dashboard(db, await histories.load(user), user)
+    return await answers.dashboard(await histories.load(user))
 
 
 @router.get("/analytics/{user_id}", response_model=AnalyticsResponse)

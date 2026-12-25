@@ -136,9 +136,6 @@ def _database(rounds: list[Round]):
     async def get_user(_user_id):
         return USER
 
-    async def get_round_summaries_for_user(_user_id, *, limit=100, offset=0):
-        return newest_first[offset:offset + limit if limit is not None else None]
-
     async def get_rounds_for_user(_user_id, limit=100, offset=0, course_id=None, date_from=None):
         picked = [
             r for r in newest_first
@@ -163,7 +160,6 @@ def _database(rounds: list[Round]):
     class Database:
         users = _Repo(get_user=get_user)
         rounds = _Repo(
-            get_round_summaries_for_user=get_round_summaries_for_user,
             get_rounds_for_user=get_rounds_for_user,
             get_played_courses_for_user=get_played_courses_for_user,
             get_stats_version=get_stats_version,
@@ -187,7 +183,7 @@ async def _responses() -> tuple[dict, dict]:
     last_day = max(r.date for r in rounds).date()
     dashboard_module.today = lambda: last_day + timedelta(days=1)
 
-    dashboard = await stats.get_dashboard(user=USER, db=db, histories=histories)
+    dashboard = await stats.get_dashboard(user=USER, histories=histories)
     analytics = await stats.get_analytics(user_id, 50, None, None, db, USER, histories)
     goal_report = await stats.get_goal_report(limit=20, user=USER, histories=histories)
     played_courses = await stats.get_played_courses(user=USER, db=db, histories=histories)
