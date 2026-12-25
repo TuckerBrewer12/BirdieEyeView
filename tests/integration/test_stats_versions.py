@@ -4,6 +4,7 @@ import uuid
 import asyncpg
 import pytest
 
+from analytics.history_cache import HistoryCache
 from api import stats_answers
 from api.dependencies import app_histories
 from database.repositories.round_repo import RoundRepositoryDB
@@ -239,3 +240,52 @@ def test_signing_in_opening_the_app_and_restarting_work_the_dashboard_out_ahead(
     assert reads == [alice["id"]] * 3
     ok(api.client.get(dashboard, headers=alice["headers"]))
     assert len(reads) == 3
+
+
+def test_players_taking_turns_past_the_rounds_kept_still_have_their_pages_worked_out_once(api, monkeypatch):
+    players = [api.user("alice@example.com"), api.user("bob@example.com")]
+    pages, rounds_played = [], {}
+    for player in players:
+        course = custom_course(api, player, name=f"{player['id']} Links")
+        rounds_played[player["id"]] = save_round(api, player, course, date="2026-10-01")
+        save_round(api, player, course, date="2026-10-02")
+        ok(api.client.patch(f"/api/users/{player['id']}", headers=player["headers"], json={"scoring_goal": 80}))
+        pages += [
+            (player["headers"], url)
+            for url in (
+                f"/api/stats/dashboard/{player['id']}",
+                f"/api/stats/analytics/{player['id']}?limit=20",
+                f"/api/stats/analytics/{player['id']}?limit=500&course_id={course}",
+                f"/api/stats/{player['id']}/goal-report",
+                f"/api/stats/{player['id']}/played-courses",
+                f"/api/stats/{player['id']}/benchmark?against=handicap&handicap=10",
+                f"/api/stats/compare/{player['id']}/{rounds_played[player['id']]}",
+                f"/api/stats/course-analytics/{player['id']}/{course}",
+            )
+        ]
+    reads = []
+    loads = RoundRepositoryDB.get_rounds_for_user
+
+    async def counted(self, user_id, **kwargs):
+        reads.append(user_id)
+        return await loads(self, user_id, **kwargs)
+
+    monkeypatch.setattr(RoundRepositoryDB, "get_rounds_for_user", counted)
+    state = api.client.app.state
+    state.histories = HistoryCache(state.db_manager.rounds, rounds=1)
+
+    def read():
+        return [ok(api.client.get(url, headers=headers)) for headers, url in pages]
+
+    first = read()
+    worked_out = len(reads)
+    again = read()
+
+    assert (worked_out, len(reads)) == (2, 2)
+    assert [(r.content, r.headers["etag"], r.headers["content-type"]) for r in again] == [
+        (r.content, r.headers["etag"], r.headers["content-type"]) for r in first
+    ]
+    alice = players[0]
+    ok(api.client.put(f"/api/rounds/{rounds_played[alice['id']]}", headers=alice["headers"],
+                      json={"hole_scores": [{"hole_number": 1, "strokes": 9}]}))
+    assert api.client.get(pages[0][1], headers=alice["headers"]).content != first[0].content

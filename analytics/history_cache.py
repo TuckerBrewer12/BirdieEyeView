@@ -1,13 +1,16 @@
 import asyncio
+import inspect
 from collections import OrderedDict
 from datetime import date
-from typing import Callable, Dict, Optional, Protocol, Tuple
+from typing import Any, Awaitable, Callable, Dict, Hashable, Optional, Protocol, Tuple, TypeVar, Union
 
+from analytics.answer_cache import ANSWER_BYTES_KEPT, AnswerCache
 from analytics.dashboard import today as utc_today
 from analytics.player_history import PlayerHistory, RoundSource
 from models import User
 
 ROUNDS_KEPT = 2_000
+T = TypeVar("T")
 
 
 class VersionedRoundSource(RoundSource, Protocol):
@@ -23,9 +26,16 @@ def _stat_fields(user: User) -> Tuple:
 
 class HistoryCache:
     def __init__(
-        self, source: VersionedRoundSource, *, today: Callable[[], date] = utc_today, rounds: int = ROUNDS_KEPT
+        self,
+        source: VersionedRoundSource,
+        *,
+        today: Callable[[], date] = utc_today,
+        rounds: int = ROUNDS_KEPT,
+        answer_bytes: int = ANSWER_BYTES_KEPT,
     ):
         self.source = source
+        self.answers = AnswerCache(answer_bytes)
+        self.working: "Dict[Hashable, asyncio.Future[Any]]" = {}
         self._today = today
         self._rounds_kept = rounds
         self._round_count = 0
@@ -39,8 +49,16 @@ class HistoryCache:
     async def load(self, user: Optional[User]) -> PlayerHistory:
         if user is None or user.id is None:
             return await PlayerHistory.load(self.source, user)
+        return await self.load_at(user, await self._key(user))
+
+    async def player(self, user: User) -> "PlayerAnswers":
+        return PlayerAnswers(self, user, await self._key(user))
+
+    async def _key(self, user: User) -> Key:
+        return (await self.source.get_stats_version(str(user.id)), self._today(), _stat_fields(user))
+
+    async def load_at(self, user: User, key: Key) -> PlayerHistory:
         user_id = str(user.id)
-        key = (await self.source.get_stats_version(user_id), self._today(), _stat_fields(user))
         kept = self._kept_history(user_id, key)
         if kept is not None:
             return kept
@@ -72,3 +90,35 @@ class HistoryCache:
         kept = self._kept.pop(user_id, None)
         if kept is not None:
             self._round_count -= len(kept[1].rounds)
+
+
+class PlayerAnswers:
+    def __init__(self, histories: HistoryCache, user: User, key: Key):
+        self._histories = histories
+        self._user = user
+        self._user_id = str(user.id)
+        self._key = key
+        self._history: Optional[PlayerHistory] = None
+
+    def kept(self, question: Hashable) -> Optional[bytes]:
+        return self._histories.answers.get(self._user_id, question, self._key)
+
+    async def work_out(self, question: Hashable, work: Callable[[PlayerHistory], Union[T, Awaitable[T]]]) -> T:
+        working = self._histories.working
+        task = (self._user_id, self._key, question)
+        if task in working:
+            return await working[task]
+        working[task] = asyncio.ensure_future(self._work_out(question, work))
+        try:
+            return await working[task]
+        finally:
+            del working[task]
+
+    async def _work_out(self, question: Hashable, work: Callable[[PlayerHistory], Union[T, Awaitable[T]]]) -> T:
+        if self._history is None:
+            self._history = await self._histories.load_at(self._user, self._key)
+        answer: Any = work(self._history)
+        if inspect.isawaitable(answer):
+            answer = await answer
+        self._histories.answers.keep(self._user_id, question, self._key, answer)
+        return answer

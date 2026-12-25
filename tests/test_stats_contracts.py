@@ -192,5 +192,5 @@ async def test_dashboard_reads_the_rounds_once_until_they_change():
     db.rounds.get_stats_version.return_value = 1
     await stats.get_dashboard(user=user, db=db, histories=histories)
 
-    assert again is first
+    assert again.body == first.model_dump_json().encode()
     assert (db.rounds.get_rounds_for_user.await_count, db.rounds.get_round_summaries_for_user.await_count) == (2, 2)

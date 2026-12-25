@@ -4,8 +4,8 @@ from uuid import uuid4
 
 import pytest
 
+from analytics.answer_cache import BYTES_AROUND_EACH_ANSWER, AnswerCache
 from analytics.history_cache import HistoryCache
-from analytics.player_history import ANSWERS_KEPT, PlayerHistory
 from tests.analytics_builders import par_round
 from tests.helpers import make_user
 
@@ -98,42 +98,82 @@ async def test_the_least_recently_used_players_are_dropped_once_too_many_rounds_
 
 
 @pytest.mark.asyncio
-async def test_a_history_works_each_answer_out_once():
-    history, worked = PlayerHistory(None, []), []
+async def test_a_kept_answer_outlives_the_rounds_it_came_from_until_something_changes():
+    source, days = _Source(rounds_each=3), [DAY]
+    alice, bob = make_user(uuid4()), make_user(uuid4())
+    cache = _cache(source, today=lambda: days[-1], rounds=2)
+    question = ("count",)
 
-    async def slow():
-        return worked.append("slow") or "slow answer"
+    async def ask(user):
+        player = await cache.player(user)
+        kept = player.kept(question)
+        if kept is None:
+            await player.work_out(question, lambda history: {"rounds": len(history.rounds)})
+        return kept
 
-    answers = [await history.answer(q, work) for q, work in [("a", lambda: worked.append("a") or "a")] * 2 + [("slow", slow)] * 2]
+    first = [await ask(user) for user in (alice, bob)]
+    again = [await ask(user) for user in (alice, bob, alice, bob)]
+    reads = len(source.round_reads())
+    source.version = 1
+    after_a_write, warm = await ask(alice), await ask(alice)
+    days.append(DAY + timedelta(days=1))
+    after_midnight = await ask(alice)
+    with_goal = await ask(alice.model_copy(update={"scoring_goal": 80}))
 
-    assert (answers, worked) == (["a", "a", "slow answer", "slow answer"], ["a", "slow"])
-
-
-@pytest.mark.asyncio
-async def test_a_history_keeps_only_its_most_recent_answers():
-    history = PlayerHistory(None, [])
-    for n in range(ANSWERS_KEPT + 1):
-        await history.answer(n, lambda n=n: n)
-
-    worked = []
-    await history.answer(0, lambda: worked.append(0) or 0)
-    await history.answer(ANSWERS_KEPT, lambda: worked.append(ANSWERS_KEPT))
-
-    assert worked == [0]
+    assert first == [None, None]
+    assert again == [b'{"rounds":3}'] * 4
+    assert reads == 2
+    assert warm == b'{"rounds":3}'
+    assert (after_a_write, after_midnight, with_goal) == (None, None, None)
 
 
 @pytest.mark.asyncio
 async def test_an_answer_asked_for_while_it_is_being_worked_out_waits_for_that_work():
-    history, worked, release = PlayerHistory(None, []), [], asyncio.Event()
+    source, user = _Source(), make_user(uuid4())
+    source.release = asyncio.Event()
+    cache, worked = _cache(source), []
 
-    async def slow():
+    async def slow(_):
         worked.append("slow")
-        await release.wait()
+        await asyncio.sleep(0)
         return "slow answer"
 
-    asked = [asyncio.ensure_future(history.answer(("slow",), slow)) for _ in range(2)]
+    players = [await cache.player(user) for _ in range(2)]
+    asked = [asyncio.ensure_future(player.work_out(("slow",), slow)) for player in players]
     await asyncio.sleep(0)
-    release.set()
+    source.release.set()
 
     assert await asyncio.gather(*asked) == ["slow answer", "slow answer"]
-    assert worked == ["slow"]
+    assert (worked, len(source.round_reads()), cache.working) == (["slow"], 1, {})
+
+
+@pytest.mark.asyncio
+async def test_a_question_that_fails_is_asked_again():
+    cache, user = _cache(_Source()), make_user(uuid4())
+    player = await cache.player(user)
+
+    def fail(_):
+        raise LookupError
+
+    with pytest.raises(LookupError):
+        await player.work_out(("q",), fail)
+
+    assert player.kept(("q",)) is None
+    assert await player.work_out(("q",), lambda _: "found") == "found"
+
+
+def test_the_least_recently_asked_answers_are_dropped_to_stay_within_the_bytes_allowed():
+    cache = AnswerCache(3 * (BYTES_AROUND_EACH_ANSWER + 100))
+    for player in ("alice", "bob", "carol"):
+        cache.keep(player, "q", 1, player)
+    cache.get("alice", "q", 1)
+    cache.keep("alice", "q", 2, "newer")
+    cache.get("alice", "q", 2)
+    cache.keep("dave", "q", 1, "dave")
+
+    assert [cache.get(player, "q", 1) for player in ("alice", "bob", "carol", "dave")] == [None, None, b'"carol"', b'"dave"']
+    assert cache.get("alice", "q", 2) == b'"newer"'
+
+    cache.keep("erin", "q", 1, [n * 7919 for n in range(20_000)])
+
+    assert cache.get("erin", "q", 1) is None
