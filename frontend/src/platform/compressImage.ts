@@ -1,11 +1,24 @@
-const CLIENT_UPLOAD_LONG_EDGE = 2000;
-const CLIENT_UPLOAD_QUALITY = 0.8;
+import PhotoWorker from "./compressImage.worker?worker&inline";
+import { UPLOAD_QUALITY, uploadSize } from "./uploadSize";
 
-export async function compressImageForUpload(file: File): Promise<File> {
-  if (!file.type.startsWith("image/")) return file;
-  if (file.type === "image/gif") return file;
+export type EncodePhoto = (photo: File) => Promise<Blob | null>;
 
-  const objectUrl = URL.createObjectURL(file);
+async function encodeInWorker(photo: File): Promise<Blob | null> {
+  if (typeof OffscreenCanvas === "undefined") return null;
+  const worker = new PhotoWorker();
+  try {
+    return await new Promise<Blob | null>((resolve, reject) => {
+      worker.onmessage = ({ data }: MessageEvent<Blob | null>) => resolve(data);
+      worker.onerror = () => reject(new Error("Photo worker failed"));
+      worker.postMessage(photo);
+    });
+  } finally {
+    worker.terminate();
+  }
+}
+
+async function encodeOnPage(photo: File): Promise<Blob | null> {
+  const objectUrl = URL.createObjectURL(photo);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
       const el = new Image();
@@ -13,36 +26,33 @@ export async function compressImageForUpload(file: File): Promise<File> {
       el.onerror = () => reject(new Error("Failed to decode image"));
       el.src = objectUrl;
     });
+    if (!img.naturalWidth || !img.naturalHeight) return null;
 
-    const srcW = img.naturalWidth || img.width;
-    const srcH = img.naturalHeight || img.height;
-    if (!srcW || !srcH) return file;
-
-    const longEdge = Math.max(srcW, srcH);
-    const scale = longEdge > CLIENT_UPLOAD_LONG_EDGE ? CLIENT_UPLOAD_LONG_EDGE / longEdge : 1;
-    const outW = Math.max(1, Math.round(srcW * scale));
-    const outH = Math.max(1, Math.round(srcH * scale));
-
+    const { width, height } = uploadSize(img.naturalWidth, img.naturalHeight);
     const canvas = document.createElement("canvas");
-    canvas.width = outW;
-    canvas.height = outH;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return file;
-    ctx.drawImage(img, 0, 0, outW, outH);
-
-    const blob = await new Promise<Blob | null>((resolve) =>
-      canvas.toBlob(resolve, "image/jpeg", CLIENT_UPLOAD_QUALITY)
-    );
-    if (!blob) return file;
-
-    const base = file.name.replace(/\.[^.]+$/, "") || "upload";
-    return new File([blob], `${base}.jpg`, {
-      type: "image/jpeg",
-      lastModified: Date.now(),
-    });
-  } catch {
-    return file;
+    canvas.width = width;
+    canvas.height = height;
+    const context = canvas.getContext("2d");
+    if (!context) return null;
+    context.drawImage(img, 0, 0, width, height);
+    return await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", UPLOAD_QUALITY));
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
+}
+
+export async function compressImageForUpload(
+  file: File,
+  encoders: readonly EncodePhoto[] = [encodeInWorker, encodeOnPage],
+): Promise<File> {
+  if (!file.type.startsWith("image/") || file.type === "image/gif") return file;
+
+  for (const encode of encoders) {
+    const blob = await encode(file).catch(() => null);
+    if (blob) {
+      const base = file.name.replace(/\.[^.]+$/, "") || "upload";
+      return new File([blob], `${base}.jpg`, { type: "image/jpeg", lastModified: Date.now() });
+    }
+  }
+  return file;
 }

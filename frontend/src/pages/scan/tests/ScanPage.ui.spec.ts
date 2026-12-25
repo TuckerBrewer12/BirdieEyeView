@@ -363,6 +363,15 @@ test("Name goes back beside the score when its row comes off the card, as the no
   await scan.seesScanNote("name on score row. row order: putts, score");
 });
 
+for (const where of ["on the page", "in the background"] as const) {
+  test(`a sideways phone photo comes out upright when the browser cannot encode ${where}`, async ({ scan }) => {
+    await scan.browserCannotEncode(where);
+    await scan.open();
+    await scan.chooseSidewaysPhonePhoto();
+    await scan.seesCardUpright();
+  });
+}
+
 test("another photo takes the picked one's place", async ({ scan }) => {
   await scan.open();
   await scan.chooseScorecard();

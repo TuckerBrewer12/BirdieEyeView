@@ -13,6 +13,8 @@ const CARD_PHOTO = fileURLToPath(new URL("../../../../public/hero/physical-card.
 const CARD_NAME = "physical-card.jpg";
 const ANOTHER_PHOTO = { name: "another-card.jpg", mimeType: "image/jpeg", buffer: readFileSync(CARD_PHOTO) };
 
+const TAGGED_SIDEWAYS = Buffer.from("ffe100224578696600004d4d002a00000008000101120003000000010006000000000000", "hex");
+
 export class ScanRobot {
   private readonly page: Page;
   private backend: FakeBackend | null = null;
@@ -79,6 +81,37 @@ export class ScanRobot {
   async chooseScorecard(): Promise<this> {
     await this.page.locator("[data-slot=dropzone] [data-slot=file-button-input], [data-slot=photo-source-library]").setInputFiles(CARD_PHOTO);
     await expect(this.readButton()).toBeVisible();
+    return this;
+  }
+
+  async browserCannotEncode(where: "on the page" | "in the background"): Promise<this> {
+    await this.page.addInitScript((place) => {
+      if (place === "on the page") HTMLCanvasElement.prototype.toBlob = (done) => done(null);
+      else Reflect.deleteProperty(window, "OffscreenCanvas");
+    }, where);
+    return this;
+  }
+
+  async chooseSidewaysPhonePhoto(): Promise<this> {
+    const jpeg = await this.page.evaluate(() => {
+      const canvas = document.createElement("canvas");
+      canvas.width = 4032;
+      canvas.height = 3024;
+      return canvas.toDataURL("image/jpeg").split(",")[1];
+    });
+    const pixels = Buffer.from(jpeg, "base64");
+    const buffer = Buffer.concat([pixels.subarray(0, 2), TAGGED_SIDEWAYS, pixels.subarray(2)]);
+    await this.page
+      .locator("[data-slot=dropzone] [data-slot=file-button-input], [data-slot=photo-source-library]")
+      .setInputFiles({ name: "sideways-card.jpg", mimeType: "image/jpeg", buffer });
+    return this;
+  }
+
+  async seesCardUpright(): Promise<this> {
+    await this.seesChosenCard("sideways-card.jpg");
+    const preview = this.page.locator("[data-slot=scan-photo] img");
+    await expect(preview).toHaveJSProperty("naturalWidth", 1500);
+    await expect(preview).toHaveJSProperty("naturalHeight", 2000);
     return this;
   }
 

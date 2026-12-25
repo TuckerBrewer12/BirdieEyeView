@@ -18,4 +18,4 @@ function browserLocalStorage() {
 configureSessionStorage(browserLocalStorage());
 configurePreferenceStorage(browserLocalStorage());
 
-configurePhotoUpload(compressImageForUpload);
+configurePhotoUpload((photo) => compressImageForUpload(photo));
