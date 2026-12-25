@@ -222,7 +222,19 @@ jobs:
 
       - name: Production build
         if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        env:
+          RAILWAY_GIT_COMMIT_SHA: release-of-this-build
         run: npx vite build --sourcemap hidden
+
+      - name: A deploy keeps unchanged files' names
+        if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
+        run: |
+          if grep -rl "$RELEASE" dist/assets; then
+            echo "::error::The release is inside the files above, so every deploy renames them and players download the app again. Leave it in index.html."
+            exit 1
+          fi
+        env:
+          RELEASE: release-of-this-build
 
       - name: Entry chunk within budget
         if: ${{ !cancelled() && steps.frontend.outputs.changed == 'true' }}
