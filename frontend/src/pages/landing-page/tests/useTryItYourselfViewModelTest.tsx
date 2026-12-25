@@ -44,6 +44,20 @@ describe("useTryItYourselfViewModel", () => {
     });
   });
 
+  it("waits for a read still under way and sends its text, so the card is read once", async () => {
+    const { result, repository } = renderVm({ result: scannedCard, text: "HOLE 1 2 3", holdRead: true });
+    await pick(result);
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("processing"));
+    expect(repository.extractRequests).toHaveLength(0);
+
+    act(() => repository.finishRead());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(repository.extractRequests.map((request) => request.ocrText)).toEqual(["HOLE 1 2 3"]);
+    expect(repository.cardReads).toBe(1);
+  });
+
   it("scans without the text when none came back", async () => {
     const { result, repository } = renderVm({ result: scannedCard, text: null });
     await pick(result);
