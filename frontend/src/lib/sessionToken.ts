@@ -23,6 +23,18 @@ export function hasSessionToken(): boolean {
   return getSessionToken() !== null;
 }
 
+export function sessionTokenUserId(now: number = Date.now()): string | null {
+  const payload = getSessionToken()?.split(".")[1];
+  if (!payload) return null;
+  try {
+    const claims = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { sub?: unknown; exp?: unknown };
+    const unexpired = typeof claims.exp === "number" && claims.exp * 1000 > now;
+    return unexpired && typeof claims.sub === "string" ? claims.sub : null;
+  } catch {
+    return null;
+  }
+}
+
 export function setSessionToken(token: string | null): void {
   if (!storage) return;
   for (const key of LEGACY_ACCESS_TOKEN_KEYS) {

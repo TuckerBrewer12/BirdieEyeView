@@ -5,6 +5,8 @@ import tailwindcss from '@tailwindcss/vite'
 import istanbul from 'vite-plugin-istanbul'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import path from 'path'
+import { createHash } from 'crypto'
+import { readdirSync, readFileSync } from 'fs'
 
 const collectCoverage = process.env.VITE_COVERAGE === 'true'
 const sentryRelease = process.env.VITE_SENTRY_RELEASE || process.env.RAILWAY_GIT_COMMIT_SHA || ''
@@ -67,8 +69,18 @@ function dropBrandHarnessFromBuilds(): Plugin {
 // UTC machine. Set before Vitest starts its workers, which inherit it.
 if (process.env.VITEST) process.env.TZ = 'America/Los_Angeles'
 
+function savedDataShape(): string {
+  const hash = createHash('sha256')
+  for (const folder of ['src/types', 'src/domain', 'src/data']) {
+    const sources = readdirSync(path.resolve(__dirname, folder)).filter((file) => file.endsWith('.ts')).sort()
+    for (const file of sources) hash.update(readFileSync(path.resolve(__dirname, folder, file)))
+  }
+  return hash.digest('hex').slice(0, 12)
+}
+
 export default defineConfig({
   define: {
+    'import.meta.env.VITE_SAVED_DATA_SHAPE': JSON.stringify(process.env.LAST_VISIT_OFF === 'true' ? '' : savedDataShape()),
     __SENTRY_DEBUG__: false,
     'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(sentryRelease),
     'import.meta.env.VITE_SENTRY_ENVIRONMENT': JSON.stringify(sentryEnvironment),

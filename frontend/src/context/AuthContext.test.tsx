@@ -2,7 +2,8 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { USER_FACING_ERRORS } from "@/lib/userFacingErrors";
-import { useAuth } from "./auth";
+import type { LastVisit } from "@/data/lastVisit";
+import { useAuth, type AuthState } from "./auth";
 import { AuthProvider } from "./AuthContext";
 
 const TOKEN_KEY = "bev_access_token";
@@ -67,8 +68,12 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-async function renderAuth() {
-  const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{children}</AuthProvider>;
+const noLastVisit: LastVisit = { session: null, sessionIs: () => undefined, pageCrashed: () => undefined };
+
+async function renderAuth(lastVisit = noLastVisit) {
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <AuthProvider lastVisit={lastVisit}>{children}</AuthProvider>
+  );
   const renders = { count: 0 };
   const view = renderHook(
     () => {
@@ -142,6 +147,23 @@ describe("AuthProvider", () => {
       expect(result.current.userId).toBeNull();
       expect(localStorage.getItem(TOKEN_KEY)).toBe("tok-1");
     });
+  });
+
+  it("opens with the last visit's session, and ignores an answer that comes after signing out", async () => {
+    let answerMe: (answer: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => { answerMe = resolve; });
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith("/me") ? held : server.fetch(input, init));
+    const session = { userId: "u-1", name: "Tucker", email: "t@example.com", emailVerified: true };
+    const told: AuthState[] = [];
+    const { result } = await renderAuth({ ...noLastVisit, session, sessionIs: (next) => void told.push(next) });
+    expect(result.current).toMatchObject(session);
+
+    await act(() => result.current.logout());
+    await act(async () => answerMe(json(200, PLAYER)));
+
+    expect(result.current.userId).toBeNull();
+    expect(told).toMatchObject([{ userId: null }]);
   });
 
   describe("refreshSession", () => {

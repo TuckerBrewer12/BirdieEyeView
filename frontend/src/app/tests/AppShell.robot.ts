@@ -1,10 +1,13 @@
-import { type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page, type Route } from "@playwright/test";
 import { test as base, expect } from "../../testing/playwright";
 import { FakeSession } from "../../testing/fakes/FakeSession";
 import { FakeBackend, type FakeBackendSeed } from "../../testing/fakes/FakeBackend";
 import { storedRounds } from "../../testing/fixtures/rounds";
+import { sessionTokenFor } from "../../testing/sessionTokens";
 import { switchToDark } from "../../testing/theme";
 import { captureOptions, readyForCapture } from "../../testing/fullPageCapture";
+
+const badGateway = (route: Route) => route.fulfill({ status: 502, json: {} });
 
 export class AppShellRobot {
   private readonly page: Page;
@@ -116,6 +119,40 @@ export class AppShellRobot {
 
   async seesMenuClosed(): Promise<this> {
     await expect(this.menu()).toBeHidden();
+    return this;
+  }
+
+  async visitIsKept(): Promise<this> {
+    await this.page.evaluate((token) => {
+      localStorage.setItem("bev_access_token", token);
+      window.dispatchEvent(new Event("focus"));
+    }, sessionTokenFor("user-1"));
+    await expect
+      .poll(() => this.page.evaluate(() => localStorage.getItem("bev_last_visit") ?? ""))
+      .toContain("round-1");
+    return this;
+  }
+
+  async serverRecovers(): Promise<this> {
+    await this.page.unroute("**/api/**", badGateway);
+    return this;
+  }
+
+  async reopenAnHourLaterWithTheServerFailing(): Promise<this> {
+    await this.page.route("**/api/**", badGateway);
+    await this.page.clock.install({ time: Date.now() + 60 * 60_000 });
+    await this.page.reload();
+    return this;
+  }
+
+  async seesLastVisitNotice(): Promise<this> {
+    await this.page.clock.fastForward(9000);
+    await expect(this.offlineBar()).toHaveText("Not refreshed yet. Figures are from your last visit.");
+    return this;
+  }
+
+  async seesRound(course: string): Promise<this> {
+    await expect(this.page.locator("main").getByText(course).first()).toBeVisible();
     return this;
   }
 
