@@ -8,6 +8,7 @@ from analytics import scoring
 from analytics import verdicts
 from analytics import windows
 from analytics.player_history import PlayerHistory
+from analytics.settled_round import settle
 from api.round_responses import round_summary
 from api.stats_schemas import DashboardResponse
 from models import Round
@@ -15,6 +16,7 @@ from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 
 
 def dashboard_response(summaries: List[Round], history: PlayerHistory, today: date) -> DashboardResponse:
+    summaries = [settle(r) for r in summaries]
     eighteen = dashboard.format_totals(summaries, HOLES_PER_ROUND)
     nine = dashboard.format_totals(summaries, HOLES_PER_NINE)
 
