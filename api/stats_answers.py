@@ -78,16 +78,17 @@ async def played_courses(
 
 async def warm(db: DatabaseManager, histories: HistoryCache, user_id: str) -> None:
     try:
-        user = await db.users.get_user(user_id)
-        if user is None:
-            return
-        player = await histories.player(user)
-        await dashboard(db, player, user)
-        if user.scoring_goal is not None or user.scoring_goal_nine is not None:
-            await goal(player, user, PAGE_GOAL_LIMIT)
-        for limit in PAGE_ANALYTICS_LIMITS:
-            await asyncio.sleep(WARM_PAUSE_SECONDS)
-            await analytics(player, limit)
+        async with histories.warming:
+            user = await db.users.get_user(user_id)
+            if user is None:
+                return
+            player = await histories.player(user)
+            await dashboard(db, player, user)
+            if user.scoring_goal is not None or user.scoring_goal_nine is not None:
+                await goal(player, user, PAGE_GOAL_LIMIT)
+            for limit in PAGE_ANALYTICS_LIMITS:
+                await asyncio.sleep(WARM_PAUSE_SECONDS)
+                await analytics(player, limit)
     except Exception:
         logger.warning("Warming stats failed", exc_info=True)
 

@@ -35,6 +35,7 @@ class HistoryCache:
     ):
         self.source = source
         self.answers = AnswerCache(answer_bytes)
+        self.warming = asyncio.Lock()
         self.working: "Dict[Hashable, asyncio.Future[Any]]" = {}
         self._today = today
         self._rounds_kept = rounds

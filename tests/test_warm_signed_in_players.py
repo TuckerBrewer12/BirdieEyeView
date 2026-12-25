@@ -1,3 +1,4 @@
+import asyncio
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
@@ -17,3 +18,22 @@ async def test_the_latest_signed_in_players_that_fit_are_warmed_with_the_latest_
     await stats_answers.warm_signed_in_players(db, SimpleNamespace(rounds_kept=250))
 
     assert warmed == ["middle", "newest"]
+
+
+@pytest.mark.asyncio
+async def test_players_who_open_the_app_together_are_warmed_one_at_a_time():
+    running, most_at_once = 0, 0
+
+    async def get_user(_):
+        nonlocal running, most_at_once
+        running += 1
+        most_at_once = max(most_at_once, running)
+        await asyncio.sleep(0)
+        running -= 1
+
+    db = SimpleNamespace(users=SimpleNamespace(get_user=AsyncMock(side_effect=get_user)))
+    histories = SimpleNamespace(warming=asyncio.Lock())
+
+    await asyncio.gather(*(stats_answers.warm(db, histories, player) for player in ("alice", "bob", "carol")))
+
+    assert (db.users.get_user.await_count, most_at_once) == (3, 1)
