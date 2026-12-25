@@ -44,7 +44,7 @@ from services.auth_tokens import decode_access_token
 from config import env_bool, env_float, env_int, env_str
 from api.dependencies import client_ip
 from api.monitoring import init_monitoring, record_scan_failure
-from api.error_responses import UNEXPECTED_ERROR
+from api.error_responses import SERVICE_UNAVAILABLE, UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
 from api.schemas import ErrorResponse
 from api.scan_report_schemas import REPORT_PATH
@@ -59,7 +59,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from models import Round, User  # noqa: F401 — Round must be imported for User.model_rebuild()
 from database.connection import db
 from database.db_manager import DatabaseManager
-from database.exceptions import DuplicateError, IntegrityError, NotFoundError
+from database.exceptions import DatabaseUnavailableError, DuplicateError, IntegrityError, NotFoundError
 
 User.model_rebuild()
 
@@ -417,6 +417,13 @@ def create_app() -> FastAPI:
         (NotFoundError, 404, ITEM_NOT_FOUND), (DuplicateError, 409, ITEM_CONFLICT), (IntegrityError, 422, CHANGES_INVALID),
     ):
         app.add_exception_handler(error, _database_error_response(status_code, detail))
+
+    @app.exception_handler(DatabaseUnavailableError)
+    async def database_unavailable_response(request: Request, exc: DatabaseUnavailableError):
+        logging.getLogger(__name__).error(
+            "Database unavailable: method=%s path=%s", request.method, request.url.path, exc_info=exc,
+        )
+        return JSONResponse(status_code=503, content={"detail": SERVICE_UNAVAILABLE})
 
     default_openapi = app.openapi
     app.openapi = lambda: app.openapi_schema or _document_error_responses(default_openapi())
