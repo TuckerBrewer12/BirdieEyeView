@@ -101,7 +101,7 @@ def validate(payload):
     require(run["dirty"] is None or type(run["dirty"]) is bool, "run.dirty")
     text(run["id"], "run.id")
     require(re.fullmatch(r"[A-Za-z0-9._-]{1,64}", run["id"]) is not None, "run.id")
-    require(run["suite"] in ("quick", "large"), "run.suite")
+    require(run["suite"] in ("quick", "large", "synthetic"), "run.suite")
     text(run["created_at"], "run.created_at")
     require(re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?Z", run["created_at"]) is not None,
             "run.created_at")

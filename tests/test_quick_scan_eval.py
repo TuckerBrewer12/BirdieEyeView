@@ -45,11 +45,9 @@ def make_result(case_id, matched, total=10, *, error=None):
     )
 
 
-@pytest.mark.parametrize(
-    "manifest_path", quick_eval.SUITE_MANIFEST_PATHS.values(), ids=tuple(quick_eval.SUITE_MANIFEST_PATHS),
-)
-def test_every_committed_case_loads_with_its_image_and_full_hole_coverage(manifest_path):
-    cases = load_cases(manifest_path)
+@pytest.mark.parametrize("suite", ["quick", "large"])
+def test_every_committed_case_loads_with_its_image_and_full_hole_coverage(suite):
+    cases = load_cases(quick_eval.SUITE_MANIFEST_PATHS[suite])
 
     assert cases and len({case.case_id for case in cases}) == len(cases)
     for case in cases:
@@ -445,3 +443,62 @@ def test_failed_structured_export_warns_but_keeps_the_eval_exit_code(monkeypatch
     assert 'Quick scan evaluation' in captured.out
     assert 'Warning: structured results not exported: Invalid run.run_url' in captured.err
     assert not stale.exists()
+
+
+def test_report_keeps_other_players_out_of_the_headline_and_breaks_down_by_label():
+    def labelled(case_id, matched, orientation, *, headline=True):
+        result = make_result(case_id, matched)
+        result.case = EvalCase(**{**result.case.__dict__, "labels": {"orientation": orientation}, "headline": headline})
+        return result
+
+    run = SuiteRun(
+        case_results=[labelled("a", 10, "portrait"), labelled("b", 5, "landscape"), labelled("c_other", 0, "portrait", headline=False)],
+        ocr_seconds_by_image={"card.png": 1.0},
+        suite_seconds=2.0,
+    )
+
+    report = render_report(run)
+    headline, _, other = report.partition("Other players on the same cards")
+
+    assert "2 cases | 15/20 numeric cells correct" in headline
+    assert "1/2 were 100% correct" in headline
+    assert "portrait            1 cases | 10/10 cells (100.0%)" in headline
+    assert "landscape           1 cases | 5/10 cells (50.0%)" in headline
+    assert "c_other" not in headline
+    assert "1 cases | 0/10 numeric cells correct" in other and "c_other" in other
+
+
+def test_case_labels_must_be_plain_values(tmp_path):
+    manifest_path, scorecard_dir = write_manifest(tmp_path, labels={"layout": ["18_hole"]})
+
+    with pytest.raises(EvalConfigurationError, match="labels must map names"):
+        load_cases(manifest_path, scorecard_dir=scorecard_dir)
+
+
+def test_other_players_need_a_matching_headline_case(tmp_path):
+    keys = tmp_path / "keys.json"
+    keys.write_text(json.dumps({"version": 1, "cards": {"card.png": {"players": [{"id": "missing", "headline": True}]}}}))
+
+    with pytest.raises(EvalConfigurationError, match="has no matching case"):
+        quick_eval.load_other_players(keys, [], scorecard_dir=tmp_path, require_images=False)
+
+
+def test_other_players_load_from_card_keys_with_their_card_labels(tmp_path):
+    manifest_path, scorecard_dir = write_manifest(tmp_path, labels={"layout": "18_hole"})
+    holes = {str(h): 5 for h in range(1, 19)}
+    keys = tmp_path / "keys.json"
+    keys.write_text(json.dumps({"version": 1, "cards": {"card.png": {
+        "labels": {"layout": "18_hole", "player_count": 2, "fields_written": ["strokes"]},
+        "players": [
+            {"id": "case", "headline": True},
+            {"id": "case_other", "headline": False, "player_name": "Other", "source_score_format": "raw_strokes",
+             "user_context": "my name is Other.", "expected": {"strokes": holes}},
+        ],
+    }}}))
+
+    cases = load_cases(manifest_path, scorecard_dir=scorecard_dir)
+    [other] = quick_eval.load_other_players(keys, cases, scorecard_dir=scorecard_dir)
+
+    assert other.case_id == "case_other" and not other.headline
+    assert other.labels == {"layout": "18_hole", "player_count": 2}
+    assert other.expected["strokes"][18] == 5
