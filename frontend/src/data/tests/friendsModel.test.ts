@@ -16,7 +16,7 @@ describe("friendshipFromDto", () => {
     expect(casey).toMatchObject({
       direction: "sent",
       status: "pending",
-      other: { id: "user-casey", name: "Casey Marsh", email: "casey@example.com" },
+      other: { id: "user-casey", name: "Casey Marsh" },
       updatedAt: "2026-10-26T09:00:00",
     });
   });
@@ -27,14 +27,14 @@ describe("friendshipFromDto", () => {
     expect(riley?.other.name).toBe("Riley Brooks");
   });
 
-  it("turns a missing timestamp or contact into null", () => {
+  it("turns a missing timestamp or name into null", () => {
     const [dto] = populatedFriendships;
     const mapped = friendshipFromDto(
-      { ...dto, updated_at: "", requester_name: undefined, requester_email: undefined },
+      { ...dto, updated_at: "", requester_name: undefined },
       "user-1",
     );
     expect(mapped.updatedAt).toBeNull();
-    expect(mapped.other).toEqual({ id: dto.requester_id, name: null, email: null, handicapIndex: null, lastPlayed: null });
+    expect(mapped.other).toEqual({ id: dto.requester_id, name: null, handicapIndex: null, lastPlayed: null });
   });
 
   it("carries a friend's index and last round", () => {

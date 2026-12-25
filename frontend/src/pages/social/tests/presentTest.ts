@@ -5,7 +5,6 @@ import { compareLink, friendDetail, requestsLabel } from "../present";
 const person = (handicapIndex: number | null, lastPlayed: string | null): Person => ({
   id: "user-avery",
   name: "Avery Lin",
-  email: null,
   handicapIndex,
   lastPlayed,
 });
