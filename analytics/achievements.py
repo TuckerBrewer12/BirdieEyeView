@@ -135,14 +135,14 @@ def _with_putts(rounds: List[Round]) -> List[Round]:
 
 
 def _scoring_records(complete: List[Round], eighteen: List[Round], nine: List[Round], *, lifetime: bool):
-    total = Round.calculate_total_score
+    total = lambda r: r.calculate_total_score()
     birdies = lambda r: _round_count(r, _to_par_is(-1))
     eagles = lambda r: _round_count(r, _to_par_is(-2))
     lowest, lowest_round = _best_round(eighteen, total, lower=True)
     lowest_nine, lowest_nine_round = _best_round(nine, total, lower=True)
     most_birdies, birdie_round = _best_round(_with_pars(complete), birdies, lower=False)
-    most_gir, gir_round = _best_round(complete, Round.get_total_gir, lower=False)
-    fewest_putts, putts_round = _best_round(eighteen, Round.get_total_putts, lower=True)
+    most_gir, gir_round = _best_round(complete, lambda r: r.get_total_gir(), lower=False)
+    fewest_putts, putts_round = _best_round(eighteen, lambda r: r.get_total_putts(), lower=True)
     values = {
         "lowest_round": lowest,
         "lowest_round_nine": lowest_nine,
@@ -226,7 +226,7 @@ def _home_course(rounds: List[Round], home_course_id: Optional[str]) -> Dict[str
     home = matched[0].course
     layout = home.get_expected_holes()
     holes = el.NINE if layout is not None and len(layout) == HOLES_PER_NINE else el.EIGHTEEN
-    lowest, lowest_round = _best_round(el.complete_rounds(matched, holes), Round.calculate_total_score, lower=True)
+    lowest, lowest_round = _best_round(el.complete_rounds(matched, holes), lambda r: r.calculate_total_score(), lower=True)
     return {
         "home_course_name": home.name or "Home Course",
         "most_rounds_played": len(matched),
@@ -301,7 +301,7 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
     three_putts = lambda r: _round_count(r, lambda row: row["putts"] is not None and row["putts"] >= 3)
 
     def putting(window):
-        fewest, fewest_round = _best_round(window["eighteen"], Round.get_total_putts, lower=True)
+        fewest, fewest_round = _best_round(window["eighteen"], lambda r: r.get_total_putts(), lower=True)
         putting_rounds = _with_putts(window["complete"])
         most_one, one_round = _best_round(putting_rounds, one_putts, lower=False)
         most_three, three_round = _best_round(putting_rounds, three_putts, lower=False)
@@ -332,7 +332,7 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
     }
     highest_gir_pct, highest_gir_pct_round = _best_round(life["complete"], _round_gir_percentage, lower=False)
     year_gir_pct, year_gir_pct_round = _best_round(year["complete"], _round_gir_percentage, lower=False)
-    year_best_gir, year_best_gir_round = _best_round(year["complete"], Round.get_total_gir, lower=False)
+    year_best_gir, year_best_gir_round = _best_round(year["complete"], lambda r: r.get_total_gir(), lower=False)
 
     score_break_rounds = {
         threshold: _first_round(

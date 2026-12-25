@@ -9,6 +9,7 @@ from typing import Any, Awaitable, Callable, Dict, Hashable, List, Literal, Opti
 from analytics import best_rounds
 from analytics import eligibility as el
 from analytics import handicap as hcap
+from analytics.settled_round import settle
 from models import Round, User
 
 HOME_COURSE = "home"
@@ -38,7 +39,7 @@ def timeframe_start(timeframe: Optional[Timeframe], today: date) -> Optional[dat
 class PlayerHistory:
     def __init__(self, user: Optional[User], newest_first: Sequence[Round]):
         self.user = user
-        self.newest_first = list(newest_first)
+        self.newest_first = [settle(r) for r in newest_first]
         self.rounds = el.chronological(reversed(self.newest_first))
         self._answers: "OrderedDict[Hashable, Any]" = OrderedDict()
         self._working: "Dict[Hashable, asyncio.Future[Any]]" = {}

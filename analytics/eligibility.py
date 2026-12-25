@@ -2,6 +2,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Dict, Iterable, List, Optional
 
+from analytics.settled_round import round_fact
 from models import HoleScore, Round
 from models.hole_layout import FULL_ROUND
 
@@ -10,8 +11,7 @@ NINE = 9
 
 
 def scored_holes(round_obj: Round) -> List[HoleScore]:
-    scored = round_obj.scored_holes()
-    return sorted(scored or [], key=lambda score: score.hole_number)
+    return round_obj.scored_holes() or []
 
 
 def hole_par(round_obj: Round, hole_number: int) -> Optional[int]:
@@ -19,24 +19,17 @@ def hole_par(round_obj: Round, hole_number: int) -> Optional[int]:
 
 
 def hole_handicap(round_obj: Round, hole_number: int) -> Optional[int]:
-    score = round_obj.get_hole_score(hole_number)
-    if score is not None and score.handicap_played is not None:
-        return score.handicap_played
-    if round_obj.course is not None:
-        hole = round_obj.course.get_hole(hole_number)
-        if hole is not None:
-            return hole.handicap
-    return None
+    return round_obj.get_hole_handicap(hole_number)
 
 
 def observed_holes(rounds: Iterable[Round]):
     for round_obj in rounds:
-        for score in scored_holes(round_obj):
-            par = hole_par(round_obj, score.hole_number)
+        for score, par in round_obj.scored_with_par():
             if par is not None:
                 yield round_obj, score, par
 
 
+@round_fact
 def round_format(round_obj: Round) -> Optional[int]:
     intended = round_obj.get_intended_holes()
     if intended is None:
