@@ -1,8 +1,12 @@
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { defineConfig, devices, type ReporterDescription } from "@playwright/test";
 
 const collectCoverage = process.env.VITE_COVERAGE === "true";
 
-const sameRasterOnEveryRunner = { args: ["--disable-skia-runtime-opts", "--font-render-hinting=none"] };
+const preinstalledChromium = path.join(process.env.PLAYWRIGHT_BROWSERS_PATH ?? "", "chromium_headless_shell");
+const browser = existsSync(preinstalledChromium) ? { executablePath: preinstalledChromium } : {};
+const sameRasterOnEveryRunner = { ...browser, args: ["--disable-skia-runtime-opts", "--font-render-hinting=none"] };
 
 const reporter: ReporterDescription[] = [process.env.CI ? ["github"] : ["list"]];
 if (collectCoverage) {
@@ -40,6 +44,7 @@ export default defineConfig({
     locale: "en-US",
     colorScheme: "light",
     trace: "on-first-retry",
+    launchOptions: browser,
   },
   webServer: {
     command: "npm run serve:browser-tests",
