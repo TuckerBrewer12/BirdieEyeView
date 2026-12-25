@@ -1,11 +1,11 @@
 from __future__ import annotations
 
-import threading
 from collections import Counter
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, Iterable, List, Optional
 
 from analytics import eligibility as el
+from analytics.settled_round import round_fact
 from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 from models.hole_layout import FRONT_NINE, BACK_NINE
 from models.round import Round
@@ -36,27 +36,26 @@ PUTT_BREAK_THRESHOLDS = list(range(45, 20, -3))
 GIR_BREAK_THRESHOLDS = list(range(3, 19, 3))
 
 
-def _hole_rows(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
-    rows: List[Dict[str, Any]] = []
-    for round_obj in rounds:
-        for score in el.scored_holes(round_obj):
-            par = el.hole_par(round_obj, score.hole_number)
-            rows.append({
-                "round": round_obj,
-                "strokes": score.strokes,
-                "putts": score.putts,
-                "gir": score.green_in_regulation is True,
-                "to_par": score.strokes - par if par is not None else None,
-            })
-    return rows
-
-
-def _count(rows: List[Dict[str, Any]], predicate) -> int:
-    return sum(1 for row in rows if predicate(row))
-
-
-def _to_par_is(value: int):
-    return lambda row: row["to_par"] == value
+@round_fact
+def _tally(round_obj: Round) -> Dict[str, int]:
+    holes = round_obj.scored_with_par()
+    to_pars = [score.strokes - par for score, par in holes if par is not None]
+    putts = [score.putts for score, _ in holes if score.putts is not None]
+    return {
+        "holes": len(holes),
+        "birdies": to_pars.count(-1),
+        "eagles": to_pars.count(-2),
+        "albatrosses": sum(1 for to_par in to_pars if to_par <= -3),
+        "hole_in_ones": sum(1 for score, _ in holes if score.strokes == 1),
+        "pars": to_pars.count(0),
+        "bogeys": to_pars.count(1),
+        "double_bogeys": to_pars.count(2),
+        "triple_bogeys": to_pars.count(3),
+        "quad_bogeys_plus": sum(1 for to_par in to_pars if to_par >= 4),
+        "gir": sum(1 for score, _ in holes if score.green_in_regulation),
+        "one_putts": putts.count(1),
+        "three_putts": sum(1 for count in putts if count >= 3),
+    }
 
 
 def _first_round(rounds: List[Round], predicate) -> Optional[Round]:
@@ -75,19 +74,19 @@ def _best_round(rounds: List[Round], metric, *, lower: bool) -> tuple[Optional[f
     return best_value, best
 
 
-def _streak(rows: List[Dict[str, Any]], predicate) -> tuple[int, Optional[Dict[str, str]]]:
+def _streak(rounds: List[Round], hits) -> tuple[int, Optional[Dict[str, Optional[str]]]]:
     best = 0
-    best_event: Optional[Dict[str, str]] = None
+    best_round: Optional[Round] = None
     current = 0
-    for row in rows:
-        if not predicate(row):
-            current = 0
-            continue
-        current += 1
-        if current > best:
-            best = current
-            best_event = _milestone_event(row["round"])
-    return best, best_event
+    for round_obj in rounds:
+        for hit in hits(round_obj.scored_with_par()):
+            if not hit:
+                current = 0
+                continue
+            current += 1
+            if current > best:
+                best, best_round = current, round_obj
+    return best, _milestone_event(best_round)
 
 
 def _lowest_nine_holes(rounds: List[Round]) -> tuple[Optional[int], Optional[Round]]:
@@ -109,23 +108,6 @@ def _round_gir_percentage(round_obj: Round) -> Optional[float]:
     return (gir / holes) * 100 if holes and gir is not None else None
 
 
-_ROW_CACHE = threading.local()
-
-
-def _round_rows(round_obj: Round) -> List[Dict[str, Any]]:
-    cache = getattr(_ROW_CACHE, "rows", None)
-    if cache is None:
-        return _hole_rows([round_obj])
-    rows = cache.get(id(round_obj))
-    if rows is None:
-        rows = cache[id(round_obj)] = _hole_rows([round_obj])
-    return rows
-
-
-def _round_count(round_obj: Round, predicate) -> int:
-    return _count(_round_rows(round_obj), predicate)
-
-
 def _with_pars(rounds: List[Round]) -> List[Round]:
     return [r for r in rounds if r.total_to_par() is not None]
 
@@ -136,8 +118,8 @@ def _with_putts(rounds: List[Round]) -> List[Round]:
 
 def _scoring_records(complete: List[Round], eighteen: List[Round], nine: List[Round], *, lifetime: bool):
     total = lambda r: r.calculate_total_score()
-    birdies = lambda r: _round_count(r, _to_par_is(-1))
-    eagles = lambda r: _round_count(r, _to_par_is(-2))
+    birdies = lambda r: _tally(r)["birdies"]
+    eagles = lambda r: _tally(r)["eagles"]
     lowest, lowest_round = _best_round(eighteen, total, lower=True)
     lowest_nine, lowest_nine_round = _best_round(nine, total, lower=True)
     most_birdies, birdie_round = _best_round(_with_pars(complete), birdies, lower=False)
@@ -170,20 +152,10 @@ def _scoring_records(complete: List[Round], eighteen: List[Round], nine: List[Ro
     return values, events
 
 
-def _career_totals(rounds: List[Round], rows: List[Dict[str, Any]], *, lifetime: bool) -> Dict[str, Any]:
-    counts = {
-        "birdies": _count(rows, _to_par_is(-1)),
-        "eagles": _count(rows, _to_par_is(-2)),
-        "albatrosses": _count(rows, lambda row: row["to_par"] is not None and row["to_par"] <= -3),
-        "hole_in_ones": _count(rows, lambda row: row["strokes"] == 1),
-        "pars": _count(rows, _to_par_is(0)),
-        "bogeys": _count(rows, _to_par_is(1)),
-        "double_bogeys": _count(rows, _to_par_is(2)),
-        "triple_bogeys": _count(rows, _to_par_is(3)),
-        "quad_bogeys_plus": _count(rows, lambda row: row["to_par"] is not None and row["to_par"] >= 4),
-        "gir": _count(rows, lambda row: row["gir"]),
-        "three_putts": _count(rows, lambda row: row["putts"] is not None and row["putts"] >= 3),
-    }
+def _career_totals(rounds: List[Round], *, lifetime: bool) -> Dict[str, Any]:
+    counts: Counter[str] = Counter()
+    for round_obj in rounds:
+        counts.update(_tally(round_obj))
     if not lifetime:
         return {
             "rounds_played": len(rounds),
@@ -194,7 +166,7 @@ def _career_totals(rounds: List[Round], rows: List[Dict[str, Any]], *, lifetime:
         }
     return {
         "total_rounds_played": len(rounds),
-        "total_holes_played": len(rows),
+        "total_holes_played": counts["holes"],
         "total_birdies": counts["birdies"],
         "total_eagles": counts["eagles"],
         "total_albatrosses": counts["albatrosses"],
@@ -209,12 +181,12 @@ def _career_totals(rounds: List[Round], rows: List[Dict[str, Any]], *, lifetime:
     }
 
 
-def _streaks(rows: List[Dict[str, Any]]):
+def _streaks(rounds: List[Round]):
     found = {
-        "longest_birdie_streak": _streak(rows, _to_par_is(-1)),
-        "longest_par_streak": _streak(rows, lambda row: row["to_par"] is not None and row["to_par"] <= 0),
-        "most_gir_in_a_row": _streak(rows, lambda row: row["gir"]),
-        "longest_2_putt_or_less_streak": _streak(rows, lambda row: row["putts"] is not None and row["putts"] <= 2),
+        "longest_birdie_streak": _streak(rounds, lambda holes: [par is not None and s.strokes - par == -1 for s, par in holes]),
+        "longest_par_streak": _streak(rounds, lambda holes: [par is not None and s.strokes <= par for s, par in holes]),
+        "most_gir_in_a_row": _streak(rounds, lambda holes: [s.green_in_regulation for s, _ in holes]),
+        "longest_2_putt_or_less_streak": _streak(rounds, lambda holes: [s.putts is not None and s.putts <= 2 for s, _ in holes]),
     }
     return {key: value for key, (value, _) in found.items()}, {key: event for key, (_, event) in found.items()}
 
@@ -248,25 +220,21 @@ def notable_achievements(
     now = el.comparable_datetime(moment)
     cutoff = now - timedelta(days=days)
     rounds_list = el.chronological(rounds)
-    _ROW_CACHE.rows = {}
-    try:
-        result = _notable_achievements(rounds_list, now, cutoff, days, home_course_id)
-        by_id = {str(r.id): r for r in rounds_list if r.id is not None}
-        def mark(value, key=None):
-            if isinstance(value, dict):
-                if "round_id" in value and "date" in value and key in ("achievement", "first_round_under_par", "first_eagle", "first_hole_in_one"):
-                    round_obj = by_id.get(str(value["round_id"])) or next((r for r in rounds_list if r.date and _format_date_short(r.date) == value["date"]), None)
-                    value["in_window"] = bool(round_obj and round_obj.date and cutoff <= el.comparable_datetime(round_obj.date) <= now)
-                for name, child in list(value.items()):
-                    mark(child, name)
-            elif isinstance(value, list):
-                for child in value:
-                    mark(child, key)
-        mark(result)
-        result["round_milestones"]["lifetime"]["under_par_position"] = under_par_position(SCORE_BREAK_THRESHOLDS, usual_par(rounds_list))
-        return result
-    finally:
-        _ROW_CACHE.rows = None
+    result = _notable_achievements(rounds_list, now, cutoff, days, home_course_id)
+    by_id = {str(r.id): r for r in rounds_list if r.id is not None}
+    def mark(value, key=None):
+        if isinstance(value, dict):
+            if "round_id" in value and "date" in value and key in ("achievement", "first_round_under_par", "first_eagle", "first_hole_in_one"):
+                round_obj = by_id.get(str(value["round_id"])) or next((r for r in rounds_list if r.date and _format_date_short(r.date) == value["date"]), None)
+                value["in_window"] = bool(round_obj and round_obj.date and cutoff <= el.comparable_datetime(round_obj.date) <= now)
+            for name, child in list(value.items()):
+                mark(child, name)
+        elif isinstance(value, list):
+            for child in value:
+                mark(child, key)
+    mark(result)
+    result["round_milestones"]["lifetime"]["under_par_position"] = under_par_position(SCORE_BREAK_THRESHOLDS, usual_par(rounds_list))
+    return result
 
 
 def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dict[str, Any]:
@@ -286,19 +254,18 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
             "complete": complete,
             "eighteen": el.complete_rounds(window_rounds, el.EIGHTEEN),
             "nine": el.complete_rounds(window_rounds, el.NINE),
-            "rows": _hole_rows(window_rounds),
         }
     life, year = windows["lifetime"], windows["one_year"]
 
     life_records, life_record_events = _scoring_records(life["complete"], life["eighteen"], life["nine"], lifetime=True)
     year_records, year_record_events = _scoring_records(year["complete"], year["eighteen"], year["nine"], lifetime=False)
-    life_streaks, life_streak_events = _streaks(life["rows"])
-    year_streaks, year_streak_events = _streaks(year["rows"])
+    life_streaks, life_streak_events = _streaks(life["rounds"])
+    year_streaks, year_streak_events = _streaks(year["rounds"])
     home_life = _home_course(life["rounds"], home_course_id)
     home_year = _home_course(year["rounds"], home_course_id)
 
-    one_putts = lambda r: _round_count(r, lambda row: row["putts"] == 1)
-    three_putts = lambda r: _round_count(r, lambda row: row["putts"] is not None and row["putts"] >= 3)
+    one_putts = lambda r: _tally(r)["one_putts"]
+    three_putts = lambda r: _tally(r)["three_putts"]
 
     def putting(window):
         fewest, fewest_round = _best_round(window["eighteen"], lambda r: r.get_total_putts(), lower=True)
@@ -345,8 +312,8 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
     if under_par_round is not None and under_par_round.date is not None:
         first_under_par = {"score": under_par_round.calculate_total_score(), **_milestone_event(under_par_round)}
     first_rounds = {
-        "first_eagle": _first_round(life["rounds"], lambda r: _round_count(r, _to_par_is(-2)) > 0),
-        "first_hole_in_one": _first_round(life["rounds"], lambda r: _round_count(r, lambda row: row["strokes"] == 1) > 0),
+        "first_eagle": _first_round(life["rounds"], lambda r: _tally(r)["eagles"] > 0),
+        "first_hole_in_one": _first_round(life["rounds"], lambda r: _tally(r)["hole_in_ones"] > 0),
     }
 
     new_records = [f"break_{t}" for t, r in score_break_rounds.items() if in_window(r)]
@@ -358,8 +325,8 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
         "scoring_records": {"lifetime": life_records, "one_year": year_records},
         "scoring_records_events": {"lifetime": life_record_events, "one_year": year_record_events},
         "career_totals": {
-            "lifetime": _career_totals(life["rounds"], life["rows"], lifetime=True),
-            "one_year": _career_totals(year["rounds"], year["rows"], lifetime=False),
+            "lifetime": _career_totals(life["rounds"], lifetime=True),
+            "one_year": _career_totals(year["rounds"], lifetime=False),
         },
         "best_performance_streaks": {"lifetime": life_streaks, "one_year": year_streaks},
         "best_performance_streaks_events": {"lifetime": life_streak_events, "one_year": year_streak_events},

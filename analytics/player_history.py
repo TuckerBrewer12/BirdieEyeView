@@ -9,6 +9,7 @@ from typing import Any, Awaitable, Callable, Dict, Hashable, List, Literal, Opti
 from analytics import best_rounds
 from analytics import eligibility as el
 from analytics import handicap as hcap
+from analytics.achievements import notable_achievements
 from analytics.settled_round import settle
 from models import Round, User
 
@@ -45,6 +46,7 @@ class PlayerHistory:
         self.user = user
         self.newest_first = [settle(r) for r in newest_first]
         self.rounds = el.chronological(reversed(self.newest_first))
+        self._achievements: Dict[Optional[date], Dict[str, Any]] = {}
         self._answers: "OrderedDict[Hashable, Any]" = OrderedDict()
         self._working: "Dict[Hashable, asyncio.Future[Any]]" = {}
 
@@ -108,6 +110,12 @@ class PlayerHistory:
     @property
     def index_rounds(self) -> List[Round]:
         return [r for i, r in enumerate(self.rounds) if i in self.index_window["eligible"]]
+
+    def achievements(self, today: Optional[date]) -> Dict[str, Any]:
+        if today not in self._achievements:
+            home = self.user.home_course_id if self.user is not None else None
+            self._achievements[today] = notable_achievements(self.rounds, reference_date=today, home_course_id=home)
+        return self._achievements[today]
 
     def handicap_rows(self, rounds: Sequence[Round]) -> List[Dict[str, Any]]:
         return [self._handicap_row_by_round[id(r)] for r in rounds]
