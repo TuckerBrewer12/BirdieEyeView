@@ -1,6 +1,6 @@
 import logging
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Callable, Optional
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
@@ -60,19 +60,31 @@ register_rate_limiter = SlidingWindowRateLimiter()
 auth_request_rate_limiter = SlidingWindowRateLimiter()
 
 
-async def _send_link_unless_recent(
-    db: DatabaseManager, user: User, token_type: str, ttl_minutes: int, link_for, send
-) -> bool:
-    recent = await db.users.has_recent_auth_token(
-        user_id=str(user.id), token_type=token_type, min_created_at=datetime.now(timezone.utc) - RESEND_COOLDOWN
-    )
-    if not recent:
-        await auth_service.send_one_time_link(db, user, token_type, ttl_minutes, link_for, send)
-    return not recent
+async def _email_link_to_account(
+    db: DatabaseManager, action: str, email: str, ip: str, token_type: str, ttl_minutes: int,
+    link_for: Callable[[str], str], send: Callable, *, verified: bool,
+) -> None:
+    try:
+        user = await db.users.get_user_by_email(email)
+        if user is None or user.email_verified != verified:
+            logger.warning("Auth %s no-op: email_fp=%s ip=%s", action, email_fingerprint(email), ip)
+            return
+        if await db.users.has_recent_auth_token(
+            user_id=str(user.id), token_type=token_type, min_created_at=datetime.now(timezone.utc) - RESEND_COOLDOWN
+        ):
+            logger.info("Auth %s throttled: user_id=%s ip=%s", action, user.id, ip)
+            return
+        token = await auth_service.issue_one_time_token(db, user, token_type, ttl_minutes)
+        await auth_service.send_one_time_link(user, token_type, link_for(token), send)
+        logger.info("Auth %s sent: user_id=%s ip=%s", action, user.id, ip)
+    except Exception:
+        logger.exception("Auth %s failed: email_fp=%s ip=%s", action, email_fingerprint(email), ip)
 
 
 @router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
-async def register(req: RegisterRequest, request: Request, db: DatabaseManager = Depends(get_db)):
+async def register(
+    req: RegisterRequest, request: Request, background: BackgroundTasks, db: DatabaseManager = Depends(get_db)
+):
     request_ip = client_ip(request)
     check_rate_limit(
         register_rate_limiter, f"register:ip:{request_ip}",
@@ -106,9 +118,9 @@ async def register(req: RegisterRequest, request: Request, db: DatabaseManager =
     except DuplicateError:
         raise HTTPException(409, EMAIL_ALREADY_REGISTERED) from None
 
-    await auth_service.send_one_time_link(
-        db, user, "email_verify", get_email_verification_ttl_minutes(),
-        lambda token: verification_link(request, token), send_verification_email,
+    token = await auth_service.issue_one_time_token(db, user, "email_verify", get_email_verification_ttl_minutes())
+    background.add_task(
+        auth_service.send_one_time_link, user, "email_verify", verification_link(request, token), send_verification_email,
     )
     logger.info("Auth register success: user_id=%s email_fp=%s ip=%s", user.id, email_fingerprint(req.email), request_ip)
     return RegisterResponse(message=ACCOUNT_CREATED, requires_email_verification=True)
@@ -140,7 +152,9 @@ async def verify_email_from_link(
 
 
 @router.post("/resend-verification", response_model=MessageResponse)
-async def resend_verification(req: ResendVerificationRequest, request: Request, db: DatabaseManager = Depends(get_db)):
+async def resend_verification(
+    req: ResendVerificationRequest, request: Request, background: BackgroundTasks, db: DatabaseManager = Depends(get_db)
+):
     request_ip = client_ip(request)
     check_rate_limit(
         auth_request_rate_limiter, f"resend:req:ip:{request_ip}",
@@ -154,15 +168,11 @@ async def resend_verification(req: ResendVerificationRequest, request: Request, 
         env_int("RESEND_VERIFICATION_RATE_LIMIT_PER_EMAIL_WINDOW_SECONDS", 300),
         TOO_MANY_VERIFICATION_RESENDS_FOR_EMAIL,
     )
-    user = await db.users.get_user_by_email(req.email)
-    if user and not user.email_verified:
-        sent = await _send_link_unless_recent(
-            db, user, "email_verify", get_email_verification_ttl_minutes(),
-            lambda token: verification_link(request, token), send_verification_email,
-        )
-        logger.info("Auth resend-verification %s: user_id=%s ip=%s", "sent" if sent else "throttled", user.id, request_ip)
-    else:
-        logger.warning("Auth resend-verification no-op: email_fp=%s ip=%s", email_fingerprint(req.email), request_ip)
+    background.add_task(
+        _email_link_to_account, db, "resend-verification", req.email, request_ip, "email_verify",
+        get_email_verification_ttl_minutes(), lambda token: verification_link(request, token),
+        send_verification_email, verified=False,
+    )
     return MessageResponse(message=VERIFICATION_SENT_IF_ACCOUNT_EXISTS)
 
 
@@ -235,7 +245,9 @@ async def logout(
 
 
 @router.post("/forgot-password", response_model=MessageResponse)
-async def forgot_password(req: ForgotPasswordRequest, request: Request, db: DatabaseManager = Depends(get_db)):
+async def forgot_password(
+    req: ForgotPasswordRequest, request: Request, background: BackgroundTasks, db: DatabaseManager = Depends(get_db)
+):
     request_ip = client_ip(request)
     check_rate_limit(
         auth_request_rate_limiter, f"forgot:req:ip:{request_ip}",
@@ -243,15 +255,11 @@ async def forgot_password(req: ForgotPasswordRequest, request: Request, db: Data
         env_int("FORGOT_PASSWORD_RATE_LIMIT_WINDOW_SECONDS", 300),
         TOO_MANY_RESET_ATTEMPTS,
     )
-    user = await db.users.get_user_by_email(req.email)
-    if user and user.email_verified:
-        sent = await _send_link_unless_recent(
-            db, user, "password_reset", get_password_reset_ttl_minutes(),
-            lambda token: password_reset_link(request, token), send_password_reset_email,
-        )
-        logger.info("Auth forgot-password %s: user_id=%s ip=%s", "sent" if sent else "throttled", user.id, request_ip)
-    else:
-        logger.warning("Auth forgot-password no-op: email_fp=%s ip=%s", email_fingerprint(req.email), request_ip)
+    background.add_task(
+        _email_link_to_account, db, "forgot-password", req.email, request_ip, "password_reset",
+        get_password_reset_ttl_minutes(), lambda token: password_reset_link(request, token),
+        send_password_reset_email, verified=True,
+    )
     return MessageResponse(message=RESET_LINK_SENT_IF_ACCOUNT_EXISTS)
 
 

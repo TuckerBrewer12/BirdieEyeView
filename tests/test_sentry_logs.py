@@ -6,7 +6,9 @@ from fastapi.testclient import TestClient
 from sentry_sdk.transport import Transport
 
 import api.main
+from api.dependencies import get_db
 from api.monitoring import MASKED_IP, init_monitoring, masked_ip_message
+from tests.helpers import make_async_repo, make_mock_database
 
 REQUEST_ID_HEADER = "X-Request-ID"
 
@@ -108,6 +110,24 @@ def test_logged_exception_becomes_an_issue_tagged_with_the_request_id(sentry):
     assert event["exception"]["values"][-1]["value"] == "smtp down"
     assert event["tags"]["transaction_id"] == response.headers[REQUEST_ID_HEADER]
     assert any(log["body"] == "API error response: status=500" for log in transport.logs)
+
+
+def test_a_failed_account_lookup_after_the_reply_becomes_an_issue(sentry):
+    client, transport = sentry
+    users = make_async_repo(get_user_by_email=None)
+    users.get_user_by_email.side_effect = ConnectionError("database down")
+    client.app.dependency_overrides[get_db] = lambda: make_mock_database(users=users)
+
+    response = client.post(
+        "/api/auth/forgot-password", json={"email": "ada@example.com"}, headers={"user-agent": "browser"}
+    )
+
+    assert response.status_code == 200
+    sentry_sdk.get_client().flush()
+    [event] = transport.events
+    assert event["exception"]["values"][-1]["value"] == "database down"
+    assert event["tags"]["transaction_id"] == response.headers[REQUEST_ID_HEADER]
+    assert "ada@example.com" not in str(event)
 
 
 def test_access_and_outbound_http_logs_stay_out_of_sentry(sentry):
