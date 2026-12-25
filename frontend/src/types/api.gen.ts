@@ -1993,7 +1993,7 @@ export interface components {
             /** Course Id */
             course_id?: string | null;
             /** File */
-            file: string;
+            file?: string | null;
             /** Ocr Text */
             ocr_text?: string | null;
             /** User Context */

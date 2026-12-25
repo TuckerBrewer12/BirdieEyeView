@@ -5708,9 +5708,16 @@
             "title": "Course Id"
           },
           "file": {
-            "contentMediaType": "application/octet-stream",
-            "title": "File",
-            "type": "string"
+            "anyOf": [
+              {
+                "contentMediaType": "application/octet-stream",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "File"
           },
           "ocr_text": {
             "anyOf": [
@@ -5735,9 +5742,6 @@
             "title": "User Context"
           }
         },
-        "required": [
-          "file"
-        ],
         "title": "ScanExtractRequest",
         "type": "object"
       },
