@@ -239,3 +239,40 @@ def test_signing_in_opening_the_app_and_restarting_work_the_dashboard_out_ahead(
     assert reads == [alice["id"]] * 3
     ok(api.client.get(dashboard, headers=alice["headers"]))
     assert len(reads) == 3
+
+
+def test_a_round_opens_from_the_history_already_in_memory(api, monkeypatch):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    course = custom_course(api, alice)
+    round_id = save_round(api, alice, course)
+    save_round(api, alice, course, date="2026-10-02")
+    queries = []
+    run = asyncpg.Connection._execute
+
+    async def counted(self, query, *args, **kwargs):
+        queries.append(query)
+        return await run(self, query, *args, **kwargs)
+
+    monkeypatch.setattr(asyncpg.Connection, "_execute", counted)
+
+    def read(user: dict, wanted) -> tuple:
+        queries.clear()
+        response = api.client.get(f"/api/rounds/{wanted}", headers=user["headers"])
+        return response, len(queries)
+
+    warm, warm_queries = read(alice, round_id)
+    api.client.app.state.histories = None
+    cold, cold_queries = read(alice, round_id)
+
+    assert ok(warm).json()["id"] == round_id
+    assert 0 < warm_queries <= 3
+    assert cold_queries > warm_queries
+    assert ok(cold).content == warm.content
+
+    ok(api.client.put(f"/api/rounds/{round_id}", headers=alice["headers"], json={"notes": "windy"}))
+    assert ok(read(alice, round_id)[0]).json()["notes"] == "windy"
+
+    assert read(bob, round_id)[0].status_code == 403
+    assert read(alice, uuid.uuid4())[0].status_code == 404
+    ok(api.client.delete(f"/api/rounds/{round_id}", headers=alice["headers"]), 204)
+    assert read(alice, round_id)[0].status_code == 404

@@ -42,12 +42,6 @@ def _database(user: User, rounds: list[Round]):
         ]
         return picked[offset:offset + limit if limit is not None else None]
 
-    async def get_round(round_id):
-        return next(r for r in rounds if r.id == round_id)
-
-    async def get_round_owner_id(_round_id):
-        return user.id
-
     async def are_friends(_a, _b):
         return False
 
@@ -56,8 +50,6 @@ def _database(user: User, rounds: list[Round]):
         rounds=SimpleNamespace(
             get_round_summaries_for_user=get_round_summaries_for_user,
             get_rounds_for_user=get_rounds_for_user,
-            get_round=get_round,
-            get_round_owner_id=get_round_owner_id,
         ),
         friendships=SimpleNamespace(are_friends=are_friends),
     )
