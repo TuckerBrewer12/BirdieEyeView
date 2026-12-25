@@ -11,6 +11,8 @@ import {
 import type { AuthUserDto, MessageDto } from "@/types/api";
 import { AuthContext, type AuthState } from "./auth";
 
+const SAME_RETURN_MS = 1000;
+
 const EMPTY_AUTH_STATE: AuthState = {
   userId: null,
   name: null,
@@ -89,18 +91,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [refreshSession]);
 
   useEffect(() => {
-    const handleFocus = () => {
+    let lastCheckAt = -Infinity;
+    const checkOnReturn = () => {
+      const now = performance.now();
+      if (now - lastCheckAt < SAME_RETURN_MS) return;
+      lastCheckAt = now;
       void refreshSession();
     };
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
-        void refreshSession();
+        checkOnReturn();
       }
     };
-    window.addEventListener("focus", handleFocus);
+    window.addEventListener("focus", checkOnReturn);
     document.addEventListener("visibilitychange", handleVisibility);
     return () => {
-      window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("focus", checkOnReturn);
       document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, [refreshSession]);
