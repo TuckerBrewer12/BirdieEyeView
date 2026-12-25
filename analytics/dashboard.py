@@ -84,6 +84,8 @@ def whs_breakdown(
         diff = by_index.get(score_row["round_index"], {})
         rows.append({
             "round_index": score_row["round_index"],
+            "round_id": score_row.get("round_id"),
+            "date": rounds[i].date,
             "course_name": score_row.get("course_name"),
             "course_rating": diff.get("course_rating"),
             "slope_rating": diff.get("slope_rating"),

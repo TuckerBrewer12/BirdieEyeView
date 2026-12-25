@@ -1630,6 +1630,8 @@ def test_stats_endpoints_answer_from_seeded_rounds(api):
     assert dashboard["handicap_index"] == body["dashboard"]["handicap_index"]
     assert dashboard["scoring_average_l5"] == 82.0
     assert sum(row["used"] for row in dashboard["whs"]["rows"]) == dashboard["whs"]["count_used"] == 1
+    for row in dashboard["whs"]["rows"]:
+        assert get(f"/api/rounds/{row['round_id']}").json()["date"] == row["date"]
 
     edited = api.client.put(f"/api/rounds/{rounds[0]}", headers=alice["headers"],
                             json={"hole_scores": [{"hole_number": 1, "strokes": 5, "putts": 3}]})
