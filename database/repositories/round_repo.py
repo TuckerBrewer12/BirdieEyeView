@@ -539,16 +539,14 @@ class RoundRepositoryDB:
                     user_tee_id,
                 )
                 hole_ids = await self._load_hole_id_map(conn, UUID(course_id))
-                for score in scores:
-                    await conn.execute(
-                        """UPDATE users.hole_scores SET hole_id=$3, par_played=$4, handicap_played=$5
-                           WHERE round_id=$1 AND hole_number=$2""",
-                        row["id"],
-                        score.hole_number,
-                        hole_ids.get(score.hole_number),
-                        score.par_played,
-                        score.handicap_played,
-                    )
+                await conn.executemany(
+                    """UPDATE users.hole_scores SET hole_id=$3, par_played=$4, handicap_played=$5
+                       WHERE round_id=$1 AND hole_number=$2""",
+                    [
+                        (row["id"], s.hole_number, hole_ids.get(s.hole_number), s.par_played, s.handicap_played)
+                        for s in scores
+                    ],
+                )
                 await self._persist_derived_state(conn, row["id"], round_, row["user_id"])
                 return round_
         except asyncpg.IntegrityConstraintViolationError as error:
