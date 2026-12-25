@@ -5,6 +5,8 @@ from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
 import api.main as api_main
+from api.error_responses import SERVICE_UNAVAILABLE
+from database.exceptions import DatabaseUnavailableError
 
 
 def make_client(monkeypatch, **environment):
@@ -76,6 +78,7 @@ def test_unhandled_api_error_returns_generic_detail(monkeypatch):
 
 @pytest.mark.asyncio
 async def test_lifespan_initializes_and_closes_database(monkeypatch):
+    monkeypatch.setenv("DB_ANSWER_TIMEOUT_SECONDS", "40")
     app = api_main.FastAPI()
     monkeypatch.setattr(api_main, "validate_deployment_security", MagicMock())
     monkeypatch.setattr(api_main.db, "initialize", AsyncMock())
@@ -89,6 +92,7 @@ async def test_lifespan_initializes_and_closes_database(monkeypatch):
         )
 
     api_main.db.initialize.assert_awaited_once()
+    assert api_main.db.initialize.await_args.kwargs["answer_within"] == 40
     api_main.db.close.assert_awaited_once()
 
 
@@ -137,3 +141,16 @@ def test_every_documented_reply_has_a_schema_and_only_status_probes_are_hidden()
             replies = {code: reply for code, reply in operation["responses"].items() if code.startswith("2")}
             for code, reply in replies.items():
                 assert code == "204" or reply["content"]["application/json"]["schema"], (method, path)
+
+
+def test_an_unavailable_database_answers_503_and_is_logged_as_an_error(caplog):
+    app = api_main.create_app()
+
+    @app.post("/api/test-save")
+    async def save():
+        raise DatabaseUnavailableError from TimeoutError()
+
+    response = TestClient(app, base_url="http://localhost").post("/api/test-save")
+    assert (response.status_code, response.json()) == (503, {"detail": SERVICE_UNAVAILABLE})
+    logged = next(record for record in caplog.records if record.message.startswith("Database unavailable"))
+    assert logged.levelname == "ERROR" and isinstance(logged.exc_info[1].__cause__, TimeoutError)

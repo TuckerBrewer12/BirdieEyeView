@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, File, HTTPException
 logger = logging.getLogger(__name__)
 
 from database.db_manager import DatabaseManager
-from database.exceptions import IntegrityError
+from database.exceptions import DatabaseUnavailableError, IntegrityError
 from api.messages import (
     COURSE_ID_MUST_BE_A_VALID_UUID, COURSE_ID_NOT_FOUND, FORBIDDEN, OCR_TEXT_INVALID, OCR_TEXT_TOO_LONG,
     PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES,
@@ -228,7 +228,7 @@ async def extract_scan(
         ) from None
     except FileNotFoundError:
         raise ScanExtractionError(400, UPLOAD_NOT_PROCESSED, category="invalid_upload", stage=failure_stage) from None
-    except EnvironmentError:
+    except (EnvironmentError, DatabaseUnavailableError):
         logger.exception("Scan extraction service unavailable")
         raise ScanExtractionError(500, SCAN_FAILED, category="service_unavailable", stage=failure_stage) from None
     except ScanExtractionError:
