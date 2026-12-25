@@ -1,4 +1,4 @@
-from typing import Literal, Optional
+from typing import List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
@@ -8,9 +8,15 @@ from api.messages import ERROR_CODES
 ErrorCode = Literal[tuple(ERROR_CODES.values())]
 
 
+class FieldError(BaseModel):
+    field: Optional[str]
+    message: str
+
+
 class ErrorResponse(BaseModel):
     detail: str
     code: Optional[ErrorCode] = None
+    errors: Optional[List[FieldError]] = None
 
 
 class ResponseModel(BaseModel):

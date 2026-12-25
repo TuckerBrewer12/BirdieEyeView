@@ -864,12 +864,12 @@ def test_scan_error_message_matches_what_was_detected(api, scan_providers):
 
     nobody = extract(EAGLE_VINES_WITH_INITIALS, "Zed")
     assert nobody.status_code == 422, nobody.text
-    assert nobody.json() == {"detail": UNCLEAR_PLAYER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"}}
+    assert nobody.json() == {"detail": UNCLEAR_PLAYER_NAME, "code": "UNCLEAR_PLAYER_NAME", "failure": {"category": "unreadable_scores", "stage": "parse"}}
 
     unreadable = extract(INCOMPLETE_FULL_ROW, "Tucker")
     assert unreadable.status_code == 422, unreadable.text
     assert unreadable.json() == {
-        "detail": UNREADABLE_SCORE_ROWS, "failure": {"category": "unreadable_scores", "stage": "parse"},
+        "detail": UNREADABLE_SCORE_ROWS, "code": "UNREADABLE_SCORE_ROWS", "failure": {"category": "unreadable_scores", "stage": "parse"},
     }
 
 
@@ -977,7 +977,7 @@ def test_scan_rejects_oversized_ocr_at_both_boundaries(api, scan_markdown, route
         state["merge_result"] = "x" * (limit + 1)
     response = api.client.post(f"/api/scan/{route}", files=upload())
     assert response.status_code == 422, response.text[:300]
-    expected = {"detail": "This file has more text than a scorecard. Try a photo of just the card."}
+    expected = {"detail": "This file has more text than a scorecard. Try a photo of just the card.", "code": "OCR_TEXT_TOO_LONG"}
     if route == "extract":
         expected["failure"] = {"category": "unreadable_scores", "stage": "ocr"}
     assert response.json() == expected
@@ -1137,7 +1137,7 @@ def test_cloning_a_course_that_does_not_exist_is_not_found(api):
 
     response = api.client.post(f"/api/courses/{uuid.uuid4()}/clone", headers=alice["headers"])
 
-    assert (response.status_code, response.json()) == (404, {"detail": SOURCE_COURSE_NOT_FOUND})
+    assert (response.status_code, response.json()) == (404, {"detail": SOURCE_COURSE_NOT_FOUND, "code": "SOURCE_COURSE_NOT_FOUND"})
 
 
 def test_creating_a_tee_with_a_taken_name_is_a_conflict(api):
@@ -1148,7 +1148,7 @@ def test_creating_a_tee_with_a_taken_name_is_a_conflict(api):
     again = api.client.post(tees, headers=alice["headers"], json={"name": "Gold"})
 
     assert first.status_code == 201, first.text
-    assert (again.status_code, again.json()) == (409, {"detail": USER_TEE_EXISTS.format(name="Gold")})
+    assert (again.status_code, again.json()) == (409, {"detail": USER_TEE_EXISTS.format(name="Gold"), "code": "USER_TEE_EXISTS"})
     assert [t["name"] for t in api.client.get(tees, headers=alice["headers"]).json()] == ["Gold"]
 
 
@@ -1179,9 +1179,9 @@ def test_signing_up_with_another_golfers_private_home_course_is_refused(api):
     unknown = signup(str(uuid.uuid4()))
 
     assert (refused.status_code, refused.json()) == (403, {"detail": FORBIDDEN, "code": "FORBIDDEN"})
-    assert (unknown.status_code, unknown.json()) == (400, {"detail": HOME_COURSE_NOT_FOUND})
+    assert (unknown.status_code, unknown.json()) == (400, {"detail": HOME_COURSE_NOT_FOUND, "code": "HOME_COURSE_NOT_FOUND"})
     assert (api.login("bob@example.com").status_code, api.login("bob@example.com").json()) == (
-        401, {"detail": INVALID_CREDENTIALS}
+        401, {"detail": INVALID_CREDENTIALS, "code": "INVALID_CREDENTIALS"}
     )
 
 
@@ -1195,7 +1195,7 @@ def test_a_course_the_database_refuses_answers_without_sql_detail(api, monkeypat
     monkeypatch.setattr(CourseRepositoryDB, "create_course", refuses)
     response = api.client.post("/api/courses", headers=alice["headers"], json={"name": "Refused Links"})
 
-    assert (response.status_code, response.json()) == (422, {"detail": COURSE_DATA_INVALID})
+    assert (response.status_code, response.json()) == (422, {"detail": COURSE_DATA_INVALID, "code": "COURSE_DATA_INVALID"})
 
 
 def test_a_new_nine_hole_course_rating_covers_its_nine_holes(api):
@@ -1262,7 +1262,7 @@ def test_a_friend_request_to_an_unknown_code_is_not_found(api):
 
     response = api.client.post("/api/users/me/friends", headers=alice["headers"], json={"addressee_friend_code": "ZZZZZZ"})
 
-    assert (response.status_code, response.json()) == (404, {"detail": FRIEND_CODE_NOT_FOUND})
+    assert (response.status_code, response.json()) == (404, {"detail": FRIEND_CODE_NOT_FOUND, "code": "FRIEND_CODE_NOT_FOUND"})
 
 
 def test_a_missing_ocr_key_answers_a_generic_scan_failure(api, scan_providers, monkeypatch):
@@ -1290,15 +1290,24 @@ def test_validation_errors_arrive_as_one_readable_message(api):
         f"/api/users/{alice['id']}", headers=alice["headers"] | {"Content-Type": "application/json"}, content="{"
     )
 
-    assert (repeated_tees.status_code, repeated_tees.json()) == (422, {"detail": "Each tee needs a different name."})
-    assert (out_of_range.status_code, out_of_range.json()) == (422, {"detail": VALUES_INVALID})
-    assert (malformed.status_code, malformed.json()) == (422, {"detail": VALUES_INVALID})
+    assert (repeated_tees.status_code, repeated_tees.json()) == (422, {
+        "detail": "Each tee needs a different name.", "code": "VALUES_INVALID",
+        "errors": [{"field": None, "message": "Each tee needs a different name."}],
+    })
+    assert (out_of_range.status_code, out_of_range.json()) == (422, {
+        "detail": VALUES_INVALID, "code": "VALUES_INVALID",
+        "errors": [{"field": "handicap", "message": "Input should be less than or equal to 54"}],
+    })
+    assert (malformed.status_code, malformed.json()) == (422, {
+        "detail": VALUES_INVALID, "code": "VALUES_INVALID", "errors": [{"field": None, "message": "JSON decode error"}],
+    })
 
 
-@pytest.mark.parametrize(("error", "status", "detail"), [
-    (NotFoundError, 404, ITEM_NOT_FOUND), (DuplicateError, 409, ITEM_CONFLICT), (IntegrityError, 422, CHANGES_INVALID),
+@pytest.mark.parametrize(("error", "status", "detail", "code"), [
+    (NotFoundError, 404, ITEM_NOT_FOUND, "ITEM_NOT_FOUND"), (DuplicateError, 409, ITEM_CONFLICT, "ITEM_CONFLICT"),
+    (IntegrityError, 422, CHANGES_INVALID, "CHANGES_INVALID"),
 ])
-def test_a_database_error_no_route_maps_is_not_a_500(api, monkeypatch, error, status, detail):
+def test_a_database_error_no_route_maps_is_not_a_500(api, monkeypatch, error, status, detail, code):
     alice = api.user("alice@example.com")
 
     async def fails(self, user_id, **fields):
@@ -1307,7 +1316,7 @@ def test_a_database_error_no_route_maps_is_not_a_500(api, monkeypatch, error, st
     monkeypatch.setattr(UserRepositoryDB, "update_user", fails)
     response = api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"scoring_goal": 80})
 
-    assert (response.status_code, response.json()) == (status, {"detail": detail})
+    assert (response.status_code, response.json()) == (status, {"detail": detail, "code": code})
 
 
 def test_a_rejected_scan_save_is_422_like_every_other_route(api, monkeypatch):
@@ -1656,7 +1665,7 @@ def test_course_list_and_search_show_masters_and_only_your_own_courses(api):
     assert get(f"/api/courses/search?q=links&user_id={alice['id']}", bob).status_code == 403
     assert get("/api/courses/search?q=nowhere&include_external=true").status_code == 401
     unsafe = get("/api/courses/search?q=x%20--", bob)
-    assert (unsafe.status_code, unsafe.json()) == (422, {"detail": Q_MUST_BE_PLAIN_TEXT_OF_AT_MOST_120_CHARACTERS})
+    assert (unsafe.status_code, unsafe.json()) == (422, {"detail": Q_MUST_BE_PLAIN_TEXT_OF_AT_MOST_120_CHARACTERS, "code": "Q_MUST_BE_PLAIN_TEXT_OF_AT_MOST_120_CHARACTERS"})
 
     custom_course(api, bob, name="Bob_s Links")
     assert names(get("/api/courses/search?q=_", bob)) == ["Bob_s Links"]
@@ -1684,7 +1693,7 @@ def test_course_clone_edit_and_create_rules(api):
     provider_taken = edit(other, {"external_course_id": "ext-1"})
     assert (provider_taken.status_code, provider_taken.json()["detail"]) == (409, COURSE_PROVIDER_ID_TAKEN)
     name_taken = edit(other, {"name": "my links"})
-    assert (name_taken.status_code, name_taken.json()) == (409, {"detail": COURSE_NAME_TAKEN})
+    assert (name_taken.status_code, name_taken.json()) == (409, {"detail": COURSE_NAME_TAKEN, "code": "COURSE_NAME_TAKEN"})
 
     par_from_holes = edit(lookalike, {"par": 70})
     assert (par_from_holes.status_code, par_from_holes.json()["detail"]) == (422, COURSE_PAR_FROM_HOLES)

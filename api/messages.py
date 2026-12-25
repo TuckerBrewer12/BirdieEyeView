@@ -1,3 +1,5 @@
+import re
+
 FORBIDDEN = "Forbidden"
 NOT_AUTHENTICATED = "Not authenticated"
 CROSS_SITE_REQUEST_REFUSED = "This request came from another site and was refused."
@@ -13,13 +15,6 @@ VALUES_INVALID = "Some of the values sent aren't valid. Check them and try again
 ITEM_NOT_FOUND = "That item no longer exists."
 ITEM_CONFLICT = "That conflicts with something already saved."
 CHANGES_INVALID = "Those changes aren't valid."
-
-ERROR_CODES = {
-    EMAIL_NOT_VERIFIED: "EMAIL_NOT_VERIFIED",
-    NOT_AUTHENTICATED: "NOT_AUTHENTICATED",
-    INVALID_OR_EXPIRED_TOKEN: "INVALID_OR_EXPIRED_TOKEN",
-    FORBIDDEN: "FORBIDDEN",
-}
 
 ACCOUNT_CREATED = "Account created. Check your email to verify your account before signing in."
 EMAIL_VERIFIED = "Email verified. You can now sign in."
@@ -141,3 +136,24 @@ SCAN_REVIEW_NOTES = {
     "shots_exceed_strokes": "Hole {hole} shots to green exceed strokes",
     "breakdown_conflict": "Hole {hole} score breakdown conflicts with total strokes",
 }
+
+NOTICES = {
+    ACCOUNT_CREATED, EMAIL_VERIFIED, VERIFICATION_SENT_IF_ACCOUNT_EXISTS, LOGGED_OUT, RESET_LINK_SENT_IF_ACCOUNT_EXISTS,
+    PASSWORD_RESET_COMPLETE, PLAYER_NAME_NOT_READ,
+}
+ERROR_CODES = {
+    text: name for name, text in list(globals().items())
+    if name.isupper() and isinstance(text, str) and text not in NOTICES
+}
+_TEMPLATE_CODES = [
+    (re.compile(re.sub(r"\\\{\w+\\\}", ".*", re.escape(text)), re.DOTALL), code)
+    for text, code in ERROR_CODES.items() if "{" in text
+]
+
+
+def error_code(detail: object) -> str | None:
+    if not isinstance(detail, str):
+        return None
+    return ERROR_CODES.get(detail) or next(
+        (code for pattern, code in _TEMPLATE_CODES if pattern.fullmatch(detail)), None
+    )

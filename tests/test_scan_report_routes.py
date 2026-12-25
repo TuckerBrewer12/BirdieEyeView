@@ -129,7 +129,7 @@ def test_metadata_rejects_identity_fields_and_invalid_values_without_echoing_the
     store = FakeReportStore()
     response = send_report(client_for(store), values=metadata(**extra))
     assert response.status_code == 422
-    assert response.json() == {"detail": "Invalid report metadata."}
+    assert response.json() == {"detail": "Invalid report metadata.", "code": "REPORT_METADATA_INVALID"}
     assert not store.reports
 
 
