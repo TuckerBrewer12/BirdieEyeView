@@ -1,6 +1,5 @@
 import { useDashboardPageViewModel } from "./useDashboardPageViewModel";
-import { DashboardMobileLayout } from "./components/DashboardMobileLayout";
-import { DashboardDesktopLayout } from "./components/DashboardDesktopLayout";
+import { DashboardLayout } from "./components/DashboardLayout";
 import { HandicapBreakdownSheet } from "./components/HandicapBreakdownSheet";
 import { Alert, AlertDescription, AlertRetry, LoadingState, PageTitle } from "@/brand";
 
@@ -32,10 +31,10 @@ export function DashboardPage({ userId }: DashboardPageProps) {
   return (
     <>
       <div className="md:hidden">
-        <DashboardMobileLayout vm={vm} />
+        <DashboardLayout compact vm={vm} />
       </div>
       <div className="hidden md:block">
-        <DashboardDesktopLayout vm={vm} />
+        <DashboardLayout vm={vm} />
       </div>
       <HandicapBreakdownSheet
         open={vm.handicapSheetOpen}

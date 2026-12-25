@@ -16,14 +16,11 @@ import {
   scoringAverageFrom,
   whsFrom,
   type BestRound,
-  type ChangeVerdict,
   type GoalProgress,
   type HandicapMonth,
   type ScoringAverage,
   type WhsBreakdown,
 } from "./model";
-
-export type { ChangeVerdict, WhsBreakdown };
 
 export interface DashboardPageViewModel {
   loaded: boolean;

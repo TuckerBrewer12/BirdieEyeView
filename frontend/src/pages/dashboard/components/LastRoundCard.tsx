@@ -9,10 +9,9 @@ import { countNoun, lastRoundLabel, ninesAndTee } from "../present";
 interface LastRoundCardProps {
   round: RoundSummary;
   compact?: boolean;
-  className?: string;
 }
 
-export function LastRoundCard({ round, compact = false, className }: LastRoundCardProps) {
+export function LastRoundCard({ round, compact = false }: LastRoundCardProps) {
   const toPar = toParDisplay(round.toPar);
   const score = round.score ?? "—";
   const pill = <ToParPill toPar={round.toPar} size={compact ? "md" : "lg"} />;
@@ -24,7 +23,7 @@ export function LastRoundCard({ round, compact = false, className }: LastRoundCa
       render={<Link to={`/rounds/${round.id}`} />}
       interactive
       aria-label={`Last round at ${courseLabel(round.course?.name)}: ${score}, ${toPar}. Open the round`}
-      className={cn(compact ? "gap-3.5 px-5 py-6" : "grid grid-cols-last-round gap-8 px-8 py-7", className)}
+      className={compact ? "gap-3.5 px-5 py-6" : "grid grid-cols-last-round gap-8 px-8 py-7"}
     >
       {compact ? (
         <>
