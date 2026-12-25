@@ -1,4 +1,3 @@
-import asyncio
 import logging
 from uuid import UUID
 
@@ -56,12 +55,10 @@ async def get_round(
     current_user: User = Depends(get_current_user),
     histories: HistoryCache = Depends(get_histories),
 ):
-    await _check_round_ownership(round_id, current_user, db)
-    round_, history = await asyncio.gather(
-        db.rounds.get_round(str(round_id)),
-        histories.load(current_user),
-    )
-    if not round_:
+    history = await histories.load(current_user)
+    round_ = next((r for r in history.newest_first if r.id == str(round_id)), None)
+    if round_ is None:
+        await _check_round_ownership(round_id, current_user, db)
         raise HTTPException(404, ROUND_NOT_FOUND)
     return round_detail(round_, history.handicap_index)
 
