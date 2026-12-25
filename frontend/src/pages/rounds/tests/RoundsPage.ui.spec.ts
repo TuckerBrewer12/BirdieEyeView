@@ -91,6 +91,19 @@ test("a record badge beside the course opens its note and stays on the list", as
   await rounds.seesRoundCount(10);
 });
 
+test("badges wait until there are ten rounds", async ({ rounds }) => {
+  await rounds.open(storedRounds);
+  await rounds.seesNoBadges();
+});
+
+test("a filter that shows fewer than ten rounds keeps the badges", async ({ rounds }) => {
+  await rounds.open(recordRounds);
+  await rounds.filterByCourse("Blue Rock");
+  await rounds.seesRoundCount(1);
+  await rounds.tapBadge("Blue Rock", "Fewest putts");
+  await rounds.seesBadgeNote("28 putts, your fewest in a round.");
+});
+
 test("tapping a round opens its detail page", async ({ rounds }) => {
   await rounds.open(storedRounds);
   await rounds.tapRound("Half Moon Bay");

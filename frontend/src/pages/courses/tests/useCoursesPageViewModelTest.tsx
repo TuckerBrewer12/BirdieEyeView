@@ -110,4 +110,12 @@ describe("useCoursesPageViewModel", () => {
     await waitFor(() => expect(result.current.recordsFor("course-hmb")).toEqual([{ kind: "most-played", value: 2 }]));
     expect(result.current.recordsFor("course-blue-rock")).toEqual([]);
   });
+
+  it("gives no Most played badge before ten rounds", async () => {
+    const rounds = new FakeRoundsRepository({ rounds: storedRounds });
+    const { result } = renderVm(new FakeCoursesRepository(populatedCourses), rounds);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {});
+    expect(result.current.recordsFor("course-hmb")).toEqual([]);
+  });
 });

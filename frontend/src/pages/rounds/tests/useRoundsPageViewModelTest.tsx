@@ -129,4 +129,10 @@ describe("useRoundsPageViewModel", () => {
     expect(result.current.recordsFor("round-3").map((record) => record.kind)).toEqual(["lowest-score", "fewest-putts"]);
     expect(result.current.recordsFor("round-1")).toEqual([]);
   });
+
+  it("gives no records before ten rounds", async () => {
+    const { result } = renderVm();
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.recordsFor("round-3")).toEqual([]);
+  });
 });
