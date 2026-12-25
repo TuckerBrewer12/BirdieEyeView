@@ -34,7 +34,7 @@ def transactions(monkeypatch):
 
 def scan_client():
     client = client_for()
-    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace()
+    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace(rounds=None)
     client.app.dependency_overrides[get_optional_current_user] = lambda: None
     return client
 
