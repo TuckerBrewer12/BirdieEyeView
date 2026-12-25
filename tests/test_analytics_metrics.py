@@ -19,7 +19,7 @@ def test_unknown_gir_is_neither_a_hit_nor_a_miss():
 
     result = greens.overall_gir_percentage([r])
 
-    assert (result["holes_played"], result["total_gir"], result["total_missed_gir"]) == (1, 1, 0)
+    assert (result["holes_played"], result["total_gir"]) == (1, 1)
     assert result["gir_percentage"] == 100.0
     assert greens.overall_gir_percentage([round_({1: {"strokes": 4}})])["gir_percentage"] is None
 
@@ -29,7 +29,7 @@ def test_putts_per_gir_uses_the_same_denominator_per_round_and_overall():
                 2: {"strokes": 4, "green_in_regulation": True}}, course_obj=course(18))
 
     assert putting.putts_per_gir([r])[0]["putts_per_gir"] == 2.0
-    assert putting.overall_putts_per_gir([r])["putts_per_gir"] == 2.0
+    assert putting.overall_putts_per_gir([r]) == 2.0
 
 
 def test_three_putts_are_unknown_without_putt_observations():
@@ -81,16 +81,6 @@ def test_overall_rates_weight_every_opportunity_equally():
     assert (result["successes"], result["opportunities"]) == (1, 10)
     assert result["percentage"] == pytest.approx(10.0)
     assert greens.overall_scrambling([round_({1: {"strokes": 4}})])["percentage"] is None
-
-
-def test_hole_consistency_ranks_only_holes_with_three_scores():
-    rounds = [round_({1: {"strokes": s, "par_played": 4}, 2: {"strokes": 4, "par_played": 4}}, round_id=str(i))
-              for i, s in enumerate([3, 5, 7])]
-    rounds.append(round_({3: {"strokes": 9, "par_played": 4}}, round_id="once"))
-
-    rows = {row["hole_number"]: row for row in holes.score_variance_by_hole(rounds)}
-
-    assert (rows[1]["variance_rank"], rows[2]["variance_rank"], rows[3]["variance_rank"]) == (1, 2, None)
 
 
 def test_selected_tee_missing_from_course_has_unknown_yardage():

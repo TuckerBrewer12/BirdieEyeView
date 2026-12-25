@@ -57,14 +57,13 @@ def test_greens_and_putts_count_only_recorded_visits_including_holes_without_a_p
 
 def test_score_mix_and_spread_per_hole(rounds):
     mix = {row["hole_number"]: row for row in holes.score_type_distribution_by_hole(rounds)}
-    spread = {row["hole_number"]: row for row in holes.score_variance_by_hole(rounds)}
+    spread = holes.score_std_dev_by_hole(rounds)
 
     assert mix[1]["sample_size"] == 3 and mix[1]["bogey"] == pytest.approx(100 / 3)
     assert mix[1]["triple_bogey"] == pytest.approx(100 / 3) and mix[1]["par"] == pytest.approx(100 / 3)
     assert mix[2]["birdie"] == pytest.approx(100 / 3) and mix[2]["double_bogey"] == pytest.approx(100 / 3)
-    assert [(n, row["variance_rank"]) for n, row in spread.items()] == [(1, 1), (2, 2)]
-    assert spread[1]["score_variance"] == spread[2]["score_variance"] == pytest.approx(14 / 9)
-    assert 3 not in mix and 3 not in spread
+    assert spread == {1: pytest.approx((14 / 9) ** 0.5), 2: pytest.approx((14 / 9) ** 0.5)}
+    assert 3 not in mix
 
 
 def test_course_hole_stats_joins_every_figure_per_hole(rounds):

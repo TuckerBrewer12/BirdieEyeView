@@ -29,7 +29,6 @@ from analytics.holes import (
     course_difficulty_profile_by_hole,
     gir_percentage_by_hole,
     score_type_distribution_by_hole,
-    score_variance_by_hole,
 )
 from analytics.achievements import notable_achievements
 from analytics.windows import rolling_average
@@ -123,15 +122,11 @@ def test_putts_per_gir():
 def test_overall_putts_per_gir_and_gir_percentage():
     rounds = _build_rounds()
 
-    overall_ppg = overall_putts_per_gir(rounds)
-    assert overall_ppg["total_gir"] == 19
-    assert overall_ppg["total_putts_on_gir"] == 29
-    assert overall_ppg["putts_per_gir"] == pytest.approx(29 / 19)
+    assert overall_putts_per_gir(rounds) == pytest.approx(29 / 19)
 
     overall_gir = overall_gir_percentage(rounds)
     assert overall_gir["holes_played"] == 36
     assert overall_gir["total_gir"] == 19
-    assert overall_gir["total_missed_gir"] == 17
     assert overall_gir["gir_percentage"] == pytest.approx((19 / 36) * 100)
 
 
@@ -163,22 +158,6 @@ def test_gir_vs_non_gir_score_distribution():
             "quad_bogey",
         ))
         assert total_pct == pytest.approx(100.0)
-
-
-def test_score_variance_by_hole():
-    rounds = _build_rounds()
-    rows = score_variance_by_hole(rounds)
-
-    assert len(rows) == 18
-    by_hole = {row["hole_number"]: row for row in rows}
-    assert by_hole[2]["score_variance"] == pytest.approx(0.0)
-    assert by_hole[2]["score_std_dev"] == pytest.approx(0.0)
-    assert by_hole[2]["sample_size"] == 2
-    assert all(row["variance_rank"] is None for row in rows)
-
-    ranked = score_variance_by_hole([*rounds, rounds[1].model_copy(update={"id": "r3"})])
-    assert ranked[0]["score_std_dev"] >= ranked[1]["score_std_dev"]
-    assert (ranked[0]["variance_rank"], ranked[1]["variance_rank"]) == (1, 2)
 
 
 def test_three_putts_per_round():

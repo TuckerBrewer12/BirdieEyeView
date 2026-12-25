@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import pytest
 
 import analytics.handicap as handicap
-from models import Round, User
+from models import Round
 from tests.helpers import make_scoring_round
 
 
