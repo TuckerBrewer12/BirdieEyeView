@@ -80,7 +80,7 @@ function savedDataShape(): string {
 
 export default defineConfig({
   define: {
-    'import.meta.env.VITE_SAVED_DATA_SHAPE': JSON.stringify(savedDataShape()),
+    'import.meta.env.VITE_SAVED_DATA_SHAPE': JSON.stringify(process.env.LAST_VISIT_OFF === 'true' ? '' : savedDataShape()),
     __SENTRY_DEBUG__: false,
     'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(sentryRelease),
     'import.meta.env.VITE_SENTRY_ENVIRONMENT': JSON.stringify(sentryEnvironment),

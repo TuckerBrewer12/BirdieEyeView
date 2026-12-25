@@ -5,14 +5,15 @@ import { Round } from "@/domain";
 import { populatedRounds } from "@/testing/fixtures/rounds";
 import { populatedDashboard } from "@/testing/fixtures/dashboard";
 import { configureSessionStorage } from "@/lib/sessionToken";
-import { sessionTokenFor } from "@/testing/sessionTokens";
+import { DAY_S, sessionTokenFor } from "@/testing/sessionTokens";
 import { configurePreferenceStorage, type PreferenceStorage } from "../devicePreferences";
-import { keepLastVisit } from "../lastVisit";
+import { keepLastVisit, type LastVisit } from "../lastVisit";
 import { roundsChanged } from "../playerCache";
 import { queryKeys } from "../queryKeys";
 
 const TOKEN_KEY = "bev_access_token";
 const TUCKER: AuthState = { userId: "u-1", name: "Tucker", email: "t@example.com", emailVerified: true };
+const SIGNED_OUT: AuthState = { userId: null, name: null, email: null, emailVerified: false };
 const AVERY: AuthState = { userId: "u-2", name: "Avery", email: "a@example.com", emailVerified: true };
 
 let device: FakeDevice;
@@ -58,8 +59,6 @@ describe("keepLastVisit", () => {
   });
   afterEach(() => {
     vi.useRealTimers();
-    configurePreferenceStorage(null);
-    configureSessionStorage(null);
   });
 
   it("opens with the last session and its answers, exact, as old as they are and even if unused for an hour", async () => {
@@ -67,6 +66,7 @@ describe("keepLastVisit", () => {
     const rounds = populatedRounds.map(Round.fromSummary);
     client.setQueryData(queryKeys.rounds("u-1"), rounds);
     client.setQueryData(queryKeys.dashboard("u-1"), populatedDashboard);
+    client.setQueryData(queryKeys.settings("u-1"), { handicap: 12 });
     await vi.advanceTimersByTimeAsync(60 * 60_000);
     await answered(client, queryKeys.user("u-1"), { id: "u-1" });
 
@@ -75,15 +75,17 @@ describe("keepLastVisit", () => {
     expect(lastVisit.session).toEqual(TUCKER);
     expect(roundsIn(reopened)).toStrictEqual(rounds);
     expect(reopened.getQueryData(queryKeys.dashboard("u-1"))).toStrictEqual(populatedDashboard);
+    expect(reopened.getQueryData(queryKeys.settings("u-1"))).toBeUndefined();
     expect(reopened.getQueryCache().find({ queryKey: queryKeys.rounds("u-1") })?.isStaleByTime(30_000)).toBe(true);
   });
 
-  it("saves nothing the edit forms fill in from", async () => {
-    const { client } = await visit();
-    client.setQueryData(queryKeys.round("round-1"), { id: "round-1" });
-    await answered(client, queryKeys.settings("u-1"), { handicap: 12 });
+  it.each([["two weeks old", 14], ["from a clock that ran fast", -1]])("leaves out figures %s", async (_name, days) => {
+    await visit();
+    device.setItem(TOKEN_KEY, sessionTokenFor("u-1", 30 * DAY_S));
+    vi.setSystemTime(Date.now() + days * DAY_S * 1000);
 
-    expect(openApp().client.getQueryCache().getAll().map((query) => query.queryKey)).toEqual([queryKeys.rounds("u-1")]);
+    expect(openApp().lastVisit.session).toEqual(TUCKER);
+    expect(roundsIn(openApp().client)).toBeUndefined();
   });
 
   it.each<[string, () => string | void]>([
@@ -93,6 +95,8 @@ describe("keepLastVisit", () => {
     ["another account holds the token", () => device.setItem(TOKEN_KEY, sessionTokenFor("u-2"))],
     ["the release changed the data shapes", () => "shape-2"],
     ["what was saved is damaged", () => device.setItem("bev_last_visit", "{not json")],
+    ["its answers are gone", () => device.setItem("bev_last_visit", JSON.stringify({ shape: "shape-1", session: TUCKER }))],
+    ["it is switched off", () => ""],
   ])("opens empty and deletes what was saved when %s", async (_name, change) => {
     await visit();
 
@@ -107,7 +111,7 @@ describe("keepLastVisit", () => {
     const { client, lastVisit } = await visit();
     client.setQueryData(queryKeys.rounds("u-1"), ["round-2"]);
 
-    lastVisit.sessionIs({ userId: null, name: null, email: null, emailVerified: false });
+    lastVisit.sessionIs(SIGNED_OUT);
     await vi.advanceTimersByTimeAsync(5000);
 
     expect(roundsIn(client)).toBeUndefined();
@@ -154,16 +158,6 @@ describe("keepLastVisit", () => {
       expect(roundsIn(reopened.client)).toBeUndefined();
     });
 
-    it("saves again once the rounds are read after it", async () => {
-      const { client } = await visit();
-      await change(client, () => Promise.resolve());
-      await vi.advanceTimersByTimeAsync(1000);
-      expect(roundsIn(openApp().client)).toBeUndefined();
-
-      await answered(client, queryKeys.rounds("u-1"), ["round-1", "round-2"]);
-      expect(roundsIn(openApp().client)).toEqual(["round-1", "round-2"]);
-    });
-
     it("trusts nothing read before a change that failed, which the server may have kept", async () => {
       const { client } = await visit();
       const timesOut = () => new Promise((_, reject) => setTimeout(() => reject(new Error("timed out")), 2000));
@@ -174,33 +168,31 @@ describe("keepLastVisit", () => {
       expect(roundsIn(openApp().client)).toBeUndefined();
     });
 
-    it("holds for a tab that never saw it", async () => {
+    it("holds in a tab that never saw it, even once the other signs out, until the rounds are read again", async () => {
       const firstTab = await visit();
-      await change(openApp().client, () => Promise.resolve());
+      const otherTab = openApp();
+      await change(otherTab.client, () => Promise.resolve());
+      otherTab.lastVisit.sessionIs(SIGNED_OUT);
 
       firstTab.lastVisit.sessionIs(TUCKER);
       await vi.advanceTimersByTimeAsync(1000);
-
       expect(roundsIn(openApp().client)).toBeUndefined();
+
+      await answered(firstTab.client, queryKeys.rounds("u-1"), ["round-1", "round-2"]);
+      expect(roundsIn(openApp().client)).toEqual(["round-1", "round-2"]);
     });
   });
 
-  it("drops an answer whose refresh failed", async () => {
-    const { client } = await visit();
-    const queryFn = () => Promise.reject(new Error("500"));
-    await client.fetchQuery({ queryKey: queryKeys.rounds("u-1"), queryFn, retry: false }).catch(() => undefined);
-    await answered(client, queryKeys.user("u-1"), { id: "u-1" });
-
-    expect(roundsIn(openApp().client)).toBeUndefined();
-  });
-
-  it("drops a visit that crashed the page, so the next open can't crash on it again", async () => {
-    const { lastVisit } = await visit();
-    lastVisit.pageCrashed();
+  it.each<[string, string, (visit: LastVisit) => void]>([
+    ["it is switched off", "", () => undefined],
+    ["it crashed the page", "shape-1", (visit) => visit.pageCrashed()],
+  ])("keeps nothing once %s", async (_name, shape, stop) => {
+    const { lastVisit } = await visit(openApp(shape));
+    stop(lastVisit);
     lastVisit.sessionIs(TUCKER);
     await vi.advanceTimersByTimeAsync(1000);
 
-    expect(openApp().lastVisit.session).toBeNull();
+    expect(device.getItem("bev_last_visit")).toBeNull();
   });
 
   it("deletes older figures when the device fills up, and opens as before", async () => {
