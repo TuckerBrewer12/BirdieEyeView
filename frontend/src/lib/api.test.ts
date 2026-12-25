@@ -261,6 +261,12 @@ describe("each endpoint", () => {
     await expect(c.call()).resolves.toEqual({ id: "x", figures: [1, 2] });
   });
 
+  it.each(CALLS.map((c) => [c.name, c] as const))("%s says which app build sent it", async (_name, c) => {
+    await c.call();
+
+    expect(transport.last.headers.get("X-App-Version")).toBe("0.0.0");
+  });
+
   it("sends no Authorization header without a session", async () => {
     setSessionToken(null);
 

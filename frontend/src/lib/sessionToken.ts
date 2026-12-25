@@ -1,3 +1,5 @@
+import { currentAppVersion } from "@/lib/apiBase";
+
 const ACCESS_TOKEN_KEY = "bev_access_token";
 const LEGACY_ACCESS_TOKEN_KEYS = ["scanscore_access_token"];
 
@@ -35,8 +37,9 @@ export function setSessionToken(token: string | null): void {
   storage.setItem(ACCESS_TOKEN_KEY, token);
 }
 
-export function withAuthHeaders(init: HeadersInit = {}): Headers {
+export function withApiHeaders(init: HeadersInit = {}): Headers {
   const headers = new Headers(init);
+  headers.set("X-App-Version", currentAppVersion());
   const token = getSessionToken();
   if (token && !headers.has("Authorization")) {
     headers.set("Authorization", `Bearer ${token}`);

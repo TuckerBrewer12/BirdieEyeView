@@ -349,6 +349,19 @@
         "title": "AnalyticsResponse",
         "type": "object"
       },
+      "AppVersionResponse": {
+        "properties": {
+          "oldest_supported": {
+            "title": "Oldest Supported",
+            "type": "string"
+          }
+        },
+        "required": [
+          "oldest_supported"
+        ],
+        "title": "AppVersionResponse",
+        "type": "object"
+      },
       "AuthUserResponse": {
         "properties": {
           "access_token": {
@@ -10004,6 +10017,27 @@
         "summary": "Update User Tee",
         "tags": [
           "users"
+        ]
+      }
+    },
+    "/api/v1/app-version": {
+      "get": {
+        "operationId": "app_version",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppVersionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "App Version",
+        "tags": [
+          "app"
         ]
       }
     }

@@ -6,7 +6,7 @@ from contextlib import asynccontextmanager, suppress
 
 import sentry_sdk
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request, Response
+from fastapi import APIRouter, FastAPI, Request, Response
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.gzip import GZipMiddleware
@@ -426,7 +426,7 @@ def create_app() -> FastAPI:
         record_scan_failure(exc.failure["category"], exc.failure["stage"])
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "failure": exc.failure})
 
-    from api.routers import auth, courses, users, rounds, stats, scan, scan_reports
+    from api.routers import app_versions, auth, courses, users, rounds, stats, scan, scan_reports
     from api.scan_report_logging import protect_report_access_logs
     from services.scan_report_storage import configured_scan_report_store
 
@@ -441,6 +441,10 @@ def create_app() -> FastAPI:
     app.include_router(stats.router, prefix="/api/stats", tags=["stats"])
     app.include_router(scan.router, prefix="/api/scan", tags=["scan"])
     app.include_router(scan_reports.router, prefix="/api/scan", tags=["scan"])
+
+    v1 = APIRouter(prefix="/api/v1", generate_unique_id_function=lambda route: route.name)
+    v1.include_router(app_versions.router, tags=["app"])
+    app.include_router(v1)
 
     @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     async def root_status(request: Request):
