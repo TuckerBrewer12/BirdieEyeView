@@ -1,3 +1,4 @@
+import contextlib
 import logging
 import time
 from typing import Annotated, Dict, List, Optional
@@ -83,12 +84,15 @@ async def extract_scan(
     record_scan_outcome("failed")
     logger.info(
         "Scan extract request received: filename=%s course_id=%s user_id=%s",
-        file.filename,
+        file.filename if file is not None else None,
         course_id,
         getattr(current_user, "id", "anonymous"),
     )
     try:
-        check_upload_name(file)
+        if file is not None:
+            check_upload_name(file)
+        elif not (ocr_text and ocr_text.strip()):
+            raise HTTPException(400, UPLOAD_NOT_PROCESSED)
     except HTTPException as exc:
         raise ScanExtractionError(exc.status_code, exc.detail, category="invalid_upload", stage="upload") from None
     if user_context is not None:
@@ -123,7 +127,9 @@ async def extract_scan(
     diagnostics: List[str] = []
 
     try:
-        async with prepared_upload(file, for_ocr=not ocr_text) as upload:
+        async with (
+            prepared_upload(file, for_ocr=not ocr_text) if file is not None else contextlib.nullcontext()
+        ) as upload:
             to_par_scoring: Optional[bool] = None
 
             failure_stage = "unknown"
@@ -144,8 +150,8 @@ async def extract_scan(
             )
             failure_stage = "ocr"
             t_extract_start = time.perf_counter()
-            if ocr_text:
-                markdown_text = ocr_text
+            if ocr_text or upload is None:
+                markdown_text = ocr_text or ""
                 logger.info("Scan using prefetched OCR text: chars=%d", len(markdown_text))
             else:
                 markdown_text = await read_scorecard(upload.ocr_path, diagnostics)

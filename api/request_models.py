@@ -403,7 +403,7 @@ class ScanOcrRequest(MultipartRequest):
 
 
 class ScanExtractRequest(MultipartRequest):
-    file: UploadFile
+    file: Optional[UploadFile] = None
     user_context: Optional[str] = None
     course_id: Optional[str] = None
     ocr_text: Optional[str] = None
