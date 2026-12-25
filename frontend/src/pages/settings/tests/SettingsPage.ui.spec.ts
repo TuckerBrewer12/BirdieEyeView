@@ -187,6 +187,12 @@ test.describe("on a phone", () => {
   });
 });
 
+test("Sign out is there when settings can't load", async ({ settings }) => {
+  await settings.openFailed();
+  await settings.signOut();
+  await settings.seesSignedOut();
+});
+
 test("Sign out signs the golfer out", async ({ settings }) => {
   await settings.open();
   await settings.signOut();

@@ -7,6 +7,7 @@ const port = Number.parseInt(process.env.PORT || "4173", 10);
 const host = "0.0.0.0";
 
 const files = await loadDist(distDir);
-createStaticServer(files).listen(port, host, () => {
+const appShellOff = process.env.APP_SHELL_OFF === "true";
+createStaticServer(files, { appShellOff }).listen(port, host, () => {
   console.log(`frontend server listening on http://${host}:${port} (${files.size} files from dist)`);
 });

@@ -41,6 +41,26 @@ describe("loadDist", () => {
   });
 });
 
+describe("the app shell worker", () => {
+  async function workerFrom(options) {
+    const dir = await writeDist({ "/index.html": "<html>", "/sw.js": "// on", "/sw-off.js": "// off" });
+    const server = createStaticServer(await loadDist(dir), options);
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const reply = await request(server.address().port, "/sw.js");
+    await new Promise((resolve) => server.close(resolve));
+    return { body: String(reply.body), cache: reply.headers["cache-control"], type: reply.headers["content-type"] };
+  }
+  const script = { cache: "no-cache", type: "application/javascript; charset=utf-8" };
+
+  it("is checked with the server on every open", async () => {
+    expect(await workerFrom()).toEqual({ body: "// on", ...script });
+  });
+
+  it("is replaced at the same address by the one that removes it when switched off", async () => {
+    expect(await workerFrom({ appShellOff: true })).toEqual({ body: "// off", ...script });
+  });
+});
+
 describe("createStaticServer", () => {
   let server;
   let port;

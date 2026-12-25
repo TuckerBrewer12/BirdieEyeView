@@ -6,7 +6,7 @@ export interface SignOutActions {
 }
 
 export function useSignOut(auth: SignOutActions) {
-  const mutation = useMutation({ mutationFn: () => auth.logout() });
+  const mutation = useMutation({ mutationFn: () => auth.logout(), networkMode: "always" });
   const { mutate, isPending } = mutation;
   const signOut = useCallback(() => {
     if (!isPending) mutate();
