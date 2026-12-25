@@ -1,4 +1,4 @@
-import { type Locator, type Page } from "@playwright/test";
+import { type Locator, type Page, type Route } from "@playwright/test";
 import { test as base, expect } from "../../testing/playwright";
 import { FakeSession } from "../../testing/fakes/FakeSession";
 import { FakeBackend, type FakeBackendSeed } from "../../testing/fakes/FakeBackend";
@@ -6,6 +6,8 @@ import { storedRounds } from "../../testing/fixtures/rounds";
 import { sessionTokenFor } from "../../testing/sessionTokens";
 import { switchToDark } from "../../testing/theme";
 import { captureOptions, readyForCapture } from "../../testing/fullPageCapture";
+
+const badGateway = (route: Route) => route.fulfill({ status: 502, json: {} });
 
 export class AppShellRobot {
   private readonly page: Page;
@@ -131,8 +133,8 @@ export class AppShellRobot {
     return this;
   }
 
-  async serverGoesQuiet(): Promise<this> {
-    await this.page.route("**/api/**", () => new Promise(() => undefined));
+  async serverRecovers(): Promise<this> {
+    await this.page.unroute("**/api/**", badGateway);
     return this;
   }
 
@@ -144,6 +146,19 @@ export class AppShellRobot {
 
   async reopen(): Promise<this> {
     await this.page.reload();
+    return this;
+  }
+
+  async reopenAnHourLaterWithTheServerFailing(): Promise<this> {
+    await this.page.route("**/api/**", badGateway);
+    await this.page.clock.install({ time: Date.now() + 60 * 60_000 });
+    await this.page.reload();
+    return this;
+  }
+
+  async seesLastVisitNotice(): Promise<this> {
+    await this.page.clock.fastForward(6000);
+    await expect(this.offlineBar()).toHaveText("Not refreshed yet. Figures are from your last visit.");
     return this;
   }
 
@@ -173,9 +188,14 @@ export class AppShellRobot {
     return this;
   }
 
-  async seesSignedOut(): Promise<this> {
+  async seesLandingPage(): Promise<this> {
     await expect(this.page).toHaveURL(/\/$/);
     await expect(this.nav()).toHaveCount(0);
+    return this;
+  }
+
+  async seesSignedOut(): Promise<this> {
+    await this.seesLandingPage();
     expect(this.backend?.signedOut).toBe(true);
     return this;
   }

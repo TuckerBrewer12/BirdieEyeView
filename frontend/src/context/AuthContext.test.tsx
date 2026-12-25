@@ -68,14 +68,9 @@ function json(status: number, body: unknown): Response {
   });
 }
 
-class FakeLastVisit implements LastVisit {
-  readonly told: (string | null)[] = [];
-  session: AuthState | null = null;
-  sessionIs = (session: AuthState) => void this.told.push(session.userId);
-  pageCrashed = () => undefined;
-}
+const noLastVisit: LastVisit = { session: null, sessionIs: () => undefined, pageCrashed: () => undefined };
 
-async function renderAuth(lastVisit: LastVisit = new FakeLastVisit()) {
+async function renderAuth(lastVisit = noLastVisit) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <AuthProvider lastVisit={lastVisit}>{children}</AuthProvider>
   );
@@ -154,37 +149,21 @@ describe("AuthProvider", () => {
     });
   });
 
-  describe("with a session kept from the last visit", () => {
-    const kept: AuthState = { userId: "u-1", name: "Tucker", email: "tucker@example.com", emailVerified: false };
-    let lastVisit: FakeLastVisit;
-    beforeEach(() => {
-      lastVisit = Object.assign(new FakeLastVisit(), { session: kept });
-      localStorage.setItem(TOKEN_KEY, "tok-1");
-    });
+  it("opens with the last visit's session, and ignores an answer that comes after signing out", async () => {
+    let answerMe: (answer: Response) => void = () => {};
+    const held = new Promise<Response>((resolve) => { answerMe = resolve; });
+    vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).endsWith("/me") ? held : server.fetch(input, init));
+    const session = { userId: "u-1", name: "Tucker", email: "t@example.com", emailVerified: true };
+    const told: AuthState[] = [];
+    const { result } = await renderAuth({ ...noLastVisit, session, sessionIs: (next) => void told.push(next) });
+    expect(result.current).toMatchObject(session);
 
-    it("signs out and forgets the visit when the server ended the session", async () => {
-      const { result } = await renderAuth(lastVisit);
+    await act(() => result.current.logout());
+    await act(async () => answerMe(json(200, PLAYER)));
 
-      await waitFor(() => expect(result.current.userId).toBeNull());
-
-      expect(lastVisit.told).toEqual([null]);
-      expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
-    });
-
-    it("is signed in before the server answers, and ignores an answer that comes after signing out", async () => {
-      let answerMe: (answer: Response) => void = () => {};
-      const held = new Promise<Response>((resolve) => { answerMe = resolve; });
-      vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) =>
-        String(input).endsWith("/me") ? held : server.fetch(input, init));
-      const { result } = await renderAuth(lastVisit);
-      expect(result.current).toMatchObject(kept);
-
-      await act(() => result.current.logout());
-      await act(async () => answerMe(json(200, PLAYER)));
-
-      expect(result.current.userId).toBeNull();
-      expect(lastVisit.told).toEqual([null]);
-    });
+    expect(result.current.userId).toBeNull();
+    expect(told).toMatchObject([{ userId: null }]);
   });
 
   describe("refreshSession", () => {

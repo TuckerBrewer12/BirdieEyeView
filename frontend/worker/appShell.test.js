@@ -29,6 +29,7 @@ class FakeSite {
   files = {};
   down = false;
   asked = [];
+  answeredAt = Date.now();
   deploy(...assets) {
     this.files = Object.fromEntries(assets.map((file) => [file, `code of ${file}`]));
     this.files["/index.html"] = assets.map((file) => `<script src="${file}">`).join("");
@@ -39,7 +40,7 @@ class FakeSite {
     this.asked.push(asked);
     if (this.down) throw new TypeError("Failed to fetch");
     const body = this.files[asked] ?? (asked.startsWith("/assets/") ? undefined : this.files["/index.html"]);
-    return new Response(body ?? "Not Found", { status: body ? 200 : 404 });
+    return new Response(body ?? "Not Found", { status: body ? 200 : 404, headers: { date: new Date(this.answeredAt).toUTCString() } });
   };
 }
 
@@ -69,11 +70,11 @@ class FakeBrowser {
 
   install = (id, files) => this.run(source("appShell.js"), { id, files });
 
-  async get(url, { mode = "cors", method = "GET" } = {}) {
+  async get(url, { mode = "cors", method = "GET", cache = "default" } = {}) {
     let answer = null;
     const waits = [];
     this.handlers.fetch?.({
-      request: { url: new URL(url, ORIGIN).href, mode, method },
+      request: { url: new URL(url, ORIGIN).href, mode, method, cache },
       respondWith: (reply) => (answer = reply),
       waitUntil: (work) => waits.push(work),
     });
@@ -83,6 +84,7 @@ class FakeBrowser {
   }
 
   open = (url) => this.get(url, { mode: "navigate" });
+  reload = (url) => this.get(url, { mode: "navigate", cache: "no-cache" });
 }
 
 describe("the app shell worker", () => {
@@ -129,9 +131,10 @@ describe("the app shell worker", () => {
     expect(await browser.get("/assets/index-2.js")).toBe("code of /assets/index-2.js");
   });
 
-  it("refuses to keep a page from another release than its files", async () => {
+  it("refuses to keep a page from another release than its files, and leaves nothing behind", async () => {
     site.deploy("/assets/index-2.js", "/assets/index-3.js");
     await expect(browser.install("two", ["/assets/index-2.js"])).rejects.toThrow("another release");
+    expect(await browser.caches.keys()).toEqual(["app-shell-one"]);
     expect(await browser.open("/")).toContain("index-1.js");
   });
 
@@ -150,6 +153,32 @@ describe("the app shell worker", () => {
 
     site.down = true;
     expect(await browser.open("/")).toContain("index-1.js");
+  });
+
+  it("gets the new release at once when the golfer reloads", async () => {
+    site.deploy("/assets/index-2.js");
+    expect(await browser.reload("/")).toContain("index-2.js");
+
+    site.down = true;
+    expect(await browser.reload("/")).toContain("index-1.js");
+  });
+
+  it("asks the server first when it last checked over two weeks ago, unless the server can't be reached", async () => {
+    site.answeredAt -= 15 * 24 * 60 * 60_000;
+    await browser.open("/");
+    site.down = true;
+    expect(await browser.open("/")).toContain("index-1.js");
+
+    site.down = false;
+    site.deploy("/assets/index-2.js");
+    expect(await browser.open("/")).toContain("index-2.js");
+  });
+
+  it("opens from the network when the browser can't read what it kept", async () => {
+    browser.caches.open = browser.caches.match = () => Promise.reject(new Error("UnknownError"));
+
+    expect(await browser.open("/")).toContain("index-1.js");
+    expect(await browser.get("/assets/index-1.js")).toBe("code of /assets/index-1.js");
   });
 
   it("trusts the page it kept again after a rollback to it", async () => {
