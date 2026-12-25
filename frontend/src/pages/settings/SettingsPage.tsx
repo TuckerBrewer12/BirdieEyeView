@@ -13,7 +13,6 @@ import {
 import { useSignOut } from "@/app/useSignOut";
 import { useAuth } from "@/context/auth";
 import { useTheme } from "@/context/theme";
-import { courseLabel } from "@/domain/course";
 import { GolfGroup } from "./components/GolfGroup";
 import { HomeCourseSheet } from "./components/HomeCourseSheet";
 import { PreferencesSection } from "./components/PreferencesSection";
@@ -58,7 +57,7 @@ export function SettingsPage({ userId }: { userId: string }) {
               handicap={viewModel.handicapInput}
               handicapError={viewModel.handicapError}
               onHandicapChange={viewModel.setHandicapInput}
-              homeCourse={viewModel.homeCourse ? courseLabel(viewModel.homeCourse.name) : null}
+              homeCourse={viewModel.homeCourse}
               onOpenHomeCourse={viewModel.openHomeCourse}
               friendCode={viewModel.friendCode}
             />

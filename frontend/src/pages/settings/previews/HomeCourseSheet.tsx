@@ -29,7 +29,7 @@ export default function HomeCourseSheetPreview() {
           open
           contained
           onClose={noop}
-          homeCourse={{ id: "pebble", name: "Pebble Beach Golf Links" }}
+          homeCourse="Pebble Beach Golf Links"
           query=""
           results={[]}
           searching={false}

@@ -7,13 +7,12 @@ import {
   SheetTitle,
 } from "@/brand";
 import { useFromBreakpoint } from "@/brand/useFromBreakpoint";
-import { courseLabel, type CourseSummary } from "@/domain/course";
-import type { HomeCourse } from "../model";
+import type { CourseSummary } from "@/domain/course";
 
 interface HomeCourseSheetProps {
   open: boolean;
   onClose: () => void;
-  homeCourse: HomeCourse | null;
+  homeCourse: string | null;
   query: string;
   results: CourseSummary[];
   searching: boolean;
@@ -58,7 +57,7 @@ export function HomeCourseSheet({
             onSelectCourse={onPick}
             onClose={onClose}
             linkedTitle="Selected"
-            linkedName={homeCourse ? courseLabel(homeCourse.name) : undefined}
+            linkedName={homeCourse ?? undefined}
             onClear={onClear}
             clearLabel="Remove home course"
           />

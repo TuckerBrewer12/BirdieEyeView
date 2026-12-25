@@ -46,7 +46,6 @@ describe("playerCache", () => {
 
   it("marks the figures that start from the profile stale when the golfer changes", async () => {
     const fromUser = [
-      queryKeys.settings("user-1"),
       queryKeys.round("round-1"),
       queryKeys.course("course-1"),
       queryKeys.dashboard("user-1"),

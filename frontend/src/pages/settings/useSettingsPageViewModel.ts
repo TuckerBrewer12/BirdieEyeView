@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from "react";
 import { useUpdateUser } from "@/data/useUpdateUser";
+import { useUser } from "@/data/useUser";
 import { formatHandicapInputValue, parseHandicapInput } from "@/domain/handicap";
 import { useCourseSearch } from "@/data/useCourseSearch";
 import { messageFrom } from "@/lib/userFacingErrors";
-import type { CourseSummary } from "@/domain/course";
-import { formChanged, type HomeCourse, type SettingsForm } from "./model";
+import { courseLabel, type CourseSummary } from "@/domain/course";
+import { useCourse } from "@/pages/courses/useCourse";
+import { changedFields, formChanged, userChangesFrom, type HomeCourse, type SettingsForm } from "./model";
 import { settingsRepository, type SettingsRepository } from "./settingsRepository";
-import { useSettings } from "./useSettings";
 
 export interface SettingsPageViewModel {
   loading: boolean;
@@ -16,7 +17,7 @@ export interface SettingsPageViewModel {
   handicapInput: string;
   handicapError: string | null;
   setHandicapInput: (value: string) => void;
-  homeCourse: HomeCourse | null;
+  homeCourse: string | null;
   homeCourseOpen: boolean;
   openHomeCourse: () => void;
   closeHomeCourse: () => void;
@@ -41,33 +42,45 @@ export function useSettingsPageViewModel(
   userId: string,
   repository: SettingsRepository = settingsRepository,
 ): SettingsPageViewModel {
-  const { data: settings, isLoading: loading, error: loadError, refetch } = useSettings(userId, repository);
+  const { data: user, isPending: loading, error: loadError, refetch } = useUser(userId, repository);
+  const homeCourseId = user?.home_course_id ?? null;
+  const homeCourse = useCourse(homeCourseId ?? undefined, repository);
   const updateUser = useUpdateUser(userId, repository);
   const courseSearch = useCourseSearch(userId, repository);
   const [device, setDevice] = useState(() => repository.readDevicePreferences());
   const [edits, setEdits] = useState<Partial<SettingsForm>>({});
+  const [lastPicked, setLastPicked] = useState<HomeCourse | null>(null);
   const [homeCourseOpen, setHomeCourseOpen] = useState(false);
 
+  const savedCourseName = homeCourse.data?.name ?? (lastPicked?.id === homeCourseId ? lastPicked?.name : null) ?? null;
   const saved = useMemo<SettingsForm>(
     () => ({
-      handicapInput: formatHandicapInputValue(settings?.handicap),
-      homeCourse: settings?.homeCourse ?? null,
+      handicapInput: formatHandicapInputValue(user?.handicap),
+      homeCourse: homeCourseId ? { id: homeCourseId, name: savedCourseName } : null,
       ...device,
     }),
-    [settings, device],
+    [user?.handicap, homeCourseId, savedCourseName, device],
   );
   const form: SettingsForm = { ...saved, ...edits };
-  const dirty = settings != null && formChanged(form, saved);
+  const dirty = user != null && formChanged(form, saved);
   const handicapError = parseHandicapInput(form.handicapInput).error;
 
-  const edit = useCallback((change: Partial<SettingsForm>) => {
-    setEdits((prev) => ({ ...prev, ...change }));
-  }, []);
+  const homeCourseLoading =
+    form.homeCourse?.id === homeCourseId && savedCourseName == null && homeCourse.isPending;
+
+  const edit = useCallback(
+    (change: Partial<SettingsForm>) => {
+      setEdits((prev) => changedFields({ ...saved, ...prev, ...change }, saved));
+    },
+    [saved],
+  );
 
   const { reset: resetSearch } = courseSearch;
   const pickHomeCourse = useCallback(
     (course: CourseSummary) => {
-      edit({ homeCourse: { id: course.id, name: course.name } });
+      const picked = { id: course.id, name: course.name };
+      setLastPicked(picked);
+      edit({ homeCourse: picked });
       resetSearch();
       setHomeCourseOpen(false);
     },
@@ -76,16 +89,15 @@ export function useSettingsPageViewModel(
 
   const { mutate, reset: resetSave } = updateUser;
   const save = (onSaved?: () => void) => {
-    const handicap = parseHandicapInput(form.handicapInput);
-    if (handicap.error) return;
+    if (handicapError) return;
     const preferences = { getUpdates: form.getUpdates };
     mutate(
-      { handicap: handicap.value, home_course_id: form.homeCourse?.id ?? null },
+      userChangesFrom(form, saved),
       {
         onSuccess: () => {
           repository.saveDevicePreferences(preferences);
           setDevice(preferences);
-          setEdits({});
+          setEdits((current) => (current === edits ? {} : current));
           onSaved?.();
         },
       },
@@ -100,13 +112,13 @@ export function useSettingsPageViewModel(
 
   return {
     loading,
-    loadError: loadError ? messageFrom(loadError, "Could not load your settings.") : null,
+    loadError: loadError && !user ? messageFrom(loadError, "Could not load your settings.") : null,
     retry: () => void refetch(),
-    friendCode: settings?.friendCode ?? null,
+    friendCode: user?.friend_code || null,
     handicapInput: form.handicapInput,
     handicapError,
     setHandicapInput: (handicapInput) => edit({ handicapInput }),
-    homeCourse: form.homeCourse,
+    homeCourse: homeCourseLoading ? "Loading…" : form.homeCourse && courseLabel(form.homeCourse.name),
     homeCourseOpen,
     openHomeCourse: () => setHomeCourseOpen(true),
     closeHomeCourse: () => {

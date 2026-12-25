@@ -93,6 +93,7 @@ export class SettingsRobot {
     await this.page.goto("/settings");
     await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect(this.themeControl()).toBeVisible();
+    await expect(this.homeCourseRow()).not.toContainText("Loading…");
     return this;
   }
 

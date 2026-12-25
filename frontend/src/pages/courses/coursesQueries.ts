@@ -9,7 +9,10 @@ export function coursesQuery(userId: string, search: string, repository: Courses
   });
 }
 
-export function courseQuery(courseId: string | undefined, repository: CoursesRepository = coursesRepository) {
+export function courseQuery(
+  courseId: string | undefined,
+  repository: Pick<CoursesRepository, "getCourse"> = coursesRepository,
+) {
   return queryOptions({
     queryKey: queryKeys.course(courseId),
     queryFn: () => repository.getCourse(courseId!),
