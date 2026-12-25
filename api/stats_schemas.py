@@ -3,7 +3,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import Field
 
-from analytics.verdicts import ChangeVerdict
+from analytics.verdicts import ChangeVerdict, ComparisonVerdict
 from api.round_schemas import RoundSummaryResponse, ScoreCounts
 from api.schemas import ResponseModel
 
@@ -109,7 +109,7 @@ class ComparisonFigure(ResponseModel):
     value: Optional[float] = None
     average: Optional[float] = None
     difference: Optional[float] = None
-    verdict: Optional[Literal["good", "bad", "neutral"]] = None
+    verdict: Optional[ChangeVerdict] = None
 
 
 class ComparisonWindowResponse(ResponseModel):
@@ -177,16 +177,16 @@ class ParTypeComparison(ResponseModel):
     average_to_par: Optional[float] = None
     benchmark_to_par: Optional[float] = None
     gap: Optional[float] = None
-    verdict: Optional[Literal["ahead", "even", "behind"]] = None
+    verdict: Optional[ComparisonVerdict] = None
 
 
 class BenchmarkVerdicts(ResponseModel):
-    gir_percentage: Optional[Literal["ahead", "even", "behind"]] = None
-    scrambling_percentage: Optional[Literal["ahead", "even", "behind"]] = None
-    putts_per_gir: Optional[Literal["ahead", "even", "behind"]] = None
-    par3_to_par: Optional[Literal["ahead", "even", "behind"]] = None
-    par4_to_par: Optional[Literal["ahead", "even", "behind"]] = None
-    par5_to_par: Optional[Literal["ahead", "even", "behind"]] = None
+    gir_percentage: Optional[ComparisonVerdict] = None
+    scrambling_percentage: Optional[ComparisonVerdict] = None
+    putts_per_gir: Optional[ComparisonVerdict] = None
+    par3_to_par: Optional[ComparisonVerdict] = None
+    par4_to_par: Optional[ComparisonVerdict] = None
+    par5_to_par: Optional[ComparisonVerdict] = None
 
 
 class BenchmarkComparisonResponse(ResponseModel):

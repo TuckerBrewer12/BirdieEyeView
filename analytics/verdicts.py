@@ -2,8 +2,8 @@ from typing import Literal, Optional
 
 from analytics.handicap import round_half_up
 
-ChangeVerdict = Literal["good", "bad", "neutral"]
-ComparisonVerdict = Literal["ahead", "even", "behind"]
+type ChangeVerdict = Literal["good", "bad", "neutral"]
+type ComparisonVerdict = Literal["ahead", "even", "behind"]
 
 TWO_PUTTS = 2
 _AS_COMPARISON: dict[ChangeVerdict, ComparisonVerdict] = {"good": "ahead", "neutral": "even", "bad": "behind"}

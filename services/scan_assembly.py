@@ -7,7 +7,7 @@ from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 from models.hole_layout import FULL_ROUND
 from services.mistral_scorecard_parser import ParsedScorecardRows
 
-ConfidenceLevel = Literal["high", "medium", "low", "very_low"]
+type ConfidenceLevel = Literal["high", "medium", "low", "very_low"]
 MIN_SCORE_BREAKDOWN_EVIDENCE_HOLES = HOLES_PER_NINE
 
 
