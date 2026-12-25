@@ -1,4 +1,3 @@
-import { expect } from "@playwright/test";
 import { test } from "./SocialPage.robot";
 import { golfers, populatedFriendships } from "../../../testing/fixtures/friendships";
 
@@ -15,18 +14,6 @@ test("sending a friend code adds the request to the inbox's sent tab", async ({ 
   const inbox = await social.tapRequests();
   await inbox.tapTab("Sent");
   await inbox.seesStatus("Sam Okafor", "Pending");
-});
-
-test("typing a friend code leaves the friend rows alone", async ({ social }) => {
-  await social.countDaysWritten();
-  await social.open(seed);
-  await social.seesFriendDetail("Avery Lin", "played Oct 28");
-  const onOpen = await social.daysWritten();
-  expect(onOpen).toBeGreaterThan(0);
-
-  await social.typeCode("gcsam00003");
-  await social.seesCode("GCSAM00003");
-  expect(await social.daysWritten()).toBe(onOpen);
 });
 
 test("an unknown friend code shows the server's reason and keeps the code", async ({ social }) => {

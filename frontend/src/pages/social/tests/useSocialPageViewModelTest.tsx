@@ -61,6 +61,17 @@ describe("useSocialPageViewModel", () => {
     expect(result.current.friendCode).toBe("GCSAM00003");
   });
 
+  it("hands over the same friends list while a code is typed, so the rows don't render again", async () => {
+    const { result } = renderVm();
+    await waitFor(() => expect(result.current.friends).toHaveLength(2));
+    const { friends } = result.current;
+
+    act(() => result.current.setFriendCode("gcsam00003"));
+
+    expect(result.current.friendCode).toBe("GCSAM00003");
+    expect(result.current.friends).toBe(friends);
+  });
+
   it("asks for a code instead of sending an empty one", async () => {
     const { result, repository } = renderVm();
     await waitFor(() => expect(result.current.loading).toBe(false));

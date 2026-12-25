@@ -65,25 +65,6 @@ export class SocialRobot {
     return this;
   }
 
-  async countDaysWritten(): Promise<this> {
-    await this.page.addInitScript(() => {
-      const format = Object.getOwnPropertyDescriptor(Intl.DateTimeFormat.prototype, "format");
-      Object.defineProperty(Intl.DateTimeFormat.prototype, "format", {
-        ...format,
-        get(this: Intl.DateTimeFormat) {
-          const { dataset } = document.documentElement;
-          dataset.daysWritten = String(Number(dataset.daysWritten ?? 0) + 1);
-          return format?.get?.call(this);
-        },
-      });
-    });
-    return this;
-  }
-
-  async daysWritten(): Promise<number> {
-    return this.page.evaluate(() => Number(document.documentElement.dataset.daysWritten ?? 0));
-  }
-
   async typeCode(code: string): Promise<this> {
     await this.codeInput.fill(code);
     return this;
