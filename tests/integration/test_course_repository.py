@@ -4,7 +4,8 @@ import pytest
 
 from database.exceptions import DuplicateError
 from models import Course, Hole, Tee
-from models.hole_layout import FRONT_NINE, FULL_ROUND
+from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
+from models.tee import TeeRating
 from tests.integration.helpers import create_course, create_user
 
 
@@ -257,3 +258,67 @@ async def test_gap_fill_drops_a_handicap_another_hole_already_has(database_manag
 
     loaded = await database_manager.courses.get_course(course.id)
     assert (loaded.get_hole(1).handicap, loaded.get_hole(2).handicap) == (1, None)
+
+
+class _CountingConnection:
+    def __init__(self, connection):
+        self._connection, self.queries = connection, 0
+
+    def __getattr__(self, name):
+        method = getattr(self._connection, name)
+
+        async def counted(*args, **kwargs):
+            self.queries += 1
+            return await method(*args, **kwargs)
+
+        return counted
+
+
+async def test_get_course_gives_each_tee_its_own_yardages_and_ratings_in_one_query(database_manager, postgres_pool):
+    user = await create_user(database_manager, email="one-query@example.com")
+    created = await database_manager.courses.create_course(
+        Course(
+            name="One Query Links",
+            total_holes=18,
+            holes=[Hole(number=n, par=3 + n % 3, handicap=19 - n) for n in reversed(FULL_ROUND)],
+            tees=[
+                Tee(
+                    color="Blue",
+                    hole_yardages={n: 400 + n for n in FULL_ROUND},
+                    ratings=[TeeRating(hole_numbers=FRONT_NINE, course_rating=36.1, slope_rating=131)],
+                ),
+                Tee(
+                    color="White",
+                    hole_yardages={n: 300 + n for n in FULL_ROUND},
+                    ratings=[TeeRating(hole_numbers=BACK_NINE, course_rating=34.2, slope_rating=118)],
+                ),
+            ],
+        ),
+        user_id=user.id,
+    )
+
+    async with postgres_pool.acquire() as connection:
+        counting = _CountingConnection(connection)
+        course = await database_manager.courses.get_course(created.id, connection=counting)
+
+    assert counting.queries == 1
+    assert [hole.number for hole in course.holes] == list(FULL_ROUND)
+    assert [hole.par for hole in course.holes] == [3 + n % 3 for n in FULL_ROUND]
+    blue, white = course.get_tee("Blue"), course.get_tee("White")
+    assert list(blue.hole_yardages.items()) == [(n, 400 + n) for n in FULL_ROUND]
+    assert list(white.hole_yardages.items()) == [(n, 300 + n) for n in FULL_ROUND]
+    assert [(r.hole_numbers, r.course_rating, r.slope_rating) for r in blue.ratings] == [(FRONT_NINE, 36.1, 131)]
+    assert [(r.hole_numbers, r.course_rating, r.slope_rating) for r in white.ratings] == [(BACK_NINE, 34.2, 118)]
+
+
+async def test_get_course_loads_a_course_without_tees_and_misses_an_unknown_id(database_manager):
+    user = await create_user(database_manager, email="no-tees@example.com")
+    created = await database_manager.courses.create_course(
+        Course(name="Bare Links", total_holes=9, holes=[Hole(number=n, par=4) for n in FRONT_NINE]),
+        user_id=user.id,
+    )
+
+    course = await database_manager.courses.get_course(created.id)
+
+    assert (len(course.holes), course.tees) == (9, [])
+    assert await database_manager.courses.get_course("00000000-0000-0000-0000-000000000000") is None
