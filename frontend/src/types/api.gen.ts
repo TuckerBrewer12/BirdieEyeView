@@ -2151,6 +2151,8 @@ export interface components {
             par: number | null;
             /** Tees */
             tees: components["schemas"]["ScannedTee"][];
+            /** Total Holes */
+            total_holes: (9 | 18) | null;
         };
         /** ScannedHole */
         ScannedHole: {

@@ -2,7 +2,12 @@ import { test } from "./ScanPage.robot";
 import { BACK_HOLES, FRONT_HOLES } from "../../../domain/course";
 import { SCAN_SLOW_AFTER_MS } from "../../../domain/scan";
 import { strokesToPar, toParLabel } from "../../../domain/score";
-import { muniNineCourse, pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
+import {
+  backNineOnlyCourse,
+  frontNineOnlyCourse,
+  muniNineCourse,
+  pebbleBeachCourse,
+} from "../../../testing/fixtures/roundDetails";
 import {
   BACK_NINE_SCORE,
   NINE_SCORE,
@@ -11,6 +16,8 @@ import {
   backNineCard,
   cardPlayers,
   nineCard,
+  nineCardWithTee,
+  nineOfEighteenCard,
   scannedCard,
   twoGolfersNine,
   UNSURE_HOLES,
@@ -742,4 +749,133 @@ test("the back nine picked from a card read on both nines keeps its scores when 
   await scan.seesSavedNine("front");
   await scan.seesSavedStrokes(1, 8);
   await scan.seesSavedStrokes(2, scannedCard.round.hole_scores[10].strokes!);
+});
+
+const FRONT_PARS = frontNineOnlyCourse.holes.map((hole) => hole.par);
+
+test("a back nine typed at a course with only the front known sends no pars or yards for holes 10 to 18", async ({ scan }) => {
+  await scan.open({ fullCourses: [frontNineOnlyCourse] });
+  await scan.chooseManualEntry();
+  await scan.searchSetupCourse("Front Nine");
+  await scan.pickSetupCourse("Front Nine Links");
+  await scan.chooseTee("Blue");
+  await scan.chooseHoles(9);
+  await scan.startEntering();
+  await scan.seesHoles(FRONT_HOLES);
+  await scan.seesParsOnTheCard(FRONT_PARS);
+  await scan.chooseNine("back");
+  await scan.seesHoles(BACK_HOLES);
+  await scan.seesParsOnTheCard(BACK_HOLES.map(() => null));
+  await scan.typeStrokes(10, 5);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine("back");
+  await scan.seesSavedHoles(BACK_HOLES);
+  await scan.seesNoCardFactsSavedOn(BACK_HOLES);
+});
+
+test("18 holes typed at a course with the front known has 18 rows, pars only on the front", async ({ scan }) => {
+  await scan.open({ fullCourses: [frontNineOnlyCourse] });
+  await scan.chooseManualEntry();
+  await scan.searchSetupCourse("Front Nine");
+  await scan.pickSetupCourse("Front Nine Links");
+  await scan.chooseTee("Blue");
+  await scan.startEntering();
+  await scan.seesHoles([...FRONT_HOLES, ...BACK_HOLES]);
+  await scan.seesParsOnTheCard(FRONT_PARS, BACK_HOLES.map(() => null));
+});
+
+test("9 holes typed at a course with only the back known has nine rows", async ({ scan }) => {
+  await scan.open({ fullCourses: [backNineOnlyCourse] });
+  await scan.chooseManualEntry();
+  await scan.searchSetupCourse("Back Nine");
+  await scan.pickSetupCourse("Back Nine Links");
+  await scan.chooseTee("Blue");
+  await scan.chooseHoles(9);
+  await scan.startEntering();
+  await scan.seesHoles(FRONT_HOLES);
+  await scan.seesParsOnTheCard(FRONT_HOLES.map(() => null));
+});
+
+test("a front nine scanned from a card printing one nine, switched to the back nine and then given a course with the front known, sends no pars, stroke indexes or yards for 10 to 18", async ({
+  scan,
+}) => {
+  await scan.open({ scan: nineCardWithTee, fullCourses: [frontNineOnlyCourse] });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.chooseNine("back");
+  await scan.seesParsOnTheCard(nineCard.round.course!.holes.map((hole) => hole.par));
+  await scan.searchCourse("Front Nine");
+  await scan.pickCourse("Front Nine Links");
+  await scan.seesLinkedCourse("Front Nine Links");
+  await scan.seesHoles(BACK_HOLES);
+  await scan.seesParsOnTheCard(BACK_HOLES.map(() => null));
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedCourse(frontNineOnlyCourse.id!);
+  await scan.seesSavedNine("back");
+  await scan.seesSavedHoles(BACK_HOLES);
+  await scan.seesNoCardFactsSavedOn(BACK_HOLES);
+});
+
+test("the same card with the course picked first, then the back nine chosen, sends no pars, stroke indexes or yards for 10 to 18", async ({
+  scan,
+}) => {
+  await scan.open({ scan: nineCardWithTee, fullCourses: [frontNineOnlyCourse] });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.searchCourse("Front Nine");
+  await scan.pickCourse("Front Nine Links");
+  await scan.seesLinkedCourse("Front Nine Links");
+  await scan.chooseNine("back");
+  await scan.seesHoles(BACK_HOLES);
+  await scan.seesParsOnTheCard(BACK_HOLES.map(() => null));
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine("back");
+  await scan.seesNoCardFactsSavedOn(BACK_HOLES);
+});
+
+test("a card printing 18 holes read as the front nine moves to the back nine with its scores and nothing else", async ({
+  scan,
+}) => {
+  await scan.open({ scan: nineOfEighteenCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.chooseNine("back");
+  await scan.seesParsOnTheCard(BACK_HOLES.map(() => null));
+  await scan.seesRoundScore(NINE_SCORE);
+  await scan.chooseNine("front");
+  await scan.seesParsOnTheCard(nineCard.round.course!.holes.map((hole) => hole.par));
+  await scan.chooseNine("back");
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedStrokes(10, nineCard.round.hole_scores[0].strokes!);
+  await scan.seesNoCardFactsSavedOn(BACK_HOLES);
+});
+
+test("a card printing one nine keeps its pars and yards as the other nine's when no course is picked, and loses them when a half-known course is, and gets them back when it is changed", async ({
+  scan,
+}) => {
+  await scan.open({ scan: nineCardWithTee, fullCourses: [frontNineOnlyCourse] });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.chooseNine("back");
+  await scan.seesParsOnTheCard(nineCard.round.course!.holes.map((hole) => hole.par));
+  await scan.searchCourse("Front Nine");
+  await scan.pickCourse("Front Nine Links");
+  await scan.seesParsOnTheCard(BACK_HOLES.map(() => null));
+  await scan.changeCourse();
+  await scan.seesParsOnTheCard(nineCard.round.course!.holes.map((hole) => hole.par));
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesCardFactsSavedOn(BACK_HOLES);
 });

@@ -94,13 +94,15 @@ export {
   NO_CARD_FACTS,
   cardContext,
   cardRows,
+  courseHoleCount,
   nameRowOf,
   notesToCheck,
   playedNineOf,
   renumberedScan,
+  scanHoleCount,
   scanOnNine,
   scansOneNine,
   shiftedHoles,
   strokesToCheck,
 } from "./scan";
-export type { CardFacts, CardRow, ReviewNote, ScoresWrittenAs } from "./scan";
+export type { CardFacts, CardRow, CourseHoleCount, ReviewNote, ScoresWrittenAs } from "./scan";

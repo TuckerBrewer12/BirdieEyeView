@@ -14,6 +14,7 @@ export const scannedCard: ScanDto = {
       name: SCANNED_COURSE_NAME,
       location: "Half Moon Bay, CA",
       par: PARS.reduce((total, par) => total + par, 0),
+      total_holes: 18,
       holes: PARS.map((par, i) => ({ number: i + 1, par, handicap: i + 1 })),
       tees: [],
     },
@@ -43,6 +44,7 @@ export const nineCard: ScanDto = {
     course: {
       ...scannedCard.round.course!,
       par: PARS.slice(0, 9).reduce((total, par) => total + par, 0),
+      total_holes: null,
       holes: scannedCard.round.course!.holes.slice(0, 9),
     },
     hole_scores: scannedCard.round.hole_scores.slice(0, 9),
@@ -58,11 +60,30 @@ export const backNineCard: ScanDto = {
     course: {
       ...scannedCard.round.course!,
       par: PARS.slice(9).reduce((total, par) => total + par, 0),
+      total_holes: null,
       holes: scannedCard.round.course!.holes.slice(9),
     },
     hole_scores: scannedCard.round.hole_scores.slice(9),
   },
 };
+
+export const NINE_YARDS = Object.fromEntries([402, 388, 176, 521, 410, 395, 162, 540, 418].map((yards, i) => [String(i + 1), yards]));
+
+const withBlueTee = (card: ScanDto, totalHoles: 9 | 18 | null): ScanDto => ({
+  ...card,
+  round: {
+    ...card.round,
+    course: {
+      ...card.round.course!,
+      total_holes: totalHoles,
+      tees: [{ color: "Blue", slope_rating: null, course_rating: null, hole_yardages: NINE_YARDS, course_handicap: null }],
+    },
+  },
+});
+
+export const nineCardWithTee = withBlueTee(nineCard, null);
+
+export const nineOfEighteenCard = withBlueTee(nineCard, 18);
 
 const SECOND_PLAYER_NINE = [6, 7, 4, 6, 5, 7, 5, 4, 5];
 
@@ -158,6 +179,7 @@ export const scannedTeeCard: ScannedRoundDto = {
     name: "Torrey Pines",
     location: "La Jolla, CA",
     par: 72,
+    total_holes: 18,
     holes: TEE_CARD_PAR.map((par, i) => ({ number: i + 1, par, handicap: null })),
     tees: [
       {

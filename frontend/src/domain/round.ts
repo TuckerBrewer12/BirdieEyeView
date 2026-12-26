@@ -314,7 +314,7 @@ function previewEdits(round: Round, edits: HoleEdits, course?: CourseDto | null,
       : yardsCleared
         ? null
         : round.courseHandicap;
-  const roundYards = tee ? tee.total_yardage ?? sumIfAll(Object.values(tee.hole_yardages)) : yardsCleared ? null : round.yards;
+  const roundYards = tee ? tee.total_yardage ?? sumIfAll(holes.map((hole) => hole.yardage)) : yardsCleared ? null : round.yards;
   const scoreCounts = Object.fromEntries(SCORE_KINDS.map((kind) => [kind, 0])) as ScoreCounts;
   for (const hole of holes) if (hole.kind) scoreCounts[hole.kind] += 1;
   return {

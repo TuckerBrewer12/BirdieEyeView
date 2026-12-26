@@ -7,6 +7,7 @@ from models import Course
 from models.hole import HOLES_PER_NINE
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
 from services.mistral_scorecard_parser import ParsedScorecardRows, as_chosen_player, parse_mistral_scorecard_rows
+from services.scorecard_sections import printed_hole_count
 
 ConfidenceLevel = Literal["high", "medium", "low", "very_low"]
 ScanNoteField = Literal["strokes", "putts", "shots_to_green"]
@@ -417,6 +418,7 @@ def assemble_scan(
             "name": course_name,
             "location": course_location,
             "par": course_par,
+            "total_holes": course.total_holes if known_course else printed_hole_count(parsed.markdown),
             "holes": course_holes,
             "tees": course_tees,
         },

@@ -486,6 +486,11 @@ export class ScanRobot {
     return this;
   }
 
+  async changeCourse(): Promise<this> {
+    await this.page.getByRole("button", { name: "Change course" }).click();
+    return this;
+  }
+
   async clearPresetCourse(): Promise<this> {
     await this.page.getByRole("button", { name: "Clear course" }).click();
     await expect(this.page.getByPlaceholder("Search courses…")).toBeVisible();
@@ -667,6 +672,35 @@ export class ScanRobot {
 
   async seesSavedHoles(holes: readonly number[]): Promise<this> {
     expect(this.backend?.store.savedScans.at(-1)?.hole_scores.map((score) => score.hole_number)).toEqual(holes);
+    return this;
+  }
+
+  async seesParsOnTheCard(...nines: (readonly (number | null)[])[]): Promise<this> {
+    const row = this.page
+      .locator("[data-slot=round-scorecard] tr")
+      .filter({ has: this.page.locator("th", { hasText: /^Par$/ }) });
+    for (const [n, pars] of nines.entries()) {
+      for (const [i, par] of pars.entries()) {
+        await expect(row.locator("td").nth(n * (pars.length + 1) + i)).toHaveText(par == null ? "-" : String(par));
+      }
+    }
+    return this;
+  }
+
+  async seesNoCardFactsSavedOn(holes: readonly number[]): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1);
+    const named = (hole: number | string) => holes.includes(Number(hole));
+    expect(saved?.hole_scores.some((score) => named(score.hole_number))).toBe(true);
+    expect((saved?.course_holes ?? []).filter((hole) => named(hole.hole_number) && (hole.par != null || hole.handicap != null))).toEqual([]);
+    expect(Object.keys(saved?.tee_yardages ?? {}).filter(named)).toEqual([]);
+    expect((saved?.all_tees ?? []).flatMap((tee) => Object.keys(tee.hole_yardages ?? {}).filter(named))).toEqual([]);
+    return this;
+  }
+
+  async seesCardFactsSavedOn(holes: readonly number[]): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1);
+    expect(saved?.course_holes?.filter((hole) => holes.includes(hole.hole_number) && hole.par != null)).toHaveLength(holes.length);
+    expect(Object.keys(saved?.tee_yardages ?? {}).map(Number)).toEqual(holes);
     return this;
   }
 

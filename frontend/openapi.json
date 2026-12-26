@@ -6299,12 +6299,28 @@
             },
             "title": "Tees",
             "type": "array"
+          },
+          "total_holes": {
+            "anyOf": [
+              {
+                "enum": [
+                  9,
+                  18
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Holes"
           }
         },
         "required": [
           "name",
           "location",
           "par",
+          "total_holes",
           "holes",
           "tees"
         ],

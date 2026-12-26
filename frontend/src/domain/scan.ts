@@ -212,9 +212,37 @@ function onlyHoles(scan: ScanDto, holes: readonly number[]): ScanDto {
   };
 }
 
-export function scanOnNine(scan: ScanDto, nine: PlayedNine | null): ScanDto {
+export type CourseHoleCount = 9 | 18;
+
+export function courseHoleCount(count: number | null | undefined): CourseHoleCount | null {
+  return count === 9 || count === 18 ? count : null;
+}
+
+export function scanHoleCount(scan: ScanDto, picked?: number | null): CourseHoleCount | null {
+  return courseHoleCount(picked) ?? courseHoleCount(scan.round.course?.total_holes);
+}
+
+function withoutCardLayout(scan: ScanDto): ScanDto {
+  const course = scan.round.course;
+  return {
+    ...scan,
+    round: {
+      ...scan.round,
+      course: course && {
+        ...course,
+        par: null,
+        holes: [],
+        tees: course.tees.map((tee) => ({ ...tee, hole_yardages: {} })),
+      },
+    },
+  };
+}
+
+export function scanOnNine(scan: ScanDto, nine: PlayedNine | null, holeCount: CourseHoleCount | null): ScanDto {
   if (!nine) return scan;
   const holes = NINE_HOLES[nine];
   const onNine = scan.round.hole_scores.some((score) => holes.includes(score.hole_number));
-  return onlyHoles(onNine ? scan : renumberedScan(scan, nine === "back" ? 9 : -9), holes);
+  if (onNine) return onlyHoles(scan, holes);
+  const moved = renumberedScan(scan, nine === "back" ? 9 : -9);
+  return onlyHoles(holeCount === 18 ? withoutCardLayout(moved) : moved, holes);
 }

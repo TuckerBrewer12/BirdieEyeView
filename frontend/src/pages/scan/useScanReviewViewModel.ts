@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { scanRepository, type ScanRepository } from "@/data/scanRepository";
 import {
   notesToCheck,
-  scanOnNine,
   strokesToCheck,
   teeOptions,
   type PlayedNine,
@@ -18,6 +17,7 @@ import { useCourse } from "../courses/useCourse";
 import {
   reviewCourseFrom,
   reviewedRound,
+  reviewedScan,
   saveRequestFrom,
   scannedTeeOptions,
   todayIso,
@@ -159,7 +159,7 @@ export function useScanReviewViewModel(
     resetSave();
   }, [resetSearch, resetSave]);
 
-  const reviewed = draft && scanOnNine(draft.scan, draft.nine);
+  const reviewed = draft && reviewedScan(draft);
   const course = draft?.course;
   const courseMissing = course?.status === "picking";
   const scannedCourse = draft?.scan.round.course ?? null;

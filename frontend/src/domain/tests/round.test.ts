@@ -129,6 +129,18 @@ describe("Round.previewEdits", () => {
     expect(preview.yards).toBeNull();
   });
 
+  it("has no total yards while a hole of the round has no yardage", () => {
+    const front = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 380]));
+    const halfKnown = courseResponse({
+      ...halfMoonBayCourse,
+      tees: [{ ...halfMoonBayCourse.tees[0], total_yardage: null, hole_yardages: front }],
+    });
+    const preview = Round.previewEdits(Round.fromDto(measuredRound), {}, halfKnown, "Blue");
+    expect(preview.frontNine.yards).toBe(3420);
+    expect(preview.backNine.yards).toBeNull();
+    expect(preview.yards).toBeNull();
+  });
+
   it("reads pars from a course picked while editing", () => {
     const round = Round.fromDto(scannedRound);
     const preview = Round.previewEdits(round, {}, pebbleBeachCourse);

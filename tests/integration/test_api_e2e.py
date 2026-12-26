@@ -3546,6 +3546,51 @@ def test_a_course_with_one_nine_known_is_an_eighteen_everywhere_it_is_shown(api)
     assert page(nine_hole)["total_holes"] == 9
 
 
+@pytest.mark.parametrize("case_id", sorted(FIXTURE_MINIMUMS))
+def test_a_card_printing_both_nines_says_the_course_has_18_holes(api, mistral_capture, case_id):
+    _case, extract = extract_case(api, mistral_capture, case_id)
+    assert extract.status_code == 200, extract.text
+    assert extract.json()["round"]["course"]["total_holes"] == 18
+
+
+@pytest.mark.parametrize("nine_holes", [True, False])
+def test_a_card_printing_one_nine_never_says_the_course_has_9_holes(api, nine_holes):
+    scan = extract_front_nine(api, api.user("alice@example.com"), nine_holes=nine_holes)
+    assert scan["round"]["course"]["total_holes"] is None
+
+
+def test_a_card_with_a_table_for_each_nine_says_the_course_has_18_holes(api):
+    back = "\n".join([card_row("Hole", BACK_NINE), card_row("Par", [PARS[n] for n in BACK_NINE])])
+    response = scan_ocr_text(
+        api, api.user("alice@example.com"), FRONT_NINE_CONTEXT.format(holes="9 holes played. ") + ". I am player 1",
+        card=f"{FRONT_NINE_CARD}\n\n{back}",
+    )
+    assert response.status_code == 200, response.text
+    assert response.json()["round"]["course"]["total_holes"] == 18
+    assert strokes_by_hole(response.json()["round"]["hole_scores"]) == FRONT_NINE_STROKES
+
+
+def test_a_known_course_sends_its_own_hole_count_whatever_the_card_prints(api):
+    alice = api.user("alice@example.com")
+    one_nine = lambda name, numbers, total: Course(
+        name=name, total_holes=total,
+        holes=[Hole(number=n, par=PARS[n], handicap=n) for n in numbers],
+        tees=[Tee(color="Blue", hole_yardages={n: 400 for n in numbers})],
+    )
+    front, back, nine_hole = asyncio.run(_create_master_courses(api.url, [
+        one_nine("Front Links", FRONT_NINE, 18), one_nine("Back Links", BACK_NINE, 18),
+        one_nine("Nine Links", FRONT_NINE, 9),
+    ], owner=alice["id"]))
+    full = custom_course(api, alice)
+    context = FRONT_NINE_CONTEXT.format(holes="9 holes played. ") + ". I am player 1"
+
+    sent = {
+        name: scan_ocr_text(api, alice, context, course_id=course_id).json()["round"]["course"]["total_holes"]
+        for name, course_id in {"front": front, "back": back, "nine": nine_hole, "full": full}.items()
+    }
+    assert sent == {"front": 18, "back": 18, "nine": 9, "full": 18}
+
+
 def test_courses_page_lists_your_played_courses_first_and_pages_stably(api):
     alice = api.user("alice@example.com")
     headers = alice["headers"]
