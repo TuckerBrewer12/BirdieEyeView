@@ -113,7 +113,7 @@ def test_round_detail_json_is_unchanged(api):
     round_ = full_round()
     db.rounds.get_round_owner_id = AsyncMock(return_value=str(user_id))
     db.rounds.get_round = AsyncMock(return_value=round_)
-    db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
+    db.rounds.get_latest_rounds_for_user = AsyncMock(return_value=[])
 
     response = client.get(f"/api/rounds/{uuid4()}")
 

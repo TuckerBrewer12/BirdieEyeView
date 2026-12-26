@@ -80,7 +80,7 @@ async def search_courses(
 
 
 async def _handicap_index(histories: HistoryCache, user: Optional[User]) -> Optional[float]:
-    return (await histories.load(user)).handicap_index if user else None
+    return await histories.handicap_index(user) if user else None
 
 
 @router.get("/{course_id}", response_model=CourseResponse)

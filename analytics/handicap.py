@@ -13,6 +13,7 @@ from models.round import Round
 CLOSE_TO_COUNTING = 2.0
 MAX_HANDICAP_INDEX = 54.0
 WHS_WINDOW = 20
+TRANSITION_ROUNDS = 10
 FLOAT_NOISE_PLACES = 6
 
 _WHS_TABLE: List[tuple[int, float]] = [
@@ -171,7 +172,7 @@ def handicap_index(
     use_last_n: int = WHS_WINDOW,
     *,
     seed_handicap: Optional[float] = None,
-    transition_rounds: int = 10,
+    transition_rounds: int = TRANSITION_ROUNDS,
     seed_set_at: Optional[datetime] = None,
 ) -> Optional[float]:
     _check_window(use_last_n)
@@ -189,7 +190,7 @@ def handicap_trend(
     rounds: Iterable[Round],
     *,
     seed_handicap: Optional[float] = None,
-    transition_rounds: int = 10,
+    transition_rounds: int = TRANSITION_ROUNDS,
     seed_set_at: Optional[datetime] = None,
 ) -> List[Dict[str, Any]]:
     ordered = el.chronological(rounds)
@@ -248,6 +249,11 @@ def player_handicap_index(user: Optional[User], rounds: Iterable[Round]) -> Opti
     return player_index_window(user, rounds)["index"]
 
 
+def latest_rounds_settle_index(user: Optional[User], latest: Iterable[Round]) -> bool:
+    past_transition = _differentials(el.chronological(latest))[TRANSITION_ROUNDS:]
+    return len(_eligible(past_transition, transition_rounds=0, **_seed(user))) >= WHS_WINDOW
+
+
 def player_index_window(user: Optional[User], rounds: Iterable[Round]) -> Dict[str, Any]:
     return index_window(rounds, **_seed(user))
 
@@ -259,7 +265,7 @@ def _seed(user: Optional[User]) -> Dict[str, Any]:
 
 
 def index_window(rounds: Iterable[Round], use_last_n: int = WHS_WINDOW, *,
-                 seed_handicap: Optional[float] = None, transition_rounds: int = 10,
+                 seed_handicap: Optional[float] = None, transition_rounds: int = TRANSITION_ROUNDS,
                  seed_set_at: Optional[datetime] = None) -> Dict[str, Any]:
     _check_window(use_last_n)
     ordered = el.chronological(rounds)
