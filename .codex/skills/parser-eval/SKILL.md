@@ -16,7 +16,7 @@ A refactor branch once scored 124/144 against 142/144 on its base: the merge val
 Any change to:
 
 - what OCR sees and how its tables are cleaned: `services/mistral_ocr_service.py`, `services/scan_ocr.py`, `services/scan_image.py`, `api/scan_uploads.py`
-- the merge: `services/gemini_table_merger.py` (prompt, `GEMINI_MERGE_MODEL`, the merge validator)
+- the merge: `services/scan_stitching.py` (when Gemini is called, which read is kept) and `services/gemini_table_merger.py` (prompt, `GEMINI_MERGE_MODEL`, the merge validator)
 - parsing and assembly: `services/mistral_scorecard_parser.py`, `services/scan_assembly.py`, `services/scan_normalization.py`, the extract path in `api/routers/scan.py`, model validation scanned values pass through in `models/`
 - scan confidence or review notes, when the edit can also change a value (an invalid score becoming unknown)
 - providers: `MISTRAL_OCR_MODEL`, the `mistralai` or `google-genai` version in `requirements.txt`
@@ -37,7 +37,7 @@ The eval grades unknown-course scans only (`course_id=None`) and grades values, 
 
 - Grading is per cell: strokes, putts and shots to green for holes 1-18 against the manifest's answer key. A case scores matched/total cells; an operational error scores 0.
 - `known_gap` marks a case the scanner can't read yet, with the reason (today `lake_chabot_g` and `lake_chabot_d`). `disabled_cases` in `scan_eval_cases.json` never run.
-- Live runs are not repeatable: Mistral re-reads the photo, `mistral-ocr-latest` moves, Gemini merges vary. They also differ from the replay, which skips the merge. Compare replay with replay and live with live, on the same suite and the same models (`run.models`).
+- Live runs are not repeatable: Mistral re-reads the photo, `mistral-ocr-latest` moves, Gemini merges vary. They also differ from the replay, which calls no provider. Compare replay with replay and live with live, on the same suite and the same models (`run.models`).
 - A live run prints a text report. `--results-json` and `--summary-markdown` also write the structured run: commit, dirty flag, models, each case's `fingerprint` and `mismatches`, each image's merge diagnostics. Runs started by a PR label are also kept as Actions artifacts and on the `eval-results` branch (`index.json`, `runs/<date>-<suite>-<id>.json`).
 - No tool compares two runs cell by cell. The dashboard (`eval-dashboard/`) compares per case by accuracy, so a case with one cell fixed and another broken shows as "same". Compare by hand (step 5).
 - A live run can't save its raw Mistral or merged text: `LOG_SENSITIVE_OCR_DEBUG` logs at DEBUG, which the eval script does not print.
@@ -108,7 +108,7 @@ Per case, then per cell. Never only the total:
 
 ### 6. Diagnose By Stage
 
-The stages: Mistral's response → cleaned tables (`MistralOCRService.extract_markdown_text`) → merged table (`merge_split_tables`, live only) → parsed rows (`parse_mistral_scorecard_rows`) → round (`assemble_scan` and the router) → graded cells.
+The stages: Mistral's response → cleaned tables (`MistralOCRService.extract_markdown_text`) → parsed rows (`parse_mistral_scorecard_rows`) → round (`assemble_scan`) → only when `stitch_reason` finds a broken table: merged table (`stitch_tables`), parsed and assembled again, kept if `is_better_read` → graded cells.
 
 For a regression the replay shows, dump the cleaned OCR and parsed rows from the captures on the base and on the change, and `diff` the two files. Name case ids to limit it; none dumps all cases. Run from the checkout's root, and for the base, in the temporary worktree from step 2:
 
