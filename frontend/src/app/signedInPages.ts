@@ -97,6 +97,11 @@ export const FriendsInboxPage: Page = import.meta.env.DEV
 
 export const AppLayout = lazyWithPreload(() => import("./AppLayout").then((m) => m.AppLayout));
 
+export const DASHBOARD_CODE = [
+  AppLayout,
+  { preload: () => Promise.all(loaders.filter(({ path }) => path === "/").map(({ load }) => load())) },
+];
+
 if (!import.meta.env.DEV && hasSessionToken()) {
   void AppLayout.preload().catch(() => undefined);
   const opened = loaders.find(({ path }) => matchPath(path, window.location.pathname));

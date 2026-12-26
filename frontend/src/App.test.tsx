@@ -86,11 +86,38 @@ describe("while the session check is running", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
   });
 
-  it.each(["/login", "/register", "/verify-email", "/rounds", "/scan"])("waits on %s", (path) => {
+  it.each(["/verify-email", "/rounds", "/scan"])("waits on %s", (path) => {
     open(path);
 
     expect(loading()).toBeInTheDocument();
     expect(window.location.pathname).toBe(path);
+  });
+
+  it.each([
+    ["/login", "Sign in"],
+    ["/register", "Create account"],
+    ["/forgot-password", "Reset password"],
+    ["/reset-password", "New password"],
+  ])("shows %s at once to a browser with no sign of a session", async (path, title) => {
+    open(path);
+
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+  });
+
+  it("waits on /login when the browser holds a token", () => {
+    localStorage.setItem(TOKEN_KEY, "tok-1");
+    open("/login");
+
+    expect(loading()).toBeInTheDocument();
+  });
+
+  it("keeps what is typed on /login when the check comes back signed out", async () => {
+    open("/login");
+    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "sam@example.com" } });
+
+    await act(async () => backend.answerSessionCheck(json(401, { detail: "Not authenticated" })));
+
+    expect(screen.getByLabelText("Email")).toHaveValue("sam@example.com");
   });
 
   it("keeps a landing scan going when the check comes back signed out", async () => {

@@ -11,6 +11,7 @@ import {
   CareerPage,
   CourseDetailPage,
   CoursesPage,
+  DASHBOARD_CODE,
   DashboardPage,
   FriendsInboxPage,
   PrefetchSignedInPages,
@@ -34,6 +35,13 @@ const ResetPasswordPage = lazyWithPreload(() => authPages().then((m) => m.ResetP
 const VerifyEmailPage = lazyWithPreload(() => authPages().then((m) => m.VerifyEmailPage));
 const VerifyPendingPage = lazyWithPreload(() => authPages().then((m) => m.VerifyPendingPage));
 const SIGN_IN_PAGES = [LoginPage, RegisterPage];
+const SIGN_IN_PAGES_AND_DASHBOARD = [...SIGN_IN_PAGES, ...DASHBOARD_CODE];
+
+const OPEN_BEFORE_SESSION_CHECK = ["/", "/login", "/register", "/forgot-password", "/reset-password"];
+
+if (window.location.pathname !== "/" && OPEN_BEFORE_SESSION_CHECK.includes(window.location.pathname)) {
+  void authPages().catch(() => undefined);
+}
 
 function ScrollToTop() {
   const { pathname } = useLocation();
@@ -95,7 +103,7 @@ function AppRoutes() {
   const location = useLocation();
   useEffect(() => whenMonitoring((loaded) => loaded.identifyUser(userId)), [userId]);
 
-  if (loading && (location.pathname !== "/" || mayHaveSession())) {
+  if (loading && (!OPEN_BEFORE_SESSION_CHECK.includes(location.pathname) || mayHaveSession())) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-muted-foreground">Loading…</div>
@@ -140,7 +148,8 @@ function AppRoutes() {
 }
 
 function SignedOutRoutes({ signedOutByUser }: { signedOutByUser: boolean }) {
-  usePreloadAfterPageLoad(SIGN_IN_PAGES);
+  const { pathname } = useLocation();
+  usePreloadAfterPageLoad(pathname === "/login" ? SIGN_IN_PAGES_AND_DASHBOARD : SIGN_IN_PAGES);
   return (
     <MonitoredRoutes>
       <Route path="/" element={<LandingPage />} />
