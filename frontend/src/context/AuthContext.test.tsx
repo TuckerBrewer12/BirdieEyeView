@@ -208,6 +208,22 @@ describe("AuthProvider", () => {
     });
   });
 
+  it("stays signed in when the first session check answers signed out after the sign-in", async () => {
+    let answerCheck: (reply: Response) => void = () => undefined;
+    const check = new Promise<Response>((resolve) => {
+      answerCheck = resolve;
+    });
+    vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
+      String(input).endsWith("/me") ? check : json(200, { ...PLAYER, access_token: "tok-2" }));
+    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+
+    await act(() => result.current.login("tucker@example.com", "password"));
+    await act(async () => answerCheck(json(401, { detail: "Not authenticated" })));
+
+    expect(result.current.userId).toBe("u-1");
+    expect(localStorage.getItem(TOKEN_KEY)).toBe("tok-2");
+  });
+
   describe("refreshSession", () => {
     it("returns who is signed in", async () => {
       server.me = json(200, PLAYER);
