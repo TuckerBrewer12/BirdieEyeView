@@ -10,7 +10,7 @@ export function toCourseSummary(course: CourseDto): CourseSummaryDto {
     name: course.name,
     location: course.location,
     par: course.par,
-    total_holes: course.holes.length,
+    total_holes: course.total_holes ?? course.holes.length,
     tee_count: course.tees.length,
     tees: course.tees.flatMap((tee) => (tee.color ? [tee.color] : [])),
     external_course_id: course.external_course_id,
@@ -80,6 +80,30 @@ export const muniNineCourse: CourseDto = courseResponse({
   holes: holes(STANDARD_PAR.slice(0, 9)),
   tees: [{ color: "Blue", total_yardage: null, hole_yardages: {}, slope_rating: 113, course_rating: 35 }],
 });
+
+function yardsOn(numbers: number[]): Record<number, number> {
+  return Object.fromEntries(numbers.map((n) => [n, 380]));
+}
+
+const FRONT = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+const BACK = FRONT.map((n) => n + 9);
+
+function oneNineKnown(id: string, name: string, numbers: number[]): CourseDto {
+  return courseResponse({
+    id,
+    name,
+    location: "Napa, CA",
+    par: null,
+    total_holes: 18,
+    user_id: "user-1",
+    holes: numbers.map((n) => ({ number: n, par: STANDARD_PAR[n - 1], handicap: n })),
+    tees: [{ color: "Blue", total_yardage: null, hole_yardages: yardsOn(numbers), slope_rating: null, course_rating: null }],
+  });
+}
+
+export const frontNineOnlyCourse: CourseDto = oneNineKnown("course-front-only", "Front Nine Links", FRONT);
+
+export const backNineOnlyCourse: CourseDto = oneNineKnown("course-back-only", "Back Nine Links", BACK);
 
 const [hmbRound, , , scanned] = storedRounds;
 

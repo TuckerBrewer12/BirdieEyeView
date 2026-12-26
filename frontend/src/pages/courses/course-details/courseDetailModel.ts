@@ -35,6 +35,12 @@ export function teeLine(tee: TeeDto): string {
     .join(" · ");
 }
 
+export function missingNineNote(course: CourseDto): string | null {
+  if (course.user_id == null || course.total_holes !== 18) return null;
+  if ((course.front_nine_par == null) === (course.back_nine_par == null)) return null;
+  return `${course.front_nine_par == null ? "Front" : "Back"} nine not added yet. Scan it to fill it in.`;
+}
+
 export interface AverageToPar {
   value: number;
   label: string;

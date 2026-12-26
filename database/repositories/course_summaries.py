@@ -7,7 +7,7 @@ _SUMMARY_COLUMNS = """c.id, c.name, c.external_course_id, c.location,
        (SELECT CASE WHEN COUNT(h.par)=0 THEN c.par
                     WHEN COUNT(*)=COALESCE(c.total_holes,18) AND COUNT(h.par)=COUNT(*) THEN SUM(h.par)
                END FROM courses.holes h WHERE h.course_id=c.id) AS par,
-       (SELECT COUNT(*) FROM courses.holes h WHERE h.course_id = c.id) AS hole_count,
+       COALESCE(c.total_holes, (SELECT COUNT(*) FROM courses.holes h WHERE h.course_id = c.id)) AS hole_count,
        (SELECT COUNT(*) FROM courses.tees t WHERE t.course_id = c.id) AS tee_count,
        ARRAY(
            SELECT t.color FROM courses.tees t

@@ -1,6 +1,6 @@
 import { test } from "./CourseDetailPage.robot";
 import { halfMoonBayAnalytics, halfMoonBayFiveRoundsAnalytics } from "../../../../testing/fixtures/courseAnalytics";
-import { halfMoonBayCourse, ratedHalfMoonBayCourse } from "../../../../testing/fixtures/roundDetails";
+import { frontNineOnlyCourse, halfMoonBayCourse, ratedHalfMoonBayCourse } from "../../../../testing/fixtures/roundDetails";
 
 test("a course not played yet, with the golfer's course handicap off the tee, light and dark", async ({ courseDetail }) => {
   await courseDetail.open(ratedHalfMoonBayCourse);
@@ -41,6 +41,16 @@ test("a course played: my performance, light and dark", async ({ courseDetail })
   await courseDetail.capture("course-detail-performance.png");
   await courseDetail.switchToDark();
   await courseDetail.capture("course-detail-performance-dark.png");
+});
+
+test("a course with only the front nine known: dashes for the back nine and a note, light and dark", async ({
+  courseDetail,
+}) => {
+  await courseDetail.open(frontNineOnlyCourse);
+  await courseDetail.seesMissingNineNote("Back nine not added yet. Scan it to fill it in.");
+  await courseDetail.capture("course-detail-front-nine-only.png");
+  await courseDetail.switchToDark();
+  await courseDetail.capture("course-detail-front-nine-only-dark.png");
 });
 
 test("missing course", async ({ courseDetail }) => {

@@ -15,6 +15,7 @@ import {
   RECENT_ROUNDS,
   greensFigures,
   holesInOrder,
+  missingNineNote,
   namedTees,
   nineFrom,
   recordFigures,
@@ -41,6 +42,7 @@ export interface CourseDetailPageViewModel {
   selectTee: (name: string) => void;
   teeLine: string | null;
   nines: ScorecardNine[];
+  missingNine: string | null;
   played: boolean;
   record: RecordFigure[];
   recentRounds: RoundSummary[];
@@ -92,6 +94,7 @@ export function useCourseDetailPageViewModel(
     selectTee: setPicked,
     teeLine: tee ? teeLine(tee) : null,
     nines: course ? [nineFrom(course, "front", tee, golfer), nineFrom(course, "back", tee, golfer)] : [],
+    missingNine: course ? missingNineNote(course) : null,
     played,
     record: golfer ? recordFigures(golfer) : [],
     recentRounds: golfer ? golfer.rounds.slice(0, RECENT_ROUNDS) : [],
