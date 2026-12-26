@@ -1,3 +1,5 @@
+import { checkConnectionsUntilAnswered } from "./connectionCheck";
+
 export function messageFrom(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
@@ -31,10 +33,13 @@ export async function fetchWithUserFacingError(
   init?: RequestInit,
   fallback: string = USER_FACING_ERRORS.request,
 ): Promise<Response> {
+  const stopChecking = checkConnectionsUntilAnswered(init?.method);
   try {
     return await fetch(input, init);
   } catch {
     throw new Error(fallback);
+  } finally {
+    stopChecking();
   }
 }
 
