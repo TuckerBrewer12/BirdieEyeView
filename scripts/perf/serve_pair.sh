@@ -26,7 +26,7 @@ serve() {
   local dir="$WORK/$side"
   rm -rf "$dir" && mkdir -p "$dir/server"
   cp "$ROOT/frontend/server.js" "$dir/"
-  cp "$ROOT/frontend/server/staticServer.js" "$dir/server/"
+  cp "$ROOT/frontend/server/staticServer.js" "$ROOT/frontend/server/apiProxy.js" "$dir/server/"
   echo '{"type":"module"}' > "$dir/package.json"
   ln -sfn "$(cd "$dist" && pwd)" "$dir/dist"
   (cd "$dir" && PORT="$static_port" exec node server.js > "$WORK/$side.log" 2>&1 & echo $! > "$WORK/$side-static.pid")
