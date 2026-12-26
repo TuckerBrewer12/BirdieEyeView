@@ -11,12 +11,10 @@ import subprocess
 import sys
 from pathlib import Path
 
+from coverage_report import upsert_comment
+from post_review import extract_balanced
+
 _BOTS = Path(__file__).resolve().parent
-if str(_BOTS) not in sys.path:
-    sys.path.insert(0, str(_BOTS))
-
-from coverage_report import extract_object, upsert_comment
-
 MARKER = "<!-- no-comments-bot -->"
 BOT_NAME = "✂️ No Comments Bot"
 PYTHON = (".py",)
@@ -159,7 +157,7 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 def parse_reply(text: str) -> list[dict]:
     try:
-        data = json.loads(extract_object(text) or "{}")
+        data = json.loads(extract_balanced(text, "{", "}") or "{}")
     except json.JSONDecodeError:
         data = {}
     items = data.get("must_kill") if isinstance(data, dict) else None

@@ -10,12 +10,9 @@ import sys
 from pathlib import Path
 from typing import Any
 
-_BOTS = Path(__file__).resolve().parent
-if str(_BOTS) not in sys.path:
-    sys.path.insert(0, str(_BOTS))
-
 import links
 
+_BOTS = Path(__file__).resolve().parent
 BRANCH_PREFIX = "bot-fix"
 
 META_RE = re.compile(r"<!-- review-bot:(\{.*?\}) -->", re.DOTALL)
@@ -162,27 +159,12 @@ def build_prompt(finding: dict[str, Any]) -> str:
     return f"{template.rstrip()}\n\n## The finding\n\nFile: `{where}`\n\n{body}\n"
 
 
-def _env_context() -> dict[str, str]:
-    repo = os.environ.get("GITHUB_REPOSITORY", "")
-    pr_number = os.environ.get("PR_NUMBER", "")
-    pr_url = os.environ.get("PR_URL") or (
-        f"https://github.com/{repo}/pull/{pr_number}" if repo and pr_number else ""
-    )
-    return {
-        "repo": repo,
-        "pr_number": pr_number,
-        "pr_url": pr_url,
-        "bot_name": os.environ.get("BOT_NAME", "Review Bot"),
-    }
-
-
 def cmd_fields() -> int:
     finding = json.loads(os.environ["FINDING_JSON"])
     env = {
         "FINDING_ID": finding["id"],
         "FINDING_TITLE": finding.get("title") or "",
         "FINDING_PATH": finding.get("path") or "",
-        "FINDING_LINE": str(finding.get("line") or ""),
         "FINDING_BODY": finding.get("body") or "",
         "BRANCH": finding.get("branch") or "",
         "BOT_NAME": finding.get("bot_name") or "Review Bot",
@@ -195,13 +177,6 @@ def cmd_fields() -> int:
 def cmd_prompt() -> int:
     finding = json.loads(os.environ["FINDING_JSON"])
     sys.stdout.write(build_prompt(finding))
-    return 0
-
-
-def cmd_parse_meta() -> int:
-    meta = parse_metadata(sys.stdin.read())
-    json.dump(meta or {}, sys.stdout)
-    print()
     return 0
 
 
@@ -219,7 +194,6 @@ def cmd_from_comment() -> int:
         print()
         return 0
 
-    ctx = _env_context()
     path = str(meta.get("path") or "")
     finding_body = _body_without_markup(parent or body)
     fid = str(meta.get("id") or finding_id(path, finding_body))
@@ -228,8 +202,8 @@ def cmd_from_comment() -> int:
         path=path,
         line=meta.get("line"),
         body=finding_body,
-        bot_name=str(meta.get("bot") or ctx["bot_name"]),
-        pr_number=ctx["pr_number"],
+        bot_name=str(meta.get("bot") or os.environ.get("BOT_NAME", "Review Bot")),
+        pr_number=os.environ.get("PR_NUMBER", ""),
     )
     json.dump([payload], sys.stdout)
     print()
@@ -261,8 +235,6 @@ def main() -> int:
         return cmd_fields()
     if command == "prompt":
         return cmd_prompt()
-    if command == "parse-meta":
-        return cmd_parse_meta()
     if command == "from-comment":
         return cmd_from_comment()
     print(__doc__, file=sys.stderr)

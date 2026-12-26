@@ -55,23 +55,10 @@ python3 .github/review-bots/coverage_report.py inventory \
   printf '\n```\n'
 } > "$WORK/prompt.txt"
 
-post_comment() {
-  if [[ -f "$WORK/ui.json" ]]; then
-    python3 .github/review-bots/coverage_report.py comment \
-      --lines "$WORK/lines.json" \
-      --ui "$WORK/ui.json" \
-      "$@"
-  else
-    python3 .github/review-bots/coverage_report.py comment \
-      --lines "$WORK/lines.json" \
-      "$@"
-  fi
-}
-
 if ! cursor_run ask "$WORK/prompt.txt" "$WORK/ai.json"; then
   echo "::warning title=Frontend coverage::Cursor CLI failed; posting line coverage only."
-  post_comment
-  exit 0
+  rm -f "$WORK/ai.json"
 fi
 
-post_comment --ai "$WORK/ai.json"
+python3 .github/review-bots/coverage_report.py comment \
+  --lines "$WORK/lines.json" --ui "$WORK/ui.json" --ai "$WORK/ai.json"
