@@ -37,7 +37,7 @@ def make_service(database_manager, *, blue=BLUE):
         get_course_details=AsyncMock(return_value=[
             ProviderTee(
                 "male", "Championship", dict(enumerate(PARS, start=1)), dict(enumerate(blue, start=1)),
-                course_rating=71.2, slope_rating=125,
+                len(PARS), course_rating=71.2, slope_rating=125,
             )
         ]),
     )
