@@ -1,0 +1,69 @@
+{
+  "version": 1,
+  "task": "cleanup-full-stack",
+  "date": "2026-12-26",
+  "branch": "agent/cleanup-full-stack/bot-parsers-once",
+  "pr": 1092,
+  "title": "[cleanup] Full stack: share the review bots' parsers and drop code no bot runs",
+  "summary": "The review bot scripts now share one diff parser and one JSON extractor instead of keeping two copies of each. Code that no workflow, script or test reached is deleted. The bots behave as before.",
+  "reviewFirst": [
+    "previous.py cmd_collect: relies on gh api --paginate printing one array, as coverage_report.py already does"
+  ],
+  "stillOpen": [
+    "The Code Review Bot could not run: its Cursor account is out of usage. The PR is a draft until it is re-run."
+  ],
+  "next": "Raise the Cursor limit and re-run the bot. Review #1039, #1080 and #1092: with three open, the next run opens nothing new.",
+  "session": "https://claude.ai/code/session_01EXYctBfdW6J94c2vBecKpM",
+  "startedAt": "2026-12-26T10:52:38Z",
+  "finishedAt": "2026-12-26T11:20:06Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#1039 and #1080 are green with no comments"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "Took slop audit findings on review bot scripts no open PR holds"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "ok",
+      "detail": "Shared the parsers and deleted the unreachable code"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "ok",
+      "detail": "#1092, draft"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "warn",
+      "detail": "CI green on the first push; Code Review Bot is out of Cursor usage"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Net code lines",
+      "status": "ok",
+      "detail": "-130 (+16, -146)"
+    },
+    {
+      "name": "Python unit tests",
+      "status": "ok",
+      "detail": "1,219 passed before and after"
+    },
+    {
+      "name": "Review bot runs",
+      "status": "ok",
+      "detail": "200 of 200 generated runs matched main, in exit code, output and every GitHub call"
+    }
+  ],
+  "screenshots": []
+}
