@@ -89,9 +89,9 @@ def make_course(*, owner: str | None = None, external_id: str | None = None, blu
 def provider_tees(*, blue=BLUE, pars=PARS, blue_rating=(71.2, 125)):
     return [
         ProviderTee(
-            "male", "Championship", dict(enumerate(pars, start=1)), dict(enumerate(blue, start=1)), *blue_rating
+            "male", "Championship", dict(enumerate(pars, start=1)), dict(enumerate(blue, start=1)), len(pars), *blue_rating
         ),
-        ProviderTee("male", "White", dict(enumerate(PARS, start=1)), dict(enumerate(WHITE, start=1))),
+        ProviderTee("male", "White", dict(enumerate(PARS, start=1)), dict(enumerate(WHITE, start=1)), len(PARS)),
     ]
 
 
@@ -508,8 +508,8 @@ async def test_no_tee_selection_stays_unselected():
 
 def test_scan_matches_provider_by_yardage_across_groups_and_names():
     scanned = make_course()
-    female = ProviderTee("female", "Red", dict(enumerate([5, *PARS[1:]], start=1)), dict(enumerate(WHITE, start=1)))
-    male = ProviderTee("male", "Forward", dict(enumerate(PARS, start=1)), dict(enumerate(WHITE, start=1)))
+    female = ProviderTee("female", "Red", dict(enumerate([5, *PARS[1:]], start=1)), dict(enumerate(WHITE, start=1)), len(PARS))
+    male = ProviderTee("male", "Forward", dict(enumerate(PARS, start=1)), dict(enumerate(WHITE, start=1)), len(PARS))
     blue = provider_tees()[0]
 
     assert ScanService._scan_matches_provider(scanned, [female, male, blue])

@@ -207,6 +207,8 @@ class ScanService:
         pars = {hole.number: hole.par for hole in scanned.holes}
         if any(pars.get(n) is None for n in expected):
             return None
+        if max((p.hole_count for p in provider_tees), default=0) != len(expected):
+            return None
         matches = []
         for tee in scanned.tees:
             if any(n not in tee.hole_yardages for n in expected):

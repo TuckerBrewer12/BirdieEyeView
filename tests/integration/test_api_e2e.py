@@ -25,7 +25,7 @@ from services import auth_tokens
 from api import scan_uploads
 from api import stats_answers
 from api.routers import auth, courses, scan, scan_reports
-from services.golfcourse_api_service import CourseProviderUnavailable
+from services.golfcourse_api_service import CourseProviderUnavailable, GolfCourseAPIService
 from services import scan_ocr
 from database import DatabaseManager
 from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityError, NotFoundError
@@ -1908,6 +1908,46 @@ def save_named(api, golfer, holes, *, name="Nine Links", pars=PARS, date="2026-1
         "course_holes": [{"hole_number": n, "par": pars[n], "handicap": n} for n in holes],
         "tee_yardages": {str(n): 400 for n in holes},
     } | fields)
+
+
+def online_course(monkeypatch, holes: int, *, unread_back=()) -> None:
+    listed = [{"par": PARS[n], "yardage": 400} for n in FULL_ROUND[:holes]]
+    for hole in listed[9:]:
+        for fact in unread_back:
+            hole[fact] = None
+
+    async def details(self, _external_course_id):
+        return self._parse_course_tees({"course": {"tees": {"male": [{"tee_name": "Blue", "holes": listed}]}}})
+
+    monkeypatch.setattr(GolfCourseAPIService, "get_course_details", details)
+
+
+@pytest.mark.parametrize("unread_back", [(), ("par",), ("yardage",), ("par", "yardage")])
+def test_a_front_nine_at_an_online_eighteen_never_makes_a_shared_nine_hole_course(api, monkeypatch, unread_back):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    online_course(monkeypatch, 18, unread_back=unread_back)
+
+    nine = save_named(api, alice, FRONT_NINE, name="Online Links", nine="front", external_course_id="ext-18")
+    eighteen = save_named(api, bob, FULL_ROUND, name="Online Links", external_course_id="ext-18")
+
+    assert (nine.status_code, eighteen.status_code) == (200, 200), (nine.text, eighteen.text)
+    hers, his = (
+        api.client.get(f"/api/rounds/{saved.json()['id']}", headers=golfer["headers"]).json()["course"]
+        for golfer, saved in ((alice, nine), (bob, eighteen))
+    )
+    assert (hers["user_id"], hers["total_holes"]) == (alice["id"], 9)
+    assert (his["user_id"], his["total_holes"]) == (bob["id"] if unread_back else None, 18)
+
+
+def test_a_nine_at_an_online_nine_hole_course_still_makes_the_shared_course(api, monkeypatch):
+    alice = api.user("alice@example.com")
+    online_course(monkeypatch, 9)
+
+    saved = save_named(api, alice, FRONT_NINE, name="Online Nine", nine="front", external_course_id="ext-9")
+
+    assert saved.status_code == 200, saved.text
+    course = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()["course"]
+    assert (course["user_id"], course["total_holes"]) == (None, 9)
 
 
 def nine_links(api, golfer) -> tuple[str, str]:
