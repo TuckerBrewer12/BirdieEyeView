@@ -7,6 +7,7 @@ import { MotionGlobalConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider'
+import { whenStyled } from './platform/whenStyled'
 import { loadMonitoring } from './platform/monitoringLoader'
 import { isMissingOrForbidden } from './lib/userFacingErrors'
 
@@ -43,7 +44,7 @@ MotionGlobalConfig.skipAnimations = navigator.webdriver
 
 void SplashScreen.hide()
 
-createRoot(document.getElementById('root')!).render(
+whenStyled(() => createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
@@ -51,4 +52,4 @@ createRoot(document.getElementById('root')!).render(
       </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
-)
+))

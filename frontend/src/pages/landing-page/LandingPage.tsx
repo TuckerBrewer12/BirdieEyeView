@@ -7,7 +7,7 @@ import { useTryItYourselfViewModel } from "./useTryItYourselfViewModel";
 const ScannedSection = lazyWithPreload(() => import("./sections/ScannedSection").then((m) => m.ScannedSection));
 const AFTER_SCAN = [ScannedSection];
 
-export function LandingPage() {
+export function LandingPage({ alreadyOnScreen = false }: { alreadyOnScreen?: boolean }) {
   const viewModel = useTryItYourselfViewModel();
   usePreloadAfterPageLoad(AFTER_SCAN);
   return (
@@ -18,7 +18,7 @@ export function LandingPage() {
           <ScannedSection viewModel={viewModel} />
         </Suspense>
       ) : (
-        <HeroSection viewModel={viewModel} />
+        <HeroSection viewModel={viewModel} alreadyOnScreen={alreadyOnScreen} />
       )}
     </div>
   );

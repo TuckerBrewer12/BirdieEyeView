@@ -23,6 +23,7 @@ import {
 import { BrandHarness } from "./brand/BrandHarness";
 import { MonitoredRoutes } from "./platform/MonitoredRoutes";
 import { whenMonitoring } from "./platform/monitoringLoader";
+import { landingWasOnScreen } from "./platform/landingOnScreen";
 import { mayHaveSession } from "./lib/sessionToken";
 import { lazyWithPreload, usePreloadAfterPageLoad } from "./lib/lazyWithPreload";
 
@@ -143,7 +144,7 @@ function SignedOutRoutes({ signedOutByUser }: { signedOutByUser: boolean }) {
   usePreloadAfterPageLoad(SIGN_IN_PAGES);
   return (
     <MonitoredRoutes>
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={<LandingPage alreadyOnScreen={landingWasOnScreen} />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
