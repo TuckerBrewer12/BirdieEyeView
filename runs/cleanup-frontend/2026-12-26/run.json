@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "task": "cleanup-frontend",
+  "date": "2026-12-26",
+  "branch": "agent/cleanup-frontend/template-leftovers",
+  "pr": 1090,
+  "title": "[cleanup] Frontend: delete unused template files from the Android and iOS projects",
+  "summary": "Icon drawables, a layout, example tests and empty methods that came with the Android and iOS project templates are gone, along with an empty Vite cache. The web app builds to the same bytes.",
+  "reviewFirst": [
+    "Neither native app was built: no SDK in the container and no native build in CI. Build both once before the next native release",
+    "android/app/build.gradle: the test dependencies only the example tests used are gone"
+  ],
+  "stillOpen": [
+    "The Code Review Bot did not review: its Cursor account is out of usage",
+    "8 screenshot tests (RadarChart, TotalsCard, Career) fail here and on #1084 and #1089; #1045 updates the RadarChart and Career baselines"
+  ],
+  "next": "Move the other 14 hook tests to the shared query wrapper once open PRs release them.",
+  "session": "https://claude.ai/code/session_01EXYctB7UEquFhdSE5AboUe",
+  "startedAt": "2026-12-26T09:17:00Z",
+  "finishedAt": "2026-12-26T09:26:00Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "#1037 and #1071 have nothing to answer and no conflicts"},
+    {"id": "context", "label": "Pick and recon", "status": "ok", "detail": "Picked from the slop audit; skipped files held by open PRs"},
+    {"id": "build", "label": "Build", "status": "ok", "detail": "11 files changed, only deletions"},
+    {"id": "pr", "label": "Open PR", "status": "ok", "detail": "#1090, draft"},
+    {"id": "fix", "label": "CI and bots", "status": "warn", "detail": "Code Review Bot out of usage; 8 inherited screenshot failures"}
+  ],
+  "checks": [
+    {"name": "Net code lines", "status": "ok", "detail": "-283 code"},
+    {"name": "Unit tests", "status": "ok", "detail": "1,239 pass"},
+    {"name": "Web build", "status": "ok", "detail": "68 files, byte-identical to main"},
+    {"name": "Native builds", "status": "warn", "detail": "Not run"}
+  ],
+  "screenshots": []
+}
