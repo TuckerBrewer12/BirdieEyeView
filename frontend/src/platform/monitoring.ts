@@ -12,6 +12,8 @@ import {
 import { apiUrl } from "@/lib/apiBase";
 import type { MonitoringEnv } from "./monitoringLoader";
 
+export { captureException } from "@sentry/react";
+
 const ROUTE_SPAN_OPS = new Set(["pageload", "navigation"]);
 
 function escapeRegExp(text: string): string {

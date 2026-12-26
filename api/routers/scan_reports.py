@@ -13,8 +13,10 @@ from api.error_responses import REPORT_NOT_SAVED, REPORT_STORAGE_UNAVAILABLE
 from api.scan_uploads import (
     MAX_UPLOAD_BYTES, check_upload_name, remove_quietly, save_upload_to_temp, validate_upload_payload,
 )
+from api.monitoring import record_unsaved_report
 from api.request_models import ScanReportRequest
 from api.scan_report_schemas import ReportErrorCode, ScanReportErrorResponse, ScanReportMetadata, ScanReportResponse
+from services.scan_report_sanitizer import ReportSanitizationError
 from services.scan_report_service import (
     AnonymousScanReport,
     ReportNotSaved,
@@ -94,7 +96,9 @@ async def report_failed_scan(
         await submit_scan_report(report, store)
     except ReportStorageUnavailable:
         return _unavailable("report_storage_unavailable")
-    except ReportNotSaved:
+    except ReportNotSaved as error:
+        if not isinstance(error.__context__, ReportSanitizationError):
+            record_unsaved_report(error.__context__)
         return JSONResponse(
             status_code=503,
             content={"code": "report_not_saved", "detail": REPORT_NOT_SAVED},
