@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "task": "cleanup-backend",
+  "date": "2026-12-26",
+  "branch": "agent/cleanup-backend/course-provider-client",
+  "pr": 1091,
+  "title": "[cleanup] Backend: set up the course provider client once",
+  "summary": "Course search and course lookup now share one GolfCourseAPI client setup instead of writing it out twice, and options and result keys nothing used are deleted. Golfers see no difference.",
+  "reviewFirst": [
+    "services/golfcourse_api_service.py: _client and the 404 case in get_course_details",
+    "tests/test_golfcourse_api_service.py: two tests edited for the deleted keys and option"
+  ],
+  "stillOpen": [
+    "The three review bots could not run: the Cursor account is out of usage. Raise the limit, rerun them, then mark #1091 ready."
+  ],
+  "next": "Review #1038, #1072 and #1091; with three open, the next run opens nothing new. Next idea: one email check for the four sign-in request models.",
+  "session": "https://claude.ai/code/session_01EXYctAiS9yCQtrv5o3SuqH",
+  "startedAt": "2026-12-26T09:47:00Z",
+  "finishedAt": "2026-12-26T09:59:53Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#1038 and #1072 are green, have no open comments and merge cleanly"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "ok",
+      "detail": "Skipped files held by open PRs"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "ok",
+      "detail": "Shared the client setup, deleted unused options and keys"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "warn",
+      "detail": "#1091, draft until the bots can run"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "warn",
+      "detail": "CI green on the first push; the bots stopped on the Cursor usage limit"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Net code lines",
+      "status": "ok",
+      "detail": "-53 (+36, -89)"
+    },
+    {
+      "name": "Net test lines",
+      "status": "ok",
+      "detail": "-1 (+2, -3)"
+    },
+    {
+      "name": "Unit tests",
+      "status": "ok",
+      "detail": "1,219 passed before and after"
+    },
+    {
+      "name": "PostgreSQL integration tests",
+      "status": "ok",
+      "detail": "259 passed"
+    },
+    {
+      "name": "Old against new, random calls",
+      "status": "ok",
+      "detail": "12,000 calls; all match except 67 that crash in both versions with a different error"
+    },
+    {
+      "name": "OpenAPI schema",
+      "status": "ok",
+      "detail": "No change"
+    },
+    {
+      "name": "Review bots",
+      "status": "warn",
+      "detail": "Not run: Cursor usage limit"
+    }
+  ],
+  "screenshots": []
+}
