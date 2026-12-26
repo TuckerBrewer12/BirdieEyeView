@@ -25,6 +25,10 @@ export class FakeSession {
     });
     return backend;
   }
+
+  static async withholdAppCode(page: Page): Promise<void> {
+    await page.route("**/assets/*.js", () => undefined);
+  }
 }
 
 function formFields(data: Buffer | null): Record<string, string> {

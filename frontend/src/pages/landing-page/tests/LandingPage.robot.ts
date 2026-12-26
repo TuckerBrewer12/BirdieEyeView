@@ -52,7 +52,7 @@ export class LandingRobot {
 
   async openWithoutAppCode({ signedInKey }: { signedInKey?: string } = {}): Promise<this> {
     if (signedInKey) await this.page.addInitScript((key) => localStorage.setItem(key, "1"), signedInKey);
-    await this.page.route("**/assets/*.js", () => undefined);
+    await FakeSession.withholdAppCode(this.page);
     await this.page.goto("/", { waitUntil: "commit" });
     await expect(this.page.locator("#landing-first-paint")).toBeAttached();
     return this;
