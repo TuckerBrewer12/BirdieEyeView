@@ -50,6 +50,19 @@ export class LandingRobot {
     return this;
   }
 
+  async openWithoutAppCode({ signedInKey }: { signedInKey?: string } = {}): Promise<this> {
+    if (signedInKey) await this.page.addInitScript((key) => localStorage.setItem(key, "1"), signedInKey);
+    await this.page.route("**/assets/*.js", () => undefined);
+    await this.page.goto("/", { waitUntil: "commit" });
+    await expect(this.page.locator("#landing-first-paint")).toBeAttached();
+    return this;
+  }
+
+  async seesNothingYet(): Promise<this> {
+    await expect(this.page.locator("#root")).toBeEmpty();
+    return this;
+  }
+
   async tapThemeToggle(): Promise<this> {
     await this.page.getByRole("button", { name: "Toggle dark mode" }).click();
     return this;
