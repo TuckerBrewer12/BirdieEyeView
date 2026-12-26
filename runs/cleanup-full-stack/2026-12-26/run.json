@@ -9,10 +9,8 @@
   "reviewFirst": [
     "previous.py cmd_collect: relies on gh api --paginate printing one array, as coverage_report.py already does"
   ],
-  "stillOpen": [
-    "The Code Review Bot could not run: its Cursor account is out of usage. The PR is a draft until it is re-run."
-  ],
-  "next": "Raise the Cursor limit and re-run the bot. Review #1039, #1080 and #1092: with three open, the next run opens nothing new.",
+  "stillOpen": [],
+  "next": "Review #1039, #1080 and #1092: with three open, the next run opens nothing new.",
   "session": "https://claude.ai/code/session_01EXYctBfdW6J94c2vBecKpM",
   "startedAt": "2026-12-26T10:52:38Z",
   "finishedAt": "2026-12-26T11:20:06Z",
@@ -39,13 +37,13 @@
       "id": "pr",
       "label": "Open PR",
       "status": "ok",
-      "detail": "#1092, draft"
+      "detail": "#1092, ready for review"
     },
     {
       "id": "fix",
       "label": "CI and bots",
-      "status": "warn",
-      "detail": "CI green on the first push; Code Review Bot is out of Cursor usage"
+      "status": "ok",
+      "detail": "CI green on the first push; Code Review Bot found no bugs once its Cursor usage was back"
     }
   ],
   "checks": [
