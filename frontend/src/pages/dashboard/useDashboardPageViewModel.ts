@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useGoalReport } from "@/data/useGoalReport";
 import { useUser } from "@/data/useUser";
 import { dashboardQuery } from "./dashboardQuery";
-import { Round, trendPointsFrom, type RoundSummary, type ScoreMix } from "@/domain";
+import { Round, handicapPointsFrom, trendPointsFrom, type RoundSummary, type ScoreMix } from "@/domain";
 import type { UserDto } from "@/types/api";
 import {
   dashboardRepository,
@@ -79,6 +79,7 @@ export function useDashboardPageViewModel(
     [data?.recent_rounds],
   );
   const trend = useMemo(() => trendPointsFrom(data), [data]);
+  const handicapTrend = useMemo(() => handicapPointsFrom(data), [data]);
 
   const openHandicapSheet = useCallback(() => setHandicapSheetOpen(true), []);
   const closeHandicapSheet = useCallback(() => setHandicapSheetOpen(false), []);
@@ -92,7 +93,7 @@ export function useDashboardPageViewModel(
     error: error as Error | null,
     refetch: () => void refetch(),
     handicap: data ? handicapMonthFrom(data) : EMPTY_HANDICAP,
-    handicapLine: trend.map((point) => point.handicapIndex),
+    handicapLine: handicapTrend.map((point) => point.handicapIndex),
     averageLine: trend.map((point) => point.rollingAverage),
     lastRound: rounds[0] ?? null,
     recentRounds: rounds.slice(1, 1 + RECENT_ROUNDS),

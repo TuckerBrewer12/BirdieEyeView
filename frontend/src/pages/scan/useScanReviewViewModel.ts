@@ -1,6 +1,15 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { scanRepository, type ScanRepository } from "@/data/scanRepository";
-import { strokesToCheck, teeOptions, type Round, type TeeChoice } from "@/domain";
+import {
+  notesToCheck,
+  scanOnNine,
+  strokesToCheck,
+  teeOptions,
+  type PlayedNine,
+  type ReviewNote,
+  type Round,
+  type TeeChoice,
+} from "@/domain";
 import { useCourseSearch, type CourseSearch } from "@/data/useCourseSearch";
 import { messageFrom, USER_FACING_ERRORS } from "@/lib/userFacingErrors";
 import type { CourseSummary } from "@/domain/course";
@@ -13,6 +22,8 @@ import {
   scannedTeeOptions,
   todayIso,
   withHoleEdit,
+  onNineHoleLayout,
+  withNine,
   type ScanReviewDraft,
 } from "./scanModel";
 import { newScanSession, useScanSession } from "./scanSession";
@@ -31,6 +42,7 @@ const defaultRepositories: ScanReviewRepositories = {
 export interface ScanReviewViewModel {
   round: Round | null;
   toCheck: number[];
+  notes: ReviewNote[];
   setStrokes: (hole: number, strokes: number | null) => void;
   setPutts: (hole: number, putts: number | null) => void;
   setGir: (hole: number, gir: boolean | null) => void;
@@ -45,6 +57,9 @@ export interface ScanReviewViewModel {
   nameCourse: (name: string) => void;
   changeCourse: () => void;
 
+  nine: PlayedNine | null;
+  setNine: (nine: PlayedNine) => void;
+
   tees: TeeChoice[];
   teeBox: string;
   setTeeBox: (teeBox: string) => void;
@@ -53,6 +68,7 @@ export interface ScanReviewViewModel {
   today: string;
 
   saving: boolean;
+  canSave: boolean;
   error: string | null;
   save: () => void;
   reset: () => void;
@@ -89,6 +105,13 @@ export function useScanReviewViewModel(
     [setSession],
   );
 
+  const nineHoleCourse = linkedCourse?.total_holes === 9;
+  const playedNine = draft?.nine ?? null;
+  useEffect(() => {
+    if (nineHoleCourse && playedNine === "back") update(onNineHoleLayout);
+  }, [nineHoleCourse, playedNine, update]);
+  const canSave = !saving && !(playedNine === "back" && (linkedQuery.isLoading || nineHoleCourse));
+
   const pickCourse = useCallback(
     (picked: CourseSummary) => {
       const link = reviewCourseFrom(picked);
@@ -121,13 +144,13 @@ export function useScanReviewViewModel(
   }, [draft, update, setSearchQuery]);
 
   const save = useCallback(() => {
-    if (!draft || saving) return;
+    if (!draft || !canSave) return;
     setLinkError(null);
     setSavedWithoutCourse(draft.course.status === "picking");
     saveScan(saveRequestFrom(userId, draft))
       .then((roundId) => setSession({ ...newScanSession(), savedRoundId: roundId }))
       .catch(() => undefined);
-  }, [draft, saving, saveScan, userId, setSession]);
+  }, [draft, canSave, saveScan, userId, setSession]);
 
   const reset = useCallback(() => {
     setLinkError(null);
@@ -136,6 +159,7 @@ export function useScanReviewViewModel(
     resetSave();
   }, [resetSearch, resetSave]);
 
+  const reviewed = draft && scanOnNine(draft.scan, draft.nine);
   const course = draft?.course;
   const courseMissing = course?.status === "picking";
   const scannedCourse = draft?.scan.round.course ?? null;
@@ -143,7 +167,8 @@ export function useScanReviewViewModel(
 
   return {
     round,
-    toCheck: draft ? strokesToCheck(draft.scan, draft.holes) : [],
+    toCheck: reviewed ? strokesToCheck(reviewed, draft.holes) : [],
+    notes: reviewed ? notesToCheck(reviewed, draft.holes) : [],
     setStrokes: (hole, strokes) => update((current) => withHoleEdit(current, hole, { strokes })),
     setPutts: (hole, putts) => update((current) => withHoleEdit(current, hole, { putts })),
     setGir: (hole, gir) => update((current) => withHoleEdit(current, hole, { gir })),
@@ -158,6 +183,9 @@ export function useScanReviewViewModel(
     nameCourse,
     changeCourse,
 
+    nine: nineHoleCourse ? null : playedNine,
+    setNine: (nine) => update((current) => withNine(current, nine)),
+
     tees: linkedCourse ? teeOptions(linkedCourse) : scannedTeeOptions(scannedCourse),
     teeBox,
     setTeeBox: (next) => update((current) => ({ ...current, teeBox: next || null })),
@@ -166,6 +194,7 @@ export function useScanReviewViewModel(
     today: todayIso(),
 
     saving,
+    canSave,
     error: saveError ? messageFrom(saveError, USER_FACING_ERRORS.saveRound) : linkError,
     save,
     reset,

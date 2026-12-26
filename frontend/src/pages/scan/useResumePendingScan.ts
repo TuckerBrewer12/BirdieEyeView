@@ -14,10 +14,10 @@ export function useResumePendingScan(
 
   useEffect(() => {
     if (!signedIn) return;
-    const scan = pendingScan();
-    if (!scan) return;
+    const pending = pendingScan();
+    if (!pending) return;
     resumed.current = true;
-    setSession({ ...newScanSession(), review: reviewFromScan(scan, todayIso()) });
+    setSession({ ...newScanSession(), review: reviewFromScan(pending.scan, todayIso(), pending.holes) });
     openScan();
   }, [signedIn, setSession, openScan]);
 

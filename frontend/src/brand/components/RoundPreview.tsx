@@ -5,6 +5,7 @@ import { HoleScoreBars } from "@/brand/charts/HoleScoreBars";
 import { HoleScoreShapes } from "@/brand/charts/HoleScoreShapes";
 import { Button, RowButton } from "@/brand/components/Button";
 import { RecordBadges } from "@/brand/components/RecordBadges";
+import { RoundFormatTag } from "@/brand/components/RoundFormatTag";
 import { StatValue } from "@/brand/components/Stat";
 import { ToParPill } from "@/brand/components/ToParPill";
 import { toParLabel, toParTextClass } from "@/brand/theme";
@@ -115,6 +116,7 @@ function RoundListRow({ round, records = [], onClick, onLinkClick }: Omit<RoundL
           >
             <span>{courseName}</span>
           </RowButton>
+          <RoundFormatTag format={round.format} />
           <RecordBadges records={records} />
         </div>
         {(meta.length > 0 || unlinked) && (
@@ -257,13 +259,19 @@ function RoundCompact({ round, layout = "inline", onClick }: Omit<RoundCompactPr
     >
       {stacked ? (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-subhead text-foreground">{courseName}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-subhead text-foreground">{courseName}</span>
+            <RoundFormatTag format={round.format} />
+          </span>
           <span className="text-body text-muted-foreground">{date}</span>
         </span>
       ) : (
         <>
           <span className="text-body-lg text-muted-foreground">{date}</span>
-          <span className="min-w-0 truncate text-subhead text-foreground">{courseName}</span>
+          <span className="flex min-w-0 items-center gap-2">
+            <span className="truncate text-subhead text-foreground">{courseName}</span>
+            <RoundFormatTag format={round.format} />
+          </span>
           <span>{round.holes.length > 0 && <HoleScoreBars holes={round.holes} variant="strip" size="sm" />}</span>
         </>
       )}

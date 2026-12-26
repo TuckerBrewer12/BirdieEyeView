@@ -37,6 +37,39 @@ async def fill_hole_gaps(conn, course_id: UUID, total_holes: Optional[int], hole
         await conn.execute("UPDATE courses.courses SET par=NULL WHERE id=$1", course_id)
 
 
+async def grow_nine_hole_course(conn, course_id: UUID, holes: List[Hole]) -> None:
+    front = list(FRONT_NINE)
+    await conn.execute("UPDATE courses.courses SET total_holes=$2, par=NULL WHERE id=$1", course_id, HOLES_PER_ROUND)
+    if {hole.handicap for hole in holes} == set(FULL_ROUND):
+        await conn.execute("UPDATE courses.holes SET handicap=NULL WHERE course_id=$1", course_id)
+    await conn.execute(
+        """INSERT INTO courses.tee_ratings (tee_id, hole_numbers, course_rating, slope_rating)
+           SELECT id, $2, course_rating, slope_rating FROM courses.tees
+           WHERE course_id=$1 AND COALESCE(rating_holes, $2)=$2
+             AND (course_rating IS NOT NULL OR slope_rating IS NOT NULL)
+           ON CONFLICT (tee_id, hole_numbers) DO NOTHING""",
+        course_id,
+        front,
+    )
+    await conn.execute(
+        """UPDATE courses.tees SET course_rating=NULL, slope_rating=NULL, rating_holes=NULL
+           WHERE course_id=$1 AND COALESCE(rating_holes, $2)=$2""",
+        course_id,
+        front,
+    )
+    await conn.execute(
+        """UPDATE courses.tees t SET yardage_holes=NULL, total_yardage=NULL
+           WHERE course_id=$1 AND EXISTS (SELECT 1 FROM courses.tee_yardages y WHERE y.tee_id=t.id)""",
+        course_id,
+    )
+    await conn.execute(
+        """UPDATE users.user_tees SET rating_holes=$2
+           WHERE course_id=$1 AND rating_holes IS NULL AND (course_rating IS NOT NULL OR slope_rating IS NOT NULL)""",
+        course_id,
+        front,
+    )
+
+
 async def fill_tee_gaps(
     conn,
     course_id: UUID,

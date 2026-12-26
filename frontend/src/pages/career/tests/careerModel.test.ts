@@ -25,6 +25,16 @@ describe("careerFrom", () => {
     expect(career.windows.lifetime.handicapTrend.at(-1)).toMatchObject({ handicapIndex: 7.1, differentialStatus: "counting" });
   });
 
+  it("keeps every round's own handicap when a nine has no score row", () => {
+    const nineAt = dto.handicap_trend.length - 2;
+    const nineId = dto.handicap_trend[nineAt].round_id;
+    const trend = careerFrom({ ...dto, score_trend: dto.score_trend.filter((row) => row.round_id !== nineId) })
+      .windows.lifetime.handicapTrend;
+    expect(trend.map((point) => point.handicapIndex)).toEqual(dto.handicap_trend.map((row) => row.handicap_index));
+    expect(trend[nineAt].score).toBeNull();
+    expect(trend.at(-1)).toMatchObject({ handicapIndex: 7.1, differentialStatus: "counting" });
+  });
+
   it("keeps only the radar axes the golfer has figures for", () => {
     expect(career.profile.map((entry) => entry.axis)).toEqual(["GIR", "Scrambling", "Putting", "Par 3s", "Par 4s", "Par 5s"]);
     expect(career.profile.every((entry) => entry.hasData)).toBe(true);
@@ -171,6 +181,70 @@ describe("careerFrom", () => {
     expect(later.windows.lifetime.gir.filter((m) => m.achieved)).toHaveLength(3);
     expect(later.windows.one_year.scoring.map(labelOf)).toEqual(["score-break:80"]);
     expect(later.windows.one_year.newRecords).toBe(1);
+  });
+
+  it("lists the 9-hole records with the round each nine was played in", () => {
+    const records = career.windows.lifetime.nineHoles.records;
+    expect(records.map((record) => record.kind)).toEqual(["lowest-nine", "most-birdies", "most-gir", "fewest-putts"]);
+    expect(records[0]).toEqual({
+      kind: "lowest-nine",
+      value: 36,
+      event: {
+        date: "2026/5/8",
+        course: "Presidio Golf Course",
+        roundId: achievements.nine_holes.records_events.lifetime.lowest_nine!.round_id,
+      },
+    });
+  });
+
+  it("takes the last year's 9-hole records from the server's one-year figures", () => {
+    const later = careerFrom(sampleAnalyticsAYearOn);
+    const fewestPutts = (w: "lifetime" | "one_year") =>
+      later.windows[w].nineHoles.records.find((record) => record.kind === "fewest-putts")?.value;
+    expect([fewestPutts("lifetime"), fewestPutts("one_year")]).toEqual([13, 14]);
+  });
+
+  it("reads a nine under par where the server places it, with no eagle or ace among the 9-hole milestones", () => {
+    const labels = career.windows.lifetime.nineHoles.scoring.map(labelOf);
+    expect(labels).toEqual([
+      ...[60, 55, 50, 45, 42, 40, 38].map((n) => `score-break:${n}`),
+      "nine-under-par",
+      "score-break:35",
+    ]);
+  });
+
+  it("counts a 9-hole milestone in the last year only when the server says it was first reached in it", () => {
+    const later = careerFrom(sampleAnalyticsAYearOn);
+    const reachedIn = (group: "putting" | "gir") =>
+      later.windows.one_year.nineHoles[group].filter((m) => m.achieved).map(labelOf);
+    expect(later.windows.one_year.nineHoles.scoring.map(labelOf)).toEqual(["score-break:38"]);
+    expect(later.windows.one_year.nineHoles.newRecords).toBe(1);
+    expect(later.windows.lifetime.nineHoles.newRecords).toBeNull();
+    expect(reachedIn("putting")).toEqual([]);
+    expect(reachedIn("gir")).toEqual(["nine-gir-break:5"]);
+  });
+
+  it("takes the year's new 9-hole records from the server's 9-hole count, not the 18-hole one", () => {
+    const nines = achievements.nine_holes;
+    const changed = careerFrom(
+      withAchievements({
+        nine_holes: {
+          ...nines,
+          milestones: {
+            ...nines.milestones,
+            one_year: { new_personal_records_achieved: ["break_38", "break_35"], new_personal_records_achieved_count: 2 },
+          },
+        },
+      }),
+    );
+    expect(changed.windows.one_year.nineHoles.newRecords).toBe(2);
+    expect(changed.windows.one_year.newRecords).toBe(7);
+  });
+
+  it("counts 9-hole greens out of nine", () => {
+    expect(career.windows.lifetime.nineHoles.gir.map(labelOf)).toEqual(
+      [3, 5, 7, 9].map((n) => `nine-gir-break:${n}`),
+    );
   });
 
   it("narrows the handicap trend to the rounds the server marks as in the last year", () => {

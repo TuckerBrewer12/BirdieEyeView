@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from models import HoleScore, Round
+from models.hole_layout import FRONT_NINE
 from database.converters import round_from_summary_row, round_from_rows, round_to_row, hole_score_to_row, course_from_rows
 from database.connection import write_transaction
 from database.exceptions import DuplicateError, IntegrityError
@@ -93,6 +94,14 @@ class RoundRepositoryDB:
     def __init__(self, pool: asyncpg.Pool, course_repo: CourseRepositoryDB):
         self._pool = pool
         self._course_repo = course_repo
+
+    async def keep_as_front_nines(self, course_id: str, *, connection=None) -> None:
+        async with write_transaction(self._pool, connection) as conn:
+            await conn.execute(
+                "UPDATE users.rounds SET intended_holes=$2 WHERE course_id=$1 AND intended_holes IS NULL",
+                UUID(course_id),
+                list(FRONT_NINE),
+            )
 
     async def _validate_references(self, conn, user_id, course_id, tee_id, user_tee_id):
         course = None

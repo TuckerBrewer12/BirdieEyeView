@@ -3389,6 +3389,55 @@
         "title": "LifetimeHomeCourseRecords",
         "type": "object"
       },
+      "LifetimeNineHoleMilestones": {
+        "properties": {
+          "first_nine_under_par": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UnderParEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "gir_breaks": {
+            "items": {
+              "$ref": "#/components/schemas/ThresholdMilestone"
+            },
+            "title": "Gir Breaks",
+            "type": "array"
+          },
+          "putt_breaks": {
+            "items": {
+              "$ref": "#/components/schemas/ThresholdMilestone"
+            },
+            "title": "Putt Breaks",
+            "type": "array"
+          },
+          "score_breaks": {
+            "items": {
+              "$ref": "#/components/schemas/ThresholdMilestone"
+            },
+            "title": "Score Breaks",
+            "type": "array"
+          },
+          "under_par_position": {
+            "default": 0,
+            "title": "Under Par Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "score_breaks",
+          "under_par_position",
+          "first_nine_under_par",
+          "putt_breaks",
+          "gir_breaks"
+        ],
+        "title": "LifetimeNineHoleMilestones",
+        "type": "object"
+      },
       "LifetimePuttingMilestones": {
         "properties": {
           "fewest_putts_in_round": {
@@ -3908,6 +3957,70 @@
         "title": "NetScoreTrendRow",
         "type": "object"
       },
+      "NineDetails": {
+        "properties": {
+          "course_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Course Rating"
+          },
+          "estimate_index": {
+            "title": "Estimate Index",
+            "type": "number"
+          },
+          "expected": {
+            "title": "Expected",
+            "type": "number"
+          },
+          "nine_differential": {
+            "title": "Nine Differential",
+            "type": "number"
+          },
+          "par": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Par"
+          },
+          "score": {
+            "title": "Score",
+            "type": "integer"
+          },
+          "slope_rating": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Slope Rating"
+          }
+        },
+        "required": [
+          "score",
+          "par",
+          "course_rating",
+          "slope_rating",
+          "nine_differential",
+          "estimate_index",
+          "expected"
+        ],
+        "title": "NineDetails",
+        "type": "object"
+      },
       "NineFigures": {
         "properties": {
           "gir": {
@@ -3976,6 +4089,150 @@
         "title": "NineFigures",
         "type": "object"
       },
+      "NineHoleAchievements": {
+        "properties": {
+          "milestones": {
+            "$ref": "#/components/schemas/NineHoleMilestones"
+          },
+          "records": {
+            "$ref": "#/components/schemas/WindowedNineHoleRecords"
+          },
+          "records_events": {
+            "$ref": "#/components/schemas/WindowedNineHoleRecordEvents"
+          }
+        },
+        "required": [
+          "records",
+          "records_events",
+          "milestones"
+        ],
+        "title": "NineHoleAchievements",
+        "type": "object"
+      },
+      "NineHoleMilestones": {
+        "properties": {
+          "lifetime": {
+            "$ref": "#/components/schemas/LifetimeNineHoleMilestones"
+          },
+          "one_year": {
+            "$ref": "#/components/schemas/OneYearRoundMilestones"
+          }
+        },
+        "required": [
+          "lifetime",
+          "one_year"
+        ],
+        "title": "NineHoleMilestones",
+        "type": "object"
+      },
+      "NineHoleRecordEvents": {
+        "properties": {
+          "fewest_putts_in_nine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "lowest_nine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_birdies_in_nine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "most_gir_in_nine": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MilestoneEvent"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "lowest_nine",
+          "fewest_putts_in_nine",
+          "most_birdies_in_nine",
+          "most_gir_in_nine"
+        ],
+        "title": "NineHoleRecordEvents",
+        "type": "object"
+      },
+      "NineHoleRecords": {
+        "properties": {
+          "fewest_putts_in_nine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fewest Putts In Nine"
+          },
+          "lowest_nine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lowest Nine"
+          },
+          "most_birdies_in_nine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Birdies In Nine"
+          },
+          "most_gir_in_nine": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Most Gir In Nine"
+          }
+        },
+        "required": [
+          "lowest_nine",
+          "fewest_putts_in_nine",
+          "most_birdies_in_nine",
+          "most_gir_in_nine"
+        ],
+        "title": "NineHoleRecords",
+        "type": "object"
+      },
       "Nines": {
         "properties": {
           "back": {
@@ -4015,6 +4272,9 @@
           "home_course_records_events": {
             "$ref": "#/components/schemas/HomeCourseRecordEvents"
           },
+          "nine_holes": {
+            "$ref": "#/components/schemas/NineHoleAchievements"
+          },
           "putting_milestones": {
             "$ref": "#/components/schemas/PuttingMilestones"
           },
@@ -4049,6 +4309,7 @@
           "gir_milestones",
           "gir_milestones_events",
           "round_milestones",
+          "nine_holes",
           "window_days"
         ],
         "title": "NotableAchievements",
@@ -5385,6 +5646,17 @@
             "title": "Hole Scores",
             "type": "array"
           },
+          "holes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holes"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5454,6 +5726,7 @@
           "course_name",
           "tee_box",
           "date",
+          "holes",
           "total_score",
           "to_par",
           "front_nine",
@@ -5562,6 +5835,21 @@
             "minItems": 1,
             "title": "Hole Scores",
             "type": "array"
+          },
+          "nine": {
+            "anyOf": [
+              {
+                "enum": [
+                  "front",
+                  "back"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Nine"
           },
           "notes": {
             "anyOf": [
@@ -5755,6 +6043,79 @@
         "title": "ScanOcrRequest",
         "type": "object"
       },
+      "ScanPlayerChoiceError": {
+        "properties": {
+          "code": {
+            "const": "choose_player",
+            "title": "Code",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "players": {
+            "items": {
+              "$ref": "#/components/schemas/ScanPlayerOption"
+            },
+            "title": "Players",
+            "type": "array"
+          }
+        },
+        "required": [
+          "detail",
+          "code",
+          "players"
+        ],
+        "title": "ScanPlayerChoiceError",
+        "type": "object"
+      },
+      "ScanPlayerHole": {
+        "properties": {
+          "hole_number": {
+            "title": "Hole Number",
+            "type": "integer"
+          },
+          "strokes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Strokes"
+          }
+        },
+        "required": [
+          "hole_number",
+          "strokes"
+        ],
+        "title": "ScanPlayerHole",
+        "type": "object"
+      },
+      "ScanPlayerOption": {
+        "properties": {
+          "hole_scores": {
+            "items": {
+              "$ref": "#/components/schemas/ScanPlayerHole"
+            },
+            "title": "Hole Scores",
+            "type": "array"
+          },
+          "player": {
+            "title": "Player",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "player",
+          "hole_scores"
+        ],
+        "title": "ScanPlayerOption",
+        "type": "object"
+      },
       "ScanReportErrorResponse": {
         "properties": {
           "code": {
@@ -5828,6 +6189,13 @@
             "title": "Fields Needing Review",
             "type": "array"
           },
+          "review_notes": {
+            "items": {
+              "$ref": "#/components/schemas/ScanReviewNote"
+            },
+            "title": "Review Notes",
+            "type": "array"
+          },
           "round": {
             "$ref": "#/components/schemas/ScannedRound"
           }
@@ -5835,9 +6203,52 @@
         "required": [
           "round",
           "confidence",
-          "fields_needing_review"
+          "fields_needing_review",
+          "review_notes"
         ],
         "title": "ScanResponse",
+        "type": "object"
+      },
+      "ScanReviewNote": {
+        "properties": {
+          "field": {
+            "anyOf": [
+              {
+                "enum": [
+                  "strokes",
+                  "putts",
+                  "shots_to_green"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Field"
+          },
+          "hole_number": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hole Number"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "hole_number",
+          "field",
+          "message"
+        ],
+        "title": "ScanReviewNote",
         "type": "object"
       },
       "ScannedCourse": {
@@ -6642,6 +7053,17 @@
       },
       "TeeResponse": {
         "properties": {
+          "back_nine_course_handicap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Back Nine Course Handicap"
+          },
           "back_nine_yardage": {
             "anyOf": [
               {
@@ -6685,6 +7107,17 @@
               }
             ],
             "title": "Course Rating"
+          },
+          "front_nine_course_handicap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Front Nine Course Handicap"
           },
           "front_nine_yardage": {
             "anyOf": [
@@ -6774,7 +7207,9 @@
           "total_yardage",
           "front_nine_yardage",
           "back_nine_yardage",
-          "course_handicap"
+          "course_handicap",
+          "front_nine_course_handicap",
+          "back_nine_course_handicap"
         ],
         "title": "TeeResponse",
         "type": "object"
@@ -7659,6 +8094,16 @@
             ],
             "title": "Differential"
           },
+          "nine_details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/NineDetails"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "round_index": {
             "title": "Round Index",
             "type": "integer"
@@ -7692,6 +8137,7 @@
           }
         },
         "required": [
+          "nine_details",
           "round_index",
           "course_name",
           "course_rating",
@@ -7701,6 +8147,38 @@
           "used"
         ],
         "title": "WhsRound",
+        "type": "object"
+      },
+      "WindowedNineHoleRecordEvents": {
+        "properties": {
+          "lifetime": {
+            "$ref": "#/components/schemas/NineHoleRecordEvents"
+          },
+          "one_year": {
+            "$ref": "#/components/schemas/NineHoleRecordEvents"
+          }
+        },
+        "required": [
+          "lifetime",
+          "one_year"
+        ],
+        "title": "WindowedNineHoleRecordEvents",
+        "type": "object"
+      },
+      "WindowedNineHoleRecords": {
+        "properties": {
+          "lifetime": {
+            "$ref": "#/components/schemas/NineHoleRecords"
+          },
+          "one_year": {
+            "$ref": "#/components/schemas/NineHoleRecords"
+          }
+        },
+        "required": [
+          "lifetime",
+          "one_year"
+        ],
+        "title": "WindowedNineHoleRecords",
         "type": "object"
       },
       "WindowedPerformanceStreakEvents": {
@@ -8827,11 +9305,19 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ErrorResponse"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ScanPlayerChoiceError"
+                    }
+                  ],
+                  "title": "Response 422 Extract Scan Api Scan Extract Post"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "Unprocessable Content"
           }
         },
         "security": [

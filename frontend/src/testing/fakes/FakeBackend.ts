@@ -21,6 +21,7 @@ import type { AnalyticsFilters } from "../../domain/analyticsFilters";
 import { AUTH_MESSAGES } from "./FakeAuth";
 import { HttpError } from "../../lib/userFacingErrors";
 import { analyticsForCourse } from "./analyticsResponses";
+import { chosenPlayer, playerChoiceFor, unreadCardReply, type UnreadCard } from "./scanResponses";
 
 export const TEST_USER = {
   user_id: "user-1",
@@ -55,6 +56,8 @@ export interface FakeBackendSeed extends InMemoryRoundsSeed {
   benchmarks?: Record<string, BenchmarkComparisonDto>;
   signedOut?: boolean;
   scan?: ScanDto;
+  scanPlayers?: readonly ScanDto[];
+  unreadCard?: UnreadCard;
   holdScan?: boolean;
   reportStorage?: boolean;
   profileError?: string | null;
@@ -84,6 +87,8 @@ export class FakeBackend {
   goalReport: GoalReportDto | null | undefined;
   readonly benchmarks: Partial<Record<string, BenchmarkComparisonDto>>;
   scan: ScanDto | undefined;
+  scanPlayers: readonly ScanDto[] | undefined;
+  unreadCard: UnreadCard | undefined;
   reportStorage: boolean;
   profileError: string | null;
   updateUserError: string | null;
@@ -117,6 +122,8 @@ export class FakeBackend {
       benchmarks,
       signedOut,
       scan,
+      scanPlayers,
+      unreadCard,
       holdScan,
       reportStorage,
       profileError,
@@ -144,6 +151,8 @@ export class FakeBackend {
     this.goalReport = goalReport;
     this.benchmarks = benchmarks ?? {};
     this.scan = scan;
+    this.scanPlayers = scanPlayers;
+    this.unreadCard = unreadCard;
     this.reportStorage = reportStorage ?? false;
     this.profileError = profileError ?? null;
     this.updateUserError = updateUserError ?? null;
@@ -288,7 +297,16 @@ export class FakeBackend {
     }
 
     if (verb === "POST" && path.includes("/api/scan/extract")) {
-      this.scanRequests = [...this.scanRequests, (body ?? {}) as Record<string, string>];
+      const fields = (body ?? {}) as Record<string, string>;
+      this.scanRequests = [...this.scanRequests, fields];
+      if (this.scanPlayers) {
+        const player = chosenPlayer(fields.user_context);
+        const picked = player != null ? this.scanPlayers[player - 1] : undefined;
+        if (picked) return { status: 200, body: picked };
+        const failure = { category: "unreadable_scores", stage: "parse" };
+        return { status: 422, body: { ...playerChoiceFor(this.scanPlayers), failure } };
+      }
+      if (this.unreadCard) return { status: 422, body: unreadCardReply(this.unreadCard) };
       if (!this.scan) {
         return {
           status: 500,

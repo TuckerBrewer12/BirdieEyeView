@@ -1,6 +1,6 @@
 import { createContext, useContext, type Dispatch, type RefObject, type SetStateAction } from "react";
 import type { PickedPhoto } from "@/data/useCardText";
-import { NO_CARD_FACTS, type CardFacts } from "@/domain/scan";
+import { NO_CARD_FACTS, type CardFacts, type PlayerChoice } from "@/domain/scan";
 import type { FailedScanAttempt } from "@/domain/scanReport";
 import { todayIso, type ManualSetup, type PickedCourse, type ScanMode, type ScanReviewDraft } from "./scanModel";
 
@@ -10,6 +10,7 @@ export interface ScanSession {
   card: CardFacts;
   presetCourse: PickedCourse | null;
   setup: ManualSetup;
+  playerChoice: PlayerChoice | null;
   review: ScanReviewDraft | null;
   savedRoundId: string | null;
   error: string | null;
@@ -22,7 +23,8 @@ export function newScanSession(today: string = todayIso()): ScanSession {
     photo: null,
     card: NO_CARD_FACTS,
     presetCourse: null,
-    setup: { course: null, teeBox: "", date: today },
+    setup: { course: null, teeBox: "", date: today, holes: 18 },
+    playerChoice: null,
     review: null,
     savedRoundId: null,
     error: null,

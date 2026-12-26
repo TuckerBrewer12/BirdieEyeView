@@ -54,14 +54,13 @@ export const NO_HOLES_SCORED = "No holes scored yet";
 
 export const HOLE_IN_ONES = "Hole-in-ones";
 
-export const RECORDS_TITLE = "Round records";
-
 export const PROFILE_TITLE = "Player profile";
 
 export const PROFILE_EMPTY = "Play a few more rounds to build your profile.";
 
 export const RECORD_LABEL: Record<RecordKind, string> = {
   "lowest-round": "Lowest round",
+  "lowest-nine": "Lowest nine",
   "most-birdies": "Most birdies",
   "most-gir": "Most GIR",
   "fewest-putts": "Fewest putts",
@@ -81,10 +80,22 @@ export const MILESTONE_GROUP_LABEL: Record<MilestoneGroup, string> = {
   gir: "GIR",
 };
 
-export const MILESTONE_GROUP_TITLE: Record<MilestoneGroup, string> = {
-  scoring: "Career milestones",
-  putting: "Putting milestones",
-  gir: "GIR milestones",
+export interface SectionTitles {
+  records: string;
+  milestones: Record<MilestoneGroup, string>;
+  phoneMilestones: string;
+}
+
+export const EIGHTEEN_HOLE_TITLES: SectionTitles = {
+  records: "Round records",
+  milestones: { scoring: "Career milestones", putting: "Putting milestones", gir: "GIR milestones" },
+  phoneMilestones: "Milestones",
+};
+
+export const NINE_HOLE_TITLES: SectionTitles = {
+  records: "9-hole records",
+  milestones: { scoring: "9-hole milestones", putting: "9-hole putting milestones", gir: "9-hole GIR milestones" },
+  phoneMilestones: "9-hole milestones",
 };
 
 export function milestoneLabel(milestone: Milestone): string {
@@ -95,8 +106,12 @@ export function milestoneLabel(milestone: Milestone): string {
       return `Break ${milestone.threshold} putts`;
     case "gir-break":
       return `${milestone.threshold}/18 GIR`;
+    case "nine-gir-break":
+      return `${milestone.threshold}/9 GIR`;
     case "under-par":
       return "Round under par";
+    case "nine-under-par":
+      return "Nine under par";
     case "first-eagle":
       return "First eagle";
     case "hole-in-one":

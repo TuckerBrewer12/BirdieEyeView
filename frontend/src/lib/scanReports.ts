@@ -1,13 +1,48 @@
-import { isFailureCategory, isFailureStage, type FailedScanAttempt, type ScanFailure } from "@/domain/scanReport";
+import {
+  isFailureCategory,
+  isFailureReason,
+  isFailureStage,
+  type FailedScanAttempt,
+  type ScanFailure,
+} from "@/domain/scanReport";
+import type { ScanPlayerChoiceDto, ScanPlayerOptionDto } from "@/types/api";
 
 export class ScanFailedError extends Error {
   readonly failure: ScanFailure;
+  readonly players: readonly ScanPlayerOptionDto[];
 
-  constructor(message: string, failure: ScanFailure) {
+  constructor(message: string, failure: ScanFailure, players: readonly ScanPlayerOptionDto[] = []) {
     super(message);
     this.name = "ScanFailedError";
     this.failure = failure;
+    this.players = players;
   }
+}
+
+function isPlayerChoice(payload: unknown): payload is ScanPlayerChoiceDto {
+  return (
+    typeof payload === "object" &&
+    payload !== null &&
+    "code" in payload &&
+    payload.code === "choose_player" &&
+    "players" in payload &&
+    Array.isArray(payload.players)
+  );
+}
+
+export async function readPlayerChoice(response: Response): Promise<ScanPlayerOptionDto[]> {
+  try {
+    const payload: unknown = await response.clone().json();
+    return isPlayerChoice(payload) ? payload.players : [];
+  } catch {
+    return [];
+  }
+}
+
+function reasonOf(failure: object): Pick<ScanFailure, "reason" | "holes"> {
+  if (!("reason" in failure) || !isFailureReason(failure.reason)) return {};
+  const holes: unknown[] = "holes" in failure && Array.isArray(failure.holes) ? failure.holes : [];
+  return { reason: failure.reason, holes: holes.filter((hole) => typeof hole === "number") };
 }
 
 export async function readScanFailure(response: Response): Promise<ScanFailure> {
@@ -21,6 +56,7 @@ export async function readScanFailure(response: Response): Promise<ScanFailure> 
       category: failure.category,
       stage: "stage" in failure && isFailureStage(failure.stage) ? failure.stage : "unknown",
       http_status: response.status,
+      ...reasonOf(failure),
     };
   } catch {
     return fallback;

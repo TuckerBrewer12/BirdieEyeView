@@ -76,6 +76,8 @@ export type {
   Nine,
   RoundDetail,
   RoundEdits,
+  PlayedNine,
+  RoundFormat,
   RoundSummary,
   ScoreCounts,
 } from "./round";
@@ -85,8 +87,20 @@ export type { RecordMark, RecordMarkKind } from "./records";
 
 export type { AnalyticsFilters } from "./analyticsFilters";
 
-export { averageLine, moveOf, trendPointsFrom } from "./trend";
+export { averageLine, handicapPointsFrom, moveOf, trendPointsFrom } from "./trend";
 export type { AverageLine, Move, RoundTrendPoint } from "./trend";
 
-export { NO_CARD_FACTS, cardContext, cardRows, nameRowOf, strokesToCheck } from "./scan";
-export type { CardFacts, CardRow, ScoresWrittenAs } from "./scan";
+export {
+  NO_CARD_FACTS,
+  cardContext,
+  cardRows,
+  nameRowOf,
+  notesToCheck,
+  playedNineOf,
+  renumberedScan,
+  scanOnNine,
+  scansOneNine,
+  shiftedHoles,
+  strokesToCheck,
+} from "./scan";
+export type { CardFacts, CardRow, ReviewNote, ScoresWrittenAs } from "./scan";

@@ -36,7 +36,7 @@ def test_unrated_round_uses_par_fallback():
     assert handicap._get_differential_for_round(make_scoring_round(90)) == 18.0
 
 
-def test_nine_hole_rounds_are_not_used_yet():
+def test_an_isolated_nine_needs_history_to_complete_its_differential():
     assert handicap._get_differential_for_round(make_scoring_round(45, holes=9)) is None
 
 
@@ -94,7 +94,8 @@ def dated_rounds(monkeypatch):
 
 def eligible_values(rounds, **seed):
     options = {"seed_handicap": None, "transition_rounds": 10, "seed_set_at": None} | seed
-    return [d.value for d in handicap._eligible(handicap._differentials(rounds), **options)]
+    differentials = handicap._differentials(rounds, {"use_last_n": handicap.WHS_WINDOW, **options})
+    return [d.value for d in handicap._eligible(differentials, **options)]
 
 
 def test_seed_handicap_filters_transition_rounds(dated_rounds):

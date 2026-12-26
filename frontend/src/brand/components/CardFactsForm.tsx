@@ -3,6 +3,7 @@ import { CardRowOrder } from "./CardRowOrder";
 import { CheckChip } from "./CheckChip";
 import { Field, FieldLabel } from "./Field";
 import { Input } from "./Input";
+import { RoundFormatPicker } from "./RoundFormatPicker";
 import { ToggleGroup, ToggleGroupItem } from "./ToggleGroup";
 
 interface CardFactsFormProps {
@@ -25,6 +26,7 @@ function CardFactsForm({ card, onChange, idPrefix = "card" }: CardFactsFormProps
           onChange={(event) => onChange({ name: event.target.value })}
         />
       </Field>
+      <RoundFormatPicker format={card.holes} onChange={(holes) => onChange({ holes })} />
       <Field>
         <FieldLabel>Scores written as</FieldLabel>
         <ToggleGroup

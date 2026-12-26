@@ -1387,6 +1387,21 @@ export interface components {
              */
             most_rounds_played_at_home_course: number;
         };
+        /** LifetimeNineHoleMilestones */
+        LifetimeNineHoleMilestones: {
+            first_nine_under_par: components["schemas"]["UnderParEvent"] | null;
+            /** Gir Breaks */
+            gir_breaks: components["schemas"]["ThresholdMilestone"][];
+            /** Putt Breaks */
+            putt_breaks: components["schemas"]["ThresholdMilestone"][];
+            /** Score Breaks */
+            score_breaks: components["schemas"]["ThresholdMilestone"][];
+            /**
+             * Under Par Position
+             * @default 0
+             */
+            under_par_position: number;
+        };
         /** LifetimePuttingMilestones */
         LifetimePuttingMilestones: {
             /** Fewest Putts In Round */
@@ -1503,6 +1518,23 @@ export interface components {
             /** To Par */
             to_par: number | null;
         };
+        /** NineDetails */
+        NineDetails: {
+            /** Course Rating */
+            course_rating: number | null;
+            /** Estimate Index */
+            estimate_index: number;
+            /** Expected */
+            expected: number;
+            /** Nine Differential */
+            nine_differential: number;
+            /** Par */
+            par: number | null;
+            /** Score */
+            score: number;
+            /** Slope Rating */
+            slope_rating: number | null;
+        };
         /** NineFigures */
         NineFigures: {
             /** Gir */
@@ -1515,6 +1547,35 @@ export interface components {
             to_par: number | null;
             /** Yards */
             yards: number | null;
+        };
+        /** NineHoleAchievements */
+        NineHoleAchievements: {
+            milestones: components["schemas"]["NineHoleMilestones"];
+            records: components["schemas"]["WindowedNineHoleRecords"];
+            records_events: components["schemas"]["WindowedNineHoleRecordEvents"];
+        };
+        /** NineHoleMilestones */
+        NineHoleMilestones: {
+            lifetime: components["schemas"]["LifetimeNineHoleMilestones"];
+            one_year: components["schemas"]["OneYearRoundMilestones"];
+        };
+        /** NineHoleRecordEvents */
+        NineHoleRecordEvents: {
+            fewest_putts_in_nine: components["schemas"]["MilestoneEvent"] | null;
+            lowest_nine: components["schemas"]["MilestoneEvent"] | null;
+            most_birdies_in_nine: components["schemas"]["MilestoneEvent"] | null;
+            most_gir_in_nine: components["schemas"]["MilestoneEvent"] | null;
+        };
+        /** NineHoleRecords */
+        NineHoleRecords: {
+            /** Fewest Putts In Nine */
+            fewest_putts_in_nine: number | null;
+            /** Lowest Nine */
+            lowest_nine: number | null;
+            /** Most Birdies In Nine */
+            most_birdies_in_nine: number | null;
+            /** Most Gir In Nine */
+            most_gir_in_nine: number | null;
         };
         /** Nines */
         Nines: {
@@ -1530,6 +1591,7 @@ export interface components {
             gir_milestones_events: components["schemas"]["GirMilestoneEvents"];
             home_course_records: components["schemas"]["HomeCourseRecords"];
             home_course_records_events: components["schemas"]["HomeCourseRecordEvents"];
+            nine_holes: components["schemas"]["NineHoleAchievements"];
             putting_milestones: components["schemas"]["PuttingMilestones"];
             putting_milestones_events: components["schemas"]["PuttingMilestoneEvents"];
             round_milestones: components["schemas"]["RoundMilestones"];
@@ -1918,6 +1980,8 @@ export interface components {
             front_nine: number | null;
             /** Hole Scores */
             hole_scores: components["schemas"]["HoleSummaryResponse"][];
+            /** Holes */
+            holes: number | null;
             /** Id */
             id: string;
             score_counts: components["schemas"]["ScoreCounts"];
@@ -1950,6 +2014,8 @@ export interface components {
             external_course_id?: string | null;
             /** Hole Scores */
             hole_scores: components["schemas"]["HoleScoreInput"][];
+            /** Nine */
+            nine?: ("front" | "back") | null;
             /** Notes */
             notes?: string | null;
             /** Tee Box */
@@ -2004,6 +2070,32 @@ export interface components {
             /** File */
             file: string;
         };
+        /** ScanPlayerChoiceError */
+        ScanPlayerChoiceError: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "choose_player";
+            /** Detail */
+            detail: string;
+            /** Players */
+            players: components["schemas"]["ScanPlayerOption"][];
+        };
+        /** ScanPlayerHole */
+        ScanPlayerHole: {
+            /** Hole Number */
+            hole_number: number;
+            /** Strokes */
+            strokes: number | null;
+        };
+        /** ScanPlayerOption */
+        ScanPlayerOption: {
+            /** Hole Scores */
+            hole_scores: components["schemas"]["ScanPlayerHole"][];
+            /** Player */
+            player: number;
+        };
         /** ScanReportErrorResponse */
         ScanReportErrorResponse: {
             /**
@@ -2034,7 +2126,18 @@ export interface components {
             confidence: components["schemas"]["ScanConfidence"];
             /** Fields Needing Review */
             fields_needing_review: string[];
+            /** Review Notes */
+            review_notes: components["schemas"]["ScanReviewNote"][];
             round: components["schemas"]["ScannedRound"];
+        };
+        /** ScanReviewNote */
+        ScanReviewNote: {
+            /** Field */
+            field: ("strokes" | "putts" | "shots_to_green") | null;
+            /** Hole Number */
+            hole_number: number | null;
+            /** Message */
+            message: string;
         };
         /** ScannedCourse */
         ScannedCourse: {
@@ -2294,6 +2397,8 @@ export interface components {
         };
         /** TeeResponse */
         TeeResponse: {
+            /** Back Nine Course Handicap */
+            back_nine_course_handicap: number | null;
             /** Back Nine Yardage */
             back_nine_yardage: number | null;
             /** Color */
@@ -2302,6 +2407,8 @@ export interface components {
             course_handicap: number | null;
             /** Course Rating */
             course_rating: number | null;
+            /** Front Nine Course Handicap */
+            front_nine_course_handicap: number | null;
             /** Front Nine Yardage */
             front_nine_yardage: number | null;
             /** Hole Yardages */
@@ -2548,6 +2655,7 @@ export interface components {
             course_rating: number | null;
             /** Differential */
             differential: number | null;
+            nine_details: components["schemas"]["NineDetails"] | null;
             /** Round Index */
             round_index: number;
             /** Score */
@@ -2559,6 +2667,16 @@ export interface components {
              * @default false
              */
             used: boolean;
+        };
+        /** WindowedNineHoleRecordEvents */
+        WindowedNineHoleRecordEvents: {
+            lifetime: components["schemas"]["NineHoleRecordEvents"];
+            one_year: components["schemas"]["NineHoleRecordEvents"];
+        };
+        /** WindowedNineHoleRecords */
+        WindowedNineHoleRecords: {
+            lifetime: components["schemas"]["NineHoleRecords"];
+            one_year: components["schemas"]["NineHoleRecords"];
         };
         /** WindowedPerformanceStreakEvents */
         WindowedPerformanceStreakEvents: {
@@ -3252,13 +3370,13 @@ export interface operations {
                     "application/json": components["schemas"]["ScanResponse"];
                 };
             };
-            /** @description Validation Error */
+            /** @description Unprocessable Content */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
+                    "application/json": components["schemas"]["ErrorResponse"] | components["schemas"]["ScanPlayerChoiceError"];
                 };
             };
         };

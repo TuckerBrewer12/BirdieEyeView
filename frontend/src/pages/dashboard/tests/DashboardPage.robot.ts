@@ -4,6 +4,8 @@ import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
 import {
   dashboardGoalReport,
+  dashboardWithNines,
+  dashboardWithoutDifferentials,
   dashboardUser,
   emptyDashboard,
   newGolfer,
@@ -54,13 +56,40 @@ export class DashboardRobot {
     return this;
   }
 
+  async openNineBreakdown(): Promise<void> {
+    await this.open({ dashboard: dashboardWithNines });
+    await this.openHandicapSheet();
+  }
+
   async openWithUnratedRounds(): Promise<this> {
     return this.open({ dashboard: unratedDashboard });
   }
 
   async seesUnratedNote(): Promise<this> {
-    await expect(this.page.getByText("These rounds have no course rating or slope")).toBeVisible();
+    await expect(this.page.getByText("Without a course rating and slope, we use score minus par for the holes played.")).toBeVisible();
     return this;
+  }
+
+  async openWithoutDifferentials(): Promise<void> {
+    await this.open({ dashboard: dashboardWithoutDifferentials });
+    await this.openHandicapSheet();
+  }
+
+  async seesNineDetails(): Promise<void> {
+    const sheet = this.page.getByRole("dialog");
+    await expect(sheet.getByText("Scores counted", { exact: true }).locator("..")).toHaveText(/^4\s*Scores counted$/);
+    await expect(sheet.getByText("9 holes · Score 41 · 33.8 / 125", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("Nine diff 6.51 + expected 8.50 at index 14.0", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("+15.0", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("9 holes · Score 40 · 35.1 / 113", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("Nine diff 4.91 + expected 8.50 at index 14.0", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("+13.4", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("9 holes · Score 42 · par 36", { exact: true })).toBeVisible();
+    await expect(sheet.getByText("Nine diff 6.00 + expected 8.50 at index 14.0", { exact: true })).toBeVisible();
+    await sheet.getByRole("button", { name: "How it’s calculated" }).click();
+    await expect(sheet.getByText(/A 9-hole score becomes one 18-hole differential/)).toBeVisible();
+    await expect(sheet.getByText(/once your scores reach 54 holes, each one uses your first index/)).toBeVisible();
+    await expect(sheet.getByText(/plus 1\.5|two nines/i)).toHaveCount(0);
   }
 
   async openAsNewGolfer(): Promise<this> {
@@ -169,7 +198,7 @@ export class DashboardRobot {
 
   async seesHandicapSheet(): Promise<this> {
     await expect(this.page.getByRole("heading", { name: "Handicap index" })).toBeVisible();
-    await expect(this.page.getByLabel("Handicap index").getByText("Recent rounds")).toBeVisible();
+    await expect(this.page.getByLabel("Handicap index").getByText("Scores counted")).toBeVisible();
     await expect(this.page.locator("[data-slot=sheet-overlay]")).toBeVisible();
     return this;
   }

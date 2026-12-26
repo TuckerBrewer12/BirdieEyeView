@@ -23,7 +23,24 @@ def test_encrypts_entire_report_with_fresh_nonce_and_authenticates_retry_key():
     assert restored.metadata.model_dump(mode="json") == {
         "schema_version": 1, "retry_key": str(item.retry_key), "category": "unreadable_scores",
         "stage": "parse", "http_status": 422, "media_type": "image/jpeg",
+        "reason": None, "holes": [], "message": None,
     }
+
+
+def test_a_report_stored_before_reasons_still_opens():
+    item = report()
+    key, nonce = bytes(range(32)), bytes(range(12))
+    header = json.dumps({
+        "schema_version": 1, "retry_key": str(item.retry_key), "category": "unreadable_scores",
+        "stage": "parse", "http_status": 422, "media_type": "image/png",
+    }).encode()
+    payload = struct.pack(">I", len(header)) + header + b"image"
+    stored = MAGIC + nonce + AESGCM(key).encrypt(nonce, payload, MAGIC)
+
+    restored = ReportCipher(key).decrypt(stored, item.retry_key)
+
+    assert restored.image == b"image"
+    assert (restored.metadata.reason, restored.metadata.holes, restored.metadata.message) == (None, (), None)
 
 
 def test_tampered_wrong_key_and_wrong_report_envelopes_are_rejected():

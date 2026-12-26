@@ -9,19 +9,20 @@ import { roundsQuery } from "./roundsQueries";
 import {
   ALL_COURSES,
   ALL_COURSES_LABEL,
+  HOLES_OPTIONS,
   SCOPE_OPTIONS,
   SORT_LABELS,
   SORT_OPTIONS,
   courseOptions,
-  effectiveSort,
   filterRounds,
-  scopeAfterPickingSort,
+  hasNines,
+  type HolesFilter,
   type Option,
   type Scope,
   type SortKey,
 } from "./roundsModel";
 
-export type { Option, Scope, SortKey };
+export type { HolesFilter, Option, Scope, SortKey };
 
 const NO_RECORDS: readonly RecordMark[] = [];
 
@@ -42,6 +43,8 @@ export interface RoundsUiState {
   searchOpen: boolean;
   scope: Scope;
   scopeOptions: readonly Option<Scope>[];
+  holes: HolesFilter;
+  holesOptions: readonly Option<HolesFilter>[] | null;
   course: string;
   courseOptions: Option<string>[];
   courseLabel: string;
@@ -57,6 +60,7 @@ export interface RoundsPageViewModel extends RoundsUiState {
   setSearch: (q: string) => void;
   toggleSearch: () => void;
   pickScope: (value: string | undefined) => void;
+  pickHoles: (value: string | undefined) => void;
   setCourse: (course: string) => void;
   selectSort: (key: SortKey) => void;
   closeLink: () => void;
@@ -85,11 +89,14 @@ export function useRoundsPageViewModel(
   const [searchShown, setSearchShown] = useState(false);
   const [sort, setSort] = useState<SortKey>("newest");
   const [scope, setScope] = useState<Scope>("all");
+  const [pickedHoles, setPickedHoles] = useState<HolesFilter>("all");
   const [course, setCourse] = useState(ALL_COURSES);
   const [visibleCount, setVisibleCount] = useState(20);
   const [linkingRoundId, setLinkingRoundId] = useState<string | null>(null);
 
   const courses = useMemo(() => courseOptions(rounds), [rounds]);
+  const showHoles = useMemo(() => hasNines(rounds), [rounds]);
+  const holes = showHoles ? pickedHoles : "all";
   const records = useMemo(() => roundRecords(rounds), [rounds]);
   const recordsFor = useCallback((roundId: string) => records.get(roundId) ?? NO_RECORDS, [records]);
 
@@ -100,14 +107,16 @@ export function useRoundsPageViewModel(
     setLinkingRoundId((open) => (open === roundId ? null : roundId));
   }, []);
 
-  const selectSort = useCallback((key: SortKey) => {
-    setScope(scopeAfterPickingSort);
-    setSort(key);
-  }, []);
+  const selectSort = useCallback((key: SortKey) => setSort(key), []);
 
   const pickScope = useCallback((value: string | undefined) => {
     const picked = SCOPE_OPTIONS.find((option) => option.value === value);
     if (picked) setScope(picked.value);
+  }, []);
+
+  const pickHoles = useCallback((value: string | undefined) => {
+    const picked = HOLES_OPTIONS.find((option) => option.value === value);
+    if (picked) setPickedHoles(picked.value);
   }, []);
 
   const toggleSearch = useCallback(() => setSearchShown((shown) => !shown), []);
@@ -117,12 +126,11 @@ export function useRoundsPageViewModel(
   }, []);
 
   const filteredRounds = useMemo(
-    () => filterRounds(rounds, { scope, course, search, sort }),
-    [rounds, scope, course, search, sort],
+    () => filterRounds(rounds, { scope, holes, course, search, sort }),
+    [rounds, scope, holes, course, search, sort],
   );
   const visibleRounds = filteredRounds.slice(0, visibleCount);
   const remainingCount = Math.max(0, filteredRounds.length - visibleCount);
-  const sortKey = effectiveSort(scope, sort);
   const linkingSummary = rounds.find((round) => round.id === linkingRoundId);
 
   return {
@@ -141,12 +149,15 @@ export function useRoundsPageViewModel(
     scope,
     scopeOptions: SCOPE_OPTIONS,
     pickScope,
+    holes,
+    holesOptions: showHoles ? HOLES_OPTIONS : null,
+    pickHoles,
     course,
     courseOptions: courses,
     courseLabel: courses.find((option) => option.value === course)?.label ?? ALL_COURSES_LABEL,
     setCourse,
-    sortKey,
-    sortLabel: SORT_LABELS[sortKey],
+    sortKey: sort,
+    sortLabel: SORT_LABELS[sort],
     sortOptions: SORT_OPTIONS,
     selectSort,
     linking: linkingSummary ? linkingRound(linkingSummary) : null,

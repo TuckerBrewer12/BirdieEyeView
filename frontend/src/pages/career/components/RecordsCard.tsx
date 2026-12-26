@@ -2,9 +2,10 @@ import { ChevronRight } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, Collection, RowButton } from "@/brand";
 import { cn } from "@/brand/cn";
 import type { CareerRecord } from "../model";
-import { RECORD_LABEL, RECORDS_TITLE, eventDetail, recordValue } from "../present";
+import { RECORD_LABEL, eventDetail, recordValue } from "../present";
 
 interface RecordsCardProps {
+  title: string;
   records: CareerRecord[];
   onOpenRound: (roundId: string) => void;
   className?: string;
@@ -12,11 +13,11 @@ interface RecordsCardProps {
 
 const ROW = "flex w-full items-center gap-3 py-2.5 text-left";
 
-export function RecordsCard({ records, onOpenRound, className }: RecordsCardProps) {
+export function RecordsCard({ title, records, onOpenRound, className }: RecordsCardProps) {
   return (
     <Card data-slot="records-card" className={className}>
       <CardHeader>
-        <CardTitle>{RECORDS_TITLE}</CardTitle>
+        <CardTitle>{title}</CardTitle>
       </CardHeader>
       <CardContent>
         <Collection
