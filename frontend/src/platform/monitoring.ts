@@ -1,6 +1,7 @@
 import {
   type BrowserOptions,
   browserTracingIntegration,
+  captureException,
   consoleLoggingIntegration,
   getActiveSpan,
   getRootSpan,
@@ -50,6 +51,10 @@ export function startMonitoring(env: MonitoringEnv): void {
 
 export function identifyUser(userId: string | null): void {
   setUser(userId ? { id: userId } : null);
+}
+
+export function reportCrash(error: unknown): void {
+  captureException(error);
 }
 
 export function nameRoute(route: string): void {
