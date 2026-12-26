@@ -111,7 +111,7 @@ export function HandicapBreakdownSheet({
         </Card>
 
         {!hasRatedRounds && rows.length > 0 && (
-          <Alert tone="info" variant="outline">
+          <Alert tone="info">
             <AlertDescription>
               Without a course rating and slope, we use score minus par for the holes played.
             </AlertDescription>

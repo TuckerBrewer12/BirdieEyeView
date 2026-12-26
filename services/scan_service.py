@@ -116,7 +116,7 @@ class ScanService:
         if scan.course_name:
             return await self._plan_user_course(scan, scanned)
 
-        raise ScanSaveRejected(["Select or enter the course for this round."])
+        raise ScanSaveRejected(["Link a course or type the course name to save this round."])
 
     async def _plan_user_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
         if not scanned.name:
@@ -418,9 +418,14 @@ class ScanService:
                 await self._db.rounds.keep_as_front_nines(course_id, connection=conn)
             numbers = tuple(sorted(h.number for h in scan.course_holes))
             if scan.tees:
-                for t in scan.tees:
+                for index, t in enumerate(scan.tees):
                     await self._db.courses.fill_course_gaps(
-                        course_id, holes, t.color, t.slope_rating, t.course_rating, dict(t.hole_yardages),
+                        course_id,
+                        holes if index == 0 else [],
+                        t.color,
+                        t.slope_rating,
+                        t.course_rating,
+                        dict(t.hole_yardages),
                         rating_holes=rated_coverage(numbers, t.course_rating, t.slope_rating),
                         connection=conn,
                     )

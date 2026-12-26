@@ -79,6 +79,12 @@ export class AnalyticsRobot {
     return this;
   }
 
+  async openWithGoalNotMetYet(): Promise<this> {
+    await this.install({ goalReport: { ...sampleGolfer.goalReport, rounds_meeting_goal: 0 } });
+    await this.seesRounds(24);
+    return this;
+  }
+
   async openWithProfileFailing(): Promise<this> {
     await this.install({ analyticsFailsAtLimit: 20 });
     await this.seesRounds(24);
@@ -244,6 +250,14 @@ export class AnalyticsRobot {
     return this;
   }
 
+  async seesGoalReached(reached: boolean): Promise<this> {
+    const card = this.visible(this.page.locator("[data-slot=goal-card]"));
+    await expect(card.locator("[data-slot=status-tag]")).toHaveCount(reached ? 1 : 0);
+    await expect(card.locator("[data-slot=meter]")).toHaveCount(reached ? 0 : 1);
+    await expect(card).toContainText(reached ? "Average to goal" : "To go");
+    return this;
+  }
+
   async openCompareMenu(): Promise<this> {
     await this.visible(this.page.getByRole("button", { name: "Compare with" })).click();
     return this;
@@ -292,6 +306,16 @@ export class AnalyticsRobot {
 
   async seesNoRoundsYet(): Promise<this> {
     await expect(this.visible(this.page.getByText("Play some rounds to see your analytics."))).toBeVisible();
+    return this;
+  }
+
+  async tapScanScorecard(): Promise<this> {
+    await this.visible(this.page.getByRole("link", { name: "Scan a scorecard" })).click();
+    return this;
+  }
+
+  async isAtScan(): Promise<this> {
+    await expect(this.page).toHaveURL(/\/scan$/);
     return this;
   }
 

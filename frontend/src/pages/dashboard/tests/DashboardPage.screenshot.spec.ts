@@ -8,11 +8,22 @@ test("populated dashboard, light and dark", async ({ dashboard }) => {
   await dashboard.capture("dashboard-populated-dark.png");
 });
 
-test("handicap sheet open", async ({ dashboard }) => {
+test("handicap sheet open, light and dark", async ({ dashboard }) => {
   await dashboard.open();
   await dashboard.openHandicapSheet();
   await dashboard.seesHandicapSheet();
   await dashboard.capture("dashboard-handicap-sheet.png", { fullPage: false });
+  await dashboard.switchToDark();
+  await dashboard.capture("dashboard-handicap-sheet-dark.png", { fullPage: false });
+});
+
+test("handicap sheet with unrated rounds, light and dark", async ({ dashboard }) => {
+  await dashboard.openWithUnratedRounds();
+  await dashboard.openHandicapSheet();
+  await dashboard.seesUnratedNote();
+  await dashboard.capture("dashboard-handicap-sheet-unrated.png", { fullPage: false });
+  await dashboard.switchToDark();
+  await dashboard.capture("dashboard-handicap-sheet-unrated-dark.png", { fullPage: false });
 });
 
 test("a new golfer with no rounds", async ({ dashboard }) => {
@@ -28,16 +39,16 @@ test("handicap sheet with nines counted against an expected nine", async ({ dash
   await dashboard.capture("dashboard-handicap-nines.png", { fullPage: false });
 });
 
-test("handicap sheet with rounds that have no course rating", async ({ dashboard }) => {
-  await dashboard.openWithUnratedRounds();
-  await dashboard.seesUnratedRoundsNote();
-  await dashboard.capture("dashboard-handicap-unrated.png", { fullPage: false });
-});
-
 test("handicap sheet with no completed differentials", async ({ dashboard }) => {
   await dashboard.openWithoutDifferentials();
   await dashboard.seesHandicapSheet();
   await dashboard.capture("dashboard-handicap-no-differentials.png", { fullPage: false });
+});
+
+test("load failed", async ({ dashboard }) => {
+  await dashboard.openFailed();
+  await dashboard.seesLoadError();
+  await dashboard.capture("dashboard-load-failed.png");
 });
 
 test.describe("a narrow desktop window", { tag: "@desktop" }, () => {

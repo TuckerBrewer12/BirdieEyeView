@@ -86,8 +86,26 @@ describe("courseSummaryFrom", () => {
       external_course_id: null,
     };
     const played = courseSummaryFrom({ ...listed, rounds_played: 2, scoring_average: 75, best_score: 72 });
-    expect([played.tees, played.record]).toEqual([["Blue", "White"], { roundsPlayed: 2, scoringAverage: 75, bestScore: 72 }]);
+    expect([played.tees, played.record]).toEqual([["Blue", "White"], { roundsPlayed: 2, scoringAverage: 75, bestScore: 72, lastPlayed: null }]);
     expect(courseSummaryFrom({ ...listed, rounds_played: 0, scoring_average: null, best_score: null }).record).toBeNull();
+  });
+
+  it("keeps the last played day once the course list sends it", () => {
+    const listed = {
+      id: "c1",
+      name: "Half Moon Bay",
+      location: "Half Moon Bay, CA",
+      par: 72,
+      total_holes: 18,
+      tee_count: 2,
+      tees: ["Blue", "White"],
+      source: "local" as const,
+      external_course_id: null,
+      rounds_played: 2,
+      scoring_average: 75,
+      best_score: 72,
+    };
+    expect(courseSummaryFrom({ ...listed, last_played: "2026-06-15" }).record?.lastPlayed).toBe("2026-06-15");
   });
 
   it("reads a listed course, and keeps the provider's id for one found there", () => {

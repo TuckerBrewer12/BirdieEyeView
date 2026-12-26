@@ -1,4 +1,4 @@
-import { Alert, AlertAction, AlertDescription, Button, LoadingState } from "@/brand";
+import { Alert, AlertDescription, AlertRetry, LoadingState } from "@/brand";
 import type { ProfileViewModel } from "../useProfileViewModel";
 import { GoalCard } from "./GoalCard";
 import { PeakCard } from "./PeakCard";
@@ -11,18 +11,13 @@ export function ProfileSection({ profile }: { profile: ProfileViewModel }) {
     return (
       <Alert tone="danger">
         <AlertDescription>Could not load your profile.</AlertDescription>
-        <AlertAction>
-          <Button variant="outline" size="sm" onClick={profile.retry}>
-            Retry
-          </Button>
-        </AlertAction>
+        <AlertRetry onClick={profile.retry} />
       </Alert>
     );
   }
   const goal = profile.goal;
   return (
     <div data-slot="profile-section" className="flex flex-col gap-4">
-      <p className="px-1 text-body-sm text-muted-foreground">Your last 20 rounds at every course.</p>
       <GoalCard
         goal={goal}
         onGoalChange={profile.setGoal}

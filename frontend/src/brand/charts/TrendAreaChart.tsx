@@ -223,7 +223,7 @@ export function TrendAreaChart({
                   cx={x(index)}
                   cy={y(value)}
                   r={active === index ? layout.dotHover : layout.dot}
-                  fill={dotted && active !== index ? tokens.color.chart.axis : STROKE[s.tone ?? "primary"]}
+                  fill={dotted && active !== index ? tokens.color.mutedForeground : STROKE[s.tone ?? "primary"]}
                   stroke={tokens.color.card}
                   strokeWidth={tokens.lineWidth.outline}
                 />

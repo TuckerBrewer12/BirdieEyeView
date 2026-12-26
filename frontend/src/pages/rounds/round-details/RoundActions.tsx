@@ -27,6 +27,15 @@ export interface RoundActionsProps {
   onBack: () => void;
 }
 
+export function BackToRounds({ onClick }: { onClick: () => void }) {
+  return (
+    <Button variant="outline" size="lg" onClick={onClick}>
+      <ChevronLeft data-icon="inline-start" />
+      Rounds
+    </Button>
+  );
+}
+
 export function RoundActions({
   editMode,
   saving,
@@ -47,10 +56,7 @@ export function RoundActions({
 }: RoundActionsProps) {
   return (
     <div data-slot="round-actions" className="flex items-center justify-between gap-3">
-      <Button variant="outline" size="lg" onClick={onBack}>
-        <ChevronLeft data-icon="inline-start" />
-        Rounds
-      </Button>
+      <BackToRounds onClick={onBack} />
 
       {editMode ? (
         <div className="flex items-center gap-2">

@@ -17,9 +17,12 @@ export interface CourseListRecord {
   roundsPlayed: number;
   scoringAverage: number | null;
   bestScore: number | null;
+  lastPlayed: string | null;
 }
 
-export function courseSummaryFrom(dto: CourseSummaryDto): CourseSummary {
+type CourseListDto = CourseSummaryDto & { last_played?: string | null };
+
+export function courseSummaryFrom(dto: CourseListDto): CourseSummary {
   return {
     id: dto.id,
     name: dto.name,
@@ -30,7 +33,12 @@ export function courseSummaryFrom(dto: CourseSummaryDto): CourseSummary {
     tees: dto.tees,
     record:
       dto.rounds_played > 0
-        ? { roundsPlayed: dto.rounds_played, scoringAverage: dto.scoring_average, bestScore: dto.best_score }
+        ? {
+            roundsPlayed: dto.rounds_played,
+            scoringAverage: dto.scoring_average,
+            bestScore: dto.best_score,
+            lastPlayed: dto.last_played ?? null,
+          }
         : null,
     source: dto.source,
     externalId: dto.external_course_id,

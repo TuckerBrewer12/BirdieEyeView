@@ -11,7 +11,7 @@ export {
   scoreOnFillClass,
 } from "./theme";
 export type { ScoreKey } from "./theme";
-export { Alert, AlertTitle, AlertDescription, AlertAction } from "./components/Alert";
+export { Alert, AlertTitle, AlertDescription, AlertAction, AlertRetry } from "./components/Alert";
 export {
   Card,
   CardHeader,
@@ -22,6 +22,7 @@ export {
 } from "./components/Card";
 export { AppShell } from "./components/AppShell";
 export type { AppShellProps } from "./components/AppShell";
+export { OfflineBar } from "./components/OfflineBar";
 export { AuthCard } from "./components/AuthCard";
 export type { AuthCardProps } from "./components/AuthCard";
 export { BrandMark } from "./components/BrandMark";
@@ -58,10 +59,10 @@ export {
   teeSwatchVariants,
   toggleVariants,
 } from "./components/variants";
-export { Field, FieldLabel, FieldError } from "./components/Field";
+export { Field, FieldLabel, FieldDescription, FieldError } from "./components/Field";
 export { Checkbox, Input } from "./components/Input";
 export { LoadingState } from "./components/LoadingState";
-export { EmptyNote } from "./components/EmptyNote";
+export { EmptyNote, EmptyCard } from "./components/EmptyNote";
 export { IconBadge } from "./components/IconBadge";
 export type { IconBadgeProps, IconBadgeTone } from "./components/IconBadge";
 export { ScoreKindLabel } from "./components/ScoreKindLabel";
@@ -75,6 +76,8 @@ export {
 export { PageHeader } from "./components/PageHeader";
 export { Avatar } from "./components/Avatar";
 export { CountBadge } from "./components/CountBadge";
+export { StatusTag } from "./components/StatusTag";
+export type { StatusTagProps, StatusTagTone } from "./components/StatusTag";
 export { PersonRow } from "./components/PersonRow";
 export { SettingsGroup, SettingsRow } from "./components/SettingsRow";
 export { Switch } from "./components/Switch";
@@ -185,3 +188,6 @@ export type { TrendAreaCount, TrendAreaPoint, TrendAreaSeries, TrendAreaTone } f
 
 export { useFromBreakpoint } from "./useFromBreakpoint";
 export { ProgressRing } from "./components/ProgressRing";
+export { RecordBadge } from "./components/RecordBadge";
+export type { RecordBadgeProps, RecordBadgeTone } from "./components/RecordBadge";
+export { RecordBadges } from "./components/RecordBadges";

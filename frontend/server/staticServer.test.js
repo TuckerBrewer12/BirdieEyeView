@@ -50,6 +50,7 @@ describe("createStaticServer", () => {
       "/index.html": "<!doctype html><div id=root></div>",
       [ENTRY]: ENTRY_SOURCE,
       "/dot.svg": "<svg/>",
+      "/site.webmanifest": "{}",
     });
     server = createStaticServer(await loadDist(dir));
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -68,6 +69,13 @@ describe("createStaticServer", () => {
       expect(res.body.toString()).toBe(ENTRY_SOURCE);
     },
   );
+
+  it("serves the web manifest as a manifest", async () => {
+    const res = await request(port, "/site.webmanifest");
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("application/manifest+json");
+  });
 
   it("answers an unknown asset with 404, not index.html", async () => {
     const res = await request(port, "//assets/index-old.js");

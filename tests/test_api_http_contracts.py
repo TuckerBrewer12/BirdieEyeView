@@ -122,9 +122,9 @@ def test_round_detail_json_is_unchanged(api):
 
 
 def test_user_profile_json_is_unchanged(api):
-    client, db, user_id = api
+    client, _, user_id = api
     user = full_user().model_copy(update={"id": str(user_id)})
-    db.users.get_user = AsyncMock(return_value=user)
+    client.app.dependency_overrides[get_current_user] = lambda: user
 
     response = client.get(f"/api/users/{user_id}")
 

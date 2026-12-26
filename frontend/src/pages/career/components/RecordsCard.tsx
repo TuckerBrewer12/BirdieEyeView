@@ -1,7 +1,7 @@
-import { Bird, ChevronRight, Flag, Flame, Medal, Target, Trophy, type LucideIcon } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, Collection, IconBadge, RowButton, type IconBadgeTone } from "@/brand";
+import { ChevronRight } from "lucide-react";
+import { Card, CardContent, CardHeader, CardTitle, Collection, RowButton } from "@/brand";
 import { cn } from "@/brand/cn";
-import type { CareerRecord, RecordKind } from "../model";
+import type { CareerRecord } from "../model";
 import { RECORD_LABEL, eventDetail, recordValue } from "../present";
 
 interface RecordsCardProps {
@@ -12,16 +12,6 @@ interface RecordsCardProps {
 }
 
 const ROW = "flex w-full items-center gap-3 py-2.5 text-left";
-
-const RECORD_MARK: Record<RecordKind, { icon: LucideIcon; tone: IconBadgeTone }> = {
-  "lowest-round": { icon: Trophy, tone: "eagle" },
-  "lowest-nine": { icon: Trophy, tone: "eagle" },
-  "most-birdies": { icon: Bird, tone: "birdie" },
-  "most-gir": { icon: Target, tone: "primary" },
-  "fewest-putts": { icon: Flag, tone: "info" },
-  "birdie-streak": { icon: Flame, tone: "birdie" },
-  "par-streak": { icon: Medal, tone: "par" },
-};
 
 export function RecordsCard({ title, records, onOpenRound, className }: RecordsCardProps) {
   return (
@@ -36,10 +26,9 @@ export function RecordsCard({ title, records, onOpenRound, className }: RecordsC
           keyFor={(record) => record.kind}
           renderItem={(record) => {
             const roundId = record.event?.roundId ?? null;
-            const mark = RECORD_MARK[record.kind];
             const body = (
               <>
-                <IconBadge icon={mark.icon} tone={mark.tone} />
+                <span aria-hidden data-slot="record-dot" className="mx-1 size-2.5 shrink-0 rounded-full bg-primary" />
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                   <span className="text-sm font-medium text-foreground">{RECORD_LABEL[record.kind]}</span>
                   <span className="truncate text-xs text-muted-foreground">{eventDetail(record.event) ?? "—"}</span>

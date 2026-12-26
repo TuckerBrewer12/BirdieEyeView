@@ -10,10 +10,10 @@ import { captureOptions, readyForCapture } from "../../../testing/fullPageCaptur
 
 const FROZEN_NOW = "2026-06-02T18:00:00.000Z";
 
-type WindowLabel = "Lifetime" | "Last 365 Days";
+type WindowLabel = "Lifetime" | "Last 365 days";
 type MilestoneTab = "Career" | "Putting" | "GIR";
-type RecordsTitle = "Round Records" | "9-Hole Records";
-type PhoneMilestonesTitle = "Milestones" | "9-Hole Milestones";
+type RecordsTitle = "Round records" | "9-hole records";
+type PhoneMilestonesTitle = "Milestones" | "9-hole milestones";
 
 export class CareerRobot {
   private readonly page: Page;
@@ -90,7 +90,7 @@ export class CareerRobot {
   }
 
   async seesCareer(): Promise<this> {
-    await expect(this.records("Round Records")).toBeVisible();
+    await expect(this.records("Round records")).toBeVisible();
     return this;
   }
 
@@ -99,7 +99,18 @@ export class CareerRobot {
     return this;
   }
 
+  async tapScanScorecard(): Promise<this> {
+    await this.page.getByRole("link", { name: "Scan a scorecard" }).click();
+    return this;
+  }
+
+  async isAtScan(): Promise<this> {
+    await expect(this.page).toHaveURL(/\/scan$/);
+    return this;
+  }
+
   async seesLoadError(): Promise<this> {
+    await expect(this.page.locator("[data-slot=page-title]")).toHaveText("Career");
     await expect(this.page.getByRole("alert")).toContainText("Analytics failed to load.");
     return this;
   }
@@ -142,8 +153,20 @@ export class CareerRobot {
     return this;
   }
 
-  async seesNoTotal(label: string): Promise<this> {
-    await expect(this.totals().locator("[data-slot=stat-label]").getByText(label, { exact: true })).toHaveCount(0);
+  async seesShare(label: string, share: string): Promise<this> {
+    const tile = this.totals().locator("[data-slot=stat]").filter({ hasText: label });
+    await expect(tile.locator("[data-slot=stat-share]")).toHaveText(share);
+    return this;
+  }
+
+  async seesHolesBesideTitle(text: string): Promise<this> {
+    await expect(this.totals().locator("[data-slot=totals-holes]")).toHaveText(text);
+    return this;
+  }
+
+  async seesScoreMixNote(note: string | null): Promise<this> {
+    const shown = this.totals().locator("[data-slot=score-mix-note]");
+    await (note == null ? expect(shown).toHaveCount(0) : expect(shown).toHaveText(note));
     return this;
   }
 
@@ -184,13 +207,13 @@ export class CareerRobot {
     return this.titled("[data-slot=records-card]", title);
   }
 
-  async seesRecord(label: string, value: string, card: RecordsTitle = "Round Records"): Promise<this> {
+  async seesRecord(label: string, value: string, card: RecordsTitle = "Round records"): Promise<this> {
     const row = this.records(card).locator("[data-slot=record-row]").filter({ hasText: label });
     await expect(row).toContainText(value);
     return this;
   }
 
-  async openRecord(label: string, card: RecordsTitle = "Round Records"): Promise<this> {
+  async openRecord(label: string, card: RecordsTitle = "Round records"): Promise<this> {
     await this.records(card).getByRole("button", { name: new RegExp(`^${label}`) }).click();
     return this;
   }

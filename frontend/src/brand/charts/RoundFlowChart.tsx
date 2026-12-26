@@ -4,7 +4,7 @@ import { curveStepAfter, line } from "d3-shape";
 import { cn } from "@/brand/cn";
 import { ToParFigure } from "@/brand/components/ToParFigure";
 import { paddedExtent } from "@/brand/charts/scales";
-import { scoreKindLabel, scoreWashClass, toParFill, toParLabel, tokens } from "@/brand/theme";
+import { scoreKindLabel, scoreMarkFill, scoreWashClass, toParLabel, toParTextFill, tokens } from "@/brand/theme";
 import type { HoleScore, Round } from "@/domain";
 import { pluralize } from "@/domain/format";
 import type { ScoreKind } from "@/domain/score";
@@ -55,6 +55,10 @@ export function RoundFlowChart({ round }: RoundFlowChartProps) {
       [x(last + 1), y(final.runningToPar)],
     ]) ?? "";
 
+  const risers = steps
+    .map((step, i) => ({ step, from: i === 0 ? 0 : steps[i - 1].runningToPar }))
+    .filter(({ step, from }) => step.runningToPar !== from);
+
   const worst = round.worstStretch;
   const bracketY = PAD.top - bracket.rise;
   const chipTop = bottom + chip.gap;
@@ -79,7 +83,7 @@ export function RoundFlowChart({ round }: RoundFlowChartProps) {
                 <path
                   d={`M${x(worst.firstHole) + tokens.space.dot} ${bracketY + bracket.tick} V${bracketY} H${x(worst.lastHole + 1) - tokens.space.dot} V${bracketY + bracket.tick}`}
                   fill="none"
-                  stroke={toParFill(worst.toPar)}
+                  stroke={toParTextFill(worst.toPar)}
                   strokeWidth={tokens.lineWidth.outline}
                   strokeLinejoin="round"
                 />
@@ -90,7 +94,7 @@ export function RoundFlowChart({ round }: RoundFlowChartProps) {
                   fontSize={tokens.type.label.size}
                   fontFamily={tokens.font.sans}
                   fontWeight="600"
-                  fill={toParFill(worst.toPar)}
+                  fill={toParTextFill(worst.toPar)}
                 >
                   {toParLabel(worst.toPar)} over holes {worst.firstHole}–{worst.lastHole}
                 </text>
@@ -134,6 +138,26 @@ export function RoundFlowChart({ round }: RoundFlowChartProps) {
               animate={{ pathLength: 1, opacity: 1 }}
               transition={tokens.motion.draw}
             />
+            <motion.g
+              data-slot="round-flow-risers"
+              initial={reduceMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={tokens.motion.draw}
+            >
+              {risers.map(({ step, from }) => (
+                <line
+                  key={step.hole}
+                  data-kind={step.kind}
+                  x1={x(step.hole)}
+                  x2={x(step.hole)}
+                  y1={y(from)}
+                  y2={y(step.runningToPar)}
+                  stroke={scoreMarkFill(step.kind)}
+                  strokeWidth={stroke}
+                  strokeLinecap="square"
+                />
+              ))}
+            </motion.g>
             <circle cx={x(last + 1)} cy={y(final.runningToPar)} r={dot} fill={tokens.color.foreground} />
             <text
               x={x(last + 1)}
@@ -142,7 +166,7 @@ export function RoundFlowChart({ round }: RoundFlowChartProps) {
               fontSize={tokens.type["body-sm"].size}
               fontFamily={tokens.font.sans}
               fontWeight="700"
-              fill={toParFill(final.runningToPar)}
+              fill={toParTextFill(final.runningToPar)}
             >
               {toParLabel(final.runningToPar)}
             </text>

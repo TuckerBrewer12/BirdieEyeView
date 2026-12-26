@@ -19,6 +19,7 @@ import type {
 } from "../../types/api";
 import type { AnalyticsFilters } from "../../domain/analyticsFilters";
 import { AUTH_MESSAGES } from "./FakeAuth";
+import { HttpError } from "../../lib/userFacingErrors";
 import { analyticsForCourse } from "./analyticsResponses";
 import { chosenPlayer, playerChoiceFor, unreadCardReply, type UnreadCard } from "./scanResponses";
 
@@ -385,7 +386,7 @@ export class FakeBackend {
           return { status: 200, body: this.store.getRound(roundId) };
         } catch (err) {
           return {
-            status: 404,
+            status: err instanceof HttpError ? err.status : 400,
             body: { detail: err instanceof Error ? err.message : "Round not found." },
           };
         }

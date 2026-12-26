@@ -44,14 +44,8 @@ FRIEND_REQUEST_CONFLICTS = (
 
 
 @router.get("/{user_id}", response_model=UserResponse)
-async def get_user(
-    db: DatabaseManager = Depends(get_db),
-    user: User = Depends(get_self),
-):
-    found = await db.users.get_user(str(user.id))
-    if not found:
-        raise HTTPException(404, USER_NOT_FOUND)
-    return found
+async def get_user(user: User = Depends(get_self)):
+    return user
 
 
 @router.patch("/{user_id}", response_model=UserResponse, dependencies=[Depends(warm_stats_afterwards)])

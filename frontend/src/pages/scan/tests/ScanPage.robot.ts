@@ -101,9 +101,10 @@ export class ScanRobot {
     return this;
   }
 
-  async chooseAnotherPhotoFromBanner(): Promise<this> {
-    const banner = this.page.locator("[data-slot=scan-failed]");
-    await expect(banner.getByRole("button", { name: "Try another photo" })).toBeVisible();
+  async chooseAnotherPhotoAfterFailure(): Promise<this> {
+    const card = this.page.locator("[data-slot=scan-upload]");
+    await expect(card.getByRole("button", { name: "Try another photo" })).toBeVisible();
+    await expect(card.getByRole("button", { name: "Read this photo again" })).toBeVisible();
     await this.page.locator("[data-slot=file-button-input]").setInputFiles(ANOTHER_PHOTO);
     return this;
   }
@@ -128,6 +129,11 @@ export class ScanRobot {
     const picker = this.page.getByRole("group", { name: "Holes" });
     await picker.getByRole("button", { name: `${holes} holes` }).click();
     await expect(picker.getByRole("button", { name: `${holes} holes` })).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async seesNameOnCard(name: string): Promise<this> {
+    await expect(this.page.getByRole("textbox", { name: "Your name on the card" })).toHaveValue(name);
     return this;
   }
 
@@ -347,15 +353,32 @@ export class ScanRobot {
     return this;
   }
 
+  async seesCourseHint({ invalid }: { invalid: boolean }): Promise<this> {
+    const field = this.page.getByRole("combobox", { name: "Course" });
+    await expect(field).toHaveAccessibleDescription("Link a course or type its name to save");
+    if (invalid) await expect(field).toHaveAttribute("aria-invalid", "true");
+    else await expect(field).not.toHaveAttribute("aria-invalid");
+    return this;
+  }
+
+  async seesNoCourseHint(): Promise<this> {
+    await expect(this.page.getByText("Link a course or type its name to save", { exact: true })).toHaveCount(0);
+    return this;
+  }
+
   async seesNoSaveFailure(message: string): Promise<this> {
     await expect(this.page.getByRole("alert").filter({ hasText: message })).toHaveCount(0);
     return this;
   }
 
   async seesScanFailed(): Promise<this> {
-    await expect(this.page.getByRole("alert")).toContainText("Couldn't read this card.");
+    const banner = this.page.getByRole("alert").filter({ hasText: "Couldn't read this card." });
+    await expect(banner).toBeVisible();
+    await expect(banner.getByRole("button")).toHaveCount(0);
     await expect(this.page.getByText(CARD_NAME)).toBeVisible();
-    await expect(this.page.getByRole("button", { name: "Read card again", exact: true })).toBeVisible();
+    await expect(this.page.getByRole("button", { name: "Try another photo" })).toBeVisible();
+    await expect(this.readAgainButton()).toBeVisible();
+    await expect(this.page.getByRole("button", { name: "Type the scores in instead" })).toHaveCount(0);
     await expect(this.readButton()).toHaveCount(0);
     return this;
   }
@@ -387,18 +410,21 @@ export class ScanRobot {
     return this;
   }
 
-  async tapReadAgain(): Promise<this> {
-    await this.page.getByRole("button", { name: "Read card again", exact: true }).click();
-    return this;
+  private readAgainButton() {
+    return this.page.getByRole("button", { name: "Read this photo again", exact: true });
   }
 
-  async tapTypeScoresInstead(): Promise<this> {
-    await this.page.getByRole("alert").getByRole("button", { name: "Type the scores in instead" }).click();
+  private reportBanner() {
+    return this.page.getByRole("note").filter({ hasText: "Should this photo have worked?" });
+  }
+
+  async tapReadAgain(): Promise<this> {
+    await this.readAgainButton().click();
     return this;
   }
 
   async tapReportScan(): Promise<this> {
-    await this.page.getByRole("alert").getByRole("button", { name: "Report scan" }).click();
+    await this.reportBanner().getByRole("button", { name: "Report scan" }).click();
     return this;
   }
 
@@ -416,7 +442,7 @@ export class ScanRobot {
 
   async seesReportSent(): Promise<this> {
     await expect(this.page.getByRole("alertdialog")).toHaveCount(0);
-    const sent = this.page.getByRole("alert").getByRole("button", { name: "Report sent" });
+    const sent = this.reportBanner().getByRole("button", { name: "Report sent" });
     await expect(sent).toHaveAttribute("aria-disabled", "true");
     await expect(sent).toBeFocused();
     const requests = this.backend?.reportRequests ?? [];
@@ -427,7 +453,7 @@ export class ScanRobot {
   }
 
   async seesReportStillSent(): Promise<this> {
-    await expect(this.page.getByRole("alert").getByRole("button", { name: "Report sent" })).toBeVisible();
+    await expect(this.reportBanner().getByRole("button", { name: "Report sent" })).toBeVisible();
     return this;
   }
 
@@ -440,6 +466,7 @@ export class ScanRobot {
 
   async seesNoReport(): Promise<this> {
     await expect(this.page.getByRole("button", { name: /^Report (scan|sent)$/ })).toHaveCount(0);
+    await expect(this.reportBanner()).toHaveCount(0);
     return this;
   }
 

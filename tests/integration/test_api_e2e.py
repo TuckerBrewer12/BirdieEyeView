@@ -29,6 +29,7 @@ from services.golfcourse_api_service import CourseProviderUnavailable
 from services import scan_ocr
 from database import DatabaseManager
 from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityError, NotFoundError
+from database.repositories import user_repo
 from database.repositories.round_repo import RoundRepositoryDB
 from database.repositories.user_repo import UserRepositoryDB
 from models import Course, Hole, HoleScore, Round, Tee
@@ -358,6 +359,27 @@ def test_friends_can_view_analytics_only_after_accepting(api):
     assert api.client.get(comparison, headers=carol["headers"]).status_code == 403
     unaccepted = f"/api/stats/{bob['id']}/benchmark?against=friend&friend_id={carol['id']}"
     assert api.client.get(unaccepted, headers=bob["headers"]).status_code == 403
+
+
+def test_your_own_profile_and_analytics_read_your_user_row_once(api, monkeypatch):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    code = api.client.get(f"/api/users/{bob['id']}", headers=bob["headers"]).json()["friend_code"]
+    friendship = api.client.post("/api/users/me/friends", headers=alice["headers"],
+                                 json={"addressee_friend_code": code}).json()["id"]
+    assert api.client.patch(f"/api/users/me/friends/{friendship}", headers=bob["headers"],
+                            json={"status": "accepted"}).status_code == 200
+    rows_read = []
+    read_row = user_repo.user_from_row
+    monkeypatch.setattr(user_repo, "user_from_row", lambda row: rows_read.append(str(row["id"])) or read_row(row))
+
+    def user_rows_read_by(path):
+        rows_read.clear()
+        assert api.client.get(path, headers=bob["headers"]).status_code == 200, path
+        return list(rows_read)
+
+    assert user_rows_read_by(f"/api/users/{bob['id']}") == [bob["id"]]
+    assert user_rows_read_by(f"/api/stats/analytics/{bob['id']}") == [bob["id"]]
+    assert user_rows_read_by(f"/api/stats/analytics/{alice['id']}") == [bob["id"], alice["id"]]
 
 
 def test_self_only_stats_refuse_everyone_else_even_an_accepted_friend(api):
@@ -1072,7 +1094,7 @@ def test_scan_pipeline_turns_an_uploaded_scorecard_into_a_saved_round(api, scan_
 
     unreviewed = {"tee_box": "White", "date": "2026-10-02", "hole_scores": extracted["hole_scores"]}
     no_course = api.client.post("/api/scan/save", headers=alice["headers"], json=unreviewed)
-    assert (no_course.status_code, no_course.json()) == (422, {"detail": "Select or enter the course for this round."})
+    assert (no_course.status_code, no_course.json()) == (422, {"detail": "Link a course or type the course name to save this round."})
     assert api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json() == []
 
     reviewed = unreviewed | {

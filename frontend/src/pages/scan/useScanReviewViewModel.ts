@@ -51,6 +51,8 @@ export interface ScanReviewViewModel {
   linkedName: string | undefined;
   customName: string | undefined;
   nameToKeep: string | null;
+  courseMissing: boolean;
+  courseInvalid: boolean;
   pickCourse: (course: CourseSummary) => void;
   nameCourse: (name: string) => void;
   changeCourse: () => void;
@@ -80,6 +82,7 @@ export function useScanReviewViewModel(
   const { session, setSession } = useScanSession();
   const draft = session.review;
   const [linkError, setLinkError] = useState<string | null>(null);
+  const [savedWithoutCourse, setSavedWithoutCourse] = useState(false);
 
   const externalSearch = useMemo(
     () => ({ searchCourses: (query: string, user?: string) => courses.searchCourses(query, user, true) }),
@@ -143,6 +146,7 @@ export function useScanReviewViewModel(
   const save = useCallback(() => {
     if (!draft || !canSave) return;
     setLinkError(null);
+    setSavedWithoutCourse(draft.course.status === "picking");
     saveScan(saveRequestFrom(userId, draft))
       .then((roundId) => setSession({ ...newScanSession(), savedRoundId: roundId }))
       .catch(() => undefined);
@@ -150,12 +154,14 @@ export function useScanReviewViewModel(
 
   const reset = useCallback(() => {
     setLinkError(null);
+    setSavedWithoutCourse(false);
     resetSearch();
     resetSave();
   }, [resetSearch, resetSave]);
 
   const reviewed = draft && scanOnNine(draft.scan, draft.nine);
   const course = draft?.course;
+  const courseMissing = course?.status === "picking";
   const scannedCourse = draft?.scan.round.course ?? null;
   const teeBox = draft?.teeBox ?? "";
 
@@ -171,6 +177,8 @@ export function useScanReviewViewModel(
     linkedName: course?.status === "linked" ? course.name : undefined,
     customName: course?.status === "named" ? course.name : undefined,
     nameToKeep: course?.status === "picking" && !courseSearch.query ? course.name : null,
+    courseMissing,
+    courseInvalid: savedWithoutCourse && courseMissing,
     pickCourse,
     nameCourse,
     changeCourse,

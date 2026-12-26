@@ -1,6 +1,6 @@
 import { test } from "./RoundsPage.robot";
 import { searchableCourses } from "../../../testing/fixtures/courses";
-import { storedNines, storedRounds } from "../../../testing/fixtures/rounds";
+import { recordRounds, storedNines, storedRounds } from "../../../testing/fixtures/rounds";
 
 test("populated list, light and dark", async ({ rounds }) => {
   await rounds.open(storedRounds);
@@ -8,6 +8,13 @@ test("populated list, light and dark", async ({ rounds }) => {
   await rounds.capture("rounds-populated.png");
   await rounds.switchToDark();
   await rounds.capture("rounds-populated-dark.png");
+});
+
+test("a record badge's note open", async ({ rounds }) => {
+  await rounds.open(recordRounds);
+  await rounds.tapBadge("Blue Rock", "Lowest score");
+  await rounds.seesBadgeNote("69 is your best round.");
+  await rounds.capture("rounds-badge-note.png");
 });
 
 test("empty list", async ({ rounds }) => {
