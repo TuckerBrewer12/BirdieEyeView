@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum, auto
 from typing import Dict, List, Literal, Optional
 
@@ -11,6 +11,7 @@ from services.mistral_scorecard_parser import ParsedScorecardRows, as_chosen_pla
 ConfidenceLevel = Literal["high", "medium", "low", "very_low"]
 ScanNoteField = Literal["strokes", "putts", "shots_to_green"]
 MIN_SCORE_BREAKDOWN_EVIDENCE_HOLES = HOLES_PER_NINE
+MIN_SIGN_EVIDENCE_HOLES = 3
 
 
 class ScanNoteKind(StrEnum):
@@ -44,6 +45,7 @@ class ScanAssembly:
     round: Dict
     notes: List[ScanNote]
     warnings: List[str]
+    calculated: Dict[int, List[str]] = field(default_factory=dict)
 
 
 def confidence_level(score: float) -> ConfidenceLevel:
@@ -110,11 +112,12 @@ def scan_confidence(
     }
 
 
-def score_breakdown_rows_are_trusted(hole_scores: List[Dict]) -> bool:
+def score_breakdown_rows_are_trusted(hole_scores: List[Dict], calculated: Dict[int, List[str]]) -> bool:
     complete = [
         score
         for score in hole_scores
-        if score["strokes"] is not None
+        if score["hole_number"] not in calculated
+        and score["strokes"] is not None
         and score["putts"] is not None
         and score["shots_to_green"] is not None
     ]
@@ -127,9 +130,18 @@ def score_breakdown_rows_are_trusted(hole_scores: List[Dict]) -> bool:
     )
 
 
+def _nine_mostly_adds_up(scores_and_sums: List[tuple[Optional[int], Optional[int]]], *, guessed_rows: bool) -> bool:
+    checks = [
+        score == worked_out or (score, worked_out) == (1, -1)
+        for score, worked_out in scores_and_sums if score is not None and worked_out is not None
+    ]
+    needed = len(checks) if guessed_rows else len(checks) // 2 + 1
+    return len(checks) >= MIN_SIGN_EVIDENCE_HOLES and sum(checks) >= needed
+
+
 _HOLE_ROWS = (
     "par_row", "handicap_row", "score_row", "putts_row", "gir_row",
-    "shots_to_green_row", "raw_putts_row", "raw_shots_to_green_row",
+    "shots_to_green_row", "raw_putts_row", "raw_shots_to_green_row", "calculated_row",
 )
 
 
@@ -275,30 +287,36 @@ def assemble_scan(
         raw_shots_vals.append(None)
 
     effective_to_par = to_par_scoring if to_par_scoring is not None else (parsed.score_to_par_hint is True)
+    printed_pars = dict(enumerate(_safe_list_attr("par_row"), start=1))
+    calculated = {hole: fields for hole, fields in enumerate(parsed.calculated_row, start=1) if fields}
+
+    def _worked_out_to_par(hole: int) -> Optional[int]:
+        shots, putts = (
+            raw[hole - 1] if raw[hole - 1] is not None else shown[hole - 1]
+            for raw, shown in ((raw_shots_vals, shots_vals), (raw_putt_vals, putt_vals))
+        )
+        par = printed_pars.get(hole) or hole_par_lookup.get(hole)
+        if shots is None or putts is None or par is None or not (1 <= shots <= 10 and 0 <= putts <= 6):
+            return None
+        return shots + putts - par
+
+    signs_are_checked = {
+        hole
+        for nine in (FRONT_NINE, BACK_NINE)
+        for hole in nine
+        if effective_to_par and _nine_mostly_adds_up(
+            [(score_vals[n - 1], _worked_out_to_par(n)) for n in nine if n in hole_numbers],
+            guessed_rows=not any(shots_vals),
+        )
+    }
 
     hole_scores: List[Dict] = []
     invalid_auxiliary_fields: Dict[int, Dict[str, ScanNote]] = {}
     for i in hole_numbers:
         raw_score = score_vals[i - 1]
-        sign_putts = raw_putt_vals[i - 1] if raw_putt_vals[i - 1] is not None else putt_vals[i - 1]
-        sign_shots = raw_shots_vals[i - 1] if raw_shots_vals[i - 1] is not None else shots_vals[i - 1]
-        if (
-            effective_to_par is True
-            and raw_score == 1
-            and parsed.sign_evidence_trusted
-            and sign_shots is not None
-            and sign_putts is not None
-            and 1 <= sign_shots <= 10
-            and 0 <= sign_putts <= 6
-            and hole_par_lookup.get(i) is not None
-        ):
-            est = (sign_shots + sign_putts) - hole_par_lookup[i]  # type: ignore[index]
-            if est in (-1, 1):
-                if est != raw_score:
-                    notes.append(
-                        ScanNote(ScanNoteKind.SIGN_CORRECTED, i)
-                    )
-                raw_score = est
+        if raw_score == 1 and i in signs_are_checked and _worked_out_to_par(i) == -1:
+            raw_score = -1
+            notes.append(ScanNote(ScanNoteKind.SIGN_CORRECTED, i))
 
         strokes: Optional[int]
         if raw_score is None:
@@ -353,7 +371,7 @@ def assemble_scan(
             }
         )
 
-    rows_are_trusted = score_breakdown_rows_are_trusted(hole_scores)
+    rows_are_trusted = score_breakdown_rows_are_trusted(hole_scores, calculated)
     for score in hole_scores:
         hole_number = score["hole_number"]
         strokes = score["strokes"]
@@ -374,7 +392,7 @@ def assemble_scan(
                     shots_val = recovered_shots
                     invalid_auxiliary_fields.get(hole_number, {}).pop("shots_to_green", None)
 
-        if (
+        if hole_number in calculated or (
             strokes is not None
             and putts is not None
             and shots_val is not None
@@ -407,7 +425,9 @@ def assemble_scan(
         "hole_scores": hole_scores,
         "notes": None,
     }
-    return ScanAssembly(round=round_payload, notes=notes, warnings=list(parsed.warnings))
+    return ScanAssembly(
+        round=round_payload, notes=notes, warnings=list(parsed.warnings), calculated=calculated,
+    )
 
 
 @dataclass(frozen=True)

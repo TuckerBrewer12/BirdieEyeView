@@ -6,6 +6,7 @@ from services.mistral_scorecard_parser import (
     as_chosen_player,
     parse_mistral_scorecard_rows,
 )
+from services.scorecard_sections import split_sections
 
 
 SAMPLE = """
@@ -266,28 +267,30 @@ def test_layout_hints_map_rows_from_each_supported_name_position() -> None:
         assert parsed.score_row[:9] == row_values["score"]
         assert parsed.putts_row[:9] == row_values["putts"]
         assert parsed.shots_to_green_row[:9] == row_values["shots"]
-        assert parsed.sign_evidence_trusted is True
 
 
-def test_merge_parsed_halves_preserves_hidden_sign_evidence() -> None:
+def test_merge_parsed_halves_keeps_hidden_rows_and_what_was_worked_out_or_left_blank() -> None:
     front = ParsedScorecardRows(
         score_row=[1] * 9 + [None] * 9,
         raw_putts_row=[2] * 9 + [None] * 9,
         raw_shots_to_green_row=[1] * 9 + [None] * 9,
-        sign_evidence_trusted=True,
+        calculated_row=[None, ["strokes"]] + [None] * 16,
+        unplaced_holes=[7],
     )
     back = ParsedScorecardRows(
         score_row=[None] * 9 + [1] * 9,
         raw_putts_row=[None] * 9 + [2] * 9,
         raw_shots_to_green_row=[None] * 9 + [1] * 9,
-        sign_evidence_trusted=True,
+        calculated_row=[None] * 17 + [["strokes"]],
+        unplaced_holes=[12],
     )
 
     merged = _merge_parsed_halves(front, back)
 
     assert merged.raw_putts_row == [2] * 18
     assert merged.raw_shots_to_green_row == [1] * 18
-    assert merged.sign_evidence_trusted is True
+    assert merged.calculated_row == [None, ["strokes"]] + [None] * 15 + [["strokes"]]
+    assert merged.unplaced_holes == [7, 12]
 
 
 NAME_IN_SECOND_CELL = """
@@ -342,6 +345,43 @@ def test_strokes_card_never_takes_a_player_row_as_par() -> None:
     assert all(par is None for par in parsed.par_row)
 
 
+SCORED_TO_PAR = "my name is D. scores written to par. row order: score, shots to green, putts."
+EIGHTEEN_TO_PAR = """
+| HOLE | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | OUT | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | IN | TOT |
+| Par | 5 | 4 | 3 | 4 | 4 | 4 | 3 | 4 | 5 | 36 | 4 | 5 | 3 | 4 | 4 | 4 | 3 | 5 | 4 | 36 | 72 |
+| D | 0 | 1 | 0 | 0 | 2 | 0 | 1 | 0 | 0 | 40 | 0 | 0 | 1 | 0 | 0 | 2 | 0 | 0 | 0 | 39 | 79 |
+|  | 3 | 3 | 1 | 2 | 4 | 2 | 2 | 2 | 3 |  | 2 | 3 | 2 | 2 | 2 | 4 | 1 | 3 | 2 |  |  |
+|  | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |  | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |  |  |
+""".strip()
+
+
+def without_cell(card: str, line: int, cell: int) -> str:
+    lines = card.splitlines()
+    cells = lines[line].split("|")
+    lines[line] = "|".join(cells[:cell + 1] + cells[cell + 2:])
+    return "\n".join(lines)
+
+
+def test_a_short_par_row_keeps_only_the_nine_its_total_proves() -> None:
+    parsed = parse_mistral_scorecard_rows(without_cell(EIGHTEEN_TO_PAR, 1, 13), user_context=SCORED_TO_PAR)
+
+    assert parsed.par_row == [5, 4, 3, 4, 4, 4, 3, 4, 5] + [None] * 9
+
+
+def test_a_header_missing_its_last_cell_does_not_cost_the_card() -> None:
+    parsed = parse_mistral_scorecard_rows(without_cell(EIGHTEEN_TO_PAR, 0, 21), user_context=SCORED_TO_PAR)
+
+    assert parsed.score_row == [0, 1, 0, 0, 2, 0, 1, 0, 0, 0, 0, 1, 0, 0, 2, 0, 0, 0]
+
+
+def test_a_short_row_is_not_read_as_putts_when_no_row_order_is_given() -> None:
+    card = "\n".join(EIGHTEEN_TO_PAR.splitlines()[:3] + EIGHTEEN_TO_PAR.splitlines()[4:])
+    context = "my name is D. scores written to par."
+
+    assert parse_mistral_scorecard_rows(card, user_context=context).putts_row == [2] * 18
+    assert parse_mistral_scorecard_rows(without_cell(card, 3, 4), user_context=context).putts_row == []
+
+
 def test_split_halves_with_different_player_row_counts_refuse_ordinal_pairing() -> None:
     uneven = SPLIT_WITH_UNLABELED_BACK_PAR + "\n|  | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |  |  |"
     parsed = parse_mistral_scorecard_rows(
@@ -350,6 +390,41 @@ def test_split_halves_with_different_player_row_counts_refuse_ordinal_pairing() 
     )
 
     assert any("3 vs 4 player rows; ordinal pairing refused" in line for line in parsed.diagnostics)
+
+
+def test_a_short_row_does_not_move_its_table_to_the_other_nine() -> None:
+    front, back = SPLIT_WITH_UNLABELED_BACK_PAR.split("\n\n")
+    header, rows = back.split("\n", 1)
+
+    sections = split_sections(f"{front}\n\n{header}\n\n{without_cell(rows, 3, 4)}".splitlines())
+
+    assert sections is not None
+    assert [len(lines) for lines, _, _ in sections] == [5, 5]
+
+
+def test_the_back_nine_is_not_found_by_its_distance_from_the_header_when_a_row_is_short() -> None:
+    uneven = SPLIT_WITH_UNLABELED_BACK_PAR + "\n|  | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |  |  |"
+    context = "my name is G. scores written to par. name on shots to green row. row order: shots to green, putts, score."
+
+    assert parse_mistral_scorecard_rows(uneven, user_context=context).score_row != []
+    assert parse_mistral_scorecard_rows(without_cell(uneven, 7, 4), user_context=context).score_row == []
+
+
+TWO_GOLFERS = """
+| HOLE | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+|  | 4 | 5 | 4 | 5 | 4 | 5 | 4 | 5 | 4 |
+|  | 6 | 7 | 6 | 7 | 6 | 7 | 6 | 7 | 6 |
+""".strip()
+
+
+def test_a_golfer_whose_row_is_short_still_counts_as_a_player() -> None:
+    card = without_cell(TWO_GOLFERS, 1, 3)
+
+    chosen = parse_mistral_scorecard_rows(card, user_context="no putts recorded. I am player 2")
+    named = parse_mistral_scorecard_rows(card, user_context="my name is Ann. no putts recorded")
+
+    assert chosen.score_row[:9] == [6, 7, 6, 7, 6, 7, 6, 7, 6]
+    assert named.score_row == []
 
 
 ONE_UNLABELED_BLOCK = """

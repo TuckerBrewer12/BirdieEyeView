@@ -5,7 +5,9 @@ import pytest
 from api.messages import SCAN_REVIEW_NOTES
 from models import Course, Hole, Tee
 from services.mistral_scorecard_parser import ParsedScorecardRows, ParsedTeeRow, parse_mistral_scorecard_rows
-from services.scan_assembly import ScanNote, ScanNoteKind, assemble_scan, confidence_level, scan_confidence
+from services.scan_assembly import (
+    ScanNote, ScanNoteKind, assemble_scan, confidence_level, scan_confidence, score_breakdown_rows_are_trusted,
+)
 
 
 def review_notes(assembly):
@@ -319,7 +321,6 @@ def test_untrusted_auxiliary_rows_do_not_flip_valid_plus_one() -> None:
         score_to_par_hint=True,
         raw_putts_row=[1],
         raw_shots_to_green_row=[2],
-        sign_evidence_trusted=False,
     )
 
     assembly = assemble_scan(
@@ -331,6 +332,50 @@ def test_untrusted_auxiliary_rows_do_not_flip_valid_plus_one() -> None:
 
     assert round_payload["hole_scores"][0]["strokes"] == 5
     assert not any("score sign corrected" in field for field in fields)
+
+
+def birdie_strokes(**rows) -> list:
+    parsed = ParsedScorecardRows(
+        par_row=[4] * 18, score_row=[1, 0, 0, 1, 0, 0, 0, 0, 0] * 2, score_to_par_hint=True, **rows,
+    )
+    holes = assemble_scan(parsed, course=None, to_par_scoring=None).round["hole_scores"]
+    return [holes[index]["strokes"] for index in (0, 3, 9, 12)]
+
+
+def test_a_nine_that_lost_its_putts_does_not_cost_the_other_nine_its_birdies():
+    assert birdie_strokes(
+        shots_to_green_row=[1, 2, 2, 3, 2, 2, 2, 2, 2] * 2, putts_row=[None] * 9 + [2] * 9,
+    ) == [5, 5, 3, 5]
+
+
+def test_a_shifted_shots_row_does_not_turn_bogeys_into_birdies():
+    shifted = [2, 1, 3, 1, 3, 1, 3, 1, 3]
+    assert birdie_strokes(shots_to_green_row=shifted * 2, putts_row=[2] * 18) == [5, 5, 5, 5]
+
+
+def test_rows_the_golfer_did_not_describe_only_sign_a_birdie_when_every_hole_adds_up():
+    shots = [1, 2, 2, 3, 2, 2, 2, 2, 2] * 2
+    assert birdie_strokes(raw_shots_to_green_row=shots, raw_putts_row=[2] * 17 + [3]) == [3, 5, 5, 5]
+
+
+def test_a_worked_out_score_does_not_help_the_shots_and_putts_earn_trust():
+    holes = [{"hole_number": hole, "strokes": 4, "putts": 2, "shots_to_green": 2} for hole in range(1, 10)]
+
+    assert score_breakdown_rows_are_trusted(holes, {}) is True
+    assert score_breakdown_rows_are_trusted(holes, {9: ["strokes"]}) is False
+
+
+def test_a_worked_out_score_on_a_back_nine_card_is_flagged_on_the_printed_hole():
+    parsed = ParsedScorecardRows(
+        hole_numbers=list(range(10, 19)), nine_holes_played=True, score_row=[4] * 9 + [None] * 9,
+        shots_to_green_row=[2] * 9 + [None] * 9, putts_row=[2] * 9 + [None] * 9,
+        calculated_row=[None, ["strokes"]] + [None] * 16,
+    )
+
+    assembly = assemble_scan(parsed, course=None, to_par_scoring=False)
+
+    assert assembly.calculated == {11: ["strokes"]}
+    assert assembly.notes == [ScanNote(ScanNoteKind.BREAKDOWN_CONFLICT, 11)]
 
 
 def _load_hmb_markdown() -> str:

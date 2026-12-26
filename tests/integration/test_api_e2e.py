@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlparse
 
 import asyncpg
 import pytest
+from bs4 import BeautifulSoup
 from fastapi.testclient import TestClient
 import jwt
 from PIL import Image
@@ -1192,7 +1193,7 @@ FIXTURE_MINIMUMS = {
     "boundary_oaks_g": 53, "corica_park_south_d": 53, "diablo_creek_d": 54, "diablo_creek_g": 54,
     "franklin_canyon_d": 54, "franklin_canyon_g": 54, "ko_olina_d": 53, "ko_olina_g": 54,
     "lake_chabot_d": 31, "lake_chabot_g": 33,
-    "metropolitan_d": 54, "rancho_solano_d": 43, "rancho_solano_g": 54, "shadow_lakes_d": 54,
+    "metropolitan_d": 54, "rancho_solano_d": 52, "rancho_solano_g": 54, "shadow_lakes_d": 54,
     "yocha_dehe_g": 49,
     "blue_rock_tucker": 18, "eagle_vines_tucker": 18, "half_moon_bay_g": 54, "half_moon_bay_t": 54,
 }
@@ -1206,16 +1207,33 @@ def test_every_eval_case_is_covered_by_a_capture_and_a_minimum():
 
 @pytest.fixture
 def mistral_capture(monkeypatch):
-    state = {"image": None}
+    state = {"image": None, "damage": lambda tables: None}
 
     async def fake_ocr(self, file_path, **kwargs):
-        return json.loads((MISTRAL_FIXTURES / f"{state['image']}.json").read_text())
+        capture = json.loads((MISTRAL_FIXTURES / f"{state['image']}.json").read_text())
+        tables = [BeautifulSoup(table["content"], "html.parser") for table in capture["pages"][0]["tables"]]
+        state["damage"](tables)
+        for table, content in zip(capture["pages"][0]["tables"], tables):
+            table["content"] = str(content)
+        return capture
 
     monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
     return state
 
 
-def extract_case(api, mistral_capture, case_id: str, *, prefetched: bool = True):
+def cell_at(tables, table: int, row: int, cell: int):
+    return tables[table].find_all("tr")[row].find_all(["td", "th"])[cell]
+
+
+def without_cell(*place: int):
+    return lambda tables: cell_at(tables, *place).decompose()
+
+
+def with_blank_cells(*places: tuple[int, int, int]):
+    return lambda tables: [cell_at(tables, *place).clear() for place in places]
+
+
+def extract_case(api, mistral_capture, case_id: str, *, prefetched: bool = True, context: str | None = None):
     case = EVAL_CASES[case_id]
     mistral_capture["image"] = case.image.rsplit(".", 1)[0]
     alice = api.user(f"{case_id}@example.com")
@@ -1225,7 +1243,8 @@ def extract_case(api, mistral_capture, case_id: str, *, prefetched: bool = True)
         "/api/scan/extract",
         headers=alice["headers"],
         files=upload(case.image),
-        data={"user_context": case.user_context} | ({"ocr_text": ocr.json()["ocr_text"]} if prefetched else {}),
+        data={"user_context": context or case.user_context}
+        | ({"ocr_text": ocr.json()["ocr_text"]} if prefetched else {}),
     )
     return case, extract
 
@@ -1242,15 +1261,17 @@ def test_mistral_captures_extract_the_expected_scores(api, mistral_capture, case
 
 
 @pytest.mark.parametrize("prefetched", [True, False])
-@pytest.mark.parametrize(("case_id", "answer", "calls", "cells"), [
-    ("half_moon_bay_g", "rancho_solano", 0, 54),
-    ("yocha_dehe_g", "rancho_solano", 0, 49),
-    ("rancho_solano_d", "rancho_solano", 1, 52),
-    ("lake_chabot_g", "lake_chabot", 1, 33),
+@pytest.mark.parametrize(("case_id", "answer", "calls", "cells", "unread_putts"), [
+    ("half_moon_bay_g", "rancho_solano", 0, 54, []),
+    ("yocha_dehe_g", "rancho_solano", 0, 49, []),
+    ("rancho_solano_d", "rancho_solano", 0, 52, []),
+    ("rancho_solano_d", "rancho_solano", 1, 52, [(3, 2, 5), (3, 2, 6)]),
+    ("lake_chabot_g", "lake_chabot", 1, 33, []),
 ])
 def test_gemini_is_called_only_for_a_broken_table_and_kept_only_when_better(
-    api, mistral_capture, gemini, case_id, answer, calls, cells, prefetched
+    api, mistral_capture, gemini, case_id, answer, calls, cells, unread_putts, prefetched
 ):
+    mistral_capture["damage"] = with_blank_cells(*unread_putts)
     gemini["answer"] = (GEMINI_FIXTURES / f"{answer}.md").read_text()
     case, extract = extract_case(api, mistral_capture, case_id, prefetched=prefetched)
 
@@ -1271,6 +1292,77 @@ def test_missing_name_fallback_flags_the_round_for_review(api, mistral_capture):
     _case, found = extract_case(api, mistral_capture, "rancho_solano_g")
     assert PLAYER_NAME_NOT_READ not in found.json()["fields_needing_review"]
     assert name_note not in found.json()["review_notes"]
+
+def review_messages(response) -> dict:
+    return {(note["hole_number"], note["field"]): note["message"] for note in response.json()["review_notes"]}
+
+
+BREAKDOWN = SCAN_REVIEW_REASONS["breakdown_conflict"]
+NO_SCORE = SCAN_REVIEW_REASONS["strokes_missing"]
+
+
+@pytest.mark.parametrize("prefetched", [True, False])
+@pytest.mark.parametrize(("case_id", "place", "hole"), [
+    ("diablo_creek_d", (0, 11, 4), 4),
+    ("diablo_creek_d", (0, 11, 15), 13),
+    ("ko_olina_g", (0, 7, 3), 4),
+    ("ko_olina_g", (1, 7, 4), 13),
+])
+def test_a_dropped_score_is_put_back_in_its_hole_when_shots_and_putts_prove_which(
+    api, mistral_capture, gemini, case_id, place, hole, prefetched
+):
+    mistral_capture["damage"] = without_cell(*place)
+    case, extract = extract_case(api, mistral_capture, case_id, prefetched=prefetched)
+
+    assert extract.status_code == 200, extract.text
+    assert strokes_by_hole(extract.json()["round"]["hole_scores"]) == case.expected["strokes"]
+    assert review_messages(extract)[hole, "strokes"] == BREAKDOWN
+    assert gemini["calls"] == []
+
+
+@pytest.mark.parametrize(("case_id", "place", "lost"), [
+    ("360_ewa_beach_g", (0, 6, 3), FRONT_NINE),
+    ("360_ewa_beach_g", (0, 6, 15), BACK_NINE),
+    ("blue_rock_tucker", (0, 5, 4), FRONT_NINE),
+])
+def test_a_dropped_score_nothing_can_place_leaves_its_nine_blank_and_keeps_the_other(
+    api, mistral_capture, gemini, case_id, place, lost
+):
+    mistral_capture["damage"] = without_cell(*place)
+    case, extract = extract_case(api, mistral_capture, case_id)
+
+    assert extract.status_code == 200, extract.text
+    assert strokes_by_hole(extract.json()["round"]["hole_scores"]) == case.expected["strokes"] | dict.fromkeys(lost)
+    assert {hole for (hole, _), message in review_messages(extract).items() if message == NO_SCORE} == set(lost)
+    assert gemini["calls"] == []
+
+
+def test_an_empty_first_hole_is_not_taken_for_a_label(api, mistral_capture):
+    mistral_capture["damage"] = with_blank_cells((2, 7, 1))
+    chosen = "no putts recorded. scores written to par. I am player 1"
+    case, extract = extract_case(api, mistral_capture, "eagle_vines_tucker", context=chosen)
+
+    assert extract.status_code == 200, extract.text
+    assert strokes_by_hole(extract.json()["round"]["hole_scores"]) == case.expected["strokes"] | {1: None}
+
+
+def test_an_empty_first_hole_is_named_in_the_golfers_row(api, mistral_capture):
+    mistral_capture["damage"] = with_blank_cells((2, 7, 1))
+    _, extract = extract_case(api, mistral_capture, "eagle_vines_tucker")
+
+    assert extract.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=1), [1])
+
+
+@pytest.mark.parametrize("hole", [4, *BACK_NINE])
+def test_an_extra_cell_never_hides_a_dropped_score(api, mistral_capture, hole):
+    mistral_capture["damage"] = without_cell(2, 7, hole if hole <= 9 else hole + 2)
+    case, extract = extract_case(api, mistral_capture, "eagle_vines_tucker")
+
+    assert extract.status_code == 200, extract.text
+    lost, kept = (FRONT_NINE, BACK_NINE) if hole <= 9 else (BACK_NINE, FRONT_NINE)
+    strokes = strokes_by_hole(extract.json()["round"]["hole_scores"])
+    assert {n: strokes[n] for n in kept} == {n: case.expected["strokes"][n] for n in kept}
+    assert {n for n in lost if strokes[n] is not None} == set()
 
 
 FRONT_NINE_CARD = (MISTRAL_FIXTURES / "front_nine_two_golfers.md").read_text()
@@ -2228,6 +2320,30 @@ def test_a_golfers_name_signed_below_the_scores_does_not_hide_which_hole_was_unr
     assert failed.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
 
 
+@pytest.mark.parametrize("short", ["score", "putts"])
+@pytest.mark.parametrize(("label", "accepted"), [("Sam", False), ("Tucker", True), ("", True)])
+def test_a_dropped_cell_is_never_repaired_with_another_golfers_row(api, short, label, accepted):
+    shots, putts, scores = [3, 2, 3, 4, 1, 3, 2, 3, 5], [2, 1, 2, 2, 2, None, 2, 1, 2], [5, 3, 5, 6, 3, 7, 4, 4, 7]
+    card = nine_hole_card(
+        ("Tucker", shots),
+        ("", putts[:3] + putts[4:] if short == "putts" else putts),
+        (label, scores[:3] + scores[4:] if short == "score" else scores),
+    )
+
+    scanned = scan_ocr_text(
+        api, api.user("alice@example.com"),
+        "my name is Tucker. name on shots to green row. row order: shots to green, putts, score. nine holes played",
+        card=card,
+    )
+
+    if not accepted:
+        assert scanned.status_code == 422, scanned.text
+        assert scanned.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+        return
+    assert scanned.status_code == 200, scanned.text
+    assert [hole["strokes"] for hole in scanned.json()["round"]["hole_scores"]] == scores
+
+
 def test_an_unread_hole_in_another_golfers_row_is_never_named(api):
     card = nine_hole_card(("Sam", [5] * 7 + [None, 5]))
     failed = scan_ocr_text(api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=card)
@@ -2453,6 +2569,57 @@ def test_gemini_is_not_called_when_the_golfer_or_one_hole_is_the_problem(api, ge
     assert absent.json()["failure"]["reason"] == "PLAYER_NAME_NOT_FOUND"
     assert (one_blank.json()["failure"]["reason"], one_blank.json()["failure"]["holes"]) == ("HOLE_NOT_READ", [5])
     assert gemini["calls"] == []
+
+
+def short_row(card: str, line: int, cell: int) -> str:
+    lines = card.splitlines()
+    cells = lines[line].strip("|").split("|")
+    lines[line] = "|" + "|".join(cells[:cell] + cells[cell + 1:]) + "|"
+    return "\n".join(lines)
+
+
+@pytest.mark.parametrize("card", [
+    stitch_card(putts=replaced(STITCH_PUTTS, 3, None)),
+    stitch_card(putts=replaced(STITCH_PUTTS, 0, STITCH_PUTTS[0] + 1)),
+], ids=["the places disagree about one hole", "no place adds up"])
+def test_a_nine_whose_dropped_score_fits_several_places_is_blank_and_the_other_is_kept(api, gemini, card):
+    scanned = scan_ocr_text(
+        api, api.user("alice@example.com"), STITCH_CONTEXT, card=short_row(card, line=2, cell=4)
+    )
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == [None] * 9 + STITCH_SCORES[9:]
+    assert all(review_messages(scanned)[hole, "strokes"] == NO_SCORE for hole in FRONT_NINE)
+
+
+@pytest.mark.parametrize(("answer", "front"), [
+    (stitch_card(), STITCH_SCORES[:9]),
+    (stitch_card(scores=dropped(STITCH_SCORES[:9], 3) + STITCH_SCORES[9:]), [None] * 9),
+    (stitch_card(scores=replaced(STITCH_SCORES, 0, STITCH_SCORES[0] + 1)), [None] * 9),
+], ids=["the answer adds up", "the answer slides the row", "one hole does not add up"])
+def test_a_stitched_table_fills_a_blank_nine_only_when_every_hole_adds_up(api, gemini, answer, front):
+    gemini["answer"] = answer
+    card = short_row(stitch_card(putts=replaced(STITCH_PUTTS, 3, None)), line=2, cell=4)
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), STITCH_CONTEXT, card=card)
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 1
+    assert stitched_rows(scanned)[0] == front + STITCH_SCORES[9:]
+
+
+def test_a_worked_out_score_neither_blocks_nor_settles_the_stitched_table(api, gemini):
+    unread = {"shots": replaced(STITCH_SHOTS, 15, None), "putts": replaced(STITCH_PUTTS, 15, None)}
+    card = short_row(stitch_card(**unread), line=2, cell=4)
+    printed = replaced(STITCH_SCORES, 3, STITCH_SCORES[3] + 1)
+    gemini["answer"] = stitch_card(scores=printed)
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), STITCH_CONTEXT, card=card)
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 1
+    assert stitched_rows(scanned)[0] == printed
+    assert review_messages(scanned)[4, "strokes"] == BREAKDOWN
 
 
 @pytest.fixture

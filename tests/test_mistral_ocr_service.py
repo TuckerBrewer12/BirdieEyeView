@@ -134,12 +134,13 @@ BACK = ["4", "3", "4", "4", "5", "4", "3", "4", "5"]
         (["", "D", *FRONT, "", "", *BACK, "", ""], ["D", *FRONT, "", "", *BACK, "", ""], "dropped 1 extra leading cell(s)"),
         (["Blue", "72.2/135", *FRONT, "34", "", *BACK, "36", "70"], ["Blue", *FRONT, "34", "", *BACK, "36", "70"], "dropped 1 extra leading cell(s)"),
         (["7", "3", *FRONT, "", "", *BACK, "", ""], ["7", "3", *FRONT, "", "", *BACK, "", ""], "left unaligned"),
-        (["D", *FRONT, "", *BACK, "", ""], ["D", *FRONT, "", "", *BACK, "", ""], "separator column(s) at [11]"),
+        (["D", *FRONT, "", *BACK, "", ""], ["D", *FRONT, "", *BACK, "", ""], "left short"),
         # wider by one: a duplicated blank in the separator gap (Eagle Vines: INITIALS rowspan one row too long)
         (["Tucker", *FRONT, "43", "", "", *BACK, "47", "90"], ["Tucker", *FRONT, "43", "", *BACK, "47", "90"], "extra blank cell(s) in the separator gap"),
         (["Tucker", *FRONT, "43", "7", "", *BACK, "47", "90"], ["Tucker", *FRONT, "43", "7", "", *BACK, "47", "90"], "left unaligned"),
         (["D", *FRONT, "", *BACK, "", "", ""], ["D", *FRONT, "", "", *BACK, "", ""], "shifted right past the separator"),
-        (["Red", *FRONT, "34", "", *BACK], ["Red", *FRONT, "34", "", *BACK, "", ""], "padded 2 missing trailing cell(s)"),
+        (["Red", *FRONT, "34", "", *BACK], ["Red", *FRONT, "34", "", *BACK], "left short"),
+        (["", *FRONT[1:], "43", "", *BACK, "47", "90"], ["", *FRONT[1:], "43", "", *BACK, "47", "90"], "left short"),
     ],
 )
 def test_rows_are_aligned_to_the_hole_header(row, expected, note):
@@ -151,10 +152,35 @@ def test_rows_are_aligned_to_the_hole_header(row, expected, note):
     assert len(diagnostics) == 1 and note in diagnostics[0]
 
 
-def test_narrower_row_missing_its_label_cells_is_padded_in_front():
-    header = ["HOLE", "HDCP", "1", "2", "3", "4", "5", "6", "7", "8", "9", "OUT"]
-    row = ["Par", "5", "3", "4", "3", "4", "3", "5", "4", "5", "36"]
+@pytest.mark.parametrize(("header", "rows", "expected"), [
+    (["HOLE", "HDCP", *map(str, range(1, 10)), "OUT"],
+     [["Par", *FRONT, "36"], ["D", *BACK, "36"]], [["Par", "", *FRONT, "36"], ["D", "", *BACK, "36"]]),
+    (HEADER, [["Red", *FRONT, "34", *BACK, "36", "70"], ["D", *FRONT, "", *BACK, "", ""]],
+     [["Red", *FRONT, "34", "", *BACK, "36", "70"], ["D", *FRONT, "", "", *BACK, "", ""]]),
+], ids=["label column", "initials column"])
+def test_a_table_narrower_than_the_header_is_padded_the_same_way_in_every_row(header, rows, expected):
+    short = rows[1][:4] + rows[1][5:]
 
-    aligned = ocr_module.align_rows_to_header([header, row], header, None)
+    aligned = ocr_module.align_rows_to_header([header, *rows, short], header, None)
 
-    assert aligned[1] == ["Par", "", "5", "3", "4", "3", "4", "3", "5", "4", "5", "36"]
+    assert aligned[1:-1] == expected
+    assert len(aligned[-1]) < len(header)
+
+
+@pytest.mark.parametrize("rows", [
+    [["Par", *FRONT, "36"], ["D", *BACK[1:], ""], ["-6", *FRONT[1:], "17"], ["", *BACK[1:], "9"]],
+    [["Par", "", *FRONT, "36"], ["D", "", "2", *FRONT, "36"]],
+], ids=["a golfer's rows shorter than the par row", "an extra digit after an empty label"])
+def test_rows_of_uneven_widths_are_not_moved_to_fit(rows):
+    header = ["HOLE", "HDCP", *map(str, range(1, 10)), "OUT"]
+
+    assert ocr_module.align_rows_to_header([header, *rows], header, None) == [header, *rows]
+
+
+def test_a_row_shorter_than_the_rest_of_its_table_stays_short():
+    full = ["D", *FRONT, "", "", *BACK, "", ""]
+    empty_first_hole = ["Tucker", "", *FRONT[1:], "43", "", *BACK, "47", "90"]
+
+    aligned = ocr_module.align_rows_to_header([HEADER, full, full[:5] + full[6:], empty_first_hole], HEADER, None)
+
+    assert aligned == [HEADER, full, full[:5] + full[6:], empty_first_hole]

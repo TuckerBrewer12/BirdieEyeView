@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from statistics import mode
 from typing import Dict, List, Optional, Tuple
 
 from models.hole import HOLES_PER_NINE
@@ -56,8 +57,8 @@ def split_sections(raw_lines: List[str]) -> Optional[Tuple[Section, Section]]:
         if half:
             current = half
         (front_blocks if current == "front" else back_blocks).append(block)
-    front_header = _header_cells(front_blocks, front_map)
-    back_header = _header_cells(back_blocks, back_map)
+    front_header = header_cells(front_blocks, front_map)
+    back_header = header_cells(back_blocks, back_map)
     front_blocks = [_align_block(block, front_header) for block in front_blocks]
     back_blocks = [_align_block(block, back_header) for block in back_blocks]
 
@@ -135,8 +136,10 @@ def _split_pipe_blocks(raw_lines: List[str]) -> List[List[str]]:
 
 def _half_by_subtotal_columns(block: List[str]) -> Optional[str]:
     out_rows = in_and_tot_rows = 0
-    for line in block:
-        subtotals = _subtotals_after_nine_holes(split_pipe_row(line))
+    rows = [split_pipe_row(line) for line in block]
+    usual_width = mode(len(cells) for cells in rows)
+    for cells in rows:
+        subtotals = _subtotals_after_nine_holes(cells) if len(cells) == usual_width else None
         if subtotals is not None and subtotals >= 2:
             in_and_tot_rows += 1
         elif subtotals == 1:
@@ -158,7 +161,12 @@ def _subtotals_after_nine_holes(cells: List[str]) -> Optional[int]:
     return subtotals if run >= HOLES_PER_NINE else None
 
 
-def _header_cells(blocks: List[List[str]], col_map: Dict[int, int]) -> Optional[List[str]]:
+def every_row_fits_its_header(lines: List[str], col_map: Dict[int, int]) -> bool:
+    header = header_cells([lines], col_map)
+    return header is not None and all(len(cells) in (0, len(header)) for cells in map(split_pipe_row, lines))
+
+
+def header_cells(blocks: List[List[str]], col_map: Dict[int, int]) -> Optional[List[str]]:
     for block in blocks:
         for line in block:
             if _find_col_map_in_lines([line], min_holes=9) == col_map:

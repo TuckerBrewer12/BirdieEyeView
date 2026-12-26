@@ -16,6 +16,7 @@ from services.scorecard_table import (
 
 
 _CELL_BORDER_MISREADS = "il1"
+MAX_MOVED_CELLS = 2
 STAT_ROW_LIMITS = {"putts": 6, "shots": 10}
 _STAT_ROW_WORDS = {
     "putt": "putts", "putts": "putts", "shot": "shots", "shots": "shots", "gir": "gir", "fir": "fairways",
@@ -95,7 +96,7 @@ def _looks_like_handicap_values(
 def _is_candidate_row(
     cells: List[str], col_map: Dict[int, int], *, to_par: bool, missing_allowed: int = 2, needs_high_index: bool = False
 ) -> bool:
-    if max(col_map.values()) >= len(cells):
+    if max(col_map.values()) >= len(cells) + MAX_MOVED_CELLS:
         return False
     if identify_row_label(cells, first_data_column(col_map)) in {"separator", "hole", "par", "handicap", "tee"}:
         return False

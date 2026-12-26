@@ -7,11 +7,12 @@ import mimetypes
 import re
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
 from config import env_str
+from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 try:
     from bs4 import BeautifulSoup
 except Exception:  # noqa: BLE001
@@ -222,68 +223,91 @@ def align_rows_to_header(
     *,
     where: str = "table",
 ) -> List[List[str]]:
-    # Mistral rows drift from the header: extra/missing leading cell, missing INITIALS separator, or a long rowspan.
+    # Mistral rows drift from the header: extra leading cell, missing INITIALS separator, or a long rowspan.
     width = len(header)
     label_count = _leading_label_count(header)
     separator_cols = _separator_columns(header)
+    lacking, row_labels = _columns_the_table_lacks(rows, header)
     aligned: List[List[str]] = []
     for row_idx, row in enumerate(rows):
+        notes: List[str] = []
+        if row is not header and lacking:
+            row = _padded_like_its_table(row, header, lacking, row_labels, notes)
         extra = len(row) - width
-        note: Optional[str] = None
         if row is header:
             pass
         elif extra > 0:
-            leading = row[: extra + 1]
-            if all(_is_label_like(cell) for cell in leading):
-                label = next(
-                    (cell for cell in leading if any(ch.isalpha() for ch in cell) and not _RATING_RE.match(cell.strip())),
-                    next((cell for cell in reversed(leading) if cell), ""),
-                )
-                row = [label, *row[extra + 1:]]
-                note = f"dropped {extra} extra leading cell(s)"
-            elif (
-                separator_cols
-                and _leading_label_count(row) == label_count
-                and _blank(row[separator_cols[0] : separator_cols[-1] + 1 + extra])
-            ):
-                gap = separator_cols[0]
-                row = row[:gap] + row[gap + extra :]
-                note = f"dropped {extra} extra blank cell(s) in the separator gap at {separator_cols}"
-            else:
-                note = f"{extra} cell(s) wider than the hole header but the leading cells hold values; left unaligned"
+            row = _without_extra_cells(row, extra, label_count, separator_cols, notes)
         elif extra < 0:
-            missing = -extra
-            row_labels = _leading_label_count(row)
-            notes: List[str] = []
-            if row_labels < label_count:
-                pad = min(missing, label_count - row_labels)
-                row = row[:row_labels] + [""] * pad + row[row_labels:]
-                missing -= pad
-                notes.append(f"padded {pad} missing leading label cell(s)")
-            if missing and missing == len(separator_cols):
-                for col in separator_cols:
-                    row = [*row[:col], "", *row[col:]]
-                notes.append(f"padded the missing separator column(s) at {separator_cols}")
-                missing = 0
-            if missing and row and not _is_label_like(row[-1]):
-                row = row + [""] * missing
-                notes.append(f"padded {missing} missing trailing cell(s)")
-                missing = 0
-            if missing:
-                row = rows[row_idx]
-                notes = [f"{missing} cell(s) narrower than the hole header; left unaligned"]
-            note = "; ".join(notes)
+            notes.append(f"{-extra} cell(s) narrower than its table; left short")
         elif separator_cols and row and _is_label_like(row[-1]):
             # Same width, but a hole value sits in the INITIALS column and its blank moved to the end.
             shifted = [col for col in separator_cols if not _is_label_like(row[col])]
             if shifted:
                 for col in shifted:
                     row = [*row[:col], "", *row[col:-1]]
-                note = f"back nine shifted right past the separator column(s) at {shifted}"
+                notes.append(f"back nine shifted right past the separator column(s) at {shifted}")
         aligned.append(row)
-        if diagnostics is not None and note:
-            diagnostics.append(f"{where} row {row_idx}: {note}")
+        if diagnostics is not None and notes:
+            diagnostics.append(f"{where} row {row_idx}: {'; '.join(notes)}")
     return aligned
+
+
+def _columns_the_table_lacks(rows: List[List[str]], header: List[str]) -> Tuple[int, int]:
+    width, label_count = len(header), _leading_label_count(header)
+    widths = [len(row) for row in rows if row is not header]
+    usual = max(widths, key=lambda value: (widths.count(value), value), default=width)
+    labels = [
+        _leading_label_count(row) for row in rows
+        if len(row) == usual and sum(not _is_label_like(cell) for cell in row) >= HOLES_PER_NINE
+    ]
+    if len(widths) < 2 or not labels or usual >= width or any(usual < value <= width for value in widths):
+        return 0, label_count
+    return width - usual, min(labels)
+
+
+def _padded_like_its_table(
+    row: List[str], header: List[str], lacking: int, row_labels: int, notes: List[str]
+) -> List[str]:
+    separator_cols = _separator_columns(header)
+    labels = min(lacking, max(0, _leading_label_count(header) - row_labels))
+    if labels:
+        row = [*row[:row_labels], *[""] * labels, *row[row_labels:]]
+        lacking -= labels
+        notes.append(f"padded {labels} missing leading label cell(s)")
+    if lacking and lacking != len(separator_cols):
+        row = [*row, *[""] * lacking]
+        notes.append(f"padded {lacking} missing trailing cell(s)")
+    elif lacking:
+        for col in separator_cols:
+            row = [*row[:col], "", *row[col:]]
+        notes.append(f"padded the missing separator column(s) at {separator_cols}")
+    return row
+
+
+def _without_extra_cells(
+    row: List[str], extra: int, label_count: int, separator_cols: List[int], notes: List[str]
+) -> List[str]:
+    leading = row[:extra + 1]
+    extra_labels = _leading_label_count(row) >= label_count + extra and all(_is_label_like(cell) for cell in leading)
+    out = row[separator_cols[0] - 1].strip() if separator_cols else ""
+    extra_gap = (
+        bool(separator_cols)
+        and _blank(row[separator_cols[0]:separator_cols[-1] + 1 + extra])
+        and (not out or (out.isdecimal() and int(out) > HOLES_PER_ROUND))
+    )
+    if extra_gap and (not extra_labels or out):
+        notes.append(f"dropped {extra} extra blank cell(s) in the separator gap at {separator_cols}")
+        return row[:separator_cols[0]] + row[separator_cols[0] + extra:]
+    if extra_labels and not extra_gap:
+        label = next(
+            (cell for cell in leading if any(ch.isalpha() for ch in cell) and not _RATING_RE.match(cell.strip())),
+            next((cell for cell in reversed(leading) if cell), ""),
+        )
+        notes.append(f"dropped {extra} extra leading cell(s)")
+        return [label, *row[extra + 1:]]
+    notes.append(f"{extra} cell(s) wider than the hole header; left unaligned")
+    return row
 
 
 def _leading_label_count(row: List[str]) -> int:

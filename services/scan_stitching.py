@@ -33,7 +33,15 @@ class ScanRead:
 
     @property
     def conflicting_holes(self) -> List[int]:
-        return [number for number, hole in self.scored_holes.items() if _adds_up(hole) is False]
+        return [number for number in self.scored_holes if self.adds_up(number) is False]
+
+    @property
+    def unplaced_holes(self) -> Set[int]:
+        return set(self.parsed.unplaced_holes) - set(self.scored_holes)
+
+    @property
+    def doubts(self) -> int:
+        return self.missing_values + len(self.conflicting_holes) + len(self.unplaced_holes)
 
     @property
     def contradicted_scores(self) -> Set[int]:
@@ -44,12 +52,11 @@ class ScanRead:
         conflicts = set(self.conflicting_holes)
         return any(conflicts.issuperset(range(hole, hole + _SHIFTED_ROW_HOLES)) for hole in conflicts)
 
-
-def _adds_up(hole: Dict) -> Optional[bool]:
-    putts, shots = hole["putts"], hole["shots_to_green"]
-    if putts is None or shots is None:
-        return None
-    return hole["strokes"] == shots + putts
+    def adds_up(self, number: int) -> Optional[bool]:
+        hole = self.scored_holes.get(number)
+        if hole is None or number in self.assembly.calculated or None in (hole["putts"], hole["shots_to_green"]):
+            return None
+        return hole["strokes"] == hole["shots_to_green"] + hole["putts"]
 
 
 def stitch_reason(read: ScanRead) -> Optional[StitchReason]:
@@ -60,23 +67,28 @@ def stitch_reason(read: ScanRead) -> Optional[StitchReason]:
         golfer_unclear = parsed.several_players or parsed.name_not_found
         one_blank_hole = len(parsed.unread_holes) == 1
         return None if golfer_unclear or one_blank_hole or "|" not in parsed.markdown else "no_scores"
-    if read.missing_values:
+    if read.missing_values or (read.unplaced_holes and {"putts", "shots_to_green"} <= set(parsed.recorded_fields)):
         return "missing_values"
     return "holes_not_adding_up" if read.row_looks_shifted else None
 
 
-def _keeps_hole(before: Dict, after: Optional[Dict], fields: List[str], *, score_may_change: bool) -> bool:
+def _keeps_hole(first: ScanRead, stitched: ScanRead, number: int, *, score_may_change: bool) -> bool:
+    before, after = first.scored_holes[number], stitched.scored_holes.get(number)
     if after is None:
         return False
-    if any(before[field] is not None and after[field] is None for field in fields):
+    if any(before[field] is not None and after[field] is None for field in first.parsed.recorded_fields):
         return False
-    if _adds_up(before):
+    if first.adds_up(number):
         return all(after[field] == before[field] for field in ("strokes", "putts", "shots_to_green"))
-    return after["strokes"] == before["strokes"] or (score_may_change and _adds_up(after) is True)
+    if number in first.assembly.calculated or after["strokes"] == before["strokes"]:
+        return True
+    return score_may_change and stitched.adds_up(number) is True
 
 
 def is_better_read(first: ScanRead, stitched: ScanRead) -> bool:
     if not stitched.scored_holes or stitched.row_looks_shifted:
+        return False
+    if any(number in stitched.scored_holes and not stitched.adds_up(number) for number in first.unplaced_holes):
         return False
     name_matched = stitched.parsed.player_row_found
     if not first.scored_holes:
@@ -86,19 +98,12 @@ def is_better_read(first: ScanRead, stitched: ScanRead) -> bool:
         return False
     both_matched = first.parsed.player_row_found and name_matched
     contradicted = first.contradicted_scores
-    after = stitched.scored_holes
     if not all(
-        _keeps_hole(
-            hole, after.get(number), first.parsed.recorded_fields,
-            score_may_change=both_matched and number in contradicted,
-        )
-        for number, hole in first.scored_holes.items()
+        _keeps_hole(first, stitched, number, score_may_change=both_matched and number in contradicted)
+        for number in first.scored_holes
     ):
         return False
-    return (
-        stitched.missing_values + len(stitched.conflicting_holes)
-        < first.missing_values + len(first.conflicting_holes)
-    )
+    return stitched.doubts < first.doubts
 
 
 async def stitch_tables(markdown: str, reason: StitchReason, diagnostics: List[str]) -> Optional[str]:
