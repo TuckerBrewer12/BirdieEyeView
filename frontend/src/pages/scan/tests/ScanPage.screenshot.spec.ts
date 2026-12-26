@@ -2,11 +2,16 @@ import { test } from "./ScanPage.robot";
 import { pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
 import {
   SCANNED_COURSE_NAME,
+  backNineCard,
+  nineCard,
   scannedCard,
   scannedTeeCard,
+  twoGolfersNine,
   UNSURE_HOLES,
   unsureCard,
+  unsureNineCard,
 } from "../../../testing/fixtures/scan";
+import { UNREAD_HOLE, unreadCardMessage } from "../../../testing/fakes/scanResponses";
 
 test("upload, nothing picked, light and dark", async ({ scan }) => {
   await scan.open();
@@ -49,6 +54,24 @@ test("a failed scan", async ({ scan }) => {
   await scan.capture("scan-failed.png");
 });
 
+test("a failed scan that names the hole it couldn't read", async ({ scan }) => {
+  await scan.open({ unreadCard: UNREAD_HOLE });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesWholeFailure(unreadCardMessage(UNREAD_HOLE));
+  await scan.capture("scan-failed-hole.png");
+});
+
+test("choosing which player you are, light and dark", async ({ scan }) => {
+  await scan.open({ scanPlayers: twoGolfersNine });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesPlayerSelected(1);
+  await scan.capture("scan-choose-player.png");
+  await scan.switchToDark();
+  await scan.capture("scan-choose-player-dark.png");
+});
+
 test("reporting a failed scan", async ({ scan }) => {
   await scan.open({ scan: undefined });
   await scan.chooseScorecard();
@@ -64,6 +87,25 @@ test("the scanned card under review", async ({ scan }) => {
   await scan.tapExtract();
   await scan.seesReview(SCANNED_COURSE_NAME);
   await scan.capture("scan-review.png");
+});
+
+test("a card scanned as 9 holes, checked as one nine", async ({ scan }) => {
+  await scan.open({ scan: nineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.capture("scan-review-nine.png");
+});
+
+test("a back-nine card scanned as 9 holes, front or back", async ({ scan }) => {
+  await scan.open({ scan: backNineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNine("back");
+  await scan.capture("scan-review-back-nine.png");
 });
 
 test("saving with no course, light and dark", async ({ scan }) => {
@@ -88,6 +130,17 @@ test("a card with scores the scan wasn't sure of, light and dark", async ({ scan
   await scan.capture("scan-review-to-check.png");
   await scan.switchToDark();
   await scan.capture("scan-review-dark.png");
+});
+
+test("a nine with reasons to check, moved to the back nine", async ({ scan }) => {
+  await scan.open({ scan: unsureNineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.chooseNine("back");
+  await scan.seesScoresToCheck([13]);
+  await scan.capture("scan-review-nine-to-check.png");
 });
 
 test("a card linked to a saved course", async ({ scan }) => {
@@ -115,6 +168,16 @@ test("the blank card hand entry opens", async ({ scan }) => {
   await scan.startEntering();
   await scan.seesBlankCard();
   await scan.capture("scan-review-blank.png");
+});
+
+test("the blank card of nine hand entry opens", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseManualEntry();
+  await scan.chooseHoles(9);
+  await scan.startEntering();
+  await scan.seesBlankCard();
+  await scan.seesNine("front");
+  await scan.capture("scan-review-blank-nine.png");
 });
 
 test("a saved round, light and dark", async ({ scan }) => {

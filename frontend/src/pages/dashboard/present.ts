@@ -1,16 +1,18 @@
 import {
   formatCourseName,
   formatDayShort,
+  formatHandicapIndex,
+  formatOneDecimal,
   formatSigned,
+  formatTwoDecimals,
   formatWeekday,
-  pluralNoun,
   scoreKindNoun,
   type RoundSummary,
   type ScoreKind,
 } from "@/domain";
 import { teeRatingLabel } from "@/domain/course";
 import type { UserDto } from "@/types/api";
-import type { BestRound, WhsRound } from "./model";
+import type { BestRound, NineDetails, WhsRound } from "./model";
 
 export const FIRST_ROUND = {
   title: "Scan your first round",
@@ -73,5 +75,17 @@ export function adjustmentLabel(adjustment: number): string | null {
 }
 
 export function whsContextNote(countUsed: number): string {
-  return `The World Handicap System uses your best ${countUsed || "N"} ${pluralNoun(countUsed || 2, "differential")} from the last 20 rounds. Differentials measure how well you played relative to the course difficulty.`;
+  if (!countUsed) return "You need scores from 54 holes, in nines or eighteens, to establish an index.";
+  return `We look at up to 20 of your most recent differentials and use the best ${countUsed} to calculate your index.`;
+}
+
+export function nineScoreLabel(nine: NineDetails): string {
+  const rating = nine.courseRating != null && nine.slopeRating != null
+    ? `${formatOneDecimal(nine.courseRating)} / ${nine.slopeRating}`
+    : nine.par != null ? `par ${nine.par}` : null;
+  return ["9 holes", `Score ${nine.score}`, rating].filter(Boolean).join(" · ");
+}
+
+export function nineCountedLabel(nine: NineDetails): string {
+  return `Nine diff ${formatTwoDecimals(nine.nineDifferential)} + expected ${formatTwoDecimals(nine.expected)} at index ${formatHandicapIndex(nine.estimateIndex)}`;
 }

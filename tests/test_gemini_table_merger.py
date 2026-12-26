@@ -133,3 +133,12 @@ async def test_accepted_merge_is_recorded(monkeypatch):
 
     assert await gemini_merger.merge_split_tables("original", diagnostics=diagnostics) == VALID_MERGE
     assert diagnostics == ["table merge accepted"]
+
+
+@pytest.mark.asyncio
+async def test_text_longer_than_any_scorecard_is_not_sent(monkeypatch):
+    _, model = configure_gemini(monkeypatch, VALID_MERGE)
+    text = "x" * (gemini_merger.MAX_MERGE_CHARS + 1)
+
+    assert await gemini_merger.merge_split_tables(text) == text
+    model.generate_content.assert_not_awaited()

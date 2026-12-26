@@ -82,3 +82,9 @@ test.describe("on a phone", () => {
     await dashboard.isAtScan();
   });
 });
+
+test("the breakdown shows each nine with its own differential, expected nine and index", async ({ dashboard }) => {
+  await dashboard.openNineBreakdown();
+  await dashboard.seesHandicapSheet();
+  await dashboard.seesNineDetails();
+});

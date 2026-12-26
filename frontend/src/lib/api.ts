@@ -28,7 +28,7 @@ import type {
 import { apiUrl } from "@/lib/apiBase";
 import { withAuthHeaders } from "@/lib/sessionToken";
 import type { FailedScanAttempt } from "@/domain/scanReport";
-import { readScanFailure, ScanFailedError } from "@/lib/scanReports";
+import { readPlayerChoice, readScanFailure, ScanFailedError } from "@/lib/scanReports";
 import {
   fetchWithUserFacingError,
   getUserFacingError,
@@ -37,6 +37,21 @@ import {
   parseJsonResponse,
   USER_FACING_ERRORS,
 } from "@/lib/userFacingErrors";
+
+export async function readScanReply(res: Response): Promise<ScanDto> {
+  if (!res.ok) {
+    const failure = await readScanFailure(res);
+    const players = await readPlayerChoice(res);
+    throw new ScanFailedError(await getUserFacingError(res, USER_FACING_ERRORS.scan), failure, players);
+  }
+  try {
+    return await parseJsonResponse<ScanDto>(res, USER_FACING_ERRORS.scan);
+  } catch (error) {
+    throw new ScanFailedError(messageFrom(error, USER_FACING_ERRORS.scan), {
+      category: "invalid_response", stage: "unknown", http_status: res.status,
+    });
+  }
+}
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
@@ -134,28 +149,20 @@ export const api = {
         category: "network_error", stage: "unknown", http_status: null,
       });
     }
-    if (!res.ok) {
-      const failure = await readScanFailure(res);
-      throw new ScanFailedError(await getUserFacingError(res, USER_FACING_ERRORS.scan), failure);
-    }
-    try {
-      return await parseJsonResponse<ScanDto>(res, USER_FACING_ERRORS.scan);
-    } catch (error) {
-      throw new ScanFailedError(messageFrom(error, USER_FACING_ERRORS.scan), {
-        category: "invalid_response", stage: "unknown", http_status: res.status,
-      });
-    }
+    return readScanReply(res);
   },
 
   reportFailedScan: async (attempt: FailedScanAttempt): Promise<ScanReportDto> => {
     const form = new FormData();
     form.append("file", attempt.image, `scorecard.${attempt.extension}`);
+    const { category, stage, http_status, reason, holes } = attempt.failure;
     form.append("metadata", JSON.stringify({
       schema_version: 1,
       retry_key: attempt.retryKey,
-      category: attempt.failure.category,
-      stage: attempt.failure.stage,
-      http_status: attempt.failure.http_status,
+      category,
+      stage,
+      http_status,
+      ...(reason && { reason, holes }),
     }));
     const res = await fetchWithUserFacingError(apiUrl("/api/scan/reports"), {
       method: "POST",

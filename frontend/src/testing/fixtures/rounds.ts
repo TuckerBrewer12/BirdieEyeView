@@ -76,8 +76,32 @@ export const storedRounds: StoredRound[] = [
   ),
 ];
 
+const twilightNine: StoredCourse = {
+  id: "course-twilight",
+  name: "Twilight Nine",
+  location: "Pacifica, CA",
+  par: 36,
+  holes: STANDARD_PAR.slice(0, 9).map((par, i) => ({ number: i + 1, par, handicap: i + 1 })),
+  tees: [],
+};
+
+export const storedNines: StoredRound[] = [
+  played(
+    { id: "round-nine-1", course: twilightNine, tee_box: "White", date: "2026-06-01T18:00:00.000Z", notes: null },
+    [5, 5, 4, 6, 5, 4, 5, 3, 6],
+    { putts: 17, gir: 2, fairways: 2 },
+  ),
+  played(
+    { id: "round-nine-2", course: twilightNine, tee_box: "White", date: "2026-04-25T18:00:00.000Z", notes: null },
+    [4, 4, 3, 5, 5, 4, 4, 3, 6],
+    { putts: 16, gir: 4, fairways: 3 },
+  ),
+];
+
 const storedRanks = listRanks(storedRounds);
 export const populatedRounds: RoundSummaryDto[] = storedRounds.map((round, i) => summaryResponse(round, storedRanks[i]));
+const nineRanks = listRanks(storedNines);
+export const populatedNines: RoundSummaryDto[] = storedNines.map((round, i) => summaryResponse(round, nineRanks[i]));
 
 export function nRounds(count: number): StoredRound[] {
   return Array.from({ length: count }, (_, i) => {

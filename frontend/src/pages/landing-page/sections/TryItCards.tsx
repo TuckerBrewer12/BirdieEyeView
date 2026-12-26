@@ -7,10 +7,11 @@ import {
   CardContent,
   CardFactsForm,
   FileChip,
+  PlayerPicker,
   ScanProgress,
   ScanReport,
 } from "@/brand";
-import { SCAN_STEPS } from "@/domain/scan";
+import { SCAN_STEPS, type PlayerChoice } from "@/domain/scan";
 import type { TryItYourselfViewModel } from "../useTryItYourselfViewModel";
 
 interface TryItCardProps {
@@ -55,6 +56,22 @@ export function SetupCard({ viewModel, photo, previewUrl }: TryItCardProps & { p
           <Upload data-icon="inline-start" />
           Scan my scorecard
         </Button>
+      </CardContent>
+    </Card>
+  );
+}
+
+export function PlayerCard({ viewModel, choice }: { viewModel: TryItYourselfViewModel; choice: PlayerChoice }) {
+  return (
+    <Card data-slot="try-it-player">
+      <CardContent>
+        <PlayerPicker
+          players={choice.players}
+          selected={choice.selected}
+          onSelect={viewModel.selectPlayer}
+          onConfirm={viewModel.confirmPlayer}
+          onBack={viewModel.backToCard}
+        />
       </CardContent>
     </Card>
   );

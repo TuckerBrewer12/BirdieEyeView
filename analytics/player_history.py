@@ -55,13 +55,15 @@ class PlayerHistory:
         limit: Optional[int] = None,
         course_id: Optional[str] = None,
         since: Optional[date] = None,
+        exclude_nines: bool = False,
     ) -> RoundWindow:
         if course_id == HOME_COURSE:
             home = self.user.home_course_id if self.user is not None else None
             if home is None:
                 return RoundWindow([], [])
             course_id = str(home)
-        picked = [r for r in self.newest_first if _played_on(r, course_id) and _played_since(r, since)]
+        candidates = el.without_nines(self.newest_first) if exclude_nines else self.newest_first
+        picked = [r for r in candidates if _played_on(r, course_id) and _played_since(r, since)]
         if limit is not None:
             picked = picked[:limit]
         return RoundWindow(el.chronological(reversed(picked)), picked)
@@ -86,6 +88,9 @@ class PlayerHistory:
 
     def last_full_rounds(self, count: int) -> List[Round]:
         return best_rounds.full_rounds(self.rounds)[-count:]
+
+    def last_complete_rounds(self, count: int) -> List[Round]:
+        return el.complete_rounds(self.rounds)[-count:]
 
     @property
     def handicap_index(self) -> Optional[float]:

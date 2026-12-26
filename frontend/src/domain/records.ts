@@ -40,8 +40,9 @@ function holderOf(rounds: readonly RoundSummary[], rule: RoundRule): Holder | nu
 
 export function roundRecords(rounds: readonly RoundSummary[]): Map<string, RecordMark[]> {
   const records = new Map<string, RecordMark[]>();
+  const fullRounds = rounds.filter((round) => round.format !== 9);
   for (const rule of ROUND_RULES) {
-    const held = holderOf(rounds, rule);
+    const held = holderOf(fullRounds, rule);
     if (!held) continue;
     records.set(held.id, [...(records.get(held.id) ?? []), { kind: rule.kind, value: held.value }]);
   }
