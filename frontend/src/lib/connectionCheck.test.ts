@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "./api";
 import { configureApiBaseUrl } from "./apiBase";
 import { CHECK_EVERY_MS } from "./connectionCheck";
 import { fetchWithUserFacingError } from "./userFacingErrors";
@@ -76,7 +77,17 @@ describe("a request with no answer yet", () => {
     await reply;
   });
 
-  it("never checks for a POST, which the browser could then send twice", async () => {
+  it("checks for a POST that saves nothing, such as reading a card", async () => {
+    const reply = api.extractScan({ user_context: "Tucker" });
+
+    vi.advanceTimersByTime(CHECK_EVERY_MS);
+    expect(checks()).toHaveLength(1);
+
+    answer("/api/scan/extract");
+    await reply;
+  });
+
+  it("never checks for any other POST, which the browser could then send twice", async () => {
     const reply = fetchWithUserFacingError("/api/scan/save", { method: "POST" });
 
     vi.advanceTimersByTime(CHECK_EVERY_MS * 3);

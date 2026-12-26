@@ -90,7 +90,7 @@ async function postForm(
     headers: withAuthHeaders(),
     body: form,
     signal,
-  }, fallback);
+  }, fallback, true);
 }
 
 function isReportError(payload: unknown): payload is ScanReportErrorDto {

@@ -32,14 +32,15 @@ export async function fetchWithUserFacingError(
   input: RequestInfo | URL,
   init?: RequestInit,
   fallback: string = USER_FACING_ERRORS.request,
+  safeToSendTwice: boolean = init?.method !== "POST",
 ): Promise<Response> {
-  const stopChecking = checkConnectionsUntilAnswered(init?.method);
+  const stopChecking = safeToSendTwice ? checkConnectionsUntilAnswered() : undefined;
   try {
     return await fetch(input, init);
   } catch {
     throw new Error(fallback);
   } finally {
-    stopChecking();
+    stopChecking?.();
   }
 }
 

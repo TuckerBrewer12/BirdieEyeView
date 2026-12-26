@@ -42,7 +42,7 @@ async function callAuth<T>(path: string, body: object): Promise<T> {
     credentials: "include",
     headers: withAuthHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
-  }, USER_FACING_ERRORS.account);
+  }, USER_FACING_ERRORS.account, path === "/login");
   if (!res.ok) {
     throw new Error(await getUserFacingError(res, USER_FACING_ERRORS.account));
   }

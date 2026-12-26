@@ -17,8 +17,7 @@ function checkConnections(): void {
   }
 }
 
-export function checkConnectionsUntilAnswered(method = "GET"): () => void {
-  if (method === "POST") return () => undefined;
+export function checkConnectionsUntilAnswered(): () => void {
   waiting += 1;
   timer ??= setInterval(checkConnections, CHECK_EVERY_MS);
   return () => {
