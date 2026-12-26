@@ -1,5 +1,7 @@
+import { readFile } from 'node:fs/promises'
+import { apiUrl, configureApiBaseUrl } from './src/lib/apiBase'
 import { defineConfig } from 'vitest/config'
-import type { ConfigEnv, Plugin } from 'vite'
+import { transformWithEsbuild, type ConfigEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import istanbul from 'vite-plugin-istanbul'
@@ -40,6 +42,22 @@ function bundleFontsForBrowserTests(): Plugin {
   }
 }
 
+function askApiWhileCodeDownloads(): Plugin {
+  const source = path.resolve(__dirname, 'src/lib/headStart.ts')
+  return {
+    name: 'ask-api-while-code-downloads',
+    configResolved: ({ env }) => configureApiBaseUrl(env.VITE_API_BASE_URL),
+    async transformIndexHtml(html) {
+      const { code } = await transformWithEsbuild(await readFile(source, 'utf8'), source, {
+        format: 'iife', globalName: 'early', minify: true, sourcemap: false,
+      })
+      const start = `early.headStart(${JSON.stringify(apiUrl('/').slice(0, -1))},localStorage.getItem("bev_access_token"),location.pathname)`
+      const charset = '<meta charset="UTF-8" />'
+      return html.replace(charset, () => `${charset}<script>try{${code.trim()}window.__headStart=${start}}catch{}</script>`)
+    },
+  }
+}
+
 function dropBrandHarnessFromBuilds(): Plugin {
   const app = path.resolve(__dirname, 'src/App.tsx')
   const stub = '\0brand-harness-stub'
@@ -76,6 +94,7 @@ export default defineConfig({
   plugins: [
     bundleFontsForBrowserTests(),
     dropBrandHarnessFromBuilds(),
+    askApiWhileCodeDownloads(),
     react(),
     tailwindcss(),
     ...(collectCoverage

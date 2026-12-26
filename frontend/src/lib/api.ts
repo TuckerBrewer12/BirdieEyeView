@@ -25,7 +25,7 @@ import type {
   UserChangesDto,
   UserDto,
 } from "@/types/api";
-import { apiUrl } from "@/lib/apiBase";
+import { apiCredentials, apiUrl } from "@/lib/apiBase";
 import { withAuthHeaders } from "@/lib/sessionToken";
 import type { FailedScanAttempt } from "@/domain/scanReport";
 import { readScanFailure, ScanFailedError } from "@/lib/scanReports";
@@ -48,10 +48,11 @@ interface RequestOptions {
 
 async function send(path: string, { method = "GET", body, fallback }: RequestOptions = {}): Promise<Response> {
   const hasBody = body !== undefined;
+  const headers = withAuthHeaders(hasBody ? { "Content-Type": "application/json" } : {});
   const res = await fetchWithUserFacingError(apiUrl(`/api${path}`), {
     method,
-    credentials: "include",
-    headers: withAuthHeaders(hasBody ? { "Content-Type": "application/json" } : {}),
+    credentials: apiCredentials(headers),
+    headers,
     ...(hasBody && { body: JSON.stringify(body) }),
   }, fallback);
   if (!res.ok) {
@@ -84,10 +85,11 @@ async function postForm(
 ): Promise<Response> {
   const form = new FormData();
   for (const [name, value] of Object.entries(fields)) form.append(name, value);
+  const headers = withAuthHeaders();
   return fetchWithUserFacingError(apiUrl(`/api${path}`), {
     method: "POST",
-    credentials: "include",
-    headers: withAuthHeaders(),
+    credentials: apiCredentials(headers),
+    headers,
     body: form,
     signal,
   }, fallback);
@@ -107,9 +109,10 @@ async function reportFailure(res: Response): Promise<string> {
 
 export const api = {
   getAuthSession: async (): Promise<AuthUserDto | null> => {
+    const headers = withAuthHeaders();
     const res = await fetchWithUserFacingError(apiUrl("/api/auth/me"), {
-      credentials: "include",
-      headers: withAuthHeaders(),
+      credentials: apiCredentials(headers),
+      headers,
     }, USER_FACING_ERRORS.account);
     if (res.status === 401 || res.status === 403) return null;
     if (!res.ok) {

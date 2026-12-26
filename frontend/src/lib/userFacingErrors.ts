@@ -1,3 +1,5 @@
+import { takeHeadStart } from "./takeHeadStart";
+
 export function messageFrom(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
@@ -32,7 +34,7 @@ export async function fetchWithUserFacingError(
   fallback: string = USER_FACING_ERRORS.request,
 ): Promise<Response> {
   try {
-    return await fetch(input, init);
+    return await (takeHeadStart(String(input), init) ?? fetch(input, init));
   } catch {
     throw new Error(fallback);
   }

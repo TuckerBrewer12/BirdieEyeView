@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "./api";
+import { configureApiBaseUrl } from "./apiBase";
 import { configureSessionStorage, setSessionToken, type TokenStorage } from "./sessionToken";
 import { HttpError, USER_FACING_ERRORS } from "./userFacingErrors";
 
@@ -82,6 +83,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  configureApiBaseUrl(undefined);
   vi.unstubAllGlobals();
   configureSessionStorage(null);
 });
@@ -259,6 +261,16 @@ describe("each endpoint", () => {
     transport.answer(200, { id: "x", figures: [1, 2] });
 
     await expect(c.call()).resolves.toEqual({ id: "x", figures: [1, 2] });
+  });
+
+  it("leaves the cookie out when the API is on another address and the token is sent", async () => {
+    configureApiBaseUrl("https://api.example.com");
+    await api.getRound("r1");
+    expect(transport.last).toMatchObject({ url: "https://api.example.com/api/rounds/r1", credentials: "omit" });
+
+    setSessionToken(null);
+    await api.getRound("r1");
+    expect(transport.last.credentials).toBe("include");
   });
 
   it("sends no Authorization header without a session", async () => {
