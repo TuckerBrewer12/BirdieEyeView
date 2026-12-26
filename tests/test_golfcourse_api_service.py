@@ -54,8 +54,6 @@ def test_normalize_items_maps_provider_course_fields():
             "name": "Pebble Links",
             "city": "Monterey",
             "state": "CA",
-            "source": "golfcourseapi",
-            "raw": source,
         }
     ]
 
@@ -80,7 +78,8 @@ async def test_course_search_normalizes_provider_response(monkeypatch):
     FakeAsyncHttpClient.calls = []
     FakeAsyncHttpClient.response = FakeHttpResponse({"courses": [{"id": 1, "name": "Pebble Beach"}]})
     monkeypatch.setattr(course_api_module.httpx, "AsyncClient", FakeAsyncHttpClient)
-    service = GolfCourseAPIService(api_key="key", search_path="v1/search")
+    monkeypatch.setenv("GOLFCOURSE_API_SEARCH_PATH", "v1/search")
+    service = GolfCourseAPIService(api_key="key")
 
     results = await service.search_external_courses("Pebble Beach", limit=2)
 
