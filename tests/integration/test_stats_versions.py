@@ -127,6 +127,72 @@ def test_a_master_course_change_moves_every_player_of_that_course_only(api):
         assert {name: after[name] > before[name] for name in before} == {"alice": True, "bob": True, "carol": False}, statement
 
 
+def test_a_transaction_moves_each_player_once_however_many_rows_it_changes(api):
+    alice, bob = (api.user(f"{name}@example.com") for name in ("alice", "bob"))
+    shared = asyncio.run(_create_master_course(api.url))
+    save_round(api, alice, shared)
+    save_round(api, bob, shared)
+    course_id = uuid.UUID(shared)
+    change_every_hole = "UPDATE courses.holes SET par = $2 WHERE course_id = $1"
+    change_every_yardage = ("UPDATE courses.tee_yardages SET yardage = yardage + 1 "
+                            "WHERE tee_id IN (SELECT id FROM courses.tees WHERE course_id = $1)")
+
+    async def two_statements_one_in_a_savepoint(conn):
+        async with conn.transaction():
+            await conn.execute(change_every_hole, course_id, 5)
+            async with conn.transaction():
+                await conn.execute(change_every_yardage, course_id)
+
+    async def change_after_an_undone_savepoint(conn):
+        async with conn.transaction():
+            undone = conn.transaction()
+            await undone.start()
+            await conn.execute(change_every_hole, course_id, 3)
+            await undone.rollback()
+            await conn.execute(change_every_yardage, course_id)
+
+    async def undone_transaction(conn):
+        undone = conn.transaction()
+        await undone.start()
+        await conn.execute(change_every_hole, course_id, 3)
+        await undone.rollback()
+
+    async def two_transactions_at_once(conn):
+        other = await asyncpg.connect(api.url)
+        try:
+            async with conn.transaction():
+                await conn.execute(change_every_hole, course_id, 4)
+                waiting = asyncio.create_task(other.execute("UPDATE users.users SET scoring_goal = 77 WHERE id = ANY($1::uuid[])",
+                                                            [uuid.UUID(alice["id"]), uuid.UUID(bob["id"])]))
+                await asyncio.sleep(0.2)
+                assert not waiting.done()
+                await conn.execute(change_every_yardage, course_id)
+            await waiting
+        finally:
+            await other.close()
+
+    async def run(change):
+        conn = await asyncpg.connect(api.url)
+        try:
+            await change(conn)
+        finally:
+            await conn.close()
+
+    moved = {}
+    for change in (two_statements_one_in_a_savepoint, change_after_an_undone_savepoint, undone_transaction,
+                   two_transactions_at_once):
+        before = version(api, alice), version(api, bob)
+        asyncio.run(run(change))
+        moved[change.__name__] = (version(api, alice) - before[0], version(api, bob) - before[1])
+
+    assert moved == {
+        "two_statements_one_in_a_savepoint": (1, 1),
+        "change_after_an_undone_savepoint": (1, 1),
+        "undone_transaction": (0, 0),
+        "two_transactions_at_once": (2, 2),
+    }
+
+
 def test_deleting_a_player_with_rounds_still_works(api):
     alice = api.user("alice@example.com")
     save_round(api, alice, custom_course(api, alice))
