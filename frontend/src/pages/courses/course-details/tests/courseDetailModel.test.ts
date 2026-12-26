@@ -6,6 +6,7 @@ import { halfMoonBayCourse } from "@/testing/fixtures/roundDetails";
 import {
   greensFigures,
   holesInOrder,
+  missingNineNote,
   nineFrom,
   recordFigures,
   selectedTee,
@@ -127,5 +128,34 @@ describe("trendPoints", () => {
       { tick: 1, title: "Round 1 here", values: [72, 72], notes: [{ label: "To par", value: "E" }] },
       { tick: 2, title: "Round 2 here", values: [78, 75], notes: [{ label: "To par", value: "+6" }] },
     ]);
+  });
+});
+
+describe("missingNineNote", () => {
+  const knownOn = (numbers: number[], total_holes: 9 | 18 | null, user_id: string | null = "u1") =>
+    courseResponse({
+      user_id,
+      id: "c1",
+      name: "Notes",
+      location: null,
+      par: null,
+      total_holes,
+      holes: numbers.map((n) => ({ number: n, par: 4, handicap: n })),
+      tees: [],
+    });
+  const front = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const back = [10, 11, 12, 13, 14, 15, 16, 17, 18];
+
+  it.each([
+    ["only the front nine known", knownOn(front, 18), "Back nine not added yet. Scan it to fill it in."],
+    ["only the back nine known", knownOn(back, 18), "Front nine not added yet. Scan it to fill it in."],
+    ["a shared course a scan cannot fill in", knownOn(front, 18, null), null],
+    ["both nines known", knownOn([...front, ...back], 18), null],
+    ["neither nine known", knownOn([], 18), null],
+    ["a nine-hole course", knownOn(front, 9), null],
+    ["a course with no declared length", knownOn(front, null), null],
+    ["a back nine one par short", knownOn([...front, ...back.slice(1)], 18), "Back nine not added yet. Scan it to fill it in."],
+  ])("for %s", (_, course, note) => {
+    expect(missingNineNote(course)).toBe(note);
   });
 });

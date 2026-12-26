@@ -87,11 +87,11 @@ async def _create_master_course(url: str) -> str:
 
 
 
-async def _create_master_courses(url: str, courses: list[Course]) -> list[str]:
+async def _create_master_courses(url: str, courses: list[Course], owner: str | None = None) -> list[str]:
     pool = await asyncpg.create_pool(url, min_size=1, max_size=1)
     try:
         db = DatabaseManager(pool)
-        return [str((await db.courses.create_course(course, user_id=None)).id) for course in courses]
+        return [str((await db.courses.create_course(course, user_id=owner)).id) for course in courses]
     finally:
         await pool.close()
 
@@ -3465,6 +3465,45 @@ def test_course_clone_edit_and_create_rules(api):
     created = nine({"9": 380})
     assert created.status_code == 201, created.text
     assert course(created.json()["id"])["tees"][0]["hole_yardages"] == {"9": 380}
+
+
+def test_a_course_with_one_nine_known_is_an_eighteen_everywhere_it_is_shown(api):
+    alice = api.user("alice@example.com")
+    headers = alice["headers"]
+    one_nine = lambda name, numbers: Course(
+        name=name, total_holes=18,
+        holes=[Hole(number=n, par=PARS[n], handicap=n) for n in numbers],
+        tees=[Tee(color="Blue", hole_yardages={n: 400 for n in numbers})],
+    )
+    mine = asyncio.run(_create_master_courses(api.url, [
+        one_nine("Front Links", FRONT_NINE),
+        one_nine("Back Links", BACK_NINE),
+        Course(name="Nine Links", total_holes=9,
+               holes=[Hole(number=n, par=PARS[n], handicap=n) for n in FRONT_NINE],
+               tees=[Tee(color="Blue", hole_yardages={n: 400 for n in FRONT_NINE})]),
+    ], owner=alice["id"]))
+    (shared,) = asyncio.run(_create_master_courses(api.url, [one_nine("Shared Half Links", BACK_NINE)]))
+    front, back, nine_hole = mine
+
+    page = lambda course_id: api.client.get(f"/api/courses/{course_id}", headers=headers).json()
+    figures = lambda body: (body["total_holes"], body["par"], body["front_nine_par"], body["back_nine_par"],
+                            body["tees"][0]["total_yardage"])
+    assert figures(page(front)) == (18, None, 36, None, None)
+    assert figures(page(back)) == (18, None, None, 36, None)
+
+    listed = lambda path: api.client.get(f"{path}{'&' if '?' in path else '?'}user_id={alice['id']}", headers=headers).json()
+    holes = lambda path: {c["name"]: c["total_holes"] for c in listed(path)}
+    assert holes("/api/courses") == {
+        "Front Links": 18, "Back Links": 18, "Nine Links": 9, "Shared Half Links": 18}
+    assert holes("/api/courses/search?q=links") == holes("/api/courses")
+    pars = {c["name"]: c["par"] for c in listed("/api/courses")}
+    assert pars == {"Front Links": None, "Back Links": None, "Nine Links": 36, "Shared Half Links": None}
+
+    copied = api.client.post(f"/api/courses/{shared}/clone", headers=headers)
+    assert copied.status_code == 201, copied.text
+    assert (copied.json()["total_holes"], copied.json()["par"]) == (18, None)
+    assert figures(page(copied.json()["id"])) == (18, None, None, 36, None)
+    assert page(nine_hole)["total_holes"] == 9
 
 
 def test_courses_page_lists_your_played_courses_first_and_pages_stably(api):

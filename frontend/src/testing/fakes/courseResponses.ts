@@ -16,6 +16,7 @@ export interface StoredCourse {
   name: string | null;
   location: string | null;
   par: number | null;
+  total_holes?: number | null;
   holes: HoleDto[];
   tees: StoredTee[];
   external_course_id?: string | null;
@@ -44,14 +45,22 @@ function nineYardage(tee: StoredTee, first: number): number | null {
   return sum(yards);
 }
 
-function teeResponse(tee: StoredTee): TeeDto {
-  const holeYards = Object.values(tee.hole_yardages);
+function holeCount(course: StoredCourse): number {
+  return course.total_holes ?? course.holes.length;
+}
+
+function allYards(tee: StoredTee, count: number): number | null {
+  const yards = Array.from({ length: count }, (_, i) => tee.hole_yardages[i + 1]);
+  return count > 0 && yards.every((y) => y != null) ? sum(yards) : null;
+}
+
+function teeResponse(tee: StoredTee, count: number): TeeDto {
   return {
     color: tee.color,
     slope_rating: tee.slope_rating,
     course_rating: tee.course_rating,
     hole_yardages: tee.hole_yardages,
-    total_yardage: tee.total_yardage ?? (holeYards.length > 0 ? sum(holeYards) : null),
+    total_yardage: tee.total_yardage ?? allYards(tee, count),
     front_nine_yardage: nineYardage(tee, 1),
     back_nine_yardage: nineYardage(tee, 10),
     course_handicap: tee.course_handicap ?? null,
@@ -73,10 +82,10 @@ export function courseResponse(course: StoredCourse): CourseDto {
     par: coursePar(course),
     front_nine_par: ninePar(course, 1),
     back_nine_par: ninePar(course, 10),
-    total_holes: course.holes.length > 0 ? course.holes.length : null,
+    total_holes: holeCount(course) > 0 ? holeCount(course) : null,
     holes: course.holes,
     tees: course.tees
-      .map(teeResponse)
+      .map((tee) => teeResponse(tee, holeCount(course)))
       .sort((a, b) => (b.total_yardage ?? 0) - (a.total_yardage ?? 0) || (a.color ?? "").toLowerCase().localeCompare((b.color ?? "").toLowerCase())),
   };
 }
