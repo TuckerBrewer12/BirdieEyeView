@@ -233,6 +233,10 @@ jobs:
             echo "::error::The release is inside the files above, so every deploy renames them and players download the app again. Leave it in index.html."
             exit 1
           fi
+          if ! grep -q "$RELEASE" dist/index.html; then
+            echo "::error::dist/index.html has no release, so Sentry can't tell which deploy an error came from."
+            exit 1
+          fi
         env:
           RELEASE: release-of-this-build
 
