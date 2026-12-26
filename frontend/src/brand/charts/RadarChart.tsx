@@ -16,6 +16,7 @@ interface RadarChartProps {
   empty?: string;
   compact?: boolean;
   benchmarkTone?: "benchmark" | "friend";
+  valueTone?: "verdict" | "neutral";
   className?: string;
   "aria-label"?: string;
 }
@@ -25,6 +26,7 @@ export function RadarChart({
   empty = "Not enough data",
   compact = false,
   benchmarkTone = "benchmark",
+  valueTone = "verdict",
   className,
   "aria-label": ariaLabel,
 }: RadarChartProps) {
@@ -53,6 +55,7 @@ export function RadarChart({
       : axis.verdict === "behind"
         ? tokens.color.score.bogey.text
         : tokens.color.primary;
+  const neutral = valueTone === "neutral";
 
   return (
     <div data-slot="radar-chart" className={cn("w-full", className)}>
@@ -130,12 +133,18 @@ export function RadarChart({
           const lead = Math.abs(dx) < 1 ? (dy < 0 ? y - valueGap * 1.5 : y + valueGap / 2) : y - valueGap / 2;
           return (
             <g key={axis.label} fontSize={textSize} dominantBaseline="central">
-              <text x={x} y={lead} textAnchor={anchor} fontWeight="600" fill={tokens.color.foreground}>
+              <text
+                x={x}
+                y={lead}
+                textAnchor={anchor}
+                fontWeight={neutral ? "500" : "600"}
+                fill={neutral ? tokens.color.foregroundSecondary : tokens.color.foreground}
+              >
                 {axis.label}
               </text>
               {axis.valueLabel && (
                 <text x={x} y={lead + valueGap} textAnchor={anchor}>
-                  <tspan fontWeight="700" fill={toneOf(axis)}>
+                  <tspan fontWeight="700" fill={neutral ? tokens.color.foreground : toneOf(axis)}>
                     {axis.valueLabel}
                   </tspan>
                   {compared && axis.benchmarkLabel && (

@@ -11,4 +11,11 @@ describe("ProgressRing", () => {
     rerender(<ProgressRing value={null} label="Progress to break 80" />);
     expect(screen.getByRole("img", { name: "Progress to break 80: 0%" })).toBeTruthy();
   });
+
+  it("writes the percent in the middle once there is progress to show", () => {
+    const { container, rerender } = render(<ProgressRing value={88} label="Progress to break 80" />);
+    expect(container.querySelector("[data-slot=progress-ring] > span")?.textContent).toBe("88%");
+    rerender(<ProgressRing value={null} label="No goal set" />);
+    expect(container.querySelector("[data-slot=progress-ring] > span")).toBeNull();
+  });
 });

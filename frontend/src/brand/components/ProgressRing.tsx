@@ -18,27 +18,31 @@ export function ProgressRing({ value, thick = false, label, className }: Progres
   const stroke = thick ? G.strokeThick : G.stroke;
 
   return (
-    <svg
-      data-slot="progress-ring"
-      viewBox={`0 0 ${G.size} ${G.size}`}
-      role="img"
-      aria-label={`${label}: ${formatPercent(pct)}`}
-      className={cn("shrink-0", className)}
-    >
-      <circle cx={centre} cy={centre} r={G.radius} fill="none" stroke={tokens.color.chart.grid} strokeWidth={stroke} />
-      {pct > 0 && (
-        <circle
-          cx={centre}
-          cy={centre}
-          r={G.radius}
-          fill="none"
-          stroke={tokens.color.primary}
-          strokeWidth={stroke}
-          strokeLinecap="round"
-          strokeDasharray={`${(circumference * pct) / 100} ${circumference}`}
-          transform={`rotate(-90 ${centre} ${centre})`}
-        />
+    <div data-slot="progress-ring" className={cn("relative shrink-0", className)}>
+      <svg viewBox={`0 0 ${G.size} ${G.size}`} role="img" aria-label={`${label}: ${formatPercent(pct)}`} className="size-full">
+        <circle cx={centre} cy={centre} r={G.radius} fill="none" stroke={tokens.color.chart.grid} strokeWidth={stroke} />
+        {pct > 0 && (
+          <circle
+            cx={centre}
+            cy={centre}
+            r={G.radius}
+            fill="none"
+            stroke={tokens.color.primary}
+            strokeWidth={stroke}
+            strokeLinecap="round"
+            strokeDasharray={`${(circumference * pct) / 100} ${circumference}`}
+            transform={`rotate(-90 ${centre} ${centre})`}
+          />
+        )}
+      </svg>
+      {value != null && (
+        <span
+          aria-hidden
+          className="absolute inset-0 flex items-center justify-center text-body font-semibold text-foreground tabular-nums"
+        >
+          {formatPercent(pct)}
+        </span>
       )}
-    </svg>
+    </div>
   );
 }

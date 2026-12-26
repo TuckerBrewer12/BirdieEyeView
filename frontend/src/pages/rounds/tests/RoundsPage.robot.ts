@@ -54,6 +54,7 @@ export class RoundsRobot {
   }
 
   async seesLoadError(): Promise<this> {
+    await expect(this.page.locator("[data-slot=page-title]")).toHaveText("Rounds");
     await expect(this.page.locator("[data-slot=alert]")).toBeVisible();
     await expect(this.page.getByText("No rounds found.")).toHaveCount(0);
     return this;
@@ -229,6 +230,20 @@ export class RoundsRobot {
 
   async doesNotSeeLinkPanel(): Promise<this> {
     await expect(this.page.getByPlaceholder("Search courses…")).toHaveCount(0);
+    return this;
+  }
+
+  async tapBadge(courseName: string, label: string): Promise<this> {
+    await this.page
+      .locator('[data-slot="round-preview"]')
+      .filter({ hasText: courseName })
+      .getByRole("button", { name: label, exact: true })
+      .click();
+    return this;
+  }
+
+  async seesBadgeNote(note: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=record-badge-detail]")).toContainText(note);
     return this;
   }
 

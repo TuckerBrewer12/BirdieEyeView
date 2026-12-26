@@ -1,8 +1,10 @@
 import type { RadarAxis } from "@/brand";
 import { formatDay, pluralNoun, type RadarEntry } from "@/domain";
-import type { ScoreKind } from "@/domain/score";
+import { formatCount, formatPercent, pluralize } from "@/domain/format";
+import { scoreKindManyLabel, type ScoreKind } from "@/domain/score";
 import {
   type CareerEvent,
+  type CareerScoreMix,
   type CareerWindow,
   type Milestone,
   type MilestoneGroup,
@@ -11,46 +13,65 @@ import {
 } from "./model";
 
 export function windowLabel(timeWindow: CareerWindow, windowDays: number): string {
-  return timeWindow === "lifetime" ? "Lifetime" : `Last ${windowDays} Days`;
+  return timeWindow === "lifetime" ? "Lifetime" : `Last ${windowDays} days`;
 }
 
 export function totalsTitle(timeWindow: CareerWindow): string {
-  return timeWindow === "lifetime" ? "Career Totals" : "Year Totals";
+  return timeWindow === "lifetime" ? "Career totals" : "Year totals";
 }
 
+export interface ScoreMixFigure {
+  kind: ScoreKind;
+  value: number;
+  label: string;
+  count: string;
+  share: string;
+}
+
+export function scoreMixFigures(mix: CareerScoreMix): ScoreMixFigure[] {
+  return mix.rows.map((row) => ({
+    kind: row.kind,
+    value: row.share,
+    label: scoreKindManyLabel(row.kind),
+    count: formatCount(row.count),
+    share: formatPercent(row.share),
+  }));
+}
+
+export function scoreMixAriaLabel(figures: ScoreMixFigure[]): string {
+  return `Score mix: ${figures.map((figure) => `${figure.count} ${figure.label.toLowerCase()}, ${figure.share}`).join("; ")}`;
+}
+
+export function holesLabel(holes: number): string {
+  return pluralize(holes, "hole");
+}
+
+export function scoreMixNote(mix: CareerScoreMix, timeWindow: CareerWindow): string | null {
+  return mix.window === timeWindow ? null : `Score mix is lifetime, across ${holesLabel(mix.holes)}`;
+}
+
+export const NO_HOLES_SCORED = "No holes scored yet";
+
+export const HOLE_IN_ONES = "Hole-in-ones";
+
+export const PROFILE_TITLE = "Player profile";
+
+export const PROFILE_EMPTY = "Play a few more rounds to build your profile.";
+
 export const RECORD_LABEL: Record<RecordKind, string> = {
-  "lowest-round": "Lowest Round",
-  "lowest-nine": "Lowest Nine",
-  "most-birdies": "Most Birdies",
+  "lowest-round": "Lowest round",
+  "lowest-nine": "Lowest nine",
+  "most-birdies": "Most birdies",
   "most-gir": "Most GIR",
-  "fewest-putts": "Fewest Putts",
-  "birdie-streak": "Birdie Streak",
-  "par-streak": "Par-or-Better Streak",
+  "fewest-putts": "Fewest putts",
+  "birdie-streak": "Birdie streak",
+  "par-streak": "Par-or-better streak",
 };
 
 export const TOTAL_LABEL: Record<TotalKind, string> = {
   rounds: "Rounds",
-  birdies: "Birdies",
-  eagles: "Eagles",
-  pars: "Pars",
-  bogeys: "Bogeys",
-  doubles: "Doubles",
-  triples: "Triples",
-  quads: "Quad+",
   gir: "GIR",
-  "three-putts": "3-Putts",
-  "hole-in-ones": "Hole-in-Ones",
-};
-
-export const TOTAL_SCORE_KIND: Partial<Record<TotalKind, ScoreKind>> = {
-  eagles: "eagle",
-  birdies: "birdie",
-  pars: "par",
-  bogeys: "bogey",
-  doubles: "double",
-  triples: "triple",
-  quads: "quad",
-  "hole-in-ones": "eagle",
+  "three-putts": "3-putts",
 };
 
 export const MILESTONE_GROUP_LABEL: Record<MilestoneGroup, string> = {
@@ -66,15 +87,15 @@ export interface SectionTitles {
 }
 
 export const EIGHTEEN_HOLE_TITLES: SectionTitles = {
-  records: "Round Records",
-  milestones: { scoring: "Career Milestones", putting: "Putting Milestones", gir: "GIR Milestones" },
+  records: "Round records",
+  milestones: { scoring: "Career milestones", putting: "Putting milestones", gir: "GIR milestones" },
   phoneMilestones: "Milestones",
 };
 
 export const NINE_HOLE_TITLES: SectionTitles = {
-  records: "9-Hole Records",
-  milestones: { scoring: "9-Hole Milestones", putting: "9-Hole Putting Milestones", gir: "9-Hole GIR Milestones" },
-  phoneMilestones: "9-Hole Milestones",
+  records: "9-hole records",
+  milestones: { scoring: "9-hole milestones", putting: "9-hole putting milestones", gir: "9-hole GIR milestones" },
+  phoneMilestones: "9-hole milestones",
 };
 
 export function milestoneLabel(milestone: Milestone): string {
@@ -82,17 +103,17 @@ export function milestoneLabel(milestone: Milestone): string {
     case "score-break":
       return `Break ${milestone.threshold}`;
     case "putt-break":
-      return `Break ${milestone.threshold} Putts`;
+      return `Break ${milestone.threshold} putts`;
     case "gir-break":
       return `${milestone.threshold}/18 GIR`;
     case "nine-gir-break":
       return `${milestone.threshold}/9 GIR`;
     case "under-par":
-      return "Round Under Par";
+      return "Round under par";
     case "nine-under-par":
-      return "Nine Under Par";
+      return "Nine under par";
     case "first-eagle":
-      return "First Eagle";
+      return "First eagle";
     case "hole-in-one":
       return "Hole-in-One";
   }
@@ -121,7 +142,9 @@ export function noRoundsInWindow(windowDays: number): string {
 
 export const NO_NEW_RECORDS = "No new records yet. Keep playing!";
 
-export const EMPTY_MESSAGE ="Play some rounds to start your career record.";
+export const EMPTY_MESSAGE = "Play some rounds to start your career record.";
+
+export const EMPTY_COPY = { title: "No rounds yet", scan: "Scan a scorecard" } as const;
 
 export function profileAxes(profile: RadarEntry[]): RadarAxis[] {
   return profile.map((entry) => ({ label: entry.axis, value: entry.value, valueLabel: entry.userRaw }));

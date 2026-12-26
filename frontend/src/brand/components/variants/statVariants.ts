@@ -38,7 +38,7 @@ const statValueVariants = cva("flex items-baseline gap-1 leading-none tabular-nu
   },
 });
 
-const statDeltaVariants = cva("inline-flex items-center gap-1 text-body-sm font-bold whitespace-nowrap", {
+const statDeltaVariants = cva("inline-flex items-center gap-0.5 text-body font-bold whitespace-nowrap", {
   variants: {
     tone: {
       good: VERDICT_TEXT.good,
@@ -51,8 +51,8 @@ const statDeltaVariants = cva("inline-flex items-center gap-1 text-body-sm font-
     },
   },
   compoundVariants: [
-    { tone: "good", pill: true, className: "bg-score-birdie-muted" },
-    { tone: "bad", pill: true, className: "bg-score-bogey-muted" },
+    { tone: "good", pill: true, className: "bg-score-birdie-base text-score-birdie-on-base" },
+    { tone: "bad", pill: true, className: "bg-score-bogey-base text-score-bogey-on-base" },
     { tone: "neutral", pill: true, className: "bg-muted" },
   ],
   defaultVariants: {

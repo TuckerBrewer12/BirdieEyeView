@@ -101,14 +101,20 @@ export function filterRounds<R extends ListedRound>(rounds: readonly R[], query:
     result = result.filter((r) => r.course?.name?.toLowerCase().includes(q));
   }
   const { value, ascending, ninesLast } = SORTS[query.sort];
-  return result.sort((a, b) => {
+  const inOrder = byValue(value, ascending);
+  if (!ninesLast) return result.sort(inOrder);
+  const group = (r: R) => (value(r) === null ? 2 : r.format === 9 ? 1 : 0);
+  return result.sort((a, b) => group(a) - group(b) || inOrder(a, b));
+}
+
+export function byValue<T>(value: (item: T) => number | string | null, ascending: boolean) {
+  return (a: T, b: T): number => {
     const av = value(a);
     const bv = value(b);
     if (av === null) return bv === null ? 0 : 1;
     if (bv === null) return -1;
-    if (ninesLast && (a.format === 9) !== (b.format === 9)) return a.format === 9 ? 1 : -1;
     if (av < bv) return ascending ? -1 : 1;
     if (av > bv) return ascending ? 1 : -1;
     return 0;
-  });
+  };
 }

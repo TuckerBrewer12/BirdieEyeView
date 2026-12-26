@@ -132,6 +132,34 @@ def test_the_74_example_gives_the_33_as_the_best_nine_and_an_under_par_nine_whil
     assert result["career_totals"]["lifetime"]["total_holes_played"] == 18
 
 
+def _per_round_records(result) -> dict:
+    keys = ("most_birdies_in_round", "most_gir_in_round", "most_eagles_in_round")
+    gir, putting = result["gir_milestones"], result["putting_milestones"]
+    return {
+        **{f"{w}.{k}": v for w, found in result["scoring_records"].items() for k, v in found.items() if k in keys},
+        "first_under_par": result["round_milestones"]["lifetime"]["first_round_under_par"],
+        "life_gir_percentage": gir["lifetime"]["highest_gir_percentage_in_round"],
+        "year_gir_percentage": gir["one_year"]["highest_gir_percentage"],
+        "year_best_gir": gir["one_year"]["best_gir_in_round"],
+        **{f"{w}.{k}": putting[w][k] for w in putting for k in ("most_1_putts_in_round", "most_3_putts_in_round")},
+    }
+
+
+def test_a_nine_never_sets_an_eighteen_hole_record_or_the_first_round_under_par():
+    card = eighteen(40, 41, round_id="eighteen", date=RECENT)
+    for n, score in enumerate(card.hole_scores):
+        score.putts, score.green_in_regulation = 2, n < 8
+    hot_nine = nine(30, putts=9, gir=9, round_id="nine", date=RECENT)
+
+    alone, both = summary(hot_nine), summary(card, hot_nine)
+
+    assert set(_per_round_records(alone).values()) == {None}
+    assert _per_round_records(both) == _per_round_records(summary(card))
+    assert both["scoring_records"]["lifetime"]["most_gir_in_round"] == 8
+    assert "first_round_under_par" not in alone["round_milestones"]["one_year"]["new_personal_records_achieved"]
+    assert both["nine_holes"]["milestones"]["lifetime"]["first_nine_under_par"]["round_id"] == "nine"
+
+
 def test_the_thresholds_are_the_planned_ones():
     assert achievements.NINE_SCORE_BREAK_THRESHOLDS == [60, 55, 50, 45, 42, 40, 38, 35]
     assert achievements.NINE_PUTT_BREAK_THRESHOLDS == [22, 20, 18, 16, 14, 12]

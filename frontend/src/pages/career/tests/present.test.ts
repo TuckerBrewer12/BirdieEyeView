@@ -3,11 +3,15 @@ import { sampleCareer } from "@/testing/fixtures/career";
 import {
   RECORD_LABEL,
   eventDetail,
+  holesLabel,
   milestoneKey,
   milestoneLabel,
   newRecordsNote,
   profileAxes,
   recordValue,
+  scoreMixAriaLabel,
+  scoreMixFigures,
+  scoreMixNote,
   totalsTitle,
   windowLabel,
 } from "../present";
@@ -15,22 +19,37 @@ import {
 describe("career present", () => {
   it("names the windows, with the server's span for the last year", () => {
     expect(windowLabel("lifetime", 365)).toBe("Lifetime");
-    expect(windowLabel("one_year", 365)).toBe("Last 365 Days");
-    expect(totalsTitle("lifetime")).toBe("Career Totals");
-    expect(totalsTitle("one_year")).toBe("Year Totals");
+    expect(windowLabel("one_year", 365)).toBe("Last 365 days");
+    expect(totalsTitle("lifetime")).toBe("Career totals");
+    expect(totalsTitle("one_year")).toBe("Year totals");
+  });
+
+  it("words each score in the mix with its count and share", () => {
+    const mix = sampleCareer.windows.lifetime.scoreMix;
+    const figures = scoreMixFigures(mix);
+    expect(figures[0]).toMatchObject({ kind: "birdie", label: "Birdies", count: "23", share: "5%" });
+    expect(figures.map((figure) => figure.label)).toEqual(["Birdies", "Pars", "Bogeys", "Doubles", "Triples"]);
+    expect(scoreMixAriaLabel(figures.slice(0, 2))).toBe("Score mix: 23 birdies, 5%; 183 pars, 42%");
+    expect(holesLabel(432)).toBe("432 holes");
+  });
+
+  it("says the score mix is lifetime only when the picker shows another window", () => {
+    const mix = sampleCareer.windows.lifetime.scoreMix;
+    expect(scoreMixNote(mix, "lifetime")).toBeNull();
+    expect(scoreMixNote(mix, "one_year")).toBe("Score mix is lifetime, across 432 holes");
   });
 
   it("words each kind of milestone", () => {
     const off = { achieved: false, roundId: null };
     expect(milestoneLabel({ kind: "score-break", threshold: 80, ...off })).toBe("Break 80");
-    expect(milestoneLabel({ kind: "putt-break", threshold: 30, ...off })).toBe("Break 30 Putts");
+    expect(milestoneLabel({ kind: "putt-break", threshold: 30, ...off })).toBe("Break 30 putts");
     expect(milestoneLabel({ kind: "gir-break", threshold: 9, ...off })).toBe("9/18 GIR");
-    expect(milestoneLabel({ kind: "under-par", ...off })).toBe("Round Under Par");
-    expect(milestoneLabel({ kind: "first-eagle", ...off })).toBe("First Eagle");
+    expect(milestoneLabel({ kind: "under-par", ...off })).toBe("Round under par");
+    expect(milestoneLabel({ kind: "first-eagle", ...off })).toBe("First eagle");
     expect(milestoneLabel({ kind: "hole-in-one", ...off })).toBe("Hole-in-One");
     expect(milestoneLabel({ kind: "nine-gir-break", threshold: 5, ...off })).toBe("5/9 GIR");
-    expect(milestoneLabel({ kind: "nine-under-par", ...off })).toBe("Nine Under Par");
-    expect(RECORD_LABEL["lowest-nine"]).toBe("Lowest Nine");
+    expect(milestoneLabel({ kind: "nine-under-par", ...off })).toBe("Nine under par");
+    expect(RECORD_LABEL["lowest-nine"]).toBe("Lowest nine");
   });
 
   it("keys a threshold milestone by its threshold", () => {

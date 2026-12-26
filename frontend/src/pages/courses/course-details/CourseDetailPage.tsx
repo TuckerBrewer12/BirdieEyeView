@@ -2,8 +2,8 @@ import { ChevronLeft } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Alert,
-  AlertAction,
   AlertDescription,
+  AlertRetry,
   Button,
   Card,
   CardContent,
@@ -114,11 +114,7 @@ export function CourseDetailPage({ userId }: { userId: string }) {
           ) : viewModel.recordError ? (
             <Alert tone="danger" data-slot="record-error">
               <AlertDescription>{viewModel.recordError}</AlertDescription>
-              <AlertAction>
-                <Button variant="outline" size="sm" onClick={viewModel.retryRecord}>
-                  Retry
-                </Button>
-              </AlertAction>
+              <AlertRetry onClick={viewModel.retryRecord} />
             </Alert>
           ) : (
             <Card data-slot="not-played" className="flex-row items-center justify-between gap-4 px-4 py-4 md:px-5">

@@ -127,6 +127,19 @@ describe("notesToCheck", () => {
     expect(holesNoted(scanOnNine(unsureNineCard, "back"))).toEqual([null, 11, 13]);
   });
 
+  it("keeps a nine's own course handicap, and drops an eighteen's when it is cut to a nine", () => {
+    const rated = (scan: ScanDto): ScanDto => ({
+      ...scan,
+      round: {
+        ...scan.round,
+        course: { ...scan.round.course!, tees: [{ color: "Blue", hole_yardages: {}, slope_rating: 113, course_rating: 72, course_handicap: 14 }] },
+      },
+    });
+    const handicapOn = (scan: ScanDto) => scanOnNine(rated(scan), "front").round.course!.tees[0].course_handicap;
+    expect(handicapOn(unsureCard)).toBeNull();
+    expect(handicapOn(unsureNineCard)).toBe(14);
+  });
+
   it("has nothing to say for a reply from a server without reasons", () => {
     const { round, confidence, fields_needing_review } = unsureNineCard;
     const old = { round, confidence, fields_needing_review } as ScanDto;

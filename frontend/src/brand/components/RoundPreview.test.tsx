@@ -43,6 +43,30 @@ describe("RoundPreview list row (no variant)", () => {
     expect(row.querySelector('[data-slot="hole-score-bars"]')).not.toBeNull();
   });
 
+  it("puts a badge after the course name for each record the round holds", async () => {
+    const opened = clicks();
+    render(
+      <RoundPreview
+        round={halfMoonBay}
+        records={[
+          { kind: "lowest-score", value: 78 },
+          { kind: "most-putts", value: 32 },
+        ]}
+        onClick={opened.onClick}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Lowest score" })).toHaveAttribute("data-tone", "good");
+    expect(screen.getByRole("button", { name: "Most putts" })).toHaveAttribute("data-tone", "bad");
+    fireEvent.click(screen.getByRole("button", { name: "Lowest score" }));
+    expect(await screen.findByText("78 is your best round.")).toBeInTheDocument();
+    expect(opened.count).toBe(0);
+  });
+
+  it("shows no badges on a round that holds no record", () => {
+    const { container } = render(<RoundPreview round={halfMoonBay} onClick={() => {}} />);
+    expect(container.querySelector('[data-slot="record-badges"]')).toBeNull();
+  });
+
   it("opens the round from the course name", () => {
     const opened = clicks();
     render(<RoundPreview round={halfMoonBay} onClick={opened.onClick} />);
@@ -77,13 +101,13 @@ describe("RoundPreview list row (no variant)", () => {
       backNine: { ...halfMoonBay.backNine, total: null },
     };
     const { container } = render(<RoundPreview round={frontOnly} />);
-    expect(preview(container)).toHaveTextContent(/^JUN15Half Moon Bay78\+6$/);
+    expect(preview(container)).toHaveTextContent(/^JUN15Jun 15Half Moon Bay78\+6$/);
   });
 
   it("shows dashes for a round with no day, course or score", () => {
     const { container } = render(<RoundPreview round={blank} onLinkClick={() => {}} />);
     const row = preview(container);
-    expect(row).toHaveTextContent(/^—Unknown courseNot linked · Link—/);
+    expect(row).toHaveTextContent(/^——Unknown courseNot linked · Link—/);
     expect(row.querySelector('[data-slot="hole-score-bars"]')).toBeNull();
   });
 });

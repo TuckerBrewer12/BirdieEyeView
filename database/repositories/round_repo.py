@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import ValidationError
 
 from models import HoleScore, Round
+from models.hole_layout import FRONT_NINE
 from database.converters import round_from_summary_row, round_from_rows, round_to_row, hole_score_to_row, course_from_rows
 from database.connection import write_transaction
 from database.exceptions import DuplicateError, IntegrityError
@@ -93,6 +94,14 @@ class RoundRepositoryDB:
     def __init__(self, pool: asyncpg.Pool, course_repo: CourseRepositoryDB):
         self._pool = pool
         self._course_repo = course_repo
+
+    async def keep_as_front_nines(self, course_id: str, *, connection=None) -> None:
+        async with write_transaction(self._pool, connection) as conn:
+            await conn.execute(
+                "UPDATE users.rounds SET intended_holes=$2 WHERE course_id=$1 AND intended_holes IS NULL",
+                UUID(course_id),
+                list(FRONT_NINE),
+            )
 
     async def _validate_references(self, conn, user_id, course_id, tee_id, user_tee_id):
         course = None
@@ -539,16 +548,14 @@ class RoundRepositoryDB:
                     user_tee_id,
                 )
                 hole_ids = await self._load_hole_id_map(conn, UUID(course_id))
-                for score in scores:
-                    await conn.execute(
-                        """UPDATE users.hole_scores SET hole_id=$3, par_played=$4, handicap_played=$5
-                           WHERE round_id=$1 AND hole_number=$2""",
-                        row["id"],
-                        score.hole_number,
-                        hole_ids.get(score.hole_number),
-                        score.par_played,
-                        score.handicap_played,
-                    )
+                await conn.executemany(
+                    """UPDATE users.hole_scores SET hole_id=$3, par_played=$4, handicap_played=$5
+                       WHERE round_id=$1 AND hole_number=$2""",
+                    [
+                        (row["id"], s.hole_number, hole_ids.get(s.hole_number), s.par_played, s.handicap_played)
+                        for s in scores
+                    ],
+                )
                 await self._persist_derived_state(conn, row["id"], round_, row["user_id"])
                 return round_
         except asyncpg.IntegrityConstraintViolationError as error:

@@ -12,6 +12,7 @@ import {
   CollapsibleTrigger,
   CourseLinkSearch,
   Field,
+  FieldDescription,
   FieldLabel,
   Input,
   PageTitle,
@@ -45,7 +46,7 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
           <Button variant="outline" size="lg" onClick={onStartOver}>
             Start over
           </Button>
-          <Button size="lg" className="flex-1 md:flex-none" disabled={review.saving} onClick={review.save}>
+          <Button size="lg" className="flex-1 md:flex-none" disabled={!review.canSave} onClick={review.save}>
             {review.saving && <Loader2 data-icon="inline-start" className="animate-spin" />}
             Save round
           </Button>
@@ -114,7 +115,7 @@ function WhatToCheck({ toCheck, notes }: Pick<ScanReviewViewModel, "toCheck" | "
   if (toCheck.length === 0 && notes.length === 0) return null;
   const holes = holesToCheck(toCheck, notes);
   return (
-    <Alert tone="warning" variant="outline" data-slot="scores-to-check">
+    <Alert tone="warning" data-slot="scores-to-check">
       <AlertTitle>{holes > 0 ? `${pluralize(holes, "hole")} to check` : "Check these scores"}</AlertTitle>
       <AlertDescription className="flex flex-col gap-1.5">
         {notes.length > 0 && (
@@ -171,7 +172,12 @@ function CourseField({ review }: { review: ScanReviewViewModel }) {
         customName={review.customName ? formatCourseName(review.customName) : undefined}
         onClear={review.changeCourse}
         clearLabel="Change course"
+        invalid={review.courseInvalid}
+        describedBy={review.courseMissing ? "review-course-hint" : undefined}
       />
+      {review.courseMissing && (
+        <FieldDescription id="review-course-hint">Link a course or type its name to save</FieldDescription>
+      )}
       {nameToKeep && (
         <Button
           variant="linkMuted"

@@ -28,24 +28,23 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
       >
         <PageTitle size="display">Scan your scorecard.</PageTitle>
         <p className="max-w-105 text-lg text-muted-foreground">
-          Course, tees and every score, read from one photo.
+          Course, tees and every score,{" "}
+          <br />
+          read from one photo.
         </p>
-        <div className="mt-1 flex flex-col gap-3 md:mt-2 md:flex-row md:items-center">
+        <div className="mt-1 flex flex-col gap-3 md:mt-2 md:items-start">
           <FileButton size="lg" accept="image/*" onFile={viewModel.pickPhoto}>
             <Camera data-icon="inline-start" />
             Try it with a photo
           </FileButton>
-          <Button variant="outline" size="lg" className="max-md:hidden" render={<Link to="/register" />}>
-            Sign up free
-          </Button>
-          <p className="text-center text-sm text-muted-foreground md:hidden">
-            or{" "}
+          <p className="text-sm text-muted-foreground max-md:text-center">
+            No account needed to try, or{" "}
             <Button variant="link" className="font-semibold" render={<Link to="/register" />}>
               sign up free
             </Button>
+            .
           </p>
         </div>
-        <p className="hidden text-body text-muted-foreground md:block">No account needed to try.</p>
       </motion.div>
 
       <AnimatePresence mode="wait">

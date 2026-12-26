@@ -22,6 +22,7 @@ export default function RadarChartPreview() {
       <RadarChart axes={breaks90} aria-label="Shape against a 15 handicap" />
       <RadarChart axes={axesAgainst("handicap:5")} aria-label="Shape against a 5 handicap" />
       <RadarChart axes={axesAgainst(null).slice(0, 4)} />
+      <RadarChart axes={axesAgainst(null)} valueTone="neutral" aria-label="Shape on its own, every value in one tone" />
       <RadarChart axes={breaks90.slice(0, 2)} empty="Play a few more rounds to see your shape." />
       <div className="max-w-xs">
         <RadarChart axes={breaks90} compact aria-label="Shape against a 15 handicap, on a phone" />

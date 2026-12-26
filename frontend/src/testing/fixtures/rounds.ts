@@ -43,12 +43,12 @@ const halfMoonBay = listedCourse("course-hmb", "Half Moon Bay", "Half Moon Bay, 
 export const storedRounds: StoredRound[] = [
   played(
     { id: "round-1", course: halfMoonBay, tee_box: "Blue", date: "2026-06-15T18:00:00.000Z", notes: null },
-    [5, 4, 3, 6, 5, 4, 5, 3, 5, 4, 5, 3, 6, 4, 4, 5, 3, 4],
+    [5, 4, 2, 3, 6, 4, 8, 3, 5, 4, 3, 3, 6, 4, 4, 7, 3, 4],
     { putts: 32, gir: 7, fairways: 8 },
   ),
   played(
     { id: "round-2", course: halfMoonBay, tee_box: "White", date: "2026-05-02T18:00:00.000Z", notes: null },
-    [4, 4, 3, 5, 4, 4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 4, 3, 5],
+    [4, 4, 2, 3, 3, 3, 3, 5, 9, 3, 3, 3, 4, 3, 4, 4, 4, 8],
     { putts: 30, gir: 10, fairways: 9 },
   ),
   played(
@@ -59,7 +59,7 @@ export const storedRounds: StoredRound[] = [
       date: "2026-04-18T18:00:00.000Z",
       notes: null,
     },
-    [4, 3, 3, 4, 4, 4, 4, 2, 5, 4, 4, 3, 4, 4, 4, 4, 3, 6],
+    [4, 3, 2, 4, 3, 4, 8, 2, 3, 3, 3, 5, 4, 3, 3, 3, 6, 6],
     { putts: 28, gir: 12, fairways: 11 },
   ),
   played(
@@ -71,7 +71,7 @@ export const storedRounds: StoredRound[] = [
       date: "2026-03-09T18:00:00.000Z",
       notes: null,
     },
-    [5, 5, 4, 6, 5, 4, 5, 3, 6, 5, 5, 4, 6, 5, 4, 5, 3, 5],
+    [5, 5, 3, 3, 5, 4, 6, 3, 9, 3, 5, 4, 6, 5, 4, 7, 3, 5],
     { putts: 36, gir: 4, fairways: 5 },
   ),
 ];
@@ -118,3 +118,5 @@ export function nRounds(count: number): StoredRound[] {
     );
   });
 }
+
+export const recordRounds: StoredRound[] = [...storedRounds, ...nRounds(6)];

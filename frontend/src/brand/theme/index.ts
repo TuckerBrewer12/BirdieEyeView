@@ -11,6 +11,7 @@ export {
   scoreWashClass,
   scoreProfileHeightClass,
   toParFill,
+  toParTextFill,
   toParMarkFill,
   verdictFill,
   verdictTextClass,
@@ -19,6 +20,7 @@ export {
   scoreKindLabel,
   toParDisplay,
   toParTextClass,
+  toParPillClass,
   toParStatTextClass,
 } from "./score";
 export type { ScoreKey } from "./score";

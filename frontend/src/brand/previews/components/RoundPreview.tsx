@@ -2,10 +2,22 @@ import { Card } from "@/brand/components/Card";
 import { Collection } from "@/brand/components/Collection";
 import { RoundPreview } from "@/brand/components/RoundPreview";
 import { Round } from "@/domain";
+import type { RecordMark } from "@/domain/records";
 import { populatedNines, populatedRounds } from "@/testing/fixtures/rounds";
 
 const [overPar, evenPar, best, unlinked] = populatedRounds.map(Round.fromSummary);
 const [nine] = populatedNines.map(Round.fromSummary);
+
+const RECORDS: Partial<Record<string, RecordMark[]>> = {
+  [best.id]: [
+    { kind: "lowest-score", value: 69 },
+    { kind: "fewest-putts", value: 28 },
+  ],
+  [unlinked.id]: [
+    { kind: "highest-score", value: 85 },
+    { kind: "most-putts", value: 36 },
+  ],
+};
 
 export default function RoundPreviewPreview() {
   return (
@@ -17,9 +29,11 @@ export default function RoundPreviewPreview() {
       <Card className="gap-0 py-0">
         <Collection
           layout="divided"
-          items={[overPar, nine, evenPar, unlinked]}
+          items={[overPar, nine, best, unlinked]}
           keyFor={(round) => round.id}
-          renderItem={(round) => <RoundPreview round={round} onClick={() => {}} onLinkClick={() => {}} />}
+          renderItem={(round) => (
+            <RoundPreview round={round} records={RECORDS[round.id]} onClick={() => {}} onLinkClick={() => {}} />
+          )}
         />
       </Card>
       <Collection

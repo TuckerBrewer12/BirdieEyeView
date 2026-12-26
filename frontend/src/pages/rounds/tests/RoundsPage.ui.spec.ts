@@ -1,7 +1,7 @@
 import { test } from "./RoundsPage.robot";
 import { searchableCourses } from "../../../testing/fixtures/courses";
 import type { StoredRound } from "../../../testing/fakes/roundResponses";
-import { nRounds, storedNines, storedRounds } from "../../../testing/fixtures/rounds";
+import { nRounds, recordRounds, storedNines, storedRounds } from "../../../testing/fixtures/rounds";
 
 test("All is the scope by default", async ({ rounds }) => {
   await rounds.open(storedRounds);
@@ -98,6 +98,13 @@ test("Oldest puts the first round played first", async ({ rounds }) => {
   await rounds.open(storedRounds);
   await rounds.sortBy("Oldest");
   await rounds.seesFirstRound("Scanned Scorecard");
+});
+
+test("a record badge beside the course opens its note and stays on the list", async ({ rounds }) => {
+  await rounds.open(recordRounds);
+  await rounds.tapBadge("Blue Rock", "Lowest score");
+  await rounds.seesBadgeNote("69 is your best round.");
+  await rounds.seesRoundCount(10);
 });
 
 test("tapping a round opens its detail page", async ({ rounds }) => {

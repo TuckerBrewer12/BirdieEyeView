@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Eye, EyeOff } from "lucide-react";
-import { Field, FieldError, FieldLabel } from "@/brand/components/Field";
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/brand/components/Field";
 import { Input } from "@/brand/components/Input";
 import {
   InputGroup,
@@ -25,7 +25,9 @@ export default function FieldPreview() {
           id="preview-course"
          
           placeholder="Type course name…"
+          aria-describedby="preview-course-hint"
         />
+        <FieldDescription id="preview-course-hint">Link a course or type its name to save</FieldDescription>
       </Field>
 
       <Field>

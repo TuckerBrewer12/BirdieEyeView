@@ -1,8 +1,9 @@
-import { useNavigate } from "react-router-dom";
-import { Alert, AlertAction, AlertDescription, Button, EmptyNote, LoadingState, PageHeader, PageTitle } from "@/brand";
+import { Trophy } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { Alert, AlertDescription, AlertRetry, Button, EmptyCard, LoadingState, PageHeader, PageTitle } from "@/brand";
 import { CareerDesktopLayout } from "./components/CareerDesktopLayout";
 import { CareerMobileLayout } from "./components/CareerMobileLayout";
-import { EMPTY_MESSAGE } from "./present";
+import { EMPTY_COPY, EMPTY_MESSAGE } from "./present";
 import { useCareerPageViewModel } from "./useCareerPageViewModel";
 
 export function CareerPage({ userId }: { userId: string }) {
@@ -13,14 +14,13 @@ export function CareerPage({ userId }: { userId: string }) {
 
   if (!vm.career || !vm.figures) {
     return (
-      <Alert tone="danger">
-        <AlertDescription>{vm.loadError ?? "Could not load your career."}</AlertDescription>
-        <AlertAction>
-          <Button variant="outline" size="sm" onClick={vm.retry}>
-            Retry
-          </Button>
-        </AlertAction>
-      </Alert>
+      <div className="flex flex-col gap-3.5 md:gap-4">
+        <PageTitle>Career</PageTitle>
+        <Alert tone="danger">
+          <AlertDescription>{vm.loadError ?? "Could not load your career."}</AlertDescription>
+          <AlertRetry onClick={vm.retry} />
+        </Alert>
+      </div>
     );
   }
 
@@ -28,7 +28,14 @@ export function CareerPage({ userId }: { userId: string }) {
     return (
       <div className="flex flex-col gap-2 pt-2">
         <PageTitle>Career</PageTitle>
-        <EmptyNote className="py-16">{EMPTY_MESSAGE}</EmptyNote>
+        <EmptyCard
+          icon={<Trophy />}
+          title={EMPTY_COPY.title}
+          action={<Button render={<Link to="/scan" />}>{EMPTY_COPY.scan}</Button>}
+          className="mt-2"
+        >
+          {EMPTY_MESSAGE}
+        </EmptyCard>
       </div>
     );
   }

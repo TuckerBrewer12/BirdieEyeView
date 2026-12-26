@@ -235,6 +235,21 @@ describe("useScanReviewViewModel", () => {
     expect(scan.saveRequests[0].hole_scores.map((score) => score.hole_number)).toEqual(FRONT_HOLES);
   });
 
+  it("holds a back nine's save until the linked course shows which holes it has", async () => {
+    const { result, scan } = renderReview(backNineCard, muniNineCourse, 9);
+    expect(result.current.canSave).toBe(true);
+    act(() => result.current.pickCourse({ ...pebbleBeachSummary, id: muniNineCourse.id!, name: "Muni Nine", holeCount: 9 }));
+
+    expect(result.current.canSave).toBe(false);
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.canSave).toBe(true));
+
+    expect(scan.saveRequests).toEqual([]);
+    act(() => result.current.save());
+    await waitFor(() => expect(scan.saveRequests).toHaveLength(1));
+    expect(scan.saveRequests[0].hole_scores.map((score) => score.hole_number)).toEqual(FRONT_HOLES);
+  });
+
   it("puts the back nine picked from a card read on both nines onto a linked nine-hole course's holes, edits kept", async () => {
     const both: ScanDto = {
       ...scannedCard,
@@ -262,9 +277,9 @@ describe("useScanReviewViewModel", () => {
 
   it("forgets a failed save once the golfer links a course", async () => {
     const { result, rounds } = renderReview();
-    rounds.store.saveError = "Select or enter the course for this round.";
+    rounds.store.saveError = "Link a course or type the course name to save this round.";
     act(() => result.current.save());
-    await waitFor(() => expect(result.current.error).toBe("Select or enter the course for this round."));
+    await waitFor(() => expect(result.current.error).toBe("Link a course or type the course name to save this round."));
 
     act(() => result.current.pickCourse(pebbleBeachSummary));
 
@@ -273,13 +288,28 @@ describe("useScanReviewViewModel", () => {
 
   it("forgets a failed save once the golfer types a course name", async () => {
     const { result, rounds } = renderReview();
-    rounds.store.saveError = "Select or enter the course for this round.";
+    rounds.store.saveError = "Link a course or type the course name to save this round.";
     act(() => result.current.save());
-    await waitFor(() => expect(result.current.error).toBe("Select or enter the course for this round."));
+    await waitFor(() => expect(result.current.error).toBe("Link a course or type the course name to save this round."));
 
     act(() => result.current.nameCourse("Muni Nine"));
 
     await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
+  it("marks the course field once a save goes out with no course, until one is named", async () => {
+    const { result, rounds } = renderReview();
+    rounds.store.saveError = "Link a course or type the course name to save this round.";
+    expect(result.current.courseMissing).toBe(true);
+    expect(result.current.courseInvalid).toBe(false);
+
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.courseInvalid).toBe(true));
+
+    act(() => result.current.nameCourse("Muni Nine"));
+
+    expect(result.current.courseMissing).toBe(false);
+    expect(result.current.courseInvalid).toBe(false);
   });
 
   it("keeps a save in flight going when a course is linked meanwhile", async () => {

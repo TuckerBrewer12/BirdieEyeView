@@ -1,11 +1,10 @@
 import { PageTitle } from "@/brand";
-import { EIGHTEEN_HOLE_TITLES, NINE_HOLE_TITLES, noRoundsInWindow, totalsTitle } from "../present";
+import { EIGHTEEN_HOLE_TITLES, NINE_HOLE_TITLES, noRoundsInWindow, scoreMixNote, totalsTitle } from "../present";
 import type { CareerLayoutProps } from "./CareerDesktopLayout";
 import { CareerWindowPicker } from "./CareerWindowPicker";
 import { HandicapTrendCard } from "./HandicapTrendCard";
 import { PhoneRecordsAndMilestones } from "./PhoneRecordsAndMilestones";
 import { PlayerProfileCard } from "./PlayerProfileCard";
-import { ScoreMixCard } from "./ScoreMixCard";
 import { TotalsCard } from "./TotalsCard";
 
 export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerLayoutProps) {
@@ -22,8 +21,13 @@ export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerL
         empty={noRoundsInWindow(career.windowDays)}
         compact
       />
-      <TotalsCard title={totalsTitle(vm.timeWindow)} totals={figures.totals} />
-      <ScoreMixCard mix={career.scoreMix} holesPlayed={career.holesPlayed} />
+      <TotalsCard
+        title={totalsTitle(vm.timeWindow)}
+        mix={figures.scoreMix}
+        note={scoreMixNote(figures.scoreMix, vm.timeWindow)}
+        totals={figures.totals}
+        holeInOnes={figures.holeInOnes}
+      />
       <PlayerProfileCard profile={career.profile} compact />
       <PhoneRecordsAndMilestones
         figures={figures}

@@ -6,11 +6,11 @@ import {
   dashboardGoalReport,
   dashboardWithNines,
   dashboardWithoutDifferentials,
-  dashboardWithUnratedRounds,
   dashboardUser,
   emptyDashboard,
   newGolfer,
   populatedDashboard,
+  unratedDashboard,
 } from "../../../testing/fixtures/dashboard";
 import { storedRounds } from "../../../testing/fixtures/rounds";
 import { switchToDark } from "../../../testing/theme";
@@ -61,15 +61,13 @@ export class DashboardRobot {
     await this.openHandicapSheet();
   }
 
-  async openWithUnratedRounds(): Promise<void> {
-    await this.open({ dashboard: dashboardWithUnratedRounds });
-    await this.openHandicapSheet();
+  async openWithUnratedRounds(): Promise<this> {
+    return this.open({ dashboard: unratedDashboard });
   }
 
-  async seesUnratedRoundsNote(): Promise<void> {
-    await expect(this.page.getByRole("dialog").getByText(
-      "Without a course rating and slope, we use score minus par for the holes played.", { exact: true },
-    )).toBeVisible();
+  async seesUnratedNote(): Promise<this> {
+    await expect(this.page.getByText("Without a course rating and slope, we use score minus par for the holes played.")).toBeVisible();
+    return this;
   }
 
   async openWithoutDifferentials(): Promise<void> {
@@ -106,6 +104,27 @@ export class DashboardRobot {
     await this.page.goto("/");
     await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
     await this.seesGreeting();
+    return this;
+  }
+
+  async openFailed(): Promise<this> {
+    await this.page.emulateMedia({ reducedMotion: "reduce" });
+    await this.page.clock.setFixedTime(new Date(FROZEN_NOW));
+    await FakeSession.install(this.page, {
+      rounds: storedRounds,
+      handicapIndex: 12.4,
+      dashboard: undefined,
+      profile: dashboardUser,
+    });
+    await this.page.goto("/");
+    await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
+    return this;
+  }
+
+  async seesLoadError(): Promise<this> {
+    await expect(this.page.locator("[data-slot=page-title]")).toHaveText("Dashboard");
+    await expect(this.page.getByRole("alert")).toContainText("Dashboard data failed to load.");
+    await expect(this.page.getByRole("button", { name: "Retry" })).toBeVisible();
     return this;
   }
 

@@ -3,7 +3,9 @@ from uuid import UUID, uuid4
 
 import pytest
 
+from database.exceptions import IntegrityError, NotFoundError
 from models import FRONT_NINE, HoleScore, Round, Tee, TeeRating, UserTee
+from services.round_service import link_course
 from tests.integration.helpers import (
     create_course,
     create_round,
@@ -173,6 +175,67 @@ async def test_link_course_to_round_backfills_hole_metadata(database_manager):
 
     assert all(score.par_played == 4 for score in linked_round.hole_scores)
     assert all(score.handicap_played is not None for score in linked_round.hole_scores)
+
+
+async def _stored_holes(conn, round_id):
+    return await conn.fetch(
+        """SELECT s.hole_number, s.par_played, s.handicap_played, h.hole_number AS linked_hole, h.course_id
+           FROM users.hole_scores s LEFT JOIN courses.holes h ON h.id = s.hole_id
+           WHERE s.round_id = $1 ORDER BY s.hole_number""",
+        UUID(round_id),
+    )
+
+
+async def test_link_course_to_round_updates_every_hole_in_one_statement(database_manager):
+    user, course, unlinked_round = await _create_unlinked_round(database_manager)
+    logged = []
+
+    async with database_manager._pool.acquire() as conn:
+        with conn.query_logger(logged.append):
+            await database_manager.rounds.link_course_to_round(
+                unlinked_round.id, course.id, user_id=user.id, connection=conn
+            )
+        stored = await _stored_holes(conn, unlinked_round.id)
+
+    assert len([entry for entry in logged if "UPDATE users.hole_scores" in entry.query]) == 1
+    assert [tuple(hole) for hole in stored] == [
+        (hole.number, hole.par, hole.handicap, hole.number, UUID(course.id)) for hole in course.holes
+    ]
+
+
+async def test_a_link_that_fails_on_one_hole_changes_nothing(database_manager):
+    user, course, unlinked_round = await _create_unlinked_round(database_manager)
+
+    async with database_manager._pool.acquire() as conn:
+        await conn.execute(
+            "ALTER TABLE users.hole_scores ADD CONSTRAINT reject_hole_10 CHECK (hole_number <> 10 OR hole_id IS NULL)"
+        )
+        read_round = "SELECT * FROM users.rounds WHERE id = $1"
+        read_version = "SELECT version FROM users.stats_versions WHERE user_id = $1"
+        before = (
+            await _stored_holes(conn, unlinked_round.id),
+            await conn.fetchrow(read_round, UUID(unlinked_round.id)),
+            await conn.fetchval(read_version, UUID(user.id)),
+        )
+
+        with pytest.raises(IntegrityError, match="Invalid course relink or reference"):
+            await database_manager.rounds.link_course_to_round(unlinked_round.id, course.id, user_id=user.id)
+
+        after = (
+            await _stored_holes(conn, unlinked_round.id),
+            await conn.fetchrow(read_round, UUID(unlinked_round.id)),
+            await conn.fetchval(read_version, UUID(user.id)),
+        )
+    assert after == before
+
+
+@pytest.mark.parametrize("owned", [True, False])
+async def test_linking_a_missing_round_is_not_found(database_manager, owned):
+    user = await create_user(database_manager, email="round-owner@example.com")
+    course = await create_course(database_manager, user_id=user.id if owned else None)
+
+    with pytest.raises(NotFoundError, match="Round not found"):
+        await link_course(database_manager, str(uuid4()), course, user.id)
 
 
 async def test_delete_round_removes_owned_round(database_manager):

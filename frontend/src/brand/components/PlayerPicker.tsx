@@ -1,6 +1,7 @@
 import { useId } from "react";
 import { Radio } from "@base-ui/react/radio";
 import { RadioGroup } from "@base-ui/react/radio-group";
+import { cn } from "@/brand/cn";
 import { formatScorecardFigure } from "@/domain/format";
 import {
   CHOOSE_PLAYER_NOTE,
@@ -11,6 +12,7 @@ import {
 } from "@/domain/scan";
 import { Button } from "./Button";
 import { pageTitleVariants } from "./variants";
+import { focusRing } from "./variants/focusRing";
 
 interface PlayerPickerProps {
   players: readonly ScanPlayer[];
@@ -28,7 +30,10 @@ function PlayerOption({ option }: { option: ScanPlayer }) {
       data-slot="player-option"
       aria-labelledby={`${id}-name`}
       aria-describedby={`${id}-scores`}
-      className="group/option flex w-full cursor-pointer flex-col gap-2.5 rounded-xl border border-border bg-card px-4 py-3 outline-none transition-colors hover:bg-muted/half focus-visible:ring-2 focus-visible:ring-ring data-[checked]:border-primary data-[checked]:ring-1 data-[checked]:ring-primary data-[checked]:hover:bg-card"
+      className={cn(
+        "group/option flex w-full cursor-pointer flex-col gap-2.5 rounded-xl border border-border bg-card px-4 py-3 outline-none transition-colors hover:bg-muted/half data-[checked]:border-primary data-[checked]:ring-1 data-[checked]:ring-primary data-[checked]:hover:bg-card",
+        focusRing,
+      )}
     >
       <span className="flex items-center gap-2">
         <span

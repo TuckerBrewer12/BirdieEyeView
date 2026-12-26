@@ -5,7 +5,7 @@ import { REVIEW_REASONS } from "../fakes/scanResponses";
 export const SCANNED_COURSE_NAME = "Half Moon Bay Golf Links";
 
 const PARS = [4, 4, 3, 5, 4, 4, 3, 5, 3, 4, 5, 4, 3, 4, 4, 5, 3, 4];
-const STROKES = [5, 4, 3, 6, 5, 4, 4, 5, 3, 4, 6, 5, 3, 5, 4, 5, 4, 4];
+const STROKES = [5, 4, 3, 6, 3, 4, 6, 5, 3, 4, 6, 3, 3, 6, 4, 3, 7, 4];
 const PUTTS = [2, 1, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 2, 2, 2, 3, 2];
 
 export const scannedCard: ScanDto = {
@@ -149,8 +149,8 @@ export const unsureNineCard: ScanDto = {
 };
 
 const TEE_CARD_PAR = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 5, 3, 4, 4, 4, 3, 5, 4];
-const TEE_CARD_STROKES = [5, 4, 3, 7, 4, 5, 2, 6, 4, 5, 6, 3, 4, 5, 4, 4, 5, 5];
-const SHOTS_TO_GREEN = [3, 2, 1, 4, 2, 3, 1, 3, 2, 3, 3, 1, 2, 3, 2, 2, 3, 3];
+const TEE_CARD_STROKES = [5, 4, 3, 7, 4, 3, 2, 8, 4, 5, 3, 3, 4, 5, 4, 4, 5, 8];
+const SHOTS_TO_GREEN = [3, 2, 1, 4, 2, 2, 1, 3, 2, 3, 2, 1, 2, 3, 2, 2, 3, 3];
 const BLUE_YARDS = [402, 388, 176, 521, 410, 395, 162, 540, 418, 405, 512, 188, 377, 430, 392, 171, 548, 421];
 
 export const scannedTeeCard: ScannedRoundDto = {
