@@ -1982,6 +1982,8 @@ export interface components {
             hole_scores: components["schemas"]["HoleSummaryResponse"][];
             /** Holes */
             holes: number | null;
+            /** Holes Played */
+            holes_played: number | null;
             /** Id */
             id: string;
             score_counts: components["schemas"]["ScoreCounts"];

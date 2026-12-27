@@ -286,6 +286,31 @@ export class ScanRobot {
     return this;
   }
 
+  async seesReviewProgress(label: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=scan-review] [data-slot=round-progress-tag]")).toHaveText(label);
+    return this;
+  }
+
+  async seesNoReviewProgress(): Promise<this> {
+    await expect(this.page.locator("[data-slot=scan-review]")).toBeVisible();
+    await expect(this.page.locator("[data-slot=round-progress-tag]")).toHaveCount(0);
+    return this;
+  }
+
+  async seesSavedProgress(label: string, note: string): Promise<this> {
+    const saved = this.page.locator("[data-slot=scan-saved]");
+    await expect(saved.locator("[data-slot=round-progress-tag]")).toHaveText(label);
+    await expect(saved.getByText(note, { exact: true })).toBeVisible();
+    return this;
+  }
+
+  async seesSavedWithoutProgress(): Promise<this> {
+    await expect(this.page.locator("[data-slot=scan-saved]")).toBeVisible();
+    await expect(this.page.locator("[data-slot=round-progress-tag]")).toHaveCount(0);
+    await expect(this.page.getByText(/^Saved with/)).toHaveCount(0);
+    return this;
+  }
+
   async seesSavedScore(score: number, toPar: string): Promise<this> {
     const saved = this.page.locator("[data-slot=scan-saved]");
     await expect(saved.locator("[data-slot=stat-value]")).toHaveText(String(score));

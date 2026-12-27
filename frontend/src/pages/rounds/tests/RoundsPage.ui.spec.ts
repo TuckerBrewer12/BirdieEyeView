@@ -1,12 +1,19 @@
 import { test } from "./RoundsPage.robot";
 import { searchableCourses } from "../../../testing/fixtures/courses";
 import type { StoredRound } from "../../../testing/fakes/roundResponses";
-import { nRounds, recordRounds, storedNines, storedRounds } from "../../../testing/fixtures/rounds";
+import { nRounds, recordRounds, storedNines, storedRounds, storedUnfinished } from "../../../testing/fixtures/rounds";
 
 test("All is the scope by default", async ({ rounds }) => {
   await rounds.open(storedRounds);
   await rounds.seesScopePressed("All");
   await rounds.seesRoundCount(4);
+});
+
+test("a round with holes still to play says how many it has, and a finished one says nothing", async ({ rounds }) => {
+  await rounds.open([...storedUnfinished, ...storedRounds, ...storedNines]);
+  await rounds.seesProgressTags(["14/18", "9/18", "4/9"]);
+  await rounds.seesRoundCount(9);
+  await rounds.seesRoundWithoutProgressTag("Blue Rock");
 });
 
 test("search keeps matching courses and hides the rest", async ({ rounds }) => {

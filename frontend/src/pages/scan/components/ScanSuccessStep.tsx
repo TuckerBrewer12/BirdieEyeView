@@ -7,7 +7,7 @@ import {
   RoundPreview,
   RoundShareCard,
 } from "@/brand";
-import type { Round } from "@/domain";
+import { holesProgress, type Round } from "@/domain";
 import { roundShareMessage } from "@/domain/share";
 import { useShareRound } from "@/platform/useShareRound";
 
@@ -21,6 +21,7 @@ interface ScanSuccessStepProps {
 
 export function ScanSuccessStep({ round, onView, onScanAnother }: ScanSuccessStepProps) {
   const { cardRef, share, sharing } = useShareRound();
+  const progress = round && holesProgress(round);
 
   return (
     <div className="flex justify-center md:pt-14">
@@ -41,6 +42,13 @@ export function ScanSuccessStep({ round, onView, onScanAnother }: ScanSuccessSte
             <RoundPreview round={round} variant="summary" />
           ) : (
             <p className="text-body text-muted-foreground">{SAVED_NOT_SHOWN}</p>
+          )}
+
+          {progress && (
+            <p className="text-body text-muted-foreground">
+              Saved with {progress.played} of {progress.total} holes. It won't count toward your handicap or scoring
+              average until every hole has a score.
+            </p>
           )}
 
           <div className="flex flex-col gap-2">

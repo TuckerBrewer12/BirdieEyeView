@@ -5657,6 +5657,17 @@
             ],
             "title": "Holes"
           },
+          "holes_played": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holes Played"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5727,6 +5738,7 @@
           "tee_box",
           "date",
           "holes",
+          "holes_played",
           "total_score",
           "to_par",
           "front_nine",

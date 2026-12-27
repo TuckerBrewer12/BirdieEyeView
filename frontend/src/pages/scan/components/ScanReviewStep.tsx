@@ -17,6 +17,7 @@ import {
   Input,
   PageTitle,
   PlayedNinePicker,
+  RoundProgressTag,
   RoundScorecard,
 } from "@/brand";
 import { formatCourseName } from "@/domain/course";
@@ -100,7 +101,12 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
         round={round}
         teeBox={review.teeBox || null}
         toCheck={toCheck}
-        action={<span className="text-body-sm">Tap any score to edit</span>}
+        action={
+          <>
+            <RoundProgressTag round={round} />
+            <span className="text-body-sm">Tap any score to edit</span>
+          </>
+        }
         edits={{
           onStrokesChange: review.setStrokes,
           onPuttsChange: review.setPutts,

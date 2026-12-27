@@ -584,6 +584,58 @@ test("a saved round shows its score against par, and shares as an image", async 
   await scan.seesSharedImage("scorecard-half-moon-bay-golf-links.png");
 });
 
+test("a hole left blank shows how many holes the card has, until it is filled in", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNoReviewProgress();
+  await scan.clearHole(5, ["strokes", "putts"]);
+  await scan.seesReviewProgress("17/18");
+  await scan.typeStrokes(5, 4);
+  await scan.typePutts(5, 2);
+  await scan.seesNoReviewProgress();
+});
+
+test("a round saved with a blank hole says how many holes it has and that it doesn't count yet", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.clearHole(5, ["strokes", "putts"]);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedProgress(
+    "17/18",
+    "Saved with 17 of 18 holes. It won't count toward your handicap or scoring average until every hole has a score.",
+  );
+});
+
+test("a nine saved with a blank hole is out of 9, and a finished round says nothing", async ({ scan }) => {
+  await scan.open({ scan: nineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.clearHole(3, ["strokes", "putts"]);
+  await scan.seesReviewProgress("8/9");
+  await scan.tapSave();
+  await scan.seesSavedProgress(
+    "8/9",
+    "Saved with 8 of 9 holes. It won't count toward your handicap or scoring average until every hole has a score.",
+  );
+});
+
+test("a finished round is saved with no tag and no note", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedWithoutProgress();
+});
+
 test("a card scanned as 9 holes tells the scan so, is checked as one nine, and saves as the front nine", async ({ scan }) => {
   await scan.open({ scan: nineCard });
   await scan.chooseScorecard();

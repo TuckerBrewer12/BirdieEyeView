@@ -1,11 +1,12 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { Round, type RoundSummary } from "@/domain";
-import { populatedNines, populatedRounds } from "@/testing/fixtures/rounds";
+import { populatedNines, populatedRounds, populatedUnfinished } from "@/testing/fixtures/rounds";
 import { RoundPreview } from "./RoundPreview";
 
 const [halfMoonBay, , , scanned] = populatedRounds.map(Round.fromSummary);
 const [twilight] = populatedNines.map(Round.fromSummary);
+const [fourteen, , fourOfNine] = populatedUnfinished.map(Round.fromSummary);
 
 const blank: RoundSummary = {
   ...scanned,
@@ -128,6 +129,36 @@ describe("RoundPreview nine-hole tag", () => {
     const bars = container.querySelectorAll('[data-slot="hole-score-bars"]');
     expect(bars).toHaveLength(1);
     expect(bars[0]?.children).toHaveLength(9);
+  });
+});
+
+describe("RoundPreview progress tag", () => {
+  const tagOf = (node: React.ReactElement) =>
+    render(node).container.querySelector('[data-slot="round-progress-tag"]')?.textContent ?? null;
+
+  it("shows the holes played out of the round's holes on every variant that lists a score", () => {
+    expect(tagOf(<RoundPreview round={fourteen} />)).toBe("14/18");
+    expect(tagOf(<RoundPreview variant="history" round={fourteen} />)).toBe("14/18");
+    expect(tagOf(<RoundPreview variant="compact" round={fourteen} />)).toBe("14/18");
+    expect(tagOf(<RoundPreview variant="compact" layout="stacked" round={fourteen} />)).toBe("14/18");
+    expect(tagOf(<RoundPreview variant="summary" round={fourteen} />)).toBe("14/18");
+    expect(tagOf(<RoundPreview round={fourOfNine} />)).toBe("4/9");
+  });
+
+  it("keeps the total so far and its to par beside the tag", () => {
+    const { container } = render(<RoundPreview round={fourteen} />);
+    expect([fourteen.score, fourteen.toPar]).toEqual([62, 6]);
+    expect(preview(container)).toHaveTextContent(/62\+614\/18$/);
+  });
+
+  it("shows nothing on a finished round, a nine or an 18", () => {
+    expect(tagOf(<RoundPreview round={halfMoonBay} />)).toBeNull();
+    expect(tagOf(<RoundPreview round={twilight} />)).toBeNull();
+    expect(tagOf(<RoundPreview variant="summary" round={twilight} />)).toBeNull();
+  });
+
+  it("shows nothing when the reply has no count of holes played", () => {
+    expect(tagOf(<RoundPreview round={{ ...fourteen, holesPlayed: null }} />)).toBeNull();
   });
 });
 

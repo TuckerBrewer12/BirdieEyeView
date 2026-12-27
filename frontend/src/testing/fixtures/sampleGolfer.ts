@@ -2051,6 +2051,7 @@ export const sampleGolfer = {
           {"hole_number": 18, "kind": "par", "running_to_par": 7, "strokes": 5}
         ],
         "holes": 18,
+        "holes_played": 18,
         "id": "0617bc8a-76ba-5b80-8e8d-52a19f07feed",
         "score_counts": {"birdie": 1, "bogey": 6, "double": 1, "eagle": 0, "par": 10, "quad": 0, "triple": 0},
         "tee_box": "Blue",
@@ -2087,6 +2088,7 @@ export const sampleGolfer = {
           {"hole_number": 18, "kind": "bogey", "running_to_par": 9, "strokes": 5}
         ],
         "holes": 18,
+        "holes_played": 18,
         "id": "c96b797b-8476-55e3-93d3-feca94cdc806",
         "score_counts": {"birdie": 2, "bogey": 7, "double": 2, "eagle": 0, "par": 7, "quad": 0, "triple": 0},
         "tee_box": "Blue",
@@ -2123,6 +2125,7 @@ export const sampleGolfer = {
           {"hole_number": 18, "kind": "par", "running_to_par": 3, "strokes": 5}
         ],
         "holes": 18,
+        "holes_played": 18,
         "id": "8d412153-b640-567c-b361-5eb47ecb4efd",
         "score_counts": {"birdie": 1, "bogey": 4, "double": 0, "eagle": 0, "par": 13, "quad": 0, "triple": 0},
         "tee_box": "Blue",
@@ -2159,6 +2162,7 @@ export const sampleGolfer = {
           {"hole_number": 18, "kind": "par", "running_to_par": 7, "strokes": 5}
         ],
         "holes": 18,
+        "holes_played": 18,
         "id": "9b10c525-e9f3-553c-b698-eb23d1e06bbd",
         "score_counts": {"birdie": 0, "bogey": 7, "double": 0, "eagle": 0, "par": 11, "quad": 0, "triple": 0},
         "tee_box": "Blue",

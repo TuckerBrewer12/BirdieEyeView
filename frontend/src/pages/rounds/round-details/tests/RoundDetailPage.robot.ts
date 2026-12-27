@@ -140,6 +140,17 @@ export class RoundDetailRobot {
     return this;
   }
 
+  async seesProgress(label: string): Promise<this> {
+    await expect(this.page.locator('[data-slot="round-summary"] [data-slot="round-progress-tag"]')).toHaveText(label);
+    return this;
+  }
+
+  async seesNoProgress(): Promise<this> {
+    await expect(this.page.locator('[data-slot="round-summary"]')).toBeVisible();
+    await expect(this.page.locator('[data-slot="round-progress-tag"]')).toHaveCount(0);
+    return this;
+  }
+
   async seesNet(net: number, courseHandicap: number): Promise<this> {
     const summary = this.page.locator('[data-slot="round-summary"]');
     await expect(summary.getByText(`Net · hcp ${courseHandicap}`, { exact: true }).locator("..")).toContainText(String(net));
