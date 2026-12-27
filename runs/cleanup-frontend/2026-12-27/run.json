@@ -1,0 +1,66 @@
+{
+  "version": 1,
+  "task": "cleanup-frontend",
+  "date": "2026-12-27",
+  "branch": null,
+  "pr": null,
+  "title": "No new PR: three frontend cleanups wait for review",
+  "summary": "#1037, #1071 and #1090 are still open, which is this routine's limit. #1071 and #1090 now include today's main, which cleared their 8 old screenshot failures.",
+  "reviewFirst": [
+    "#1071: test-only, all checks pass",
+    "#1090: deletions only; build Android and iOS once before the next native release",
+    "#1037: one dashboard layout for phone and desktop"
+  ],
+  "stillOpen": [
+    "#1037, #1071 and #1090 need a review and merge"
+  ],
+  "next": "Pick a new cleanup once one of the three merges.",
+  "session": "https://claude.ai/code/session_01EXYct8gtpMq6375cA63ukZ",
+  "startedAt": "2026-12-27T09:15:00Z",
+  "finishedAt": "2026-12-27T09:25:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "Merged main into #1071 and #1090; all checks pass"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "skipped",
+      "detail": "Skipped: 3 PRs open"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "skipped",
+      "detail": "Skipped"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "skipped",
+      "detail": "None opened"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "ok",
+      "detail": "#1071 and #1090 green, no review comments to answer"
+    }
+  ],
+  "checks": [
+    {
+      "name": "All three PRs merged together on main",
+      "status": "ok",
+      "detail": "No conflicts; 1,257 unit tests, lint, types and knip pass"
+    },
+    {
+      "name": "Screenshots on #1071 and #1090",
+      "status": "ok",
+      "detail": "4 of 4 shards pass, were 3 failing"
+    }
+  ],
+  "screenshots": []
+}
