@@ -3,7 +3,7 @@ import { useIsFetching, useQueryClient, type QueryClient } from "@tanstack/react
 import { matchPath, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/auth";
 import { forgetOtherGolfers } from "@/data/playerCache";
-import { lazyWithPreload } from "@/lib/lazyWithPreload";
+import { lazyWithPreload, resolvedSynchronously } from "@/lib/lazyWithPreload";
 import { reloadOnceForNewDeploy } from "@/lib/reloadOnceForNewDeploy";
 import { hasSessionToken } from "@/lib/sessionToken";
 import { AnalyticsPage as AnalyticsNow } from "@/pages/analytics";
@@ -16,14 +16,8 @@ import { SettingsPage as SettingsNow } from "@/pages/settings";
 import { FriendsInboxPage as FriendsInboxNow, SocialPage as SocialNow } from "@/pages/social";
 
 type Page = ComponentType<{ userId: string }>;
-type PageModule = { default: Page };
 
 const loaders: Array<{ path: string; load: () => Promise<Page> }> = [];
-
-function resolvedSynchronously(page: Page): Promise<PageModule> {
-  const thenable = { then: (resolve: (module: PageModule) => void) => resolve({ default: page }) };
-  return thenable as unknown as Promise<PageModule>;
-}
 
 function onDemand(path: string, load: () => Promise<Page>): Page {
   let loaded: Page | undefined;
