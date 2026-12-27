@@ -71,6 +71,23 @@ describe("playerCache", () => {
     ]);
   });
 
+  it("drops an answer asked for before the change", async () => {
+    const dashboard = queryKeys.dashboard("user-1");
+    const client = cacheWith([dashboard]);
+    let answer: (score: number) => void = () => undefined;
+    const early = client.prefetchQuery({
+      queryKey: dashboard,
+      queryFn: () => new Promise<number>((resolve) => (answer = resolve)),
+    });
+
+    await roundsChanged(client, "user-1");
+    answer(80);
+    await early;
+
+    expect(client.getQueryData(dashboard)).toEqual({});
+    expect(stale(client, [dashboard])).toEqual([dashboard]);
+  });
+
   it("settles even when a mounted query's refetch fails", async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(queryKeys.analytics("user-1", { limit: 20 }), {});

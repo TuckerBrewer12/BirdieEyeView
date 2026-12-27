@@ -47,6 +47,15 @@ test("a hole's score typed in edit mode is kept after saving", async ({ roundDet
   await roundDetail.seesScore(80);
 });
 
+test("saving an edit fetches the dashboard's new figures before the golfer goes there", async ({ roundDetail }) => {
+  await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+  await roundDetail.seesDashboardFetched(1);
+  await roundDetail.tapEdit();
+  await roundDetail.typeStrokes(1, 7);
+  await roundDetail.tapSave();
+  await roundDetail.seesDashboardFetched(2);
+});
+
 test("a hole's score cleared in edit mode stays cleared after saving", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.seesScore(78);
