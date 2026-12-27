@@ -14,7 +14,7 @@ export type SocialRepository = FriendsRepository & Pick<UserRepository, "getUser
 
 const socialRepository: SocialRepository = { ...friendsRepository, getUser: userRepository.getUser };
 
-const MOST_FETCHED_AHEAD = 5;
+const MOST_FETCHED_AHEAD = 10;
 
 export interface SocialPageViewModel {
   loading: boolean;
