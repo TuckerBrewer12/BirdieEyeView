@@ -162,6 +162,9 @@ class SaveRoundRequest(BaseModel):
     date: Optional[str] = None
     notes: Optional[Notes] = None
     nine: Optional[Literal["front", "back"]] = None
+    course_total_holes: Optional[Literal[9, 18]] = Field(
+        default=None, description="How many holes a new course has, sent with its front nine."
+    )
 
     _normalize_ratings = field_validator("tee_slope_rating", "tee_course_rating", mode="before")(decimal_field)
     _normalize_yardages = field_validator("tee_yardages", mode="before")(_string_keyed_yardages)
@@ -214,6 +217,7 @@ class SaveRoundRequest(BaseModel):
             played_on=datetime.fromisoformat(self.date) if self.date else None,
             notes=self.notes,
             intended_holes=NINES[self.nine] if self.nine else None,
+            course_total_holes=self.course_total_holes,
         )
 
     def _scanned_tees(self) -> List[ScannedTee]:

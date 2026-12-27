@@ -27,7 +27,7 @@ from services import auth_tokens
 from api import scan_uploads
 from api import stats_answers
 from api.routers import auth, courses, scan, scan_reports
-from services.golfcourse_api_service import CourseProviderUnavailable, GolfCourseAPIService
+from services.golfcourse_api_service import CourseProviderNotFound, CourseProviderUnavailable, GolfCourseAPIService
 from services import gemini_table_merger, scan_ocr
 from database import DatabaseManager
 from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityError, NotFoundError
@@ -1750,13 +1750,13 @@ def test_a_named_golfers_nine_on_an_eighteen_hole_card_is_read_only_when_nine_ho
     assert eighteen.json()["failure"]["category"] == "unreadable_scores"
 
 
-def test_a_scanned_nine_saves_on_a_new_course_as_a_nine_hole_round(api):
+def test_a_scanned_nine_saves_on_a_new_nine_hole_course_as_a_nine_hole_round(api):
     alice = api.user("alice@example.com")
     scanned = extract_front_nine(api, alice, nine_holes=True)["round"]
 
     saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
         "course_name": "Friends Links", "tee_box": scanned["course"]["tees"][1]["color"], "date": "2026-10-03",
-        "hole_scores": scanned["hole_scores"], "nine": "front",
+        "hole_scores": scanned["hole_scores"], "nine": "front", "course_total_holes": 9,
         "course_holes": [{"hole_number": h["number"], "par": h["par"], "handicap": h["handicap"]}
                          for h in scanned["course"]["holes"]],
         "all_tees": [{"color": t["color"], "hole_yardages": t["hole_yardages"]} for t in scanned["course"]["tees"]],
@@ -2023,16 +2023,21 @@ def save_named(api, golfer, holes, *, name="Nine Links", pars=PARS, date="2026-1
     } | fields)
 
 
-def online_course(monkeypatch, holes: int, *, unread_back=()) -> None:
-    listed = [{"par": PARS[n], "yardage": 400} for n in FULL_ROUND[:holes]]
+def online_course(monkeypatch, holes: int, *, unread_back=(), error: Exception | None = None) -> list:
+    listed = [{"par": PARS.get(n, 4), "yardage": 400} for n in range(1, holes + 1)]
+    asked = []
     for hole in listed[9:]:
         for fact in unread_back:
             hole[fact] = None
 
-    async def details(self, _external_course_id):
+    async def details(self, external_course_id):
+        asked.append(external_course_id)
+        if error is not None:
+            raise error
         return self._parse_course_tees({"course": {"tees": {"male": [{"tee_name": "Blue", "holes": listed}]}}})
 
     monkeypatch.setattr(GolfCourseAPIService, "get_course_details", details)
+    return asked
 
 
 @pytest.mark.parametrize("unread_back", [(), ("par",), ("yardage",), ("par", "yardage")])
@@ -2048,7 +2053,7 @@ def test_a_front_nine_at_an_online_eighteen_never_makes_a_shared_nine_hole_cours
         api.client.get(f"/api/rounds/{saved.json()['id']}", headers=golfer["headers"]).json()["course"]
         for golfer, saved in ((alice, nine), (bob, eighteen))
     )
-    assert (hers["user_id"], hers["total_holes"]) == (alice["id"], 9)
+    assert (hers["user_id"], hers["total_holes"]) == (alice["id"], 18)
     assert (his["user_id"], his["total_holes"]) == (bob["id"] if unread_back else None, 18)
 
 
@@ -2296,28 +2301,33 @@ def test_an_eighteen_with_a_rating_completes_the_course_and_gives_each_nine_its_
     assert {key: nine[key] for key in kept} == {key: before[key] for key in kept}
 
 
-def back_links(api, golfer, *, name="Oak Links", date="2026-11-01", **fields) -> dict:
-    saved = save_named(api, golfer, BACK_NINE, name=name, date=date, nine="back", **{
-        "course_holes": [{"hole_number": n, "par": PARS[n], "handicap": INDEXES[n]} for n in BACK_NINE],
-        "tee_yardages": {str(n): BLUE_YARDS[n] for n in BACK_NINE},
+NINE_NAMES = {FRONT_NINE: "front", BACK_NINE: "back"}
+EITHER_NINE = pytest.mark.parametrize("nine", [FRONT_NINE, BACK_NINE], ids=["front", "back"])
+
+
+def first_nine(api, golfer, holes, *, name="Oak Links", date="2026-11-01", **fields) -> dict:
+    saved = save_named(api, golfer, holes, name=name, date=date, nine=NINE_NAMES[holes], **{
+        "course_holes": [{"hole_number": n, "par": PARS[n], "handicap": INDEXES[n]} for n in holes],
+        "tee_yardages": {str(n): BLUE_YARDS[n] for n in holes},
     } | fields)
     assert saved.status_code == 200, saved.text
     return read(api, golfer, f"rounds/{saved.json()['id']}")
 
 
-def test_a_back_nine_then_the_front_nine_by_name_end_in_one_complete_course(api):
+@pytest.mark.parametrize("first, second", OTHER_NINE)
+def test_either_nine_then_the_other_by_name_end_in_one_complete_course(api, first, second):
     alice = api.user("alice@example.com")
-    back = back_links(api, alice)
+    earlier = first_nine(api, alice, first)
 
-    front = save_scan(api, alice, scan_card(api, alice, FRONT_NINE), course_name="oak links")
+    later = save_scan(api, alice, scan_card(api, alice, second), course_name="oak links")
 
-    assert front.status_code == 200, front.text
-    course = read(api, alice, f"courses/{back['course']['id']}")
+    assert later.status_code == 200, later.text
+    course = read(api, alice, f"courses/{earlier['course']['id']}")
     assert (course["total_holes"], course["par"]) == (18, 72)
     assert layout_of(course) == {n: (PARS[n], INDEXES[n]) for n in FULL_ROUND}
     assert yards_of(course) == {"Blue": BLUE_YARDS}
-    assert read(api, alice, f"rounds/{front.json()['id']}")["course"]["id"] == course["id"]
-    assert own_facts(read(api, alice, f"rounds/{back['id']}")) == own_facts(back)
+    assert read(api, alice, f"rounds/{later.json()['id']}")["course"]["id"] == course["id"]
+    assert own_facts(read(api, alice, f"rounds/{earlier['id']}")) == own_facts(earlier)
     assert count_courses(api) == 1
 
 
@@ -2329,7 +2339,7 @@ def test_a_back_nine_with_unread_pars_saves_without_a_course(api, nine_hole_cour
     existing = nine_hole_course(api, alice) if nine_hole_course_there else None
     before = existing and read(api, alice, f"courses/{existing}")
 
-    detail = back_links(api, alice, name="Nine Links", course_holes=[
+    detail = first_nine(api, alice, BACK_NINE, name="Nine Links", course_holes=[
         {"hole_number": n, "par": None if n in unread else PARS[n]} for n in BACK_NINE
     ], **pick)
 
@@ -2342,22 +2352,43 @@ def test_a_back_nine_with_unread_pars_saves_without_a_course(api, nine_hole_cour
     assert before is None or read(api, alice, f"courses/{existing}") == before
 
 
-@pytest.mark.parametrize("unread", [(14,), BACK_NINE], ids=["one yardage", "every yardage"])
-def test_a_back_nine_with_unread_yardages_makes_the_course_without_that_tee_and_an_eighteen_adds_it(api, unread):
+@pytest.mark.parametrize("unread", [(4,), FRONT_NINE], ids=["one par", "every par"])
+@pytest.mark.parametrize("sent, pick", [
+    (18, {}), (None, {}), (18, {"external_course_id": "ext-18"}), (9, {"external_course_id": "ext-18"}),
+], ids=["typed 18", "typed", "online 18", "online 9"])
+def test_a_front_nine_with_unread_pars_at_an_eighteen_saves_without_a_course(api, monkeypatch, sent, pick, unread):
+    alice = api.user("alice@example.com")
+    online_course(monkeypatch, 18)
+
+    detail = first_nine(api, alice, FRONT_NINE, course_total_holes=sent, course_holes=[
+        {"hole_number": n, "par": None if n in unread else PARS[n]} for n in FRONT_NINE
+    ], **pick)
+
+    assert (detail["course"], detail["course_name_played"], detail["tee_box"]) == (None, "Oak Links", None)
+    assert (detail["intended_holes"], detail["total_score"]) == (list(FRONT_NINE), 45)
+    assert {h["hole_number"]: h["par"] for h in detail["hole_scores"]} == {
+        n: None if n in unread else PARS[n] for n in FRONT_NINE
+    }
+    assert count_courses(api) == 0
+
+
+@EITHER_NINE
+@pytest.mark.parametrize("unread", [(5, 14), FULL_ROUND], ids=["one yardage", "every yardage"])
+def test_a_nine_with_unread_yardages_makes_the_course_without_that_tee_and_an_eighteen_adds_it(api, unread, nine):
     alice = api.user("alice@example.com")
     white = {n: yards - 10 for n, yards in BLUE_YARDS.items()}
-    partly_read = {str(n): white[n] for n in BACK_NINE if n not in unread}
+    partly_read = {str(n): white[n] for n in nine if n not in unread}
 
-    back = back_links(api, alice, tee_box="Blue/White", tee_yardages=None, all_tees=[
-        {"color": "Blue", "hole_yardages": {str(n): BLUE_YARDS[n] for n in BACK_NINE}},
+    half = first_nine(api, alice, nine, tee_box="Blue/White", tee_yardages=None, all_tees=[
+        {"color": "Blue", "hole_yardages": {str(n): BLUE_YARDS[n] for n in nine}},
         {"color": "Blue/White", "hole_yardages": partly_read},
     ])
 
-    assert yards_of(back["course"]) == {"Blue": {n: BLUE_YARDS[n] for n in BACK_NINE}}
-    assert (back["tee_box"], {h["yardage"] for h in back["hole_scores"]}) == ("Blue/White", {None})
+    assert yards_of(half["course"]) == {"Blue": {n: BLUE_YARDS[n] for n in nine}}
+    assert (half["tee_box"], {h["yardage"] for h in half["hole_scores"]}) == ("Blue/White", {None})
 
-    only_tee = back_links(api, alice, name="Elm Links", tee_yardages={
-        str(n): BLUE_YARDS[n] for n in BACK_NINE if n not in unread
+    only_tee = first_nine(api, alice, nine, name="Elm Links", tee_yardages={
+        str(n): BLUE_YARDS[n] for n in nine if n not in unread
     })
     assert (only_tee["course"]["tees"], only_tee["tee_box"], only_tee["par"]) == ([], "Blue", 36)
 
@@ -2365,23 +2396,24 @@ def test_a_back_nine_with_unread_yardages_makes_the_course_without_that_tee_and_
     assert save_scan(api, alice, full, course_name="Oak Links").status_code == 200
     assert save_scan(api, alice, full, course_name="Elm Links").status_code == 200
 
-    assert yards_of(read(api, alice, f"courses/{back['course']['id']}")) == {"Blue": BLUE_YARDS, "BLUE/WHITE": white}
+    assert yards_of(read(api, alice, f"courses/{half['course']['id']}")) == {"Blue": BLUE_YARDS, "BLUE/WHITE": white}
     later = lambda round_: {h["hole_number"]: h["yardage"] for h in read(api, alice, f"rounds/{round_['id']}")["hole_scores"]}
-    assert later(back) == {n: white[n] for n in BACK_NINE}
-    assert later(only_tee) == {n: BLUE_YARDS[n] for n in BACK_NINE}
+    assert later(half) == {n: white[n] for n in nine}
+    assert later(only_tee) == {n: BLUE_YARDS[n] for n in nine}
 
 
+@EITHER_NINE
 @pytest.mark.parametrize("shared_since", [False, True])
-def test_a_back_nine_from_the_online_search_is_private_and_a_later_eighteen_completes_it(api, monkeypatch, shared_since):
+def test_a_nine_from_the_online_search_is_private_and_a_later_eighteen_completes_it(api, monkeypatch, shared_since, nine):
     alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
     online_course(monkeypatch, 18)
     pick = {"name": "Online Links", "external_course_id": "ext-18"}
 
-    back = save_named(api, alice, BACK_NINE, nine="back", **pick)
+    half = save_named(api, alice, nine, nine=NINE_NAMES[nine], **pick)
 
-    assert back.status_code == 200, back.text
-    course = read(api, alice, f"rounds/{back.json()['id']}")["course"]
-    assert (course["user_id"], course["total_holes"], course["back_nine_par"]) == (alice["id"], 18, 36)
+    assert half.status_code == 200, half.text
+    course = read(api, alice, f"rounds/{half.json()['id']}")["course"]
+    assert (course["user_id"], course["total_holes"], course[f"{NINE_NAMES[nine]}_nine_par"]) == (alice["id"], 18, 36)
     if shared_since:
         assert save_named(api, bob, FULL_ROUND, **pick).status_code == 200
         [(name, owner)] = [(c["name"], read(api, bob, f"courses/{c['id']}")["user_id"])
@@ -2397,21 +2429,40 @@ def test_a_back_nine_from_the_online_search_is_private_and_a_later_eighteen_comp
     assert count_courses(api) == 1 + shared_since
 
 
-@pytest.mark.parametrize("holes", [BACK_NINE, FULL_ROUND])
-def test_an_online_pick_with_other_pars_never_touches_the_golfers_half_known_course_of_that_name(api, monkeypatch, holes):
+@pytest.mark.parametrize("known, holes", [(BACK_NINE, BACK_NINE), (FRONT_NINE, FRONT_NINE), (BACK_NINE, FULL_ROUND)])
+def test_an_online_pick_with_other_pars_never_touches_the_golfers_half_known_course_of_that_name(
+    api, monkeypatch, known, holes
+):
     alice = api.user("alice@example.com")
     online_course(monkeypatch, 18)
-    changed = {10: 5 if PARS[10] != 5 else 4}
-    mine = back_links(api, alice, course_holes=[{"hole_number": n, "par": (PARS | changed)[n]} for n in BACK_NINE])["course"]["id"]
+    changed = {known[0]: 5}
+    mine = first_nine(api, alice, known, course_holes=[
+        {"hole_number": n, "par": (PARS | changed)[n]} for n in known
+    ])["course"]["id"]
     before = read(api, alice, f"courses/{mine}")
 
     saved = save_named(api, alice, holes, name="Oak Links", external_course_id="ext-18",
-                       **({"nine": "back"} if holes == BACK_NINE else {}))
+                       **({"nine": NINE_NAMES[holes]} if holes in NINE_NAMES else {}))
 
     assert saved.status_code == 200, saved.text
     course = read(api, alice, f"rounds/{saved.json()['id']}")["course"]
-    assert course is None if holes == BACK_NINE else (course["user_id"], course["par"]) == (None, 72)
+    assert course is None if holes in NINE_NAMES else (course["user_id"], course["par"]) == (None, 72)
     assert read(api, alice, f"courses/{mine}") == before
+
+
+@pytest.mark.parametrize("known", [FRONT_NINE, FULL_ROUND], ids=["nine", "eighteen"])
+def test_one_misread_par_never_unlinks_an_online_front_nine_from_the_golfers_own_complete_course(api, monkeypatch, known):
+    alice = api.user("alice@example.com")
+    online_course(monkeypatch, 18)
+    course_id = half_known_course(api, alice, known, total_holes=len(known))
+    before = read(api, alice, f"courses/{course_id}")
+
+    detail = first_nine(api, alice, FRONT_NINE, external_course_id="ext-18", course_holes=[
+        {"hole_number": n, "par": PARS[n] + 1 if n == 4 else PARS[n]} for n in FRONT_NINE
+    ])
+
+    assert detail["course"] and detail["course"]["id"] == course_id
+    assert read(api, alice, f"courses/{course_id}") == before
 
 
 def test_a_back_nine_from_the_online_search_grows_the_golfers_own_nine_hole_course(api, monkeypatch):
@@ -2419,10 +2470,142 @@ def test_a_back_nine_from_the_online_search_grows_the_golfers_own_nine_hole_cour
     online_course(monkeypatch, 18)
     course_id, _earlier = nine_links(api, alice)
 
-    detail = back_links(api, alice, name="Nine Links", external_course_id="ext-18")
+    detail = first_nine(api, alice, BACK_NINE, name="Nine Links", external_course_id="ext-18")
 
     assert (detail["course"]["id"], detail["course"]["total_holes"], detail["par"]) == (course_id, 18, 36)
     assert count_courses(api) == 1
+
+
+@pytest.mark.parametrize("sent, size", [(18, 18), (None, 18), (9, 9)])
+def test_a_front_nine_at_a_new_course_makes_the_golfers_own_course_of_the_size_sent(api, sent, size):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+
+    front = first_nine(api, alice, FRONT_NINE, course_total_holes=sent, tee_yardages=BLUE_YARDS, course_holes=[
+        {"hole_number": n, "par": PARS[n], "handicap": INDEXES[n]} for n in FULL_ROUND
+    ])
+
+    course = read(api, alice, f"courses/{front['course']['id']}")
+    assert (course["user_id"], course["total_holes"], course["par"]) == (alice["id"], size, 36 if size == 9 else None)
+    assert (course["front_nine_par"], course["back_nine_par"]) == (36, None)
+    assert layout_of(course) == {n: (PARS[n], INDEXES[n]) for n in FRONT_NINE}
+    assert yards_of(course) == {"Blue": {n: BLUE_YARDS[n] for n in FRONT_NINE}}
+    assert (front["intended_holes"], front["total_score"], front["par"], front["tee_box"]) == (list(FRONT_NINE), 45, 36, "Blue")
+    assert {h["hole_number"]: h["yardage"] for h in front["hole_scores"]} == {n: BLUE_YARDS[n] for n in FRONT_NINE}
+    listed = lambda golfer: [(c["name"], c["total_holes"]) for c in read(api, golfer, f"courses?user_id={golfer['id']}")]
+    assert (listed(alice), listed(bob)) == ([("Oak Links", size)], [])
+
+
+@pytest.mark.parametrize("sent", [18, None])
+def test_a_back_nine_picked_from_the_list_completes_an_eighteen_made_from_a_front_nine(api, sent):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    differential = lambda: read(api, alice, f"stats/analytics/{alice['id']}")["handicap_trend"][0]["differential"]
+    front = first_nine(api, alice, FRONT_NINE, course_total_holes=sent)
+    course_id, before = front["course"]["id"], differential()
+
+    saved = save_scan(api, alice, scan_card(api, alice, BACK_NINE, course_id=course_id), course_id=course_id)
+
+    assert saved.status_code == 200, saved.text
+    back, course = read(api, alice, f"rounds/{saved.json()['id']}"), read(api, alice, f"courses/{course_id}")
+    assert (back["course"]["id"], back["intended_holes"], back["par"]) == (course_id, list(BACK_NINE), 36)
+    assert (course["total_holes"], course["par"], yards_of(course)) == (18, 72, {"Blue": BLUE_YARDS})
+    assert layout_of(course) == {n: (PARS[n], INDEXES[n]) for n in FULL_ROUND}
+    assert own_facts(read(api, alice, f"rounds/{front['id']}")) == own_facts(front)
+    assert differential() == before is not None
+    assert count_courses(api) == 1
+
+
+@pytest.mark.parametrize("online, sent, size, shared", [
+    (18, None, 18, False), (18, 9, 18, False), (18, 18, 18, False),
+    (9, None, 9, True), (9, 9, 9, True), (9, 18, 18, False),
+    (27, None, 18, False), (27, 9, 9, False),
+    (CourseProviderUnavailable("down"), None, 18, False), (CourseProviderUnavailable("down"), 9, 9, False),
+    (CourseProviderNotFound("ext-1"), None, 18, False), (CourseProviderNotFound("ext-1"), 9, 9, False),
+], ids=str)
+def test_the_online_hole_count_beats_a_golfers_nine_but_not_a_card_that_shows_eighteen(
+    api, monkeypatch, online, sent, size, shared
+):
+    alice = api.user("alice@example.com")
+    known = isinstance(online, int)
+    asked = online_course(monkeypatch, online if known else 18, error=None if known else online)
+
+    saved = save_named(api, alice, FRONT_NINE, nine="front", external_course_id="ext-1", course_total_holes=sent)
+
+    assert saved.status_code == 200, saved.text
+    course = read(api, alice, f"rounds/{saved.json()['id']}")["course"]
+    assert (course["total_holes"], course["user_id"]) == (size, None if shared else alice["id"])
+    assert layout_of(course) == {n: (PARS[n], n) for n in FRONT_NINE}
+    assert asked == ([] if sent == 18 else ["ext-1"])
+
+
+@pytest.mark.parametrize("pick", [{}, {"external_course_id": "ext-1"}], ids=["typed", "online search"])
+def test_a_real_nine_hole_course_still_needs_every_par(api, monkeypatch, pick):
+    alice = api.user("alice@example.com")
+    online_course(monkeypatch, 9)
+
+    refused = save_named(api, alice, FRONT_NINE, nine="front", course_total_holes=9, course_holes=[
+        {"hole_number": n, "par": None if n == 4 else PARS[n]} for n in FRONT_NINE
+    ], **pick)
+
+    assert (refused.status_code, refused.json()["detail"]) == (
+        422, "Course data is incomplete. Missing par for holes 4."
+    )
+    assert (count_courses(api), read(api, alice, f"rounds/user/{alice['id']}")) == (0, [])
+
+
+@pytest.mark.parametrize("pick", [{}, {"external_course_id": "ext-1"}], ids=["typed", "online search"])
+@pytest.mark.parametrize("online, sent", [(18, 18), (18, None), (9, 9)])
+@pytest.mark.parametrize("known", [FRONT_NINE, FULL_ROUND], ids=["nine", "eighteen"])
+def test_a_front_nine_never_changes_the_size_of_a_course_the_golfer_already_has(api, monkeypatch, known, online, sent, pick):
+    alice = api.user("alice@example.com")
+    online_course(monkeypatch, online)
+    course_id = half_known_course(api, alice, known, total_holes=len(known))
+    before = read(api, alice, f"courses/{course_id}")
+
+    detail = first_nine(api, alice, FRONT_NINE, course_total_holes=sent, **pick)
+
+    assert (detail["course"]["id"], detail["intended_holes"], detail["par"]) == (course_id, list(FRONT_NINE), 36)
+    assert read(api, alice, f"courses/{course_id}") == before
+    assert count_courses(api) == 1
+
+
+@pytest.mark.parametrize("holes, shared", [(BACK_NINE, False), (FULL_ROUND, True)])
+def test_a_back_nine_or_an_eighteen_is_at_an_eighteen_whatever_size_is_sent(api, monkeypatch, holes, shared):
+    alice = api.user("alice@example.com")
+    online_course(monkeypatch, 18)
+    nine = {"nine": "back"} if holes == BACK_NINE else {}
+
+    for name, pick in (("Typed Links", {}), ("Online Links", {"external_course_id": "ext-1"})):
+        for sent in (9, 18):
+            saved = save_named(api, alice, holes, name=f"{name} {sent}", course_total_holes=sent, **nine, **pick)
+            assert saved.status_code == 200, saved.text
+            course = read(api, alice, f"rounds/{saved.json()['id']}")["course"]
+            assert (course["total_holes"], course["user_id"]) == (18, None if shared and pick else alice["id"])
+
+
+def test_a_front_nine_counts_the_same_at_a_new_eighteen_as_at_a_nine_hole_course(api):
+    def figures(golfer, round_id):
+        detail = read(api, golfer, f"rounds/{round_id}")
+        row = read(api, golfer, f"stats/dashboard/{golfer['id']}")["whs"]["rows"][-1]
+        return [detail[key] for key in ("total_score", "par", "to_par", "course_handicap", "net_score", "intended_holes")], [
+            row[key] for key in ("differential", "score", "course_rating", "slope_rating", "nine_details")
+        ]
+
+    counted = {}
+    for size in (9, 18):
+        golfer = api.user(f"golfer{size}@example.com")
+        api.client.patch(f"/api/users/{golfer['id']}", headers=golfer["headers"], json={"handicap": 14.0}).raise_for_status()
+        front = first_nine(
+            api, golfer, FRONT_NINE, course_total_holes=size, tee_course_rating=35.2, tee_slope_rating=118,
+            hole_scores=[{"hole_number": n, "strokes": PARS[n]} for n in FRONT_NINE],
+        )
+        assert front["course"]["total_holes"] == size
+        counted[size] = figures(golfer, front["id"])
+
+    assert counted[9] == counted[18]
+    (round_figures, handicap_row) = counted[18]
+    assert round_figures == [36, 36, 0, None, None, list(FRONT_NINE)]
+    assert handicap_row[0] == 8.5
 
 
 @pytest.mark.parametrize("known", [FRONT_NINE, BACK_NINE])

@@ -1,7 +1,7 @@
 import logging
 from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from pydantic import ValidationError
 
@@ -55,6 +55,13 @@ class ReviewedScan:
     played_on: Optional[datetime] = None
     notes: Optional[str] = None
     intended_holes: Optional[Tuple[int, ...]] = None
+    course_total_holes: Optional[int] = None
+
+    @property
+    def is_nine_of_an_eighteen(self) -> bool:
+        return self.intended_holes == BACK_NINE or (
+            self.intended_holes == FRONT_NINE and self.course_total_holes == HOLES_PER_ROUND
+        )
 
 
 @dataclass
@@ -116,35 +123,41 @@ class ScanService:
             )
             if existing:
                 return await self._plan_existing(existing, scan, scanned)
-            if scan.intended_holes == BACK_NINE:
-                if another_course:
+            if scan.intended_holes is None:
+                self._require_complete(scanned, scan.tee_box)
+            provider_tees = [] if scan.is_nine_of_an_eighteen else await self._provider_tees(scan.external_course_id)
+            scan, scanned = self._at_new_course(scan, scanned, provider_tees)
+            if scan.is_nine_of_an_eighteen:
+                keeps_own_link = scan.intended_holes == FRONT_NINE and own is not None and self._knows_every_par(own)
+                if another_course and not keeps_own_link:
                     return _CoursePlan(course=None)
                 return await self._plan_user_course(scan, scanned, own)
             self._require_complete(scanned, scan.tee_box)
-            verified = await self._verify_with_provider(scan.external_course_id, scanned)
+            verified = self._verified(scan.external_course_id, scanned, provider_tees)
             if verified is not None:
                 master = verified.model_copy(update={"external_course_id": scan.external_course_id})
                 return _CoursePlan(course=master, create=True, create_owner_id=None)
             return await self._plan_user_course(scan, scanned, own)
 
         if scan.course_name:
-            return await self._plan_user_course(scan, scanned, own)
+            return await self._plan_user_course(*self._at_new_course(scan, scanned), own)
 
         raise ScanSaveRejected(["Link a course or type the course name to save this round."])
 
     async def _plan_user_course(self, scan: ReviewedScan, scanned: Course, own: Optional[Course]) -> _CoursePlan:
         if not scanned.name:
             raise ScanSaveRejected(["Enter the course name."])
-        if scan.intended_holes == BACK_NINE and (own is None or own.total_holes == HOLES_PER_NINE):
-            half_known = self._with_only_the_back_nine(scanned)
-            if not half_known.is_half_known():
+        grows_own = own is not None and own.total_holes == HOLES_PER_NINE and scan.intended_holes == BACK_NINE
+        if scan.is_nine_of_an_eighteen and (own is None or grows_own):
+            if not scanned.is_half_known():
                 return _CoursePlan(course=None)
             if own is None:
+                whole_tees = [tee for tee in scanned.tees if tee.hole_yardages.keys() == set(scan.intended_holes)]
+                half_known = scanned.model_copy(update={"tees": whole_tees})
                 return _CoursePlan(course=half_known, create=True, create_owner_id=scan.user_id)
         if own:
             plan = await self._plan_existing(own, scan, scanned)
-            known = {hole.number for hole in own.holes if hole.par is not None}
-            if known.issuperset(own.get_expected_holes() or FULL_ROUND):
+            if self._knows_every_par(own):
                 return plan
             self._refuse_another_course(own, scan)
             return replace(plan, pars_must_match=True)
@@ -152,14 +165,25 @@ class ScanService:
         return _CoursePlan(course=scanned, create=True, create_owner_id=scan.user_id)
 
     @staticmethod
-    def _with_only_the_back_nine(scanned: Course) -> Course:
-        back = set(BACK_NINE)
-        return scanned.model_copy(update={
-            "total_holes": HOLES_PER_ROUND,
-            "holes": [hole for hole in scanned.holes if hole.number in back],
+    def _at_new_course(
+        scan: ReviewedScan, scanned: Course, provider_tees: Sequence[ProviderTee] = ()
+    ) -> Tuple[ReviewedScan, Course]:
+        nine = scan.intended_holes
+        if nine is None:
+            return scan, scanned
+        listed = _listed_holes(provider_tees)
+        if scan.is_nine_of_an_eighteen:
+            total_holes = HOLES_PER_ROUND
+        elif listed in (HOLES_PER_NINE, HOLES_PER_ROUND):
+            total_holes = listed
+        else:
+            total_holes = scan.course_total_holes or HOLES_PER_ROUND
+        return replace(scan, course_total_holes=total_holes), scanned.model_copy(update={
+            "total_holes": total_holes,
+            "holes": [hole for hole in scanned.holes if hole.number in nine],
             "tees": [
-                tee.model_copy(update={"hole_yardages": {n: tee.hole_yardages[n] for n in BACK_NINE}})
-                for tee in scanned.tees if back <= tee.hole_yardages.keys()
+                tee.model_copy(update={"hole_yardages": {n: y for n, y in tee.hole_yardages.items() if n in nine}})
+                for tee in scanned.tees
             ],
         })
 
@@ -178,7 +202,8 @@ class ScanService:
             and self._scan_differs_from(course, scanned)
             and scanned.has_required_course_data()
         ):
-            verified = await self._verify_with_provider(course.external_course_id, scanned)
+            provider_tees = await self._provider_tees(course.external_course_id)
+            verified = self._verified(course.external_course_id, scanned, provider_tees)
             if verified is not None:
                 update = self._keep_unscanned_ratings(course, verified)
                 if self._scan_differs_from(course, update):
@@ -210,6 +235,11 @@ class ScanService:
         return True
 
     @staticmethod
+    def _knows_every_par(course: Course) -> bool:
+        known = {hole.number for hole in course.holes if hole.par is not None}
+        return known.issuperset(course.get_expected_holes() or FULL_ROUND)
+
+    @staticmethod
     def _pars_differ(course: Course, scan: ReviewedScan) -> bool:
         pars = {hole.number: hole.par for hole in scan.course_holes}
         return any(hole.par is not None and pars.get(hole.number) not in (None, hole.par) for hole in course.holes)
@@ -222,12 +252,18 @@ class ScanService:
                 "If it is the same course, pick it from the course list. If not, give this one another name.",
             ])
 
-    async def _verify_with_provider(self, external_course_id: str, scanned: Course) -> Optional[Course]:
+    async def _provider_tees(self, external_course_id: str) -> List[ProviderTee]:
         try:
-            provider_tees = await self._course_api.get_course_details(external_course_id)
+            return await self._course_api.get_course_details(external_course_id)
         except (CourseProviderUnavailable, CourseProviderNotFound) as exc:
             logger.info("Course verification skipped for external_course_id=%s: %s",
                         external_course_id, type(exc).__name__)
+            return []
+
+    def _verified(
+        self, external_course_id: str, scanned: Course, provider_tees: List[ProviderTee]
+    ) -> Optional[Course]:
+        if not provider_tees:
             return None
         matches = self._provider_matches(scanned, provider_tees)
         logger.info("Course verification for external_course_id=%s: verified=%s",
@@ -248,7 +284,7 @@ class ScanService:
         pars = {hole.number: hole.par for hole in scanned.holes}
         if any(pars.get(n) is None for n in expected):
             return None
-        if max((p.hole_count for p in provider_tees), default=0) != len(expected):
+        if _listed_holes(provider_tees) != len(expected):
             return None
         matches = []
         for tee in scanned.tees:
@@ -549,6 +585,10 @@ class ScanService:
                     return course_tee.color
 
         return tee_box
+
+
+def _listed_holes(provider_tees: Sequence[ProviderTee]) -> Optional[int]:
+    return max((tee.hole_count for tee in provider_tees), default=None)
 
 
 def _messages(error: ValidationError) -> List[str]:

@@ -51,8 +51,8 @@ async def count(database_manager, sql: str, *args) -> int:
         return await conn.fetchval(sql, *args)
 
 
-@pytest.mark.parametrize("nine", ["front", "back"])
-async def test_failed_round_write_rolls_back_the_new_course(database_manager, nine):
+@pytest.mark.parametrize("nine, size", [("front", 18), ("front", 9), ("back", 18)])
+async def test_failed_round_write_rolls_back_the_new_course(database_manager, nine, size):
     user = await create_user(database_manager, email="rollback@example.com")
     service, _ = make_service(database_manager)
     real_create_round = database_manager.rounds.create_round
@@ -62,9 +62,7 @@ async def test_failed_round_write_rolls_back_the_new_course(database_manager, ni
         raise RuntimeError("simulated failure after the round insert")
 
     database_manager.rounds.create_round = create_round_then_fail
-    new_course = await (
-        back_nine_scan(database_manager, user.id, PARS) if nine == "back" else make_scan(database_manager, user.id)
-    )
+    new_course = await first_nine_scan(database_manager, user.id, nine, course_total_holes=size)
 
     with pytest.raises(RuntimeError, match="simulated failure"):
         await service.save_reviewed_scan(new_course)
@@ -136,6 +134,12 @@ async def back_nine_scan(database_manager, user_id: str, pars, *, tee="Blue", **
     } | fields)
 
 
+async def first_nine_scan(database_manager, user_id: str, nine: str, **fields) -> ReviewedScan:
+    if nine == "back":
+        return await back_nine_scan(database_manager, user_id, PARS, **fields)
+    return await make_scan(database_manager, user_id, **{"nine": "front", "course_total_holes": 18} | fields)
+
+
 def save_first(database_manager, service, scan: ReviewedScan) -> None:
     real_transaction = database_manager.transaction
 
@@ -184,11 +188,12 @@ async def test_a_tee_added_by_another_save_a_moment_ago_is_joined_not_repeated(d
     assert saved.tee_box == "Blue"
 
 
+@pytest.mark.parametrize("nine", ["front", "back"])
 @pytest.mark.parametrize("picked_online", [{}, {"external_course_id": "ext-oak"}], ids=["typed", "online search"])
-async def test_saving_the_same_first_back_nine_twice_makes_one_course(database_manager, picked_online):
+async def test_saving_the_same_first_nine_twice_makes_one_course(database_manager, picked_online, nine):
     user = await create_user(database_manager, email="twice@example.com")
     service, provider = make_service(database_manager)
-    scan = await back_nine_scan(database_manager, user.id, PARS, **picked_online)
+    scan = await first_nine_scan(database_manager, user.id, nine, **picked_online)
     save_first(database_manager, service, scan)
 
     with pytest.raises(ScanSaveRejected, match="already exists"):

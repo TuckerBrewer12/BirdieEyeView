@@ -83,9 +83,20 @@ def test_save_round_request_omits_unknown_tee_yardages():
     assert request.all_tees[0].hole_yardages == {"1": 410}
 
 
+@pytest.mark.parametrize("size", [9, 18, None])
+def test_save_round_request_takes_the_size_of_the_course(size):
+    request = SaveRoundRequest(hole_scores=[HoleScoreInput(hole_number=1, strokes=4)], course_total_holes=size)
+
+    assert request.course_total_holes == size
+
+
 @pytest.mark.parametrize(
     "payload",
     [
+        *(
+            {"hole_scores": [{"hole_number": 1, "strokes": 4}], "course_total_holes": size}
+            for size in (0, 1, 10, 12, 17, 19, 27, "eighteen", True)
+        ),
         {"hole_scores": [{"hole_number": 1, "strokes": 2, "putts": 3}]},
         {"hole_scores": [{"hole_number": 1, "strokes": 4}, {"hole_number": 1, "strokes": 4}]},
         {
