@@ -151,7 +151,7 @@ function serveFile(req, res, file, cacheControl) {
   send(res, 200, variant.body, file.contentType, headers);
 }
 
-export function createStaticServer(files) {
+export function createStaticServer(files, { appShellOff = false } = {}) {
   const indexHtml = files.get("/index.html");
   return http.createServer((req, res) => {
     const rawUrl = req.url || "/";
@@ -183,6 +183,7 @@ export function createStaticServer(files) {
 
     let requestPath = pathname;
     if (requestPath.endsWith("/")) requestPath += "index.html";
+    if (appShellOff && requestPath === "/sw.js") requestPath = "/sw-off.js";
 
     const file = files.get(requestPath);
     if (file) {

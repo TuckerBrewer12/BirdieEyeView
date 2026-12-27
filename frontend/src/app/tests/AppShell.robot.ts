@@ -138,6 +138,17 @@ export class AppShellRobot {
     return this;
   }
 
+  async connectionIsLostWhileAway(): Promise<this> {
+    await this.page.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false }));
+    await this.page.route("**/api/**", (route) => route.abort());
+    return this;
+  }
+
+  async reopen(): Promise<this> {
+    await this.page.reload();
+    return this;
+  }
+
   async reopenAnHourLaterWithTheServerFailing(): Promise<this> {
     await this.page.route("**/api/**", badGateway);
     await this.page.clock.install({ time: Date.now() + 60 * 60_000 });
@@ -177,9 +188,14 @@ export class AppShellRobot {
     return this;
   }
 
-  async seesSignedOut(): Promise<this> {
+  async seesLandingPage(): Promise<this> {
     await expect(this.page).toHaveURL(/\/$/);
     await expect(this.nav()).toHaveCount(0);
+    return this;
+  }
+
+  async seesSignedOut(): Promise<this> {
+    await this.seesLandingPage();
     expect(this.backend?.signedOut).toBe(true);
     return this;
   }

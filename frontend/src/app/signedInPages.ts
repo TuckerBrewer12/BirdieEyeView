@@ -3,6 +3,7 @@ import { useIsFetching, useQueryClient, type QueryClient } from "@tanstack/react
 import { matchPath, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/auth";
 import { lazyWithPreload, resolvedSynchronously } from "@/lib/lazyWithPreload";
+import { keepAppShell } from "@/platform/appShell";
 import { reloadOnceForNewDeploy } from "@/lib/reloadOnceForNewDeploy";
 import { hasSessionToken } from "@/lib/sessionToken";
 import { AnalyticsPage as AnalyticsNow } from "@/pages/analytics";
@@ -93,6 +94,7 @@ let preloadedFor: string | null = null;
 
 function preloadAll(client: QueryClient, userId: string) {
   preloadedFor = userId;
+  keepAppShell();
   for (const { load } of loaders) void load().catch(() => undefined);
   for (const path of PREFETCHED_WHEN_IDLE) prefetchPage(client, userId, path);
 }
