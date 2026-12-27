@@ -40,6 +40,12 @@ test("each friend shows their index and last round, and Compare opens Profile ag
   await social.tapCompare("Avery Lin");
 });
 
+test("a friend's comparison is fetched while their row is on screen, before Compare is tapped", async ({ social }) => {
+  await social.open(seed);
+  await social.seesComparisonFetched("user-avery");
+  await social.seesComparisonFetched("user-jordan");
+});
+
 test("answering the open request clears the Requests count", async ({ social }) => {
   await social.open(seed);
   const inbox = await social.tapRequests();

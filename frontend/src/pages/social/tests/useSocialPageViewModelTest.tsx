@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect } from "vitest";
 import type { ReactNode } from "react";
 import { golfers, populatedFriendships } from "@/testing/fixtures/friendships";
+import { labAnalytics } from "@/testing/fixtures/lab";
+import { FakeAnalyticsRepository } from "@/testing/fakes/FakeAnalyticsRepository";
 import { FakeFriendsRepository } from "@/testing/fakes/FakeFriendsRepository";
 import { useSocialPageViewModel } from "../useSocialPageViewModel";
 
@@ -25,6 +27,19 @@ describe("useSocialPageViewModel", () => {
       "Jordan Castellanos",
     ]);
     expect(result.current.showEmpty).toBe(false);
+  });
+
+  it("fetches a comparison ahead once per friend, for at most five of them", async () => {
+    const comparisons = new FakeAnalyticsRepository({ analytics: labAnalytics });
+    const friends = new FakeFriendsRepository({ friendships: populatedFriendships, golfers });
+    const { result } = renderHook(() => useSocialPageViewModel("user-1", friends, comparisons), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => ["a", "a", "b", "c", "d", "e", "f"].forEach((id) => result.current.fetchAhead(id)));
+
+    await waitFor(() =>
+      expect(comparisons.benchmarkRequests).toEqual(["friend:a", "friend:b", "friend:c", "friend:d", "friend:e"]),
+    );
   });
 
   it("counts the requests waiting for the golfer's answer, not the ones they sent", async () => {
