@@ -723,6 +723,32 @@ export class ScanRobot {
     return this;
   }
 
+  private courseHolesButton(holes: 9 | 18) {
+    return this.page.getByRole("group", { name: "Course holes", exact: true }).getByRole("button", { name: `${holes} holes` });
+  }
+
+  async chooseCourseHoles(holes: 9 | 18): Promise<this> {
+    await this.courseHolesButton(holes).click();
+    return this.seesCourseHoles(holes);
+  }
+
+  async seesCourseHoles(holes: 9 | 18): Promise<this> {
+    await expect(this.courseHolesButton(holes)).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async seesNoCourseHolesField(): Promise<this> {
+    await expect(this.page.getByRole("group", { name: "Course holes", exact: true })).toHaveCount(0);
+    return this;
+  }
+
+  async seesSavedCourseHoles(holes: 9 | 18 | null): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1);
+    expect(saved).toBeDefined();
+    expect(saved?.course_total_holes ?? null).toBe(holes);
+    return this;
+  }
+
   async seesSavedCourseName(name: string): Promise<this> {
     const saved = this.backend?.store.savedScans.at(-1);
     expect(saved?.course_id ?? null).toBeNull();

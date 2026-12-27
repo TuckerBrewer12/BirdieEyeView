@@ -18,7 +18,7 @@ import {
   backNineCard,
   cardPlayers,
   nineCard,
-  scannedCard,
+  nineOfEighteenCard, scannedCard,
   twoGolfersNine,
 } from "@/testing/fixtures/scan";
 import { UNREAD_HOLE, unreadCardMessage } from "@/testing/fakes/scanResponses";
@@ -113,6 +113,21 @@ describe("useScanPageViewModel", () => {
     await waitFor(() => expect(result.current.step).toBe("review"));
     expect(result.current.review.courseSearch.query).toBe(SCANNED_COURSE_NAME);
   });
+
+  it.each([[true, true], [false, false]])(
+    "takes 18 holes from the card itself, never from a course picked first (picked: %s)",
+    async (pickedFirst, asks) => {
+      const { result } = renderVm({ result: nineOfEighteenCard });
+      if (pickedFirst) act(() => result.current.pickPresetCourse(pebbleBeachSummary));
+      act(() => result.current.setCard({ holes: 9 }));
+      await pick(result);
+
+      act(() => result.current.extract());
+
+      await waitFor(() => expect(result.current.step).toBe("review"));
+      expect(result.current.review.asksCourseHoles).toBe(asks);
+    },
+  );
 
   it("shows the scan in progress, then the card to check", async () => {
     const { result, scan } = renderVm({ result: scannedCard, holdExtract: true });

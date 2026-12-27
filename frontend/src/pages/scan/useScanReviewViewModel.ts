@@ -4,6 +4,7 @@ import {
   notesToCheck,
   strokesToCheck,
   teeOptions,
+  type CourseHoleCount,
   type PlayedNine,
   type ReviewNote,
   type Round,
@@ -15,12 +16,14 @@ import type { CourseSummary } from "@/domain/course";
 import { coursesRepository, type CoursesRepository } from "../courses/coursesRepository";
 import { useCourse } from "../courses/useCourse";
 import {
+  asksCourseHoles,
   reviewCourseFrom,
   reviewedRound,
   reviewedScan,
   saveRequestFrom,
   scannedTeeOptions,
   todayIso,
+  withCourseHoles,
   withHoleEdit,
   onNineHoleLayout,
   withNine,
@@ -59,6 +62,9 @@ export interface ScanReviewViewModel {
 
   nine: PlayedNine | null;
   setNine: (nine: PlayedNine) => void;
+  asksCourseHoles: boolean;
+  courseHoles: CourseHoleCount;
+  setCourseHoles: (courseHoles: CourseHoleCount) => void;
 
   tees: TeeChoice[];
   teeBox: string;
@@ -185,6 +191,9 @@ export function useScanReviewViewModel(
 
     nine: nineHoleCourse ? null : playedNine,
     setNine: (nine) => update((current) => withNine(current, nine)),
+    asksCourseHoles: !!draft && asksCourseHoles(draft),
+    courseHoles: draft?.courseHoles ?? 18,
+    setCourseHoles: (courseHoles) => update((current) => withCourseHoles(current, courseHoles)),
 
     tees: linkedCourse ? teeOptions(linkedCourse) : scannedTeeOptions(scannedCourse),
     teeBox,

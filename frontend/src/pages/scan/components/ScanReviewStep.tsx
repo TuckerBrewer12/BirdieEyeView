@@ -17,6 +17,7 @@ import {
   Input,
   PageTitle,
   PlayedNinePicker,
+  RoundFormatPicker,
   RoundScorecard,
 } from "@/brand";
 import { formatCourseName } from "@/domain/course";
@@ -92,6 +93,13 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
               </Field>
             </div>
             {review.nine && <PlayedNinePicker nine={review.nine} onChange={review.setNine} />}
+            {review.asksCourseHoles && (
+              <RoundFormatPicker
+                label="Course holes"
+                format={review.courseHoles}
+                onChange={review.setCourseHoles}
+              />
+            )}
           </CardContent>
         </Card>
       </div>

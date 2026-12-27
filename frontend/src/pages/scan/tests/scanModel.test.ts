@@ -12,8 +12,8 @@ import {
 } from "@/testing/fixtures/scan";
 import { holeList, holesToCheck, reviewReasons, ringedBelow, scanFailure } from "../present";
 import {
-  onNineHoleLayout, reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
-  withHoleEdit, withNine, type ScanReviewDraft,
+  asksCourseHoles, onNineHoleLayout, reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
+  withCourseHoles, withHoleEdit, withNine, type ScanReviewDraft,
 } from "../scanModel";
 
 const draft = reviewFromScan(scannedCard, "2026-10-15");
@@ -321,5 +321,91 @@ describe("scanFailure", () => {
 
   it("keeps the server's own reason whole under the title", () => {
     expect(scanFailure("No player row named Tucker.").detail).toBe("No player row named Tucker.");
+  });
+});
+
+describe("the course's holes", () => {
+  const today = "2026-10-15";
+  const front = reviewFromScan(nineCard, today, 9);
+  const eighteenOnCard = reviewFromScan(nineOfEighteenCard, today, 9);
+  const external = (holeCount: number) => {
+    const picked = reviewCourseFrom({ ...pebbleBeachSummary, id: "external:9", source: "external", externalId: "ext-9", holeCount });
+    if ("error" in picked) throw new Error(picked.error);
+    return { ...front, course: picked.course };
+  };
+  const sentFor = (current: ScanReviewDraft) => saveRequestFrom("user-1", current).course_total_holes;
+
+  it("is asked for a front nine at a course that isn't saved, with 18 chosen and nothing sent", () => {
+    expect(front.courseHoles).toBe(18);
+    expect(asksCourseHoles(front)).toBe(true);
+    expect(saveRequestFrom("user-1", front)).not.toHaveProperty("course_total_holes");
+  });
+
+  it("is asked by hand after changing from a saved 18-hole course to a new one", () => {
+    const setup = { course: { id: pebbleBeachCourse.id, name: "Pebble Beach" }, teeBox: "", date: today, holes: 9 as const };
+    const saved = reviewFromSetup(setup, pebbleBeachCourse);
+    expect(asksCourseHoles(saved)).toBe(false);
+    const changed: ScanReviewDraft = { ...saved, course: { status: "named", name: "Muni Nine" } };
+    expect(asksCourseHoles(changed)).toBe(true);
+    expect(saveRequestFrom("user-1", changed)).not.toHaveProperty("course_total_holes");
+    expect(sentFor(withCourseHoles(changed, 9))).toBe(9);
+  });
+
+  it("is asked under a typed name, and by hand", () => {
+    expect(asksCourseHoles({ ...front, course: { status: "named", name: "Muni Nine" } })).toBe(true);
+    const byHand = reviewFromSetup({ course: { id: null, name: "Muni Nine" }, teeBox: "", date: today, holes: 9 }, null);
+    expect(asksCourseHoles(byHand)).toBe(true);
+    expect(sentFor(withCourseHoles(byHand, 9))).toBe(9);
+  });
+
+  it("sends 9 only once the golfer changed it to 9, and nothing when they change it back", () => {
+    const nine = withCourseHoles(front, 9);
+    expect(sentFor(nine)).toBe(9);
+    expect(saveRequestFrom("user-1", withCourseHoles(nine, 18))).not.toHaveProperty("course_total_holes");
+  });
+
+  it("is not asked for a card that shows 18 holes, and sends 18", () => {
+    expect(asksCourseHoles(eighteenOnCard)).toBe(false);
+    expect(sentFor(eighteenOnCard)).toBe(18);
+    expect(sentFor(withCourseHoles(eighteenOnCard, 9))).toBe(18);
+  });
+
+  it("is not asked for a back nine or an 18-hole round, and is not sent", () => {
+    const back = withNine(withCourseHoles(front, 9), "back");
+    expect(asksCourseHoles(back)).toBe(false);
+    expect(saveRequestFrom("user-1", back)).not.toHaveProperty("course_total_holes");
+    expect(asksCourseHoles(draft)).toBe(false);
+    expect(saveRequestFrom("user-1", withCourseHoles(draft, 9))).not.toHaveProperty("course_total_holes");
+    expect(saveRequestFrom("user-1", withNine(eighteenOnCard, "back"))).not.toHaveProperty("course_total_holes");
+  });
+
+  it("is asked again when the front nine comes back", () => {
+    const back = withNine(withCourseHoles(front, 9), "back");
+    expect(sentFor(withNine(back, "front"))).toBe(9);
+    expect(asksCourseHoles(withNine(back, "front"))).toBe(true);
+  });
+
+  it("is not asked, and not sent, for a saved course", () => {
+    const saved = reviewCourseFrom(pebbleBeachSummary);
+    if ("error" in saved) throw new Error(saved.error);
+    const linked = withCourseHoles({ ...front, course: saved.course }, 9);
+    expect(asksCourseHoles(linked)).toBe(false);
+    expect(saveRequestFrom("user-1", linked)).not.toHaveProperty("course_total_holes");
+    expect(saveRequestFrom("user-1", { ...withCourseHoles(eighteenOnCard, 9), course: saved.course })).not.toHaveProperty(
+      "course_total_holes",
+    );
+  });
+
+  it("is asked for a provider's course that comes with no hole count, and sent like any new course", () => {
+    expect(asksCourseHoles(external(0))).toBe(true);
+    expect(sentFor(withCourseHoles(external(0), 9))).toBe(9);
+  });
+
+  it("is not asked, and not sent, for a provider's course that comes with a hole count", () => {
+    for (const count of [9, 18]) {
+      const known = withCourseHoles(external(count), 9);
+      expect(asksCourseHoles(known)).toBe(false);
+      expect(saveRequestFrom("user-1", known)).not.toHaveProperty("course_total_holes");
+    }
   });
 });
