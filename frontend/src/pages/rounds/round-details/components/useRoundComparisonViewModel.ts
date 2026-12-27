@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/data/queryKeys";
+import { roundComparisonQuery } from "../../roundsQueries";
 import { roundsRepository, type RoundsRepository } from "../../roundsRepository";
 import {
   COMPARISON_WINDOWS,
@@ -23,10 +23,7 @@ export function useRoundComparisonViewModel(
   repository: RoundsRepository = roundsRepository,
 ): RoundComparisonViewModel {
   const [window, setWindow] = useState<ComparisonWindow>("l20");
-  const { data: comparison } = useQuery({
-    queryKey: queryKeys.roundComparison(userId, roundId),
-    queryFn: () => repository.getRoundComparison(userId, roundId),
-  });
+  const { data: comparison } = useQuery(roundComparisonQuery(userId, roundId, repository));
   const windows = useMemo(() => (comparison ? comparisonFrom(comparison) : {}), [comparison]);
 
   const pickWindow = useCallback((value: string | undefined) => {
