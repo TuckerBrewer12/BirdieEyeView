@@ -1,6 +1,6 @@
 import { Card, CardContent, CardHeader, CardTitle, RadarChart } from "@/brand";
 import type { RadarEntry } from "@/domain";
-import { profileAxes } from "../present";
+import { PROFILE_EMPTY, PROFILE_TITLE, profileAxes } from "../present";
 
 interface PlayerProfileCardProps {
   profile: RadarEntry[];
@@ -12,13 +12,14 @@ export function PlayerProfileCard({ profile, compact = false, className }: Playe
   return (
     <Card data-slot="player-profile-card" className={className}>
       <CardHeader>
-        <CardTitle>Player Profile</CardTitle>
+        <CardTitle>{PROFILE_TITLE}</CardTitle>
       </CardHeader>
       <CardContent>
         <RadarChart
           axes={profileAxes(profile)}
-          empty="Play a few more rounds to build your profile."
+          empty={PROFILE_EMPTY}
           compact={compact}
+          valueTone="neutral"
           aria-label="Your player profile"
         />
       </CardContent>

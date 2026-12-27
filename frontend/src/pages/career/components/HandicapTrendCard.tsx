@@ -32,11 +32,11 @@ export function HandicapTrendCard({
   return (
     <Card data-slot="handicap-trend-card" className={className}>
       <CardHeader>
-        <CardTitle>Handicap Index Trend</CardTitle>
+        <CardTitle>Handicap index trend</CardTitle>
         <CardDescription>{pluralize(trend.length, "round")}</CardDescription>
         <CardAction>
           <Stat align="end">
-            <StatLabel>HCP Index</StatLabel>
+            <StatLabel>HCP index</StatLabel>
             <StatValue size={compact ? "md" : "lg"}>{formatHandicapIndex(handicapIndex)}</StatValue>
           </Stat>
         </CardAction>
