@@ -1,7 +1,8 @@
-import { lazy, useEffect, type ComponentType } from "react";
+import { lazy, useEffect, useRef, type ComponentType } from "react";
 import { useIsFetching, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { matchPath, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/auth";
+import { queryKeys } from "@/data/queryKeys";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { reloadOnceForNewDeploy } from "@/lib/reloadOnceForNewDeploy";
 import { hasSessionToken } from "@/lib/sessionToken";
@@ -93,6 +94,12 @@ export function prefetchPage(client: QueryClient, userId: string, pathname: stri
     .catch(() => undefined);
 }
 
+function fetchLatestRounds(client: QueryClient, userId: string): void {
+  void pageData()
+    .then(({ prefetchLatestRounds }) => prefetchLatestRounds(client, userId))
+    .catch(() => undefined);
+}
+
 const PREFETCHED_WHEN_IDLE = ["/rounds", "/analytics", "/courses", "/career"];
 
 let preloadedFor: string | null = null;
@@ -114,6 +121,8 @@ function whenIdle(run: () => void): () => void {
   return () => window.cancelIdleCallback(id);
 }
 
+const LISTS_LATEST_ROUNDS = ["/", "/rounds"];
+
 function linkedPath(target: EventTarget | null): string | null {
   const link = target instanceof Element ? target.closest("a[href]") : null;
   if (!(link instanceof HTMLAnchorElement) || link.origin !== window.location.origin) return null;
@@ -124,7 +133,8 @@ const INTENT_EVENTS = ["pointerover", "pointerdown", "focusin"] as const;
 
 export function PrefetchSignedInPages(): null {
   const { userId } = useAuth();
-  const { pathname } = useLocation();
+  const { pathname, key: visit } = useLocation();
+  const fetchedAheadOn = useRef<string | null>(null);
   const client = useQueryClient();
   const fetching = useIsFetching();
 
@@ -145,16 +155,28 @@ export function PrefetchSignedInPages(): null {
   }, [client, userId]);
 
   useEffect(() => {
-    if (!userId || preloadedFor === userId || fetching > 0) return;
+    if (!userId || fetching > 0) return;
+    const preload = preloadedFor !== userId;
+    const fetchRounds =
+      fetchedAheadOn.current !== visit &&
+      LISTS_LATEST_ROUNDS.includes(pathname) &&
+      client.getQueryData(queryKeys.rounds(userId)) !== undefined;
+    if (!preload && !fetchRounds) return;
     let cancelIdle = () => {};
     const settle = window.setTimeout(() => {
-      cancelIdle = whenIdle(() => preloadAll(client, userId));
+      cancelIdle = whenIdle(() => {
+        if (fetchRounds) {
+          fetchedAheadOn.current = visit;
+          fetchLatestRounds(client, userId);
+        }
+        if (preload) preloadAll(client, userId);
+      });
     }, SETTLE_MS);
     return () => {
       window.clearTimeout(settle);
       cancelIdle();
     };
-  }, [client, userId, fetching]);
+  }, [client, userId, pathname, visit, fetching]);
 
   return null;
 }

@@ -1,5 +1,7 @@
 import type { QueryClient } from "@tanstack/react-query";
 import { matchPath, type Params } from "react-router-dom";
+import { queryKeys } from "@/data/queryKeys";
+import type { RoundSummary } from "@/domain";
 import { analyticsQuery } from "@/data/useAnalytics";
 import { friendshipsQuery } from "@/data/useFriendships";
 import { userQuery } from "@/data/useUser";
@@ -8,6 +10,7 @@ import { playedCoursesQuery } from "@/pages/analytics/usePlayedCourses";
 import { CAREER_FILTERS } from "@/pages/career/model";
 import { courseAnalyticsQuery, courseQuery, coursesQuery } from "@/pages/courses/coursesQueries";
 import { dashboardQuery } from "@/pages/dashboard/dashboardQuery";
+import { ALL_COURSES, filterRounds } from "@/pages/rounds/roundsModel";
 import { roundQuery, roundsQuery } from "@/pages/rounds/roundsQueries";
 
 type Prefetch = (client: QueryClient, userId: string, params: Params) => Array<Promise<void>>;
@@ -42,4 +45,14 @@ export function prefetchPageData(client: QueryClient, userId: string, pathname: 
     if (match) return Promise.all(prefetch(client, userId, match.params));
   }
   return Promise.resolve();
+}
+
+const ROUNDS_FETCHED_AHEAD = 5;
+
+export function prefetchLatestRounds(client: QueryClient, userId: string): Promise<unknown> {
+  const rounds = client.getQueryData<RoundSummary[]>(queryKeys.rounds(userId)) ?? [];
+  const latest = filterRounds(rounds, { scope: "all", course: ALL_COURSES, search: "", sort: "newest" });
+  return Promise.all(
+    latest.slice(0, ROUNDS_FETCHED_AHEAD).map((round) => client.prefetchQuery(roundQuery(round.id))),
+  );
 }

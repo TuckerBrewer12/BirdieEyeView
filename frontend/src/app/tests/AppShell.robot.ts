@@ -47,6 +47,12 @@ export class AppShellRobot {
     return this;
   }
 
+  async seesRoundFetched(id: string): Promise<this> {
+    const fetched = () => performance.getEntriesByType("resource").map(({ name }) => new URL(name).pathname);
+    await expect.poll(() => this.page.evaluate(fetched)).toContain(`/api/rounds/${id}`);
+    return this;
+  }
+
   async tapNav(label: string): Promise<this> {
     await this.nav().getByRole("link", { name: label, exact: true }).click();
     return this;
