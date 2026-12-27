@@ -109,7 +109,7 @@ export function HandicapBreakdownSheet({
         </Card>
 
         {!hasRatedRounds && (
-          <Alert tone="info" variant="outline">
+          <Alert tone="info">
             <AlertDescription>
               These rounds have no course rating or slope, so each differential is the score to par.
             </AlertDescription>

@@ -2,7 +2,7 @@ import { renderHook, waitFor, act } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect } from "vitest";
 import type { ReactNode } from "react";
-import { storedRounds, nRounds } from "@/testing/fixtures/rounds";
+import { recordRounds, storedRounds, nRounds } from "@/testing/fixtures/rounds";
 import {
   FakeRoundsRepository,
   type FakeRoundsRepositorySeed,
@@ -119,5 +119,14 @@ describe("useRoundsPageViewModel", () => {
     await waitFor(() => expect(result.current.loading).toBe(false));
     act(() => result.current.toggleLink("round-4"));
     expect(result.current.linking?.line).toMatch(/^Scanned Scorecard · \w{3} \d{1,2} · 85$/);
+  });
+
+  it("hands each round the records it holds, counted over every round whatever the filter", async () => {
+    const { result } = renderVm({ rounds: recordRounds });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.setCourse("Blue Rock"));
+    expect(result.current.filteredRounds).toHaveLength(1);
+    expect(result.current.recordsFor("round-3").map((record) => record.kind)).toEqual(["lowest-score", "fewest-putts"]);
+    expect(result.current.recordsFor("round-1")).toEqual([]);
   });
 });

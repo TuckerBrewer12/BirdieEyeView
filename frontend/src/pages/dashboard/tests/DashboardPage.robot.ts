@@ -8,6 +8,7 @@ import {
   emptyDashboard,
   newGolfer,
   populatedDashboard,
+  unratedDashboard,
 } from "../../../testing/fixtures/dashboard";
 import { storedRounds } from "../../../testing/fixtures/rounds";
 import { switchToDark } from "../../../testing/theme";
@@ -50,6 +51,15 @@ export class DashboardRobot {
     await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
     await this.seesGreeting();
     await expect(this.page.locator("[data-slot=last-round-card]").locator("visible=true")).toBeVisible();
+    return this;
+  }
+
+  async openWithUnratedRounds(): Promise<this> {
+    return this.open({ dashboard: unratedDashboard });
+  }
+
+  async seesUnratedNote(): Promise<this> {
+    await expect(this.page.getByText("These rounds have no course rating or slope")).toBeVisible();
     return this;
   }
 

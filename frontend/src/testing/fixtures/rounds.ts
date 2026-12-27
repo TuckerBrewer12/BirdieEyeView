@@ -94,3 +94,5 @@ export function nRounds(count: number): StoredRound[] {
     );
   });
 }
+
+export const recordRounds: StoredRound[] = [...storedRounds, ...nRounds(6)];

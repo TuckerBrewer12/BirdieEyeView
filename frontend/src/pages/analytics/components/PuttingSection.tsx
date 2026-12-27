@@ -7,8 +7,8 @@ import {
   puttingFigures,
   puttsPerHoleSegments,
   seriesPoints,
-  threePuttAverage,
   threePuttColumns,
+  threePuttTicks,
 } from "../present";
 import { SectionCard } from "./SectionCard";
 
@@ -37,16 +37,13 @@ export function PuttingSection({ analytics, shown, onShownChange }: { analytics:
       </SectionCard>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-analytics-putting">
-        <SectionCard
-          title="3-putts per round"
-          data-slot="three-putts"
-          action={
-            <span className="text-body text-foreground-secondary">
-              Avg <b className="text-foreground">{threePuttAverage(analytics.averages.threePutts)}</b>
-            </span>
-          }
-        >
-          <ColumnBars aria-label="Three-putts each round, oldest first" columns={threePuttColumns(analytics.threePutts)} />
+        <SectionCard title="3-putts per round" data-slot="three-putts">
+          <ColumnBars
+            aria-label="Three-putts each round, oldest first"
+            columns={threePuttColumns(analytics.threePutts)}
+            ticks={threePuttTicks(analytics.threePutts)}
+            reference={averageLine(analytics.averages.threePutts)}
+          />
         </SectionCard>
         <SectionCard title="Putts per hole" data-slot="putts-per-hole">
           <ShareBar segments={segments} />

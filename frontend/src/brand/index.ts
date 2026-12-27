@@ -22,6 +22,7 @@ export {
 } from "./components/Card";
 export { AppShell } from "./components/AppShell";
 export type { AppShellProps } from "./components/AppShell";
+export { OfflineBar } from "./components/OfflineBar";
 export { AuthCard } from "./components/AuthCard";
 export type { AuthCardProps } from "./components/AuthCard";
 export { BrandMark } from "./components/BrandMark";
@@ -58,7 +59,7 @@ export {
   teeSwatchVariants,
   toggleVariants,
 } from "./components/variants";
-export { Field, FieldLabel, FieldError } from "./components/Field";
+export { Field, FieldLabel, FieldDescription, FieldError } from "./components/Field";
 export { Checkbox, Input } from "./components/Input";
 export { LoadingState } from "./components/LoadingState";
 export { EmptyNote, EmptyCard } from "./components/EmptyNote";
@@ -179,3 +180,6 @@ export type { TrendAreaCount, TrendAreaPoint, TrendAreaSeries, TrendAreaTone } f
 
 export { useFromBreakpoint } from "./useFromBreakpoint";
 export { ProgressRing } from "./components/ProgressRing";
+export { RecordBadge } from "./components/RecordBadge";
+export type { RecordBadgeProps, RecordBadgeTone } from "./components/RecordBadge";
+export { RecordBadges } from "./components/RecordBadges";
