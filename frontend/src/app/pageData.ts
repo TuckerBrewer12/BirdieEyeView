@@ -4,6 +4,8 @@ import { analyticsQuery } from "@/data/useAnalytics";
 import { friendshipsQuery } from "@/data/useFriendships";
 import { userQuery } from "@/data/useUser";
 import { DEFAULT_FILTERS } from "@/pages/analytics/model";
+import { PROFILE_FILTERS } from "@/pages/analytics/profileModel";
+import { benchmarkComparisonQuery } from "@/pages/analytics/useBenchmarkComparison";
 import { playedCoursesQuery } from "@/pages/analytics/usePlayedCourses";
 import { CAREER_FILTERS } from "@/pages/career/model";
 import { courseAnalyticsQuery, courseQuery, coursesQuery } from "@/pages/courses/coursesQueries";
@@ -11,6 +13,13 @@ import { dashboardQuery } from "@/pages/dashboard/dashboardQuery";
 import { roundQuery, roundsQuery } from "@/pages/rounds/roundsQueries";
 
 type Prefetch = (client: QueryClient, userId: string, params: Params) => Array<Promise<void>>;
+
+async function prefetchProfile(client: QueryClient, userId: string): Promise<void> {
+  const lastRounds = analyticsQuery(userId, PROFILE_FILTERS);
+  await client.prefetchQuery(lastRounds);
+  const handicap = client.getQueryData(lastRounds.queryKey)?.next_level_handicap;
+  if (handicap != null) await client.prefetchQuery(benchmarkComparisonQuery(userId, { against: "handicap", handicap }));
+}
 
 const PAGE_DATA: Array<[path: string, prefetch: Prefetch]> = [
   ["/", (client, userId) => [client.prefetchQuery(dashboardQuery(userId)), client.prefetchQuery(userQuery(userId))]],
@@ -31,6 +40,7 @@ const PAGE_DATA: Array<[path: string, prefetch: Prefetch]> = [
       client.prefetchQuery(playedCoursesQuery(userId)),
       client.prefetchQuery(userQuery(userId)),
       client.prefetchQuery(friendshipsQuery(userId)),
+      prefetchProfile(client, userId),
     ],
   ],
   ["/career", (client, userId) => [client.prefetchQuery(analyticsQuery(userId, CAREER_FILTERS))]],
