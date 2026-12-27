@@ -29,17 +29,16 @@ describe("useSocialPageViewModel", () => {
     expect(result.current.showEmpty).toBe(false);
   });
 
-  it("fetches a comparison ahead once per friend, for at most five of them", async () => {
+  it("fetches a comparison ahead once per friend, for at most ten of them", async () => {
     const comparisons = new FakeAnalyticsRepository({ analytics: labAnalytics });
     const friends = new FakeFriendsRepository({ friendships: populatedFriendships, golfers });
     const { result } = renderHook(() => useSocialPageViewModel("user-1", friends, comparisons), { wrapper });
     await waitFor(() => expect(result.current.loading).toBe(false));
+    const ids = Array.from({ length: 12 }, (_, i) => `friend-${i}`);
 
-    act(() => ["a", "a", "b", "c", "d", "e", "f"].forEach((id) => result.current.fetchAhead(id)));
+    act(() => [ids[0], ...ids].forEach((id) => result.current.fetchAhead(id)));
 
-    await waitFor(() =>
-      expect(comparisons.benchmarkRequests).toEqual(["friend:a", "friend:b", "friend:c", "friend:d", "friend:e"]),
-    );
+    await waitFor(() => expect(comparisons.benchmarkRequests).toEqual(ids.slice(0, 10).map((id) => `friend:${id}`)));
   });
 
   it("counts the requests waiting for the golfer's answer, not the ones they sent", async () => {
