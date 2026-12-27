@@ -94,6 +94,7 @@ export {
   NO_CARD_FACTS,
   cardContext,
   cardRows,
+  holeFiguresAfter,
   nameRowOf,
   notesToCheck,
   playedNineOf,

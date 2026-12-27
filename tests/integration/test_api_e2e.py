@@ -1088,6 +1088,10 @@ def gemini(monkeypatch):
     return state
 
 
+def as_saved(hole_scores: list) -> list:
+    return [{field: value for field, value in hole.items() if field != "calculated"} for hole in hole_scores]
+
+
 def upload(name: str = "eaglevins_90.jpg") -> dict:
     return {"file": (name, (SCORECARD_DIR / name).read_bytes(), "image/jpeg")}
 
@@ -1109,7 +1113,7 @@ def test_scan_pipeline_turns_an_uploaded_scorecard_into_a_saved_round(api, scan_
     extracted = extract.json()["round"]
     assert {h["hole_number"]: h["strokes"] for h in extracted["hole_scores"]} == EAGLE_VINES_STROKES
 
-    unreviewed = {"tee_box": "White", "date": "2026-10-02", "hole_scores": extracted["hole_scores"]}
+    unreviewed = {"tee_box": "White", "date": "2026-10-02", "hole_scores": as_saved(extracted["hole_scores"])}
     no_course = api.client.post("/api/scan/save", headers=alice["headers"], json=unreviewed)
     assert (no_course.status_code, no_course.json()) == (422, {"detail": "Link a course or type the course name to save this round."})
     assert api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json() == []
@@ -1300,6 +1304,19 @@ def review_messages(response) -> dict:
 
 BREAKDOWN = SCAN_REVIEW_REASONS["breakdown_conflict"]
 NO_SCORE = SCAN_REVIEW_REASONS["strokes_missing"]
+WORKED_OUT = SCAN_REVIEW_REASONS["worked_out"]
+
+
+def marked(response) -> dict:
+    return {hole["hole_number"]: hole["calculated"] for hole in response.json()["round"]["hole_scores"] if hole["calculated"]}
+
+
+def level_of(response, hole: int, field: str = "strokes") -> str:
+    return next(h for h in response.json()["confidence"]["hole_scores"] if h["hole_number"] == hole)["fields"][field]["level"]
+
+
+def strokes_level(response, hole: int) -> str:
+    return level_of(response, hole)
 
 
 @pytest.mark.parametrize("prefetched", [True, False])
@@ -1317,7 +1334,9 @@ def test_a_dropped_score_is_put_back_in_its_hole_when_shots_and_putts_prove_whic
 
     assert extract.status_code == 200, extract.text
     assert strokes_by_hole(extract.json()["round"]["hole_scores"]) == case.expected["strokes"]
-    assert review_messages(extract)[hole, "strokes"] == BREAKDOWN
+    assert review_messages(extract)[hole, "strokes"] == WORKED_OUT
+    assert marked(extract)[hole] == ["strokes"]
+    assert strokes_level(extract, hole) != "high"
     assert gemini["calls"] == []
 
 
@@ -1751,7 +1770,7 @@ def test_a_scanned_nine_saves_on_a_new_course_as_a_nine_hole_round(api):
 
     saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
         "course_name": "Friends Links", "tee_box": scanned["course"]["tees"][1]["color"], "date": "2026-10-03",
-        "hole_scores": scanned["hole_scores"], "nine": "front",
+        "hole_scores": as_saved(scanned["hole_scores"]), "nine": "front",
         "course_holes": [{"hole_number": h["number"], "par": h["par"], "handicap": h["handicap"]}
                          for h in scanned["course"]["holes"]],
         "all_tees": [{"color": t["color"], "hole_yardages": t["hole_yardages"]} for t in scanned["course"]["tees"]],
@@ -1818,10 +1837,10 @@ def test_a_scanned_nine_on_an_18_hole_course_counts_as_a_nine_with_the_nines_cou
             "course_id": course_id, "tee_box": "Blue", "date": "2026-10-04", **extra,
         })
 
-    outside = save(hole_scores=[*scanned["hole_scores"], {"hole_number": 12, "strokes": 4}], nine="front")
+    outside = save(hole_scores=[*as_saved(scanned["hole_scores"]), {"hole_number": 12, "strokes": 4}], nine="front")
     assert outside.status_code == 422, outside.text
     assert "front nine" in outside.json()["detail"]
-    saved = save(hole_scores=scanned["hole_scores"], nine="front")
+    saved = save(hole_scores=as_saved(scanned["hole_scores"]), nine="front")
 
     assert saved.status_code == 200, saved.text
     detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
@@ -1966,7 +1985,7 @@ def test_a_back_nine_card_returns_holes_10_to_18_and_saves_on_a_known_18_hole_co
 
     saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
         "course_id": course_id, "tee_box": "Blue", "date": "2026-10-06", "nine": "back",
-        "hole_scores": known["hole_scores"],
+        "hole_scores": as_saved(known["hole_scores"]),
     })
 
     assert saved.status_code == 200, saved.text
@@ -1986,7 +2005,7 @@ def test_a_back_nine_on_an_unknown_course_saves_its_pars_without_creating_a_cour
 
     saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
         "course_name": "Back Links", "tee_box": "Blue", "date": "2026-10-07", "nine": "back",
-        "hole_scores": scanned["hole_scores"],
+        "hole_scores": as_saved(scanned["hole_scores"]),
         "course_holes": [{"hole_number": h["number"], "par": h["par"], "handicap": h["handicap"]}
                          for h in scanned["course"]["holes"]],
         "all_tees": [{"color": t["color"], "hole_yardages": t["hole_yardages"]} for t in scanned["course"]["tees"]],
@@ -2007,7 +2026,7 @@ def test_a_back_nine_on_an_unknown_course_saves_its_pars_without_creating_a_cour
     front = scan_printed_nine(api, alice, holes=FRONT_NINE)
     new_course = api.client.post("/api/scan/save", headers=alice["headers"], json={
         "course_name": "Front Links", "tee_box": "Blue", "date": "2026-10-08", "nine": "front",
-        "hole_scores": front["hole_scores"],
+        "hole_scores": as_saved(front["hole_scores"]),
         "course_holes": [{"hole_number": h["number"], "par": h["par"]} for h in front["course"]["holes"]],
         "all_tees": [{"color": t["color"], "hole_yardages": t["hole_yardages"]} for t in front["course"]["tees"]],
     })
@@ -2113,7 +2132,7 @@ def test_switching_the_nine_saves_the_holes_on_the_nine_chosen(api):
     front = scan_printed_nine(api, alice, holes=FRONT_NINE, course_id=course_id)
 
     def save(nine: str, holes) -> dict:
-        renumbered = [{**h, "hole_number": n} for h, n in zip(front["hole_scores"], holes)]
+        renumbered = [{**h, "hole_number": n} for h, n in zip(as_saved(front["hole_scores"]), holes)]
         response = api.client.post("/api/scan/save", headers=alice["headers"], json={
             "course_id": course_id, "tee_box": "Blue", "date": "2026-10-09", "nine": nine, "hole_scores": renumbered,
         })
@@ -2172,7 +2191,7 @@ def friends_scan(api, card: str, name: str = "G"):
 
 
 @pytest.mark.parametrize(("golfer", "first_hole", "hole"), [("G", 1, 7), ("T", 1, 3), ("G", 1, 9), ("G", 10, 16)])
-def test_one_unread_hole_in_the_golfers_row_opens_the_review_with_that_hole_blank(api, golfer, first_hole, hole):
+def test_one_unread_score_with_its_shots_and_putts_is_filled_in_and_marked(api, golfer, first_hole, hole):
     row = {golfer: [hole - first_hole + 1]}
     opened = friends_scan(api, friends_card(blanks=row, first_hole=first_hole), golfer)
     neighbour = friends_scan(api, friends_card(blanks=row, first_hole=first_hole), "T" if golfer == "G" else "G")
@@ -2180,17 +2199,18 @@ def test_one_unread_hole_in_the_golfers_row_opens_the_review_with_that_hole_blan
 
     assert opened.status_code == 200, opened.text
     complete = strokes_by_hole(everyone.json()["round"]["hole_scores"])
-    assert strokes_by_hole(opened.json()["round"]["hole_scores"]) == complete | {hole: None}
-    assert review_messages(opened)[hole, "strokes"] == NO_SCORE
-    assert None not in strokes_by_hole(neighbour.json()["round"]["hole_scores"]).values()
+    assert strokes_by_hole(opened.json()["round"]["hole_scores"]) == complete
+    assert marked(opened) == {hole: ["strokes"]}
+    assert review_messages(opened)[hole, "strokes"] == WORKED_OUT
+    assert marked(neighbour) == marked(everyone) == {}
 
 
-def test_several_unread_holes_open_the_review_with_each_one_blank(api):
+def test_several_unread_scores_with_their_shots_and_putts_are_each_filled_in_and_marked(api):
     opened = friends_scan(api, friends_card(blanks={"G": [2, 7], "T": [4]}))
 
     assert opened.status_code == 200, opened.text
-    assert strokes_by_hole(opened.json()["round"]["hole_scores"]) == FRONT_NINE_STROKES | {2: None, 7: None}
-    assert {hole for (hole, _), message in review_messages(opened).items() if message == NO_SCORE} == {2, 7}
+    assert strokes_by_hole(opened.json()["round"]["hole_scores"]) == FRONT_NINE_STROKES
+    assert marked(opened) == {2: ["strokes"], 7: ["strokes"]}
 
 
 @pytest.mark.parametrize("holes", [FRONT_NINE, BACK_NINE])
@@ -2259,7 +2279,7 @@ def test_a_score_row_with_the_golfer_and_the_word_score_in_separate_columns_belo
         assert scanned.json() == scan_failure("DIFFERENT_NAME_ON_SCORES", DIFFERENT_NAME_ON_SCORES)
         return
     assert scanned.status_code == 200, scanned.text
-    assert stitched_rows(scanned)[0] == scores
+    assert stitched_rows(scanned)[0] == [5] * 9
 
 
 @pytest.mark.parametrize(("second", "putts"), [("Pat putts", [2] * 9), ("Sam putts", [None] * 9)])
@@ -2606,7 +2626,7 @@ def test_a_golfer_found_without_a_name_keeps_the_front_but_a_blank_costs_the_bac
         [*three_rows("", SAM_BACK), *three_rows("", TUCKER_BACK)[:2], ("", back)], SPLIT_ROWS,
     )
 
-    assert scanned_strokes(scanned) == front + (back if back_kept else NO_SCORES)
+    assert scanned_strokes(scanned) == TUCKER_FRONT + (back if back_kept else NO_SCORES)
     assert PLAYER_NAME_NOT_READ in scanned.json()["fields_needing_review"]
     assert gemini["calls"] == []
 
@@ -2747,8 +2767,9 @@ def test_blank_holes_need_three_holes_that_add_up_to_the_golfers_shots_and_putts
         assert scanned.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
         return
     assert scanned.status_code == 200, scanned.text
-    strokes = [score and shots_to_green + 2 for score, shots_to_green in zip(scores, shots)]
+    strokes = [shots_to_green + 2 for shots_to_green in shots]
     assert strokes_by_hole(scanned.json()["round"]["hole_scores"]) == dict(zip(FRONT_NINE, strokes))
+    assert set(marked(scanned)) == {hole for hole, score in zip(FRONT_NINE, scores) if score is None}
 
 
 def test_a_golfer_named_on_the_card_is_not_told_to_enter_their_name(api):
@@ -3057,12 +3078,15 @@ def test_a_blank_last_hole_keeps_its_nine_only_when_a_printed_total_shows_the_ro
     "a score is one hole off", "two scores disagree", "one score disagrees where it is", "the blank is on the other nine",
 ])
 def test_a_blank_that_may_hide_a_moved_score_leaves_its_nine_blank(api, gemini, front, back, kept):
+    def filled(scores, start):
+        return [STITCH_SCORES[start + n] if score is None else score for n, score in enumerate(scores)]
+
     gemini["answer"] = ""
 
     scanned = scan_ocr_text(api, api.user("alice@example.com"), STITCH_CONTEXT, card=stitch_card(scores=front + back))
 
     assert scanned.status_code == 200, scanned.text
-    assert stitched_rows(scanned)[0] == (front if kept else [None] * 9) + back
+    assert stitched_rows(scanned)[0] == [*(filled(front, 0) if kept else [None] * 9), *filled(back, 9)]
 
 
 def test_blank_holes_are_refused_when_the_hole_header_is_narrower_than_the_rows(api, gemini):
@@ -3272,6 +3296,179 @@ def test_a_worked_out_score_neither_blocks_nor_settles_the_stitched_table(api, g
     assert len(gemini["calls"]) == 1
     assert stitched_rows(scanned)[0] == printed
     assert review_messages(scanned)[4, "strokes"] == BREAKDOWN
+
+
+CLEAN_CARDS_WORKED_OUT = {
+    "franklin_canyon_g": {4: ["shots_to_green"]},
+    "half_moon_bay_t": {9: ["putts"], 14: ["shots_to_green"]},
+}
+
+
+@pytest.mark.parametrize("case_id", sorted(FIXTURE_MINIMUMS))
+def test_a_clean_card_marks_only_the_values_that_had_to_be_worked_out(api, mistral_capture, case_id):
+    _case, extract = extract_case(api, mistral_capture, case_id)
+
+    assert extract.status_code == 200, extract.text
+    assert marked(extract) == CLEAN_CARDS_WORKED_OUT.get(case_id, {})
+
+
+@pytest.mark.parametrize(("hole", "field", "worked_out", "putts_level"), [
+    (9, "putts", 3, "medium"), (14, "shots_to_green", 6, "high"),
+])
+def test_a_misread_score_leaves_the_value_worked_out_from_it_marked_and_ringed(
+    api, mistral_capture, hole, field, worked_out, putts_level
+):
+    cell = hole if hole < 10 else hole + 2
+
+    def one_over(tables):
+        score = cell_at(tables, 0, 13, cell)
+        score.string = str(int(score.get_text()) + 1)
+
+    mistral_capture["damage"] = one_over
+    case, extract = extract_case(api, mistral_capture, "half_moon_bay_t")
+
+    assert extract.status_code == 200, extract.text
+    holes = {h["hole_number"]: h for h in extract.json()["round"]["hole_scores"]}
+    assert holes[hole]["strokes"] == case.expected["strokes"][hole] + 1
+    assert holes[hole][field] == worked_out
+    assert marked(extract)[hole] == [field]
+    assert strokes_level(extract, hole) != "high"
+    assert level_of(extract, hole, "putts") == putts_level
+    assert review_messages(extract)[hole, "strokes"] == WORKED_OUT
+
+
+def scan_stitch(api, context=STITCH_CONTEXT, **rows):
+    return scan_ocr_text(api, api.user("alice@example.com"), context, card=stitch_card(**rows))
+
+
+def test_a_blank_score_is_filled_from_its_shots_and_putts_marked_and_ringed(api, gemini):
+    scanned = scan_stitch(api, scores=replaced(STITCH_SCORES, 3, None))
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == STITCH_SCORES
+    assert marked(scanned) == {4: ["strokes"]}
+    assert strokes_level(scanned, 4) != "high"
+    assert review_messages(scanned)[4, "strokes"] == WORKED_OUT
+    assert NO_SCORE not in review_messages(scanned).values()
+    assert gemini["calls"] == []
+
+
+def test_a_blank_score_on_a_to_par_card_is_filled_with_the_strokes_not_the_to_par(api, mistral_capture):
+    mistral_capture["damage"] = with_blank_cells((0, 13, 2))
+    case, extract = extract_case(api, mistral_capture, "half_moon_bay_t")
+
+    assert extract.status_code == 200, extract.text
+    assert strokes_by_hole(extract.json()["round"]["hole_scores"]) == case.expected["strokes"]
+    assert marked(extract) == CLEAN_CARDS_WORKED_OUT["half_moon_bay_t"] | {2: ["strokes"]}
+
+
+@pytest.mark.parametrize("rows", [
+    {"putts": replaced(STITCH_PUTTS, 3, None)},
+    {"shots": replaced(STITCH_SHOTS, 3, None)},
+    {"putts": replaced(STITCH_PUTTS, 3, None), "shots": replaced(STITCH_SHOTS, 3, None)},
+], ids=["no putts", "no shots", "neither"])
+def test_a_score_is_never_filled_from_one_value_alone(api, gemini, rows):
+    scanned = scan_stitch(api, scores=replaced(STITCH_SCORES, 3, None), **rows)
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0][3] is None
+    assert marked(scanned) == {}
+    assert review_messages(scanned)[4, "strokes"] == NO_SCORE
+
+
+def test_a_value_worked_out_from_a_score_never_fills_another_score(api, gemini):
+    scanned = scan_stitch(
+        api, scores=replaced(replaced(STITCH_SCORES, 3, None), 4, None), putts=replaced(STITCH_PUTTS, 4, None),
+    )
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0][3:5] == [STITCH_SCORES[3], None]
+    assert marked(scanned) == {4: ["strokes"]}
+
+
+def test_a_nine_with_no_score_read_is_not_filled_from_rows_that_may_be_another_golfers(api, gemini):
+    scanned = scan_stitch(api, scores=[None] * 9 + STITCH_SCORES[9:])
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == [None] * 9 + STITCH_SCORES[9:]
+    assert marked(scanned) == {}
+
+
+@pytest.mark.parametrize("nine", [FRONT_NINE, BACK_NINE])
+def test_a_blank_score_on_a_nine_hole_card_is_filled_on_the_holes_printed_on_the_card(api, nine):
+    lo = nine[0] - 1
+    scores = replaced(STITCH_SCORES[lo:lo + 9], 3, None)
+    card = "\n".join([
+        card_row("HOLE", nine), card_row("PAR", [4] * 9), card_row("Golfer", scores),
+        card_row("", STITCH_SHOTS[lo:lo + 9]), card_row("", STITCH_PUTTS[lo:lo + 9]),
+    ])
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), f"{STITCH_CONTEXT}. 9 holes played", card=card)
+
+    assert scanned.status_code == 200, scanned.text
+    assert strokes_by_hole(scanned.json()["round"]["hole_scores"]) == dict(zip(nine, STITCH_SCORES[lo:lo + 9]))
+    assert marked(scanned) == {nine[3]: ["strokes"]}
+
+
+@pytest.mark.parametrize(("front_blank", "back_blank"), [(2, None), (None, 3), (2, 3)])
+def test_a_blank_score_on_a_split_card_is_filled_on_either_half(api, gemini, front_blank, back_blank):
+    def read(scores, blank):
+        return [None if n == blank else score for n, score in enumerate(scores)]
+
+    front = [("Tucker", [s - 2 for s in TUCKER_FRONT]), ("", [2] * 9), ("", read(TUCKER_FRONT, front_blank))]
+    back = [("", [s - 2 for s in TUCKER_BACK]), ("", [2] * 9), ("", read(TUCKER_BACK, back_blank))]
+
+    scanned = scan_split(api, front, back, SPLIT_ROWS)
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
+    assert marked(scanned) == {
+        **({front_blank + 1: ["strokes"]} if front_blank is not None else {}),
+        **({back_blank + 10: ["strokes"]} if back_blank is not None else {}),
+    }
+    assert gemini["calls"] == []
+
+
+def misread_by_one_with_unread_putts():
+    wrong = replaced(STITCH_SCORES, 3, STITCH_SCORES[3] + 1)
+    return {
+        "scores": wrong, "shots": replaced(STITCH_SHOTS, 15, None),
+        "putts": replaced(replaced(STITCH_PUTTS, 15, None), 3, None),
+    }
+
+
+def test_a_score_misread_by_one_is_corrected_by_the_stitched_table_and_its_mark_goes(api, gemini):
+    gemini["answer"] = stitch_card()
+
+    scanned = scan_stitch(api, **misread_by_one_with_unread_putts())
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 1
+    assert stitched_rows(scanned) == (STITCH_SCORES, STITCH_SHOTS, STITCH_PUTTS)
+    assert marked(scanned) == {}
+
+
+def test_a_value_worked_out_from_a_misread_score_stays_marked_when_the_stitched_table_leaves_it(api, gemini):
+    wrong = replaced(STITCH_SCORES, 3, STITCH_SCORES[3] + 1)
+    gemini["answer"] = stitch_card(scores=wrong, putts=replaced(STITCH_PUTTS, 3, None))
+
+    scanned = scan_stitch(api, **misread_by_one_with_unread_putts())
+
+    assert scanned.status_code == 200, scanned.text
+    assert len(gemini["calls"]) == 1
+    assert stitched_rows(scanned)[0][3] == wrong[3]
+    assert marked(scanned) == {4: ["putts"]}
+    assert strokes_level(scanned, 4) != "high"
+
+
+def test_a_save_never_takes_the_marks_that_came_with_the_scan(api):
+    alice = api.user("alice@example.com")
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_name": "Probe Links", "date": "2026-10-01",
+        "hole_scores": [{"hole_number": 1, "strokes": 4, "calculated": ["strokes"]}],
+    })
+
+    assert saved.status_code == 422, saved.text
 
 
 @pytest.fixture

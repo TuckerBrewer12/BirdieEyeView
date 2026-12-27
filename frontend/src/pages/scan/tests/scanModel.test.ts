@@ -3,7 +3,7 @@ import { BACK_HOLES, FRONT_HOLES } from "@/domain/course";
 import { courseResponse } from "@/testing/fakes/courseResponses";
 import { pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
-import { BACK_NINE_SCORE, NINE_SCORE, SCANNED_COURSE_NAME, backNineCard, nineCard, scannedCard } from "@/testing/fixtures/scan";
+import { BACK_NINE_SCORE, NINE_SCORE, SCANNED_COURSE_NAME, backNineCard, nineCard, scannedCard, workedOutCard } from "@/testing/fixtures/scan";
 import { holeList, holesToCheck, reviewReasons, ringedBelow, scanFailure } from "../present";
 import {
   reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
@@ -28,6 +28,23 @@ describe("saveRequestFrom", () => {
     expect(hole).toMatchObject({ hole_number: 2, strokes: 7, putts: 3, green_in_regulation: false });
   });
 
+  it("never sends which values the scan worked out, and sends the ones re-worked after a correction", () => {
+    const worked = reviewFromScan(workedOutCard, "2026-10-15");
+    const edited = withHoleEdit(withHoleEdit(worked, 3, { strokes: 4 }), 5, { strokes: 5 });
+    const sent = saveRequestFrom("user-1", edited).hole_scores;
+    expect(sent.flatMap((score) => Object.keys(score))).not.toContain("calculated");
+    expect(sent[2]).toMatchObject({ strokes: 4, putts: 3, shots_to_green: 1 });
+    expect(sent[4]).toMatchObject({ strokes: 5, putts: 2, shots_to_green: 3 });
+    expect(saveRequestFrom("user-1", worked).hole_scores[6]).toMatchObject({ strokes: 6, putts: 2, shots_to_green: 4 });
+  });
+
+  it("sends nothing the golfer's correction leaves impossible", () => {
+    const edited = withHoleEdit(withHoleEdit(reviewFromScan(workedOutCard, "2026-10-15"), 3, { strokes: 0 }), 5, { strokes: 2 });
+    const sent = saveRequestFrom("user-1", edited).hole_scores;
+    expect(sent[2]).toMatchObject({ putts: null, shots_to_green: 1 });
+    expect(sent[4]).toMatchObject({ putts: 2, shots_to_green: null });
+  });
+
   it("links a provider's course by its provider id, under its name", () => {
     const picked = reviewCourseFrom({ ...pebbleBeachSummary, id: "external:9", source: "external", externalId: "ext-9" });
     if ("error" in picked) throw new Error(picked.error);
@@ -41,6 +58,24 @@ describe("saveRequestFrom", () => {
     const blank = reviewFromSetup({ course: { id: null, name: "Muni Nine" }, teeBox: "", date: "2026-10-01", holes: 18 }, null);
     expect(blank.course).toEqual({ status: "named", name: "Muni Nine" });
     expect(saveRequestFrom("user-1", blank).course_name).toBe("Muni Nine");
+  });
+});
+
+describe("the round being checked", () => {
+  it("shows the putts worked out again after the score was corrected", () => {
+    const worked = reviewFromScan(workedOutCard, "2026-10-15");
+    expect(reviewedRound(worked, null).holes[2].putts).toBe(2);
+    expect(reviewedRound(withHoleEdit(worked, 3, { strokes: 4 }), null).holes[2].putts).toBe(3);
+    expect(reviewedRound(withHoleEdit(worked, 3, { strokes: null }), null).holes[2].putts).toBeNull();
+  });
+
+  it.each([
+    [5, { strokes: 5 }], [5, { strokes: 2 }], [5, { putts: 1 }], [3, { strokes: 4 }], [7, { putts: 3 }], [7, { putts: 10 }], [1, { strokes: 9 }],
+  ])("shows on hole %i, after %o, the same figures it saves", (hole, edit) => {
+    const edited = withHoleEdit(reviewFromScan(workedOutCard, "2026-10-15"), hole, edit);
+    const shown = reviewedRound(edited, null).holes[hole - 1];
+    const { strokes, putts, shots_to_green: shotsToGreen } = saveRequestFrom("user-1", edited).hole_scores[hole - 1];
+    expect(shown).toMatchObject({ strokes, putts, shotsToGreen });
   });
 });
 

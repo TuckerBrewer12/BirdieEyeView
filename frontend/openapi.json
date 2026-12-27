@@ -6350,6 +6350,18 @@
       },
       "ScannedHoleScore": {
         "properties": {
+          "calculated": {
+            "items": {
+              "enum": [
+                "strokes",
+                "putts",
+                "shots_to_green"
+              ],
+              "type": "string"
+            },
+            "title": "Calculated",
+            "type": "array"
+          },
           "fairway_hit": {
             "anyOf": [
               {
@@ -6416,7 +6428,8 @@
           "putts",
           "shots_to_green",
           "fairway_hit",
-          "green_in_regulation"
+          "green_in_regulation",
+          "calculated"
         ],
         "title": "ScannedHoleScore",
         "type": "object"

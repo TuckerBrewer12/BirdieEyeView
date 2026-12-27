@@ -1,4 +1,4 @@
-import type { ScanDto, ScanReviewNoteDto } from "@/types/api";
+import type { ScanDto, ScannedHoleScoreDto, ScanReviewNoteDto } from "@/types/api";
 import { BACK_HOLES, FRONT_HOLES } from "./course";
 import type { HoleEdits, PlayedNine, RoundFormat } from "./round";
 
@@ -110,11 +110,50 @@ export function cardContext(facts: CardFacts, player: number | null = null): str
 
 const SURE = "high";
 
+const MAX_SHOTS_OR_PUTTS = 10;
+const MAX_STROKES = 15;
+
+export interface HoleFigures {
+  strokes: number | null;
+  putts: number | null;
+  shots_to_green: number | null;
+}
+
+const workedOutOf = (hole: ScannedHoleScoreDto | undefined): readonly string[] => hole?.calculated ?? [];
+
+function scoreFrom(shots: number | null, putts: number | null): number | null {
+  return shots == null || putts == null || shots + putts > MAX_STROKES ? null : shots + putts;
+}
+
+function whatsLeft(strokes: number | null, taken: number | null, least: number): number | null {
+  if (strokes == null || taken == null) return null;
+  const left = strokes - taken;
+  return left >= least && left <= MAX_SHOTS_OR_PUTTS ? left : null;
+}
+
+export function holeFiguresAfter(read: ScannedHoleScoreDto, edit: HoleEdits[number] = {}): HoleFigures {
+  const workedOut = workedOutOf(read);
+  const strokesTyped = edit.strokes !== undefined;
+  const puttsTyped = edit.putts !== undefined;
+  const putts = puttsTyped ? (edit.putts ?? null) : read.putts;
+  if (!strokesTyped && !puttsTyped) return { strokes: read.strokes, putts, shots_to_green: read.shots_to_green };
+
+  const shotsRead = read.shots_to_green;
+  const strokesWorkedOut = workedOut.includes("strokes") ? scoreFrom(shotsRead, putts) : read.strokes;
+  const strokes = strokesTyped ? (edit.strokes ?? null) : strokesWorkedOut;
+  return {
+    strokes,
+    putts: workedOut.includes("putts") && !puttsTyped ? whatsLeft(strokes, shotsRead, 0) : putts,
+    shots_to_green: workedOut.includes("shots_to_green") ? whatsLeft(strokes, putts, 1) : shotsRead,
+  };
+}
+
 function scoreSettled(scan: ScanDto, edits: HoleEdits, hole: number): boolean {
   const { strokes, putts } = edits[hole] ?? {};
   if (strokes !== undefined) return strokes !== null;
   const read = scan.round.hole_scores.find((score) => score.hole_number === hole);
   if (putts == null || read?.strokes == null || read.shots_to_green == null) return false;
+  if (workedOutOf(read).some((field) => field === "strokes" || field === "shots_to_green")) return false;
   return read.shots_to_green + putts === read.strokes;
 }
 

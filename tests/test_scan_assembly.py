@@ -10,6 +10,10 @@ from services.scan_assembly import (
 )
 
 
+def worked_out(hole):
+    return SCAN_REVIEW_NOTES["worked_out"].format(hole=hole)
+
+
 def review_notes(assembly):
     return assembly.warnings + [SCAN_REVIEW_NOTES[n.kind].format(hole=n.hole) for n in assembly.notes]
 
@@ -172,7 +176,7 @@ def test_score_breakdown_recovers_one_missing_auxiliary_value_in_each_direction(
 
     assert payload["hole_scores"][0]["putts"] == 2
     assert payload["hole_scores"][1]["shots_to_green"] == 2
-    assert not any(warning.startswith(("Hole 1 ", "Hole 2 ")) for warning in warnings)
+    assert [w for w in warnings if w.startswith(("Hole 1 ", "Hole 2 "))] == [worked_out(1), worked_out(2)]
 
 
 def test_score_breakdown_rejects_and_recovers_auxiliary_values_above_strokes():
@@ -187,7 +191,7 @@ def test_score_breakdown_rejects_and_recovers_auxiliary_values_above_strokes():
 
     assert payload["hole_scores"][0]["putts"] == 3
     assert payload["hole_scores"][1]["shots_to_green"] == 3
-    assert not any(warning.startswith(("Hole 1 ", "Hole 2 ")) for warning in warnings)
+    assert [w for w in warnings if w.startswith(("Hole 1 ", "Hole 2 "))] == [worked_out(1), worked_out(2)]
 
 
 def test_score_breakdown_allows_recovered_zero_putts_but_not_zero_shots():
@@ -239,6 +243,7 @@ def test_score_breakdown_conflict_disables_recovery_and_never_rewrites_strokes()
         "shots_to_green": 1,
         "fairway_hit": None,
         "green_in_regulation": True,
+        "calculated": [],
     }
     assert payload["hole_scores"][1]["putts"] is None
     assert "Hole 1 score breakdown conflicts with total strokes" in warnings
@@ -270,7 +275,7 @@ def test_half_moon_bay_t_score_breakdown_regression():
 
     assert payload["hole_scores"][8]["putts"] == 2
     assert payload["hole_scores"][13]["shots_to_green"] == 5
-    assert not any(warning.startswith(("Hole 9 ", "Hole 14 ")) for warning in warnings)
+    assert [w for w in warnings if w.startswith(("Hole 9 ", "Hole 14 "))] == [worked_out(9), worked_out(14)]
 
 
 SAMPLE_2D = """
@@ -375,7 +380,7 @@ def test_a_worked_out_score_on_a_back_nine_card_is_flagged_on_the_printed_hole()
     assembly = assemble_scan(parsed, course=None, to_par_scoring=False)
 
     assert assembly.calculated == {11: ["strokes"]}
-    assert assembly.notes == [ScanNote(ScanNoteKind.BREAKDOWN_CONFLICT, 11)]
+    assert assembly.notes == [ScanNote(ScanNoteKind.WORKED_OUT, 11)]
 
 
 def _load_hmb_markdown() -> str:
@@ -461,7 +466,8 @@ def test_only_stroke_issues_lower_confidence_on_the_affected_hole(note_kind, str
     ]
     notes = [ScanNote(note_kind, 1)]
     confidence = scan_confidence(scores, notes, round_notes=["parser warning"])
-    expected = 0.2 if strokes is None else (0.7 if note_kind is ScanNoteKind.BREAKDOWN_CONFLICT else 0.9)
+    doubts = (ScanNoteKind.BREAKDOWN_CONFLICT, ScanNoteKind.WORKED_OUT)
+    expected = 0.2 if strokes is None else (0.7 if note_kind in doubts else 0.9)
     first, second = confidence["hole_scores"]
     assert first["fields"]["strokes"]["final_confidence"] == expected
     assert first["overall"] == min(expected, 0.85)
@@ -548,3 +554,19 @@ def test_every_note_says_which_figure_on_the_hole_it_is_about():
         ScanNoteKind.SHOTS_OUT_OF_RANGE: "shots_to_green",
         ScanNoteKind.SHOTS_EXCEED_STROKES: "shots_to_green",
     }
+
+
+@pytest.mark.parametrize(("ninth_score", "recovered_putts", "filled"), [(None, None, {9: ["strokes"]}), (4, 2, {10: ["putts"]})])
+def test_a_score_filled_from_shots_and_putts_is_not_one_of_the_nine_holes_that_earn_the_rows_trust(
+    ninth_score, recovered_putts, filled
+):
+    parsed = ParsedScorecardRows(
+        score_row=[4] * 8 + [ninth_score] + [4] * 9,
+        shots_to_green_row=[2] * 10 + [None] * 8,
+        putts_row=[2] * 9 + [None] * 9,
+    )
+
+    assembly = assemble_scan(parsed, course=None, to_par_scoring=False)
+
+    assert assembly.round["hole_scores"][9]["putts"] == recovered_putts
+    assert assembly.calculated == filled

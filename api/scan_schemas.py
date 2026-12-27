@@ -35,6 +35,7 @@ class ScannedHoleScore(ResponseModel):
     shots_to_green: Optional[int] = None
     fairway_hit: Optional[bool] = None
     green_in_regulation: Optional[bool] = None
+    calculated: List[ScanNoteField] = Field(default_factory=list)
 
 
 class ScannedRound(ResponseModel):

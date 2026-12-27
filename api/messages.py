@@ -152,6 +152,7 @@ SCAN_REVIEW_NOTES = {
     "shots_out_of_range": "Hole {hole} shots to green out of range",
     "shots_exceed_strokes": "Hole {hole} shots to green exceed strokes",
     "breakdown_conflict": "Hole {hole} score breakdown conflicts with total strokes",
+    "worked_out": "Hole {hole} has a value worked out from the others, not read from the card; check it",
 }
 
 SCAN_REVIEW_REASONS = {
@@ -164,6 +165,7 @@ SCAN_REVIEW_REASONS = {
     "shots_out_of_range": "the shots to green couldn't be read. Check the green in regulation.",
     "shots_exceed_strokes": "the shots to green came out higher than the score. Check the score.",
     "breakdown_conflict": "shots to green and putts don't add up to the score. Check the score and putts.",
+    "worked_out": "a value here was worked out from the others, not read from the card. Check the score, shots to green and putts.",
     "player_name_not_read": (
         "Your name couldn't be read, so these scores come from the only row without a name. Check they're yours."
     ),

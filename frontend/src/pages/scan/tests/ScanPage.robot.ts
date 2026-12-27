@@ -660,6 +660,19 @@ export class ScanRobot {
     return this;
   }
 
+  async seesSavedShots(hole: number, shots: number): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1);
+    expect(saved?.hole_scores.find((score) => score.hole_number === hole)?.shots_to_green).toBe(shots);
+    return this;
+  }
+
+  async seesSavedWithoutWhatWasWorkedOut(): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1);
+    expect(saved?.hole_scores.length).toBeGreaterThan(0);
+    for (const score of saved?.hole_scores ?? []) expect(score).not.toHaveProperty("calculated");
+    return this;
+  }
+
   async seesSavedNine(nine: PlayedNine | null): Promise<this> {
     expect(this.backend?.store.savedScans.at(-1)?.nine ?? null).toBe(nine);
     return this;

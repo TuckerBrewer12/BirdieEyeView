@@ -19,6 +19,8 @@ export const REVIEW_REASONS = {
   puttsOutOfRange: "the putts couldn't be read. Add them.",
   shotsOutOfRange: "the shots to green couldn't be read. Check the green in regulation.",
   breakdownConflict: "shots to green and putts don't add up to the score. Check the score and putts.",
+  workedOut:
+    "a value here was worked out from the others, not read from the card. Check the score, shots to green and putts.",
   nameNotRead: "Your name couldn't be read, so these scores come from the only row without a name. Check they're yours.",
 };
 

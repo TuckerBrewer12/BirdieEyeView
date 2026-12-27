@@ -1,5 +1,5 @@
 import type { ScanPlayer } from "../../domain/scan";
-import type { FieldConfidenceDto, ScanDto, ScannedRoundDto } from "../../types/api";
+import type { FieldConfidenceDto, ScanDto, ScannedHoleScoreDto, ScannedRoundDto } from "../../types/api";
 import { REVIEW_REASONS } from "../fakes/scanResponses";
 
 export const SCANNED_COURSE_NAME = "Half Moon Bay Golf Links";
@@ -26,6 +26,7 @@ export const scannedCard: ScanDto = {
       shots_to_green: null,
       fairway_hit: null,
       green_in_regulation: STROKES[i] - PUTTS[i] <= par - 2,
+      calculated: [],
     })),
     notes: null,
   },
@@ -148,6 +149,38 @@ export const unsureNineCard: ScanDto = {
   ],
 };
 
+export const WORKED_OUT_HOLES = [3, 5, 7];
+
+const WORKED_OUT: Record<number, ScannedHoleScoreDto> = {
+  3: { ...scannedCard.round.hole_scores[2], shots_to_green: 1, calculated: ["putts"] },
+  5: { ...scannedCard.round.hole_scores[4], shots_to_green: 1, calculated: ["shots_to_green"] },
+  7: { ...scannedCard.round.hole_scores[6], shots_to_green: 4, calculated: ["strokes"] },
+};
+
+export const workedOutCard: ScanDto = {
+  ...scannedCard,
+  round: {
+    ...scannedCard.round,
+    hole_scores: scannedCard.round.hole_scores.map((score) => WORKED_OUT[score.hole_number] ?? score),
+  },
+  confidence: {
+    overall: 0.9,
+    level: "high",
+    hole_scores: WORKED_OUT_HOLES.map((hole) => ({
+      hole_number: hole,
+      fields: { strokes: confidence(0.7), putts: confidence(hole === 3 ? 0.7 : 0.85), green_in_regulation: null },
+      overall: 0.7,
+      level: "medium",
+    })),
+  },
+  fields_needing_review: WORKED_OUT_HOLES.map((hole) => `Hole ${hole} has a value worked out from the others`),
+  review_notes: WORKED_OUT_HOLES.map((hole) => ({
+    hole_number: hole,
+    field: "strokes",
+    message: REVIEW_REASONS.workedOut,
+  })),
+};
+
 const TEE_CARD_PAR = [4, 4, 3, 5, 4, 4, 3, 5, 4, 4, 5, 3, 4, 4, 4, 3, 5, 4];
 const TEE_CARD_STROKES = [5, 4, 3, 7, 4, 3, 2, 8, 4, 5, 3, 3, 4, 5, 4, 4, 5, 8];
 const SHOTS_TO_GREEN = [3, 2, 1, 4, 2, 2, 1, 3, 2, 3, 2, 1, 2, 3, 2, 2, 3, 3];
@@ -178,6 +211,7 @@ export const scannedTeeCard: ScannedRoundDto = {
     shots_to_green: SHOTS_TO_GREEN[i],
     fairway_hit: null,
     green_in_regulation: null,
+    calculated: [],
   })),
   notes: null,
 };

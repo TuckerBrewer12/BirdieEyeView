@@ -2163,6 +2163,8 @@ export interface components {
         };
         /** ScannedHoleScore */
         ScannedHoleScore: {
+            /** Calculated */
+            calculated: ("strokes" | "putts" | "shots_to_green")[];
             /** Fairway Hit */
             fairway_hit: boolean | null;
             /** Green In Regulation */

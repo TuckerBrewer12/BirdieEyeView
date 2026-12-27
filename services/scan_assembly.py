@@ -12,6 +12,7 @@ ConfidenceLevel = Literal["high", "medium", "low", "very_low"]
 ScanNoteField = Literal["strokes", "putts", "shots_to_green"]
 MIN_SCORE_BREAKDOWN_EVIDENCE_HOLES = HOLES_PER_NINE
 MIN_SIGN_EVIDENCE_HOLES = 3
+MAX_STROKES = 15
 
 
 class ScanNoteKind(StrEnum):
@@ -24,6 +25,7 @@ class ScanNoteKind(StrEnum):
     SHOTS_OUT_OF_RANGE = auto()
     SHOTS_EXCEED_STROKES = auto()
     BREAKDOWN_CONFLICT = auto()
+    WORKED_OUT = auto()
 
     @property
     def field(self) -> ScanNoteField:
@@ -58,13 +60,17 @@ def confidence_level(score: float) -> ConfidenceLevel:
     return "very_low"
 
 
+_NOTES_THAT_DOUBT_A_SCORE = (ScanNoteKind.BREAKDOWN_CONFLICT, ScanNoteKind.WORKED_OUT)
+_FIELD_ORDER = ("strokes", "putts", "shots_to_green")
+
+
 def scan_confidence(
     hole_scores: List[Dict],
     notes: List[ScanNote],
     *,
     round_notes: List[str] | None = None,
 ) -> Dict:
-    doubtful_holes = {note.hole for note in notes if note.kind is ScanNoteKind.BREAKDOWN_CONFLICT}
+    doubtful_holes = {note.hole for note in notes if note.kind in _NOTES_THAT_DOUBT_A_SCORE}
     hole_conf = []
     present = 0
     for hs in hole_scores:
@@ -73,7 +79,7 @@ def scan_confidence(
         putts = hs.get("putts")
         gir = hs.get("green_in_regulation")
         strokes_conf = 0.2 if strokes is None else (0.7 if hole_num in doubtful_holes else 0.9)
-        putts_conf = 0.85 if putts is not None else 0.25
+        putts_conf = 0.7 if "putts" in hs.get("calculated", ()) else (0.85 if putts is not None else 0.25)
         gir_conf = 0.8 if gir is not None else 0.3
         overall = min(strokes_conf, putts_conf)
         if strokes is not None:
@@ -128,6 +134,27 @@ def score_breakdown_rows_are_trusted(hole_scores: List[Dict], calculated: Dict[i
             for score in complete
         )
     )
+
+
+def _mark_worked_out(calculated: Dict[int, List[str]], hole: int, field: ScanNoteField) -> None:
+    fields = {*calculated.get(hole, []), field}
+    calculated[hole] = [name for name in _FIELD_ORDER if name in fields]
+
+
+def _fill_scores_from_shots_and_putts(
+    hole_scores: List[Dict], notes: List[ScanNote], calculated: Dict[int, List[str]], unplaced: List[int]
+) -> None:
+    unread = {note.hole for note in notes if note.kind is ScanNoteKind.STROKES_MISSING} - set(unplaced)
+    for nine in (FRONT_NINE, BACK_NINE):
+        on_nine = [score for score in hole_scores if score["hole_number"] in nine]
+        if not any(score["strokes"] is not None and score["hole_number"] not in calculated for score in on_nine):
+            continue
+        for score in on_nine:
+            hole, putts, shots = score["hole_number"], score["putts"], score["shots_to_green"]
+            if hole in unread and putts is not None and shots is not None and putts + shots <= MAX_STROKES:
+                score["strokes"] = putts + shots
+                _mark_worked_out(calculated, hole, "strokes")
+                notes.remove(ScanNote(ScanNoteKind.STROKES_MISSING, hole))
 
 
 def _nine_mostly_adds_up(scores_and_sums: List[tuple[Optional[int], Optional[int]]], *, guessed_rows: bool) -> bool:
@@ -288,7 +315,7 @@ def assemble_scan(
 
     effective_to_par = to_par_scoring if to_par_scoring is not None else (parsed.score_to_par_hint is True)
     printed_pars = dict(enumerate(_safe_list_attr("par_row"), start=1))
-    calculated = {hole: fields for hole, fields in enumerate(parsed.calculated_row, start=1) if fields}
+    calculated = {hole: list(fields) for hole, fields in enumerate(parsed.calculated_row, start=1) if fields}
 
     def _worked_out_to_par(hole: int) -> Optional[int]:
         shots, putts = (
@@ -331,11 +358,11 @@ def assemble_scan(
                 )
             else:
                 converted = par_i + raw_score
-                strokes = converted if 1 <= converted <= 15 else None
+                strokes = converted if 1 <= converted <= MAX_STROKES else None
                 if strokes is None:
                     notes.append(ScanNote(ScanNoteKind.STROKES_MISREAD, i))
         else:
-            strokes = raw_score if 1 <= raw_score <= 15 else None
+            strokes = raw_score if 1 <= raw_score <= MAX_STROKES else None
             if strokes is None:
                 notes.append(ScanNote(ScanNoteKind.STROKES_MISREAD, i))
 
@@ -371,6 +398,7 @@ def assemble_scan(
             }
         )
 
+    _fill_scores_from_shots_and_putts(hole_scores, notes, calculated, parsed.unplaced_holes)
     rows_are_trusted = score_breakdown_rows_are_trusted(hole_scores, calculated)
     for score in hole_scores:
         hole_number = score["hole_number"]
@@ -378,33 +406,36 @@ def assemble_scan(
         putts = score["putts"]
         shots_val = score["shots_to_green"]
 
-        if rows_are_trusted and strokes is not None:
+        if rows_are_trusted and strokes is not None and "strokes" not in calculated.get(hole_number, []):
             if putts is None and shots_val is not None:
                 recovered_putts = strokes - shots_val
                 if 0 <= recovered_putts <= 10:
                     score["putts"] = recovered_putts
                     putts = recovered_putts
+                    _mark_worked_out(calculated, hole_number, "putts")
                     invalid_auxiliary_fields.get(hole_number, {}).pop("putts", None)
             elif shots_val is None and putts is not None:
                 recovered_shots = strokes - putts
                 if 1 <= recovered_shots <= 10:
                     score["shots_to_green"] = recovered_shots
                     shots_val = recovered_shots
+                    _mark_worked_out(calculated, hole_number, "shots_to_green")
                     invalid_auxiliary_fields.get(hole_number, {}).pop("shots_to_green", None)
 
-        if hole_number in calculated or (
+        if hole_number in calculated:
+            notes.append(ScanNote(ScanNoteKind.WORKED_OUT, hole_number))
+        elif (
             strokes is not None
             and putts is not None
             and shots_val is not None
             and strokes != shots_val + putts
         ):
-            notes.append(
-                ScanNote(ScanNoteKind.BREAKDOWN_CONFLICT, hole_number)
-            )
+            notes.append(ScanNote(ScanNoteKind.BREAKDOWN_CONFLICT, hole_number))
 
         unresolved_fields = invalid_auxiliary_fields.get(hole_number, {})
         notes.extend(unresolved_fields.values())
 
+        score["calculated"] = calculated.get(hole_number, [])
         if shots_val is None and strokes is not None and putts is not None:
             shots_val = strokes - putts
         if score["green_in_regulation"] is None and shots_val is not None:

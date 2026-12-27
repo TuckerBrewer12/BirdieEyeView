@@ -16,6 +16,8 @@ import {
   UNSURE_HOLES,
   unsureCard,
   unsureNineCard,
+  WORKED_OUT_HOLES,
+  workedOutCard,
 } from "../../../testing/fixtures/scan";
 import { REVIEW_REASONS, UNREAD_CARDS, UNREAD_HOLE, unreadCardMessage } from "../../../testing/fakes/scanResponses";
 
@@ -154,6 +156,23 @@ test("scores the scan wasn't sure of are ringed until they're typed over, and sa
   await scan.seesSaved();
   await scan.seesSavedStrokes(4, 6);
   await scan.seesSavedStrokes(11, 5);
+});
+
+test("a score corrected on a hole the scan worked out has its putts worked out again, and is saved so", async ({ scan }) => {
+  await scan.open({ scan: workedOutCard });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesScoresToCheck(WORKED_OUT_HOLES);
+  await scan.typeStrokes(3, 4);
+  await scan.seesScoresToCheck([5, 7]);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedStrokes(3, 4);
+  await scan.seesSavedPutts(3, 3);
+  await scan.seesSavedShots(3, 1);
+  await scan.seesSavedStrokes(7, 6);
+  await scan.seesSavedWithoutWhatWasWorkedOut();
 });
 
 test("typed strokes and putts change the round being checked, and are what gets saved", async ({ scan }) => {

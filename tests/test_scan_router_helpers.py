@@ -90,6 +90,7 @@ async def test_extract_scan_returns_the_typed_scan(monkeypatch):
         "shots_to_green": None,
         "fairway_hit": None,
         "green_in_regulation": False,
+        "calculated": [],
     }
     first_hole = response.confidence.hole_scores[0]
     assert first_hole.fields.strokes is not None

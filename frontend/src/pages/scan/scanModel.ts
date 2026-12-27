@@ -1,5 +1,6 @@
 import {
   Round,
+  holeFiguresAfter,
   isoDay,
   playedNineOf,
   renumberedScan,
@@ -100,6 +101,7 @@ export function reviewFromSetup(setup: ManualSetup, course: CourseDto | null): S
     shots_to_green: null,
     fairway_hit: null,
     green_in_regulation: null,
+    calculated: [],
   }));
 
   const scan: ScanDto = {
@@ -167,9 +169,14 @@ export function reviewCourseFrom(course: CourseSummary): { course: ReviewCourse 
   };
 }
 
+function withFiguresWorkedOutAgain(scan: ScanDto, holes: HoleEdits): ScanDto {
+  const hole_scores = scan.round.hole_scores.map((score) => ({ ...score, ...holeFiguresAfter(score, holes[score.hole_number]) }));
+  return { ...scan, round: { ...scan.round, hole_scores } };
+}
+
 export function reviewedRound(draft: ScanReviewDraft, linkedCourse: CourseDto | null): Round {
   const { holes, teeBox, course } = draft;
-  const scan = scanOnNine(draft.scan, draft.nine);
+  const scan = withFiguresWorkedOutAgain(scanOnNine(draft.scan, draft.nine), holes);
   const asRead = Round.fromScan({ ...scan.round, tee_box: teeBox }, draft.nine ?? nineOfCourse(linkedCourse));
   const played = Round.previewEdits(asRead, holes, linkedCourse, teeBox);
   return {
@@ -225,9 +232,7 @@ export function saveRequestFrom(userId: string, draft: ScanReviewDraft): SaveSca
       const edit = holes[hole];
       return {
         hole_number: hole,
-        strokes: edit?.strokes !== undefined ? edit.strokes : score.strokes,
-        putts: edit?.putts !== undefined ? edit.putts : score.putts,
-        shots_to_green: score.shots_to_green,
+        ...holeFiguresAfter(score, edit),
         fairway_hit: score.fairway_hit,
         green_in_regulation: edit?.gir !== undefined ? edit.gir : score.green_in_regulation,
       };
