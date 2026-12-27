@@ -55,7 +55,7 @@ async def get_analytics(
     can_view = viewer_id == target_user_id or await db.friendships.are_friends(viewer_id, target_user_id)
     if not can_view:
         raise HTTPException(403, FORBIDDEN)
-    user = await db.users.get_user(target_user_id)
+    user = current_user if viewer_id == target_user_id else await db.users.get_user(target_user_id)
     if not user:
         raise HTTPException(404, USER_NOT_FOUND)
 
