@@ -2,7 +2,7 @@ import { test } from "@playwright/test";
 import { BrandKitRobot } from "../../BrandKit.robot";
 
 test.describe("ScorecardTable", () => {
-  test.use({ viewport: { width: 960, height: 1500 } });
+  test.use({ viewport: { width: 960, height: 1800 } });
 
   test("light and dark", async ({ page }) => {
     const kit = new BrandKitRobot(page);

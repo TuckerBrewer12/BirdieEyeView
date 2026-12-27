@@ -3,7 +3,11 @@ import { BACK_HOLES, FRONT_HOLES } from "@/domain/course";
 import { courseResponse } from "@/testing/fakes/courseResponses";
 import { pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
-import { BACK_NINE_SCORE, NINE_SCORE, SCANNED_COURSE_NAME, backNineCard, nineCard, scannedCard, workedOutCard } from "@/testing/fixtures/scan";
+import {
+  BACK_NINE_SCORE, GAP_HOLE, NINE_SCORE, SCANNED_COURSE_NAME, SCORE_ONLY_HOLE, backNineCard, gappedCard, nineCard, scannedCard,
+  shotsCard, workedOutCard,
+} from "@/testing/fixtures/scan";
+import type { HoleEdits } from "@/domain";
 import { holeList, holesToCheck, reviewReasons, ringedBelow, scanFailure } from "../present";
 import {
   reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
@@ -76,6 +80,81 @@ describe("the round being checked", () => {
     const shown = reviewedRound(edited, null).holes[hole - 1];
     const { strokes, putts, shots_to_green: shotsToGreen } = saveRequestFrom("user-1", edited).hole_scores[hole - 1];
     expect(shown).toMatchObject({ strokes, putts, shotsToGreen });
+  });
+});
+
+describe("a card's recorded rows", () => {
+  it("are the ones the golfer ticked, kept with the draft", () => {
+    expect(reviewFromScan(scannedCard, "2026-10-15", 18, ["score", "shots"]).recorded).toEqual(["score", "shots"]);
+  });
+
+  it("are the rows the scan has values in when nobody said", () => {
+    expect(reviewFromScan(scannedCard, "2026-10-15").recorded).toEqual(["score", "putts"]);
+    expect(reviewFromScan(shotsCard, "2026-10-15").recorded).toEqual(["score", "putts", "shots"]);
+  });
+
+  it("are nothing to check against for a card filled in by hand", () => {
+    const blank = reviewFromSetup({ course: null, teeBox: "", date: "2026-10-01", holes: 18 }, null);
+    expect(blank.recorded).toBeNull();
+  });
+
+  it("go with the draft onto the nine the golfer plays", () => {
+    const back = withNine(reviewFromScan(nineCard, "2026-10-15", 9, ["score", "putts"]), "back");
+    expect(back.recorded).toEqual(["score", "putts"]);
+  });
+});
+
+describe("the figures on a hole the golfer filled in", () => {
+  const gapped = reviewFromScan(gappedCard, "2026-10-15", 18, ["score", "putts", "shots"]);
+  const saved = (draft: typeof gapped, hole: number) => saveRequestFrom("user-1", draft).hole_scores[hole - 1];
+
+  it("fills a score from typed shots to green and putts, and shows it on the card", () => {
+    const filled = withHoleEdit(withHoleEdit(gapped, GAP_HOLE, { shots: 3 }), GAP_HOLE, { putts: 2 });
+    expect(saved(filled, GAP_HOLE)).toMatchObject({ strokes: 5, putts: 2, shots_to_green: 3 });
+    expect(reviewedRound(filled, null).holes[GAP_HOLE - 1]).toMatchObject({ strokes: 5, putts: 2, shotsToGreen: 3 });
+  });
+
+  it("works the other of putts and shots out from a score and the one typed", () => {
+    const typed = withHoleEdit(gapped, SCORE_ONLY_HOLE, { shots: 6 });
+    expect(saved(typed, SCORE_ONLY_HOLE)).toMatchObject({ strokes: 6, putts: 0, shots_to_green: 6 });
+    expect(reviewedRound(typed, null).holes[SCORE_ONLY_HOLE - 1]).toMatchObject({ putts: 0, shotsToGreen: 6 });
+  });
+
+  it("sends a hole cleared completely as a blank hole", () => {
+    const cleared = withHoleEdit(reviewFromScan(shotsCard, "2026-10-15", 18, ["score", "putts", "shots"]), 2, {
+      strokes: null, putts: null, shots: null,
+    });
+    expect(saved(cleared, 2)).toMatchObject({ strokes: null, putts: null, shots_to_green: null });
+    expect(reviewedRound(cleared, null).holes[1]).toMatchObject({ strokes: null, putts: null, shotsToGreen: null });
+  });
+
+  it("works nothing out on a card filled in by hand", () => {
+    const blank = reviewFromSetup({ course: null, teeBox: "", date: "2026-10-01", holes: 18 }, null);
+    const typed = withHoleEdit(withHoleEdit(blank, 1, { strokes: 5 }), 1, { putts: 2 });
+    expect(saveRequestFrom("user-1", typed).hole_scores[0]).toMatchObject({ strokes: 5, putts: 2, shots_to_green: null });
+  });
+
+  const EDITS: HoleEdits[number][] = [
+    { shots: 3 }, { shots: 3, putts: 2 }, { putts: 2 }, { putts: 0 }, { putts: 0, shots: 6 }, { strokes: 4 }, { strokes: null },
+    { shots: null }, { putts: null }, { strokes: null, putts: null, shots: null }, { shots: 9, putts: 9 }, { shots: 11 }, { strokes: 2, putts: 2 },
+  ];
+
+  it.each([GAP_HOLE, SCORE_ONLY_HOLE, 12])("shows on hole %i, after any of these edits, the same figures it saves", (hole) => {
+    for (const edit of EDITS) {
+      const edited = withHoleEdit(gapped, hole, edit);
+      const shown = reviewedRound(edited, null).holes[hole - 1];
+      const { strokes, putts, shots_to_green: shotsToGreen } = saved(edited, hole);
+      expect(shown, JSON.stringify(edit)).toMatchObject({ strokes, putts, shotsToGreen });
+    }
+  });
+
+  it("shows and saves the same for each edit in turn on one hole", () => {
+    let edited = gapped;
+    for (const edit of EDITS) {
+      edited = withHoleEdit(edited, GAP_HOLE, edit);
+      const { strokes, putts, shots_to_green: shotsToGreen } = saved(edited, GAP_HOLE);
+      expect(reviewedRound(edited, null).holes[GAP_HOLE - 1], JSON.stringify(edit)).toMatchObject({ strokes, putts, shotsToGreen });
+    }
   });
 });
 

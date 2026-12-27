@@ -92,13 +92,18 @@ export type { AverageLine, Move, RoundTrendPoint } from "./trend";
 
 export {
   NO_CARD_FACTS,
+  ONLY_SCORE,
   cardContext,
   cardRows,
   holeFiguresAfter,
+  holesToFill,
   nameRowOf,
   notesToCheck,
+  notesWithGaps,
   playedNineOf,
+  recordedRowsFrom,
   renumberedScan,
+  rowsRecordedIn,
   scanOnNine,
   scansOneNine,
   shiftedHoles,

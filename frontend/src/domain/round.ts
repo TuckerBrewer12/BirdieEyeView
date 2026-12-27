@@ -96,7 +96,10 @@ export interface Round extends RoundSummary {
   playedNine: PlayedNine | null;
 }
 
-export type HoleEdits = Record<number, { strokes?: number | null; putts?: number | null; gir?: boolean | null }>;
+export type HoleEdits = Record<
+  number,
+  { strokes?: number | null; putts?: number | null; shots?: number | null; gir?: boolean | null }
+>;
 
 export interface RoundDetail extends Round {
   linkedCourse: CourseDto | null;
@@ -266,6 +269,7 @@ function previewEdits(round: Round, edits: HoleEdits, course?: CourseDto | null,
     const edit = edits[hole.hole];
     const strokes = edit?.strokes !== undefined ? edit.strokes : hole.strokes;
     const putts = edit?.putts !== undefined ? edit.putts : hole.putts;
+    const shotsToGreen = edit?.shots !== undefined ? edit.shots : hole.shotsToGreen;
     const gir = edit?.gir !== undefined ? edit.gir : hole.gir;
     const courseHole = getHole(course, hole.hole);
     const par = courseHole?.par ?? hole.par;
@@ -273,6 +277,7 @@ function previewEdits(round: Round, edits: HoleEdits, course?: CourseDto | null,
       ...hole,
       strokes,
       putts,
+      shotsToGreen,
       gir,
       par,
       handicap: courseHole?.handicap ?? hole.handicap,

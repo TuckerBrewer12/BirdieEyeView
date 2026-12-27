@@ -15,6 +15,7 @@ import {
   SCAN_STEPS,
   SCAN_STEP_HOLD_MS,
   cardContext,
+  cardRows,
   playedNineOf,
   scanOnNine,
   scanStepAt,
@@ -109,7 +110,7 @@ export function useTryItYourselfViewModel(
         { photo: photo.file, userContext: cardContext(card, player), ocrText: cardText },
         {
           onSuccess: (scan) => {
-            if (pick === latestPick.current) keepScanForSignIn({ scan, holes: card.holes });
+            if (pick === latestPick.current) keepScanForSignIn({ scan, holes: card.holes, rows: cardRows(card) });
           },
           onError: (error) => {
             if (pick !== latestPick.current || error instanceof PlayerChoiceNeeded) return;

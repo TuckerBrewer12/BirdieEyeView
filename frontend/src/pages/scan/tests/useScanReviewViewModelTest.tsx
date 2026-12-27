@@ -8,9 +8,11 @@ import { FakeScanRepository } from "@/testing/fakes/FakeScanRepository";
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { muniNineCourse, pebbleBeachCourse, ratedPebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import {
-  SCANNED_COURSE_NAME, backNineCard, nineCard, scannedCard, scannedTeeCard, UNSURE_HOLES, unsureCard, unsureNineCard,
+  GAP_HOLE, SCANNED_COURSE_NAME, SCORE_ONLY_HOLE, backNineCard, gappedCard, nineCard, scannedCard, scannedTeeCard, UNSURE_HOLES,
+  unsureCard, unsureNineCard,
 } from "@/testing/fixtures/scan";
 import { BACK_HOLES, FRONT_HOLES } from "@/domain/course";
+import { REVIEW_REASONS } from "@/testing/fakes/scanResponses";
 import type { RoundFormat } from "@/domain";
 import type { ScanDto } from "@/types/api";
 import { reviewFromScan } from "../scanModel";
@@ -91,6 +93,60 @@ describe("useScanReviewViewModel", () => {
     const hole = result.current.round?.holes[0];
     expect(hole).toMatchObject({ strokes: 3, putts: 1, gir: true, toPar: -1, kind: "birdie" });
     expect(result.current.round?.score).toBe(cardScore - 2);
+  });
+
+  it("waits to save while a hole is half filled, and says what it needs, until it is filled or cleared", () => {
+    const { result } = renderReview(gappedCard);
+    expect(result.current.recordsShots).toBe(true);
+    expect(result.current.canSave).toBe(false);
+    expect(result.current.notes).toEqual([
+      { hole: GAP_HOLE, message: REVIEW_REASONS.strokesMissing },
+      { hole: SCORE_ONLY_HOLE, message: "add the shots to green and putts." },
+    ]);
+
+    act(() => result.current.setShots(SCORE_ONLY_HOLE, 4));
+    act(() => result.current.setStrokes(GAP_HOLE, 5));
+    expect(result.current.canSave).toBe(false);
+    expect(result.current.notes).toEqual([{ hole: GAP_HOLE, message: "add the shots to green and putts." }]);
+
+    act(() => result.current.setStrokes(GAP_HOLE, null));
+    expect(result.current.canSave).toBe(true);
+    expect(result.current.notes).toEqual([{ hole: GAP_HOLE, message: REVIEW_REASONS.strokesMissing }]);
+  });
+
+  it("keeps a half-filled hole's wait when the scan also gave it a reason, and shows only what it waits for", () => {
+    const { result } = renderReview(gappedCard);
+    act(() => result.current.setShots(SCORE_ONLY_HOLE, 4));
+    act(() => result.current.setPutts(GAP_HOLE, 2));
+
+    expect(result.current.canSave).toBe(false);
+    expect(result.current.notes).toEqual([{ hole: GAP_HOLE, message: "add the shots to green." }]);
+  });
+
+  it("previews shots to green typed on the round, and the score they fill in", () => {
+    const { result } = renderReview(gappedCard);
+    act(() => result.current.setShots(GAP_HOLE, 3));
+    act(() => result.current.setPutts(GAP_HOLE, 2));
+
+    expect(result.current.round?.holes[GAP_HOLE - 1]).toMatchObject({ strokes: 5, putts: 2, shotsToGreen: 3 });
+  });
+
+  it("saves a hole filled from shots to green and putts, and a hole cleared as blank", async () => {
+    const { result, scan } = renderReview(gappedCard);
+    act(() => result.current.setShots(GAP_HOLE, 3));
+    act(() => result.current.setPutts(GAP_HOLE, 2));
+    act(() => result.current.setShots(SCORE_ONLY_HOLE, 4));
+    for (const cell of [result.current.setStrokes, result.current.setPutts, result.current.setShots]) {
+      act(() => cell(12, null));
+    }
+    act(() => result.current.nameCourse("Half Moon Bay"));
+    act(() => result.current.save());
+
+    await waitFor(() => expect(scan.saveRequests).toHaveLength(1));
+    const holes = scan.saveRequests[0].hole_scores;
+    expect(holes[GAP_HOLE - 1]).toMatchObject({ strokes: 5, putts: 2, shots_to_green: 3 });
+    expect(holes[SCORE_ONLY_HOLE - 1]).toMatchObject({ strokes: 6, putts: 2, shots_to_green: 4 });
+    expect(holes[11]).toMatchObject({ strokes: null, putts: null, shots_to_green: null });
   });
 
   it("links a picked course, reads the card against it, and offers its tees", async () => {

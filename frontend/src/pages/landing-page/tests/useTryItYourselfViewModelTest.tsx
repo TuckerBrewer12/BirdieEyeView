@@ -70,6 +70,17 @@ describe("useTryItYourselfViewModel", () => {
     });
   });
 
+  it("keeps the rows the golfer said the card records for sign in", async () => {
+    const { result } = renderVm({ result: scannedCard });
+    await pick(result);
+    act(() => result.current.setCard({ putts: true, shotsToGreen: true }));
+
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(pendingScan()?.rows).toEqual(["score", "putts", "shots"]);
+  });
+
   it("tells the scan a nine was played and shows the nine as one", async () => {
     const { result, repository } = renderVm({ result: nineCard });
     await pick(result);
@@ -204,7 +215,7 @@ describe("useTryItYourselfViewModel", () => {
     act(() => result.current.confirmPlayer());
 
     await waitFor(() => expect(result.current.step).toBe("review"));
-    expect(pendingScan()).toEqual({ scan: twoGolfersNine[1], holes: 9 });
+    expect(pendingScan()).toEqual({ scan: twoGolfersNine[1], holes: 9, rows: ["score"] });
   });
 
   it("goes back to the card from the choice, and the next choice starts on Player 1 again", async () => {

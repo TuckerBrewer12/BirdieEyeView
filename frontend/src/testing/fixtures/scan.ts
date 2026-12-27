@@ -149,6 +149,46 @@ export const unsureNineCard: ScanDto = {
   ],
 };
 
+export const shotsCard: ScanDto = {
+  ...scannedCard,
+  round: {
+    ...scannedCard.round,
+    hole_scores: scannedCard.round.hole_scores.map((score, i) => ({ ...score, shots_to_green: STROKES[i] - PUTTS[i] })),
+  },
+};
+
+export const GAP_HOLE = 7;
+
+export const SCORE_ONLY_HOLE = 14;
+
+export const gappedCard: ScanDto = {
+  ...shotsCard,
+  round: {
+    ...shotsCard.round,
+    hole_scores: shotsCard.round.hole_scores.map((score) =>
+      score.hole_number === GAP_HOLE
+        ? { ...score, strokes: null, putts: null, shots_to_green: null }
+        : score.hole_number === SCORE_ONLY_HOLE
+          ? { ...score, putts: null, shots_to_green: null }
+          : score,
+    ),
+  },
+  confidence: {
+    overall: 0.9,
+    level: "high",
+    hole_scores: [
+      {
+        hole_number: GAP_HOLE,
+        fields: { strokes: confidence(0.2), putts: null, green_in_regulation: null },
+        overall: 0.2,
+        level: "very_low",
+      },
+    ],
+  },
+  fields_needing_review: [`Hole ${GAP_HOLE} strokes missing`],
+  review_notes: [{ hole_number: GAP_HOLE, field: "strokes", message: REVIEW_REASONS.strokesMissing }],
+};
+
 export const WORKED_OUT_HOLES = [3, 5, 7];
 
 const WORKED_OUT: Record<number, ScannedHoleScoreDto> = {

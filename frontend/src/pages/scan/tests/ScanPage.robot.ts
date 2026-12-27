@@ -588,6 +588,61 @@ export class ScanRobot {
     return this;
   }
 
+  private shotsCell(hole: number) {
+    return this.page.getByRole("textbox", { name: `Hole ${hole} shots to green`, exact: true });
+  }
+
+  private puttsCell(hole: number) {
+    return this.page.getByRole("textbox", { name: `Hole ${hole} putts`, exact: true });
+  }
+
+  async typeShots(hole: number, shots: number): Promise<this> {
+    await this.shotsCell(hole).fill(String(shots));
+    return this;
+  }
+
+  async clearHole(hole: number, cells: readonly ("strokes" | "putts" | "shots")[]): Promise<this> {
+    const cleared = { strokes: this.strokesCell(hole), putts: this.puttsCell(hole), shots: this.shotsCell(hole) };
+    for (const cell of cells) {
+      await cleared[cell].fill("");
+      await expect(cleared[cell]).toHaveValue("");
+    }
+    return this;
+  }
+
+  async seesHoleFigures(hole: number, figures: { strokes: string; putts: string; shots: string }): Promise<this> {
+    await expect(this.strokesCell(hole)).toHaveValue(figures.strokes);
+    await expect(this.puttsCell(hole)).toHaveValue(figures.putts);
+    await expect(this.shotsCell(hole)).toHaveValue(figures.shots);
+    return this;
+  }
+
+  async seesNoShotsInputs(): Promise<this> {
+    await expect(this.page.getByRole("textbox", { name: /^Hole \d+ shots to green/ })).toHaveCount(0);
+    return this;
+  }
+
+  async seesShotsInputs(count: number): Promise<this> {
+    await expect(this.page.getByRole("textbox", { name: /^Hole \d+ shots to green/ })).toHaveCount(count);
+    return this;
+  }
+
+  async seesSaveWaiting(): Promise<this> {
+    await expect(this.page.getByRole("button", { name: "Save round" })).toBeDisabled();
+    return this;
+  }
+
+  async seesSaveReady(): Promise<this> {
+    await expect(this.page.getByRole("button", { name: "Save round" })).toBeEnabled();
+    return this;
+  }
+
+  async seesSavedBlankHole(hole: number): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1)?.hole_scores.find((score) => score.hole_number === hole);
+    expect(saved).toMatchObject({ strokes: null, putts: null, shots_to_green: null });
+    return this;
+  }
+
   async seesHoles(holes: readonly number[]): Promise<this> {
     await expect(this.page.getByRole("textbox", { name: /^Hole \d+ strokes/ })).toHaveCount(holes.length);
     for (const hole of holes) await expect(this.strokesCell(hole)).toBeVisible();

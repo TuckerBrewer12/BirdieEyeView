@@ -14,6 +14,8 @@ const review: ScanReviewViewModel = {
   notes: notesToCheck(draft.scan),
   setStrokes: noop,
   setPutts: noop,
+  recordsShots: false,
+  setShots: noop,
   setGir: noop,
   courseSearch: { query: "", setQuery: noop, results: [], searching: false, reset: noop },
   linkedName: undefined,

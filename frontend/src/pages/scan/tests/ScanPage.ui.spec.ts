@@ -10,8 +10,12 @@ import {
   SECOND_PLAYER_SCORE,
   backNineCard,
   cardPlayers,
+  GAP_HOLE,
+  gappedCard,
   nineCard,
   scannedCard,
+  SCORE_ONLY_HOLE,
+  shotsCard,
   twoGolfersNine,
   UNSURE_HOLES,
   unsureCard,
@@ -761,4 +765,144 @@ test("the back nine picked from a card read on both nines keeps its scores when 
   await scan.seesSavedNine("front");
   await scan.seesSavedStrokes(1, 8);
   await scan.seesSavedStrokes(2, scannedCard.round.hole_scores[10].strokes!);
+});
+
+const HALF_FILLED = {
+  shotsAndPutts: (hole: number) => `Hole ${hole}: add the shots to green and putts.`,
+  shots: (hole: number) => `Hole ${hole}: add the shots to green.`,
+  putts: (hole: number) => `Hole ${hole}: add the putts.`,
+  score: (hole: number) => `Hole ${hole}: add the score.`,
+};
+
+test("a gap in a scan is filled from shots to green and putts, and a hole cleared completely saves blank", async ({ scan }) => {
+  await scan.open({ scan: gappedCard });
+  await scan.chooseScorecard();
+  await scan.markOnCard("Putts");
+  await scan.markOnCard("Shots to green");
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesReasons("2 holes to check", [
+    `Hole ${GAP_HOLE}: ${REVIEW_REASONS.strokesMissing}`, HALF_FILLED.shotsAndPutts(SCORE_ONLY_HOLE),
+  ]);
+  await scan.typeShots(GAP_HOLE, 3);
+  await scan.seesReasons("2 holes to check", [HALF_FILLED.putts(GAP_HOLE), HALF_FILLED.shotsAndPutts(SCORE_ONLY_HOLE)]);
+  await scan.seesSaveWaiting();
+  await scan.typePutts(GAP_HOLE, 2);
+  await scan.seesHoleFigures(GAP_HOLE, { strokes: "5", putts: "2", shots: "3" });
+  await scan.seesReasons("1 hole to check", [HALF_FILLED.shotsAndPutts(SCORE_ONLY_HOLE)]);
+  await scan.typeShots(SCORE_ONLY_HOLE, 6);
+  await scan.seesHoleFigures(SCORE_ONLY_HOLE, { strokes: "6", putts: "0", shots: "6" });
+  await scan.seesNothingToCheck();
+  await scan.clearHole(12, ["strokes"]);
+  await scan.seesReasons("1 hole to check", [HALF_FILLED.score(12)]);
+  await scan.seesSaveWaiting();
+  await scan.clearHole(12, ["putts"]);
+  await scan.seesReasons("1 hole to check", [HALF_FILLED.putts(12)]);
+  await scan.clearHole(12, ["shots"]);
+  await scan.seesNothingToCheck();
+  await scan.seesSaveReady();
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedStrokes(GAP_HOLE, 5);
+  await scan.seesSavedPutts(GAP_HOLE, 2);
+  await scan.seesSavedShots(GAP_HOLE, 3);
+  await scan.seesSavedPutts(SCORE_ONLY_HOLE, 0);
+  await scan.seesSavedBlankHole(12);
+});
+
+test("each half-filled hole says what is missing, and waits to be saved until it is filled or cleared", async ({ scan }) => {
+  await scan.open({ scan: shotsCard });
+  await scan.chooseScorecard();
+  await scan.markOnCard("Putts");
+  await scan.markOnCard("Shots to green");
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNothingToCheck();
+  await scan.clearHole(3, ["shots", "putts"]);
+  await scan.clearHole(6, ["strokes", "shots"]);
+  await scan.clearHole(8, ["strokes", "putts"]);
+  await scan.seesReasons("3 holes to check", [
+    HALF_FILLED.shotsAndPutts(3), HALF_FILLED.shots(6), HALF_FILLED.putts(8),
+  ]);
+  await scan.seesSaveWaiting();
+  await scan.typeShots(3, 1);
+  await scan.typeStrokes(6, 4);
+  await scan.clearHole(8, ["shots"]);
+  await scan.seesNothingToCheck();
+  await scan.seesHoleFigures(3, { strokes: "3", putts: "", shots: "1" });
+  await scan.seesHoleFigures(6, { strokes: "4", putts: "2", shots: "" });
+  await scan.seesSaveReady();
+});
+
+test("zero putts is a value: typed alone it still asks for the shots to green", async ({ scan }) => {
+  await scan.open({ scan: shotsCard });
+  await scan.chooseScorecard();
+  await scan.markOnCard("Putts");
+  await scan.markOnCard("Shots to green");
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.clearHole(6, ["strokes", "shots", "putts"]);
+  await scan.seesNothingToCheck();
+  await scan.typePutts(6, 0);
+  await scan.seesReasons("1 hole to check", [HALF_FILLED.shots(6)]);
+  await scan.seesSaveWaiting();
+  await scan.typeShots(6, 3);
+  await scan.typeStrokes(6, 3);
+  await scan.seesNothingToCheck();
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedStrokes(6, 3);
+  await scan.seesSavedPutts(6, 0);
+});
+
+test("putts alone on a card that records no shots asks for the score", async ({ scan }) => {
+  await scan.open({ scan: scannedCard });
+  await scan.chooseScorecard();
+  await scan.markOnCard("Putts");
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNoShotsInputs();
+  await scan.clearHole(6, ["strokes"]);
+  await scan.seesReasons("1 hole to check", [HALF_FILLED.score(6)]);
+  await scan.seesSaveWaiting();
+  await scan.typeStrokes(6, 4);
+  await scan.seesNothingToCheck();
+  await scan.seesSaveReady();
+});
+
+test("a hole with a score and nothing else saves when the card records only the score", async ({ scan }) => {
+  await scan.open({ scan: shotsCard });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNoShotsInputs();
+  await scan.clearHole(3, ["putts"]);
+  await scan.seesNothingToCheck();
+  await scan.tapSave();
+  await scan.seesSaved();
+});
+
+test("shots to green can be typed only when the card records them", async ({ scan }) => {
+  await scan.open({ scan: shotsCard });
+  await scan.chooseScorecard();
+  await scan.markOnCard("Shots to green");
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesShotsInputs(18);
+});
+
+test("a hole filled in by hand with only its putts still saves, as before", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseManualEntry();
+  await scan.startEntering();
+  await scan.seesBlankCard();
+  await scan.seesNoShotsInputs();
+  await scan.typePutts(1, 2);
+  await scan.typeStrokes(2, 5);
+  await scan.seesNothingToCheck();
+  await scan.seesSaveReady();
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedPutts(1, 2);
+  await scan.seesSavedStrokes(2, 5);
 });

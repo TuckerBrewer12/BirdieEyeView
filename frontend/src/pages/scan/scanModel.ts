@@ -1,12 +1,15 @@
 import {
+  ONLY_SCORE,
   Round,
   holeFiguresAfter,
   isoDay,
   playedNineOf,
   renumberedScan,
+  rowsRecordedIn,
   scanOnNine,
   scansOneNine,
   shiftedHoles,
+  type CardRow,
   type HoleEdits,
   type PlayedNine,
   type RoundFormat,
@@ -49,6 +52,7 @@ export interface ScanReviewDraft {
   teeBox: string | null;
   course: ReviewCourse;
   nine: PlayedNine | null;
+  recorded: readonly CardRow[] | null;
 }
 
 export function todayIso(now: Date = new Date()): string {
@@ -67,7 +71,12 @@ export function courseQueryFrom(name: string | null | undefined): string {
   return (name ?? "").trim().replace(/\s+/g, " ");
 }
 
-export function reviewFromScan(result: ScanDto, today: string, format: RoundFormat = 18): ScanReviewDraft {
+export function reviewFromScan(
+  result: ScanDto,
+  today: string,
+  format: RoundFormat = 18,
+  recorded: readonly CardRow[] = rowsRecordedIn(result),
+): ScanReviewDraft {
   const { round } = result;
   const nine = playedNineOf(format, round.hole_scores.map((score) => score.hole_number));
   const onlyTee = round.course?.tees?.length === 1 ? round.course.tees[0].color : null;
@@ -78,6 +87,7 @@ export function reviewFromScan(result: ScanDto, today: string, format: RoundForm
     teeBox: round.tee_box ?? onlyTee ?? null,
     course: { status: "picking", name: round.course?.name ?? null },
     nine,
+    recorded,
   };
 }
 
@@ -131,6 +141,7 @@ export function reviewFromSetup(setup: ManualSetup, course: CourseDto | null): S
         ? { status: "named", name: picked.name }
         : { status: "picking", name: null },
     nine,
+    recorded: null,
   };
 }
 
@@ -169,14 +180,19 @@ export function reviewCourseFrom(course: CourseSummary): { course: ReviewCourse 
   };
 }
 
-function withFiguresWorkedOutAgain(scan: ScanDto, holes: HoleEdits): ScanDto {
-  const hole_scores = scan.round.hole_scores.map((score) => ({ ...score, ...holeFiguresAfter(score, holes[score.hole_number]) }));
+const recordedRows = (draft: ScanReviewDraft): readonly CardRow[] => draft.recorded ?? ONLY_SCORE;
+
+function withFiguresWorkedOutAgain(scan: ScanDto, draft: ScanReviewDraft): ScanDto {
+  const hole_scores = scan.round.hole_scores.map((score) => ({
+    ...score,
+    ...holeFiguresAfter(score, draft.holes[score.hole_number], recordedRows(draft)),
+  }));
   return { ...scan, round: { ...scan.round, hole_scores } };
 }
 
 export function reviewedRound(draft: ScanReviewDraft, linkedCourse: CourseDto | null): Round {
   const { holes, teeBox, course } = draft;
-  const scan = withFiguresWorkedOutAgain(scanOnNine(draft.scan, draft.nine), holes);
+  const scan = withFiguresWorkedOutAgain(scanOnNine(draft.scan, draft.nine), draft);
   const asRead = Round.fromScan({ ...scan.round, tee_box: teeBox }, draft.nine ?? nineOfCourse(linkedCourse));
   const played = Round.previewEdits(asRead, holes, linkedCourse, teeBox);
   return {
@@ -232,7 +248,7 @@ export function saveRequestFrom(userId: string, draft: ScanReviewDraft): SaveSca
       const edit = holes[hole];
       return {
         hole_number: hole,
-        ...holeFiguresAfter(score, edit),
+        ...holeFiguresAfter(score, edit, recordedRows(draft)),
         fairway_hit: score.fairway_hit,
         green_in_regulation: edit?.gir !== undefined ? edit.gir : score.green_in_regulation,
       };

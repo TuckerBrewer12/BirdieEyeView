@@ -1,4 +1,5 @@
 import type { RoundFormat } from "@/domain/round";
+import { recordedRowsFrom, type CardRow } from "@/domain/scan";
 import type { ScanDto } from "@/types/api";
 import { forgetPreference, readPreference, writePreference } from "./devicePreferences";
 
@@ -8,12 +9,14 @@ export const PENDING_SCAN_KEEP_MS = 24 * 60 * 60 * 1000;
 export interface PendingScan {
   scan: ScanDto;
   holes: RoundFormat;
+  rows: readonly CardRow[];
 }
 
 interface StoredScan {
   keptAt: number;
   scan: ScanDto;
   holes?: RoundFormat;
+  rows?: unknown;
 }
 
 function isStoredScan(value: unknown): value is StoredScan {
@@ -43,5 +46,5 @@ export function pendingScan(now: number = Date.now()): PendingScan | null {
     forgetPendingScan();
     return null;
   }
-  return { scan: stored.scan, holes: stored.holes === 9 ? 9 : 18 };
+  return { scan: stored.scan, holes: stored.holes === 9 ? 9 : 18, rows: recordedRowsFrom(stored.rows, stored.scan) };
 }

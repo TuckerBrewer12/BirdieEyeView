@@ -12,6 +12,7 @@ import { teeNameParts, type HoleScore, type Nine, type Round } from "@/domain";
 export interface ScorecardEdits {
   onStrokesChange: (hole: number, strokes: number | null) => void;
   onPuttsChange: (hole: number, putts: number | null) => void;
+  onShotsChange?: (hole: number, shots: number | null) => void;
   onGirChange: (hole: number, gir: boolean | null) => void;
 }
 
@@ -121,6 +122,7 @@ function ScoreCell({
 
 function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: ScorecardTableProps) {
   const { frontNine, backNine } = round;
+  const onShotsChange = edits?.onShotsChange;
   const shown = nine === "front" ? [frontNine] : nine === "back" ? [backNine] : [frontNine, backNine];
   const nines = shown.filter((part) => part.holes.length > 0);
   const holes = nines.flatMap((part) => part.holes);
@@ -131,7 +133,7 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
     putts: edits != null || holes.some((hole) => hole.putts != null),
     gir: edits != null || holes.some((hole) => hole.gir != null),
     fairway: holes.some((hole) => hole.fairway != null),
-    shots: holes.some((hole) => hole.shotsToGreen != null),
+    shots: onShotsChange != null || holes.some((hole) => hole.shotsToGreen != null),
   };
 
   const rows: (ScorecardRow<HoleScore, Nine> | false)[] = [
@@ -231,9 +233,19 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
     optional.shots && {
       key: "shots",
       label: "S2G",
-      className: SMALL,
-      labelClassName: "text-muted-foreground",
-      cell: (hole) => show(hole.shotsToGreen),
+      className: onShotsChange ? cn(ROW.figures, figures, "bg-muted/recessed") : SMALL,
+      labelClassName: onShotsChange ? "text-foreground-secondary" : "text-muted-foreground",
+      cell: (hole) =>
+        onShotsChange ? (
+          <CountInput
+            label={`Hole ${hole.hole} shots to green`}
+            value={hole.shotsToGreen}
+            onChange={(shots) => onShotsChange(hole.hole, shots)}
+            className="h-6 w-6 text-xs font-normal"
+          />
+        ) : (
+          show(hole.shotsToGreen)
+        ),
     },
   ];
 

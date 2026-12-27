@@ -2,17 +2,18 @@ import type { ReactNode } from "react";
 import { Card } from "@/brand/components/Card";
 import { ScorecardTable } from "@/brand/components/ScorecardTable";
 import { Round, strokesToCheck } from "@/domain";
-import { scannedTeeCard, unsureCard } from "@/testing/fixtures/scan";
+import { scannedTeeCard, shotsCard, unsureCard } from "@/testing/fixtures/scan";
 import { fullCardRound } from "@/testing/fixtures/scorecardRound";
 
 const linked = Round.fromDto(fullCardRound);
 const scanned = Round.fromScan(scannedTeeCard);
 const unsure = Round.fromScan(unsureCard.round);
+const withShots = Round.fromScan(shotsCard.round);
 const noop = () => {};
 
 function Panel({ children }: { children: ReactNode }) {
   return (
-    <Card className="gap-0 overflow-x-auto py-0">
+    <Card className="shrink-0 gap-0 overflow-x-auto py-0">
       <div className="min-w-scorecard-round px-3 pt-1 pb-2.5">{children}</div>
     </Card>
   );
@@ -32,6 +33,12 @@ export default function ScorecardTablePreview() {
           round={unsure}
           edits={{ onStrokesChange: noop, onPuttsChange: noop, onGirChange: noop }}
           toCheck={[2, ...strokesToCheck(unsureCard)]}
+        />
+      </Panel>
+      <Panel>
+        <ScorecardTable
+          round={withShots}
+          edits={{ onStrokesChange: noop, onPuttsChange: noop, onShotsChange: noop, onGirChange: noop }}
         />
       </Panel>
       <Panel>

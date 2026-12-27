@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { nineCard, scannedCard } from "@/testing/fixtures/scan";
+import { nineCard, scannedCard, shotsCard } from "@/testing/fixtures/scan";
 import { configurePreferenceStorage } from "../devicePreferences";
 import { PENDING_SCAN_KEEP_MS, forgetPendingScan, keepScanForSignIn, pendingScan } from "../pendingScan";
 
-const eighteen = { scan: scannedCard, holes: 18 } as const;
+const eighteen = { scan: scannedCard, holes: 18, rows: ["score", "putts"] } as const;
 const stored = new Map<string, string>();
 const storage = {
   getItem: (key: string) => stored.get(key) ?? null,
@@ -25,8 +25,27 @@ describe("pendingScan", () => {
   });
 
   it("keeps that nine holes were played", () => {
-    keepScanForSignIn({ scan: nineCard, holes: 9 });
-    expect(pendingScan()).toEqual({ scan: nineCard, holes: 9 });
+    keepScanForSignIn({ scan: nineCard, holes: 9, rows: ["score", "putts"] });
+    expect(pendingScan()).toEqual({ scan: nineCard, holes: 9, rows: ["score", "putts"] });
+  });
+
+  it("keeps the rows the golfer said the card records, even ones the scan has no value in", () => {
+    keepScanForSignIn({ scan: scannedCard, holes: 18, rows: ["score", "putts", "shots"] });
+    expect(pendingScan()?.rows).toEqual(["score", "putts", "shots"]);
+  });
+
+  it("takes a scan kept without its rows as having the rows it has values in", () => {
+    storage.setItem("pendingScan", JSON.stringify({ keptAt: Date.now(), scan: shotsCard, holes: 18 }));
+    expect(pendingScan()?.rows).toEqual(["score", "putts", "shots"]);
+    storage.setItem("pendingScan", JSON.stringify({ keptAt: Date.now(), scan: scannedCard }));
+    expect(pendingScan()?.rows).toEqual(["score", "putts"]);
+  });
+
+  it("takes rows that can't be read as no rows were kept, and does not fail", () => {
+    for (const rows of ["putts", 7, {}, ["putts", "elbow"], [null]]) {
+      storage.setItem("pendingScan", JSON.stringify({ keptAt: Date.now(), scan: shotsCard, holes: 18, rows }));
+      expect(pendingScan()).toEqual({ scan: shotsCard, holes: 18, rows: ["score", "putts", "shots"] });
+    }
   });
 
   it("takes a scan kept without its holes as an eighteen", () => {

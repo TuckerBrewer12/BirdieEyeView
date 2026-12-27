@@ -17,7 +17,7 @@ export function useResumePendingScan(
     const pending = pendingScan();
     if (!pending) return;
     resumed.current = true;
-    setSession({ ...newScanSession(), review: reviewFromScan(pending.scan, todayIso(), pending.holes) });
+    setSession({ ...newScanSession(), review: reviewFromScan(pending.scan, todayIso(), pending.holes, pending.rows) });
     openScan();
   }, [signedIn, setSession, openScan]);
 

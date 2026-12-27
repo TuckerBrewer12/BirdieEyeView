@@ -1,5 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { scannedCard, UNSURE_HOLES, unsureCard, unsureNineCard, WORKED_OUT_HOLES, workedOutCard } from "@/testing/fixtures/scan";
+import {
+  GAP_HOLE,
+  gappedCard,
+  scannedCard,
+  SCORE_ONLY_HOLE,
+  shotsCard,
+  UNSURE_HOLES,
+  unsureCard,
+  unsureNineCard,
+  WORKED_OUT_HOLES,
+  workedOutCard,
+} from "@/testing/fixtures/scan";
 import { REVIEW_REASONS } from "@/testing/fakes/scanResponses";
 import type { ScanDto, ScannedHoleScoreDto } from "@/types/api";
 import type { HoleEdits } from "../round";
@@ -11,12 +22,17 @@ import {
   playerChoiceOf,
   cardRows,
   holeFiguresAfter,
+  holesToFill,
   nameRowOf,
   notesToCheck,
+  notesWithGaps,
   playedNineOf,
   scanOnNine,
+  rowsRecordedIn,
+  recordedRowsFrom,
   scanStepAt,
   strokesToCheck,
+  type CardRow,
 } from "../scan";
 
 describe("strokesToCheck", () => {
@@ -56,9 +72,10 @@ describe("strokesToCheck", () => {
     expect(strokesToCheck(medium)).toEqual([7]);
   });
 
-  it("drops a hole once the golfer types a score into it, but not putts or a cleared cell", () => {
+  it("drops a hole once the golfer types a score into it, or the putts that fill it in, but not for a cleared cell", () => {
     expect(strokesToCheck(unsureCard, { 4: { strokes: 5 } })).toEqual([11]);
-    expect(strokesToCheck(unsureCard, { 4: { putts: 2 }, 11: { strokes: null } })).toEqual(UNSURE_HOLES);
+    expect(strokesToCheck(unsureCard, { 4: { putts: 2 } })).toEqual([11]);
+    expect(strokesToCheck(unsureCard, { 4: { putts: null }, 11: { strokes: null } })).toEqual(UNSURE_HOLES);
   });
 
   it("drops a hole whose corrected putts now add up to its score, and only then", () => {
@@ -330,5 +347,308 @@ describe("a value the scan worked out", () => {
   it("is read as nothing worked out by a scan stored before the scan said so", () => {
     const stored = { ...hole(3), calculated: undefined } as unknown as ScannedHoleScoreDto;
     expect(holeFiguresAfter(stored, { strokes: 4 })).toEqual({ strokes: 4, putts: 2, shots_to_green: 1 });
+  });
+});
+
+
+const ALL_ROWS: readonly CardRow[] = ["score", "putts", "shots"];
+const SCORE_AND_PUTTS: readonly CardRow[] = ["score", "putts"];
+
+const holeOf = (strokes: number | null, putts: number | null, shots: number | null): ScannedHoleScoreDto => ({
+  ...shotsCard.round.hole_scores[0],
+  strokes,
+  putts,
+  shots_to_green: shots,
+});
+
+const cardWith = (...holes: ScannedHoleScoreDto[]): ScanDto => ({
+  ...shotsCard,
+  round: { ...shotsCard.round, hole_scores: holes.map((hole, i) => ({ ...hole, hole_number: i + 1 })) },
+});
+
+const messageFor = (hole: ScannedHoleScoreDto, recorded: readonly CardRow[], edit: HoleEdits[number] = {}) =>
+  holesToFill(cardWith(hole), { 1: edit }, recorded).map(({ message }) => message);
+
+describe("a hole that is half filled", () => {
+  it("is fine when there is nothing on it", () => {
+    expect(messageFor(holeOf(null, null, null), ALL_ROWS)).toEqual([]);
+  });
+
+  it("is fine with a score and one of shots to green and putts", () => {
+    expect(messageFor(holeOf(5, 2, null), ALL_ROWS)).toEqual([]);
+    expect(messageFor(holeOf(5, null, 3), ALL_ROWS)).toEqual([]);
+    expect(messageFor(holeOf(5, 2, 3), ALL_ROWS)).toEqual([]);
+  });
+
+  it("asks for the putts when there are only shots to green", () => {
+    expect(messageFor(holeOf(null, null, 3), ALL_ROWS)).toEqual(["add the putts."]);
+  });
+
+  it("asks for the shots to green when there are only putts, and the card records them", () => {
+    expect(messageFor(holeOf(null, 2, null), ALL_ROWS)).toEqual(["add the shots to green."]);
+  });
+
+  it("asks for the score when there are only putts and the card records no shots", () => {
+    expect(messageFor(holeOf(null, 2, null), SCORE_AND_PUTTS)).toEqual(["add the score."]);
+  });
+
+  it("asks for the shots to green and putts when there is only a score, and the card records all three", () => {
+    expect(messageFor(holeOf(5, null, null), ALL_ROWS)).toEqual(["add the shots to green and putts."]);
+  });
+
+  it("lets a score stand alone when the card does not record all three rows", () => {
+    expect(messageFor(holeOf(5, null, null), SCORE_AND_PUTTS)).toEqual([]);
+    expect(messageFor(holeOf(5, null, null), ["score"])).toEqual([]);
+  });
+
+  it("counts zero putts as a value, not a blank", () => {
+    expect(messageFor(holeOf(null, 0, null), ALL_ROWS)).toEqual(["add the shots to green."]);
+    expect(messageFor(holeOf(null, 0, null), SCORE_AND_PUTTS)).toEqual(["add the score."]);
+    expect(messageFor(holeOf(5, 0, null), ALL_ROWS)).toEqual([]);
+  });
+
+  it("asks for the score when shots to green and putts have none and none can be worked out", () => {
+    expect(messageFor(holeOf(null, 2, 3), ALL_ROWS)).toEqual(["add the score."]);
+  });
+
+  it("says one thing about a hole, in hole order, only for the holes that need it", () => {
+    const card = cardWith(holeOf(null, 2, null), holeOf(5, 2, 3), holeOf(null, null, 3));
+    expect(holesToFill(card, {}, ALL_ROWS)).toEqual([
+      { hole: 1, message: "add the shots to green." },
+      { hole: 3, message: "add the putts." },
+    ]);
+  });
+
+  it("reads the hole as the golfer left it: typed values fill it, and a cleared hole is blank", () => {
+    expect(messageFor(holeOf(5, null, null), ALL_ROWS, { shots: 3 })).toEqual([]);
+    expect(messageFor(holeOf(null, null, null), ALL_ROWS, { shots: 3, putts: 2 })).toEqual([]);
+    expect(messageFor(holeOf(5, 2, 3), ALL_ROWS, { strokes: null, putts: null, shots: null })).toEqual([]);
+    expect(messageFor(holeOf(5, 2, 3), ALL_ROWS, { strokes: null })).toEqual(["add the score."]);
+    expect(messageFor(holeOf(5, 2, 3), ALL_ROWS, { putts: null, shots: null })).toEqual([
+      "add the shots to green and putts.",
+    ]);
+  });
+
+  it("follows the nine the golfer plays, as the other reasons do", () => {
+    const gaps = holesToFill(scanOnNine(gappedCard, "back"), {}, ALL_ROWS);
+    expect(gaps).toEqual([{ hole: SCORE_ONLY_HOLE, message: "add the shots to green and putts." }]);
+  });
+
+  it("does not ask for a row the card doesn't record", () => {
+    expect(messageFor(holeOf(null, null, 3), ["score", "shots"])).toEqual(["add the score."]);
+    expect(messageFor(holeOf(null, null, 3), SCORE_AND_PUTTS)).toEqual([]);
+    expect(messageFor(holeOf(5, 2, 3), SCORE_AND_PUTTS, { strokes: null, putts: null })).toEqual([]);
+  });
+
+  it("says what the hole needs to be saved in place of the scan's reason, so it never gets two", () => {
+    const edits: HoleEdits = { [GAP_HOLE]: { putts: 2 } };
+    const gaps = holesToFill(gappedCard, edits, ALL_ROWS);
+    expect(notesToCheck(gappedCard, edits)).toEqual([{ hole: GAP_HOLE, message: REVIEW_REASONS.strokesMissing }]);
+    expect(notesWithGaps(gappedCard, edits, gaps)).toEqual([
+      { hole: GAP_HOLE, message: "add the shots to green." },
+      { hole: SCORE_ONLY_HOLE, message: "add the shots to green and putts." },
+    ]);
+  });
+
+  it("leaves a score the scan never found to the scan's reason, and asks for one the golfer cleared", () => {
+    const shown = (edits: HoleEdits) => notesWithGaps(unsureCard, edits, holesToFill(unsureCard, edits, ALL_ROWS));
+    expect(shown({})).toEqual(notesToCheck(unsureCard));
+    expect(shown({ 11: { strokes: null } })).toContainEqual({ hole: 11, message: "add the score." });
+    expect(shown({ 2: { strokes: null, putts: 1 } })).toContainEqual({ hole: 2, message: "add the score." });
+    expect(shown({ 11: { strokes: null } }).filter(({ hole }) => hole === 11)).toHaveLength(1);
+  });
+
+  it("puts the gaps among the scan's reasons in hole order, the card's own note first", () => {
+    const edits: HoleEdits = { 3: { strokes: null, putts: null } };
+    expect(notesWithGaps(unsureNineCard, edits, holesToFill(unsureNineCard, edits, ALL_ROWS))).toEqual([
+      { hole: null, message: REVIEW_REASONS.nameNotRead },
+      { hole: 2, message: REVIEW_REASONS.puttsOutOfRange },
+      { hole: 3, message: "add the putts." },
+      { hole: 4, message: REVIEW_REASONS.strokesMissing },
+    ]);
+  });
+});
+
+describe("the figures on a hole the golfer filled in", () => {
+  const figures = (read: ScannedHoleScoreDto, edit: HoleEdits[number], recorded: readonly CardRow[] = ALL_ROWS) =>
+    holeFiguresAfter(read, edit, recorded);
+
+  it("fills a missing score from typed shots to green and putts", () => {
+    expect(figures(holeOf(null, null, null), { shots: 3, putts: 2 })).toEqual({ strokes: 5, putts: 2, shots_to_green: 3 });
+  });
+
+  it("works the score out again when either changes", () => {
+    const blank = holeOf(null, null, null);
+    expect(figures(blank, { shots: 3, putts: 3 }).strokes).toBe(6);
+    expect(figures(blank, { shots: 2, putts: 3 }).strokes).toBe(5);
+  });
+
+  it("fills a missing score from one typed value and the one the card gave", () => {
+    expect(figures(holeOf(null, null, 3), { putts: 2 })).toEqual({ strokes: 5, putts: 2, shots_to_green: 3 });
+    expect(figures(holeOf(null, 2, null), { shots: 3 })).toEqual({ strokes: 5, putts: 2, shots_to_green: 3 });
+    expect(figures(holeOf(null, null, 3), { putts: 0 }).strokes).toBe(3);
+  });
+
+  it("does not fill a score from only one value, or from a cleared one", () => {
+    expect(figures(holeOf(null, 2, 3), { putts: null }).strokes).toBeNull();
+    expect(figures(holeOf(null, null, null), { shots: 3 }).strokes).toBeNull();
+    expect(figures(holeOf(null, null, null), { shots: 3, putts: null }).strokes).toBeNull();
+  });
+
+  it("clears a score that comes to more than a hole can have, or to nothing", () => {
+    expect(figures(holeOf(null, null, null), { shots: 8, putts: 8 }).strokes).toBeNull();
+    expect(figures(holeOf(null, null, null), { shots: 8, putts: 7 }).strokes).toBe(15);
+    expect(figures(holeOf(null, null, null), { shots: 0, putts: 0 }).strokes).toBeNull();
+  });
+
+  it("works the putts out from a score and shots to green, when the card records putts", () => {
+    expect(figures(holeOf(5, null, null), { shots: 3 })).toEqual({ strokes: 5, putts: 2, shots_to_green: 3 });
+    expect(figures(holeOf(5, null, null), { shots: 3 }, SCORE_AND_PUTTS).putts).toBe(2);
+    expect(figures(holeOf(5, null, null), { shots: 3 }, ["score", "shots"]).putts).toBeNull();
+    expect(figures(holeOf(5, null, null), { shots: 3 }, ["score"]).putts).toBeNull();
+  });
+
+  it("works the shots to green out from a score and putts, when the card records them", () => {
+    expect(figures(holeOf(5, null, null), { putts: 2 })).toEqual({ strokes: 5, putts: 2, shots_to_green: 3 });
+    expect(figures(holeOf(5, null, null), { putts: 2 }, SCORE_AND_PUTTS).shots_to_green).toBeNull();
+    expect(figures(holeOf(null, null, null), { strokes: 5, putts: 2 })).toMatchObject({ shots_to_green: 3 });
+  });
+
+  it("redoes a value it worked out when what it came from changes", () => {
+    const score = holeOf(5, null, null);
+    expect(figures(score, { shots: 3 }).putts).toBe(2);
+    expect(figures(score, { shots: 2 }).putts).toBe(3);
+    expect(figures(score, { strokes: 6, shots: 2 }).putts).toBe(4);
+  });
+
+  it("keeps zero putts that were worked out, and typed", () => {
+    expect(figures(holeOf(5, null, null), { shots: 5 }).putts).toBe(0);
+    expect(figures(holeOf(5, null, 5), { putts: 0 })).toEqual({ strokes: 5, putts: 0, shots_to_green: 5 });
+  });
+
+  it("clears what it worked out when the result could not be a number of shots or putts", () => {
+    expect(figures(holeOf(5, null, null), { shots: 6 }).putts).toBeNull();
+    expect(figures(holeOf(15, null, null), { shots: 4 }).putts).toBeNull();
+    expect(figures(holeOf(2, null, null), { putts: 2 }).shots_to_green).toBeNull();
+    expect(figures(holeOf(15, null, null), { putts: 5 }).shots_to_green).toBe(10);
+    expect(figures(holeOf(15, null, null), { putts: 4 }).shots_to_green).toBeNull();
+  });
+
+  it("never overwrites what the card gave or what the golfer typed", () => {
+    expect(figures(holeOf(5, 2, 3), { shots: 4 })).toEqual({ strokes: 5, putts: 2, shots_to_green: 4 });
+    expect(figures(holeOf(5, 2, null), { strokes: 7 })).toEqual({ strokes: 7, putts: 2, shots_to_green: 5 });
+    expect(figures(holeOf(5, 1, null), { shots: 3 })).toEqual({ strokes: 5, putts: 1, shots_to_green: 3 });
+    expect(figures(holeOf(null, null, null), { strokes: 4, shots: 3, putts: 2 })).toEqual({
+      strokes: 4,
+      putts: 2,
+      shots_to_green: 3,
+    });
+  });
+
+  it("leaves a cleared value cleared, whatever the other two add up to", () => {
+    expect(figures(holeOf(5, 2, 3), { putts: null })).toEqual({ strokes: 5, putts: null, shots_to_green: 3 });
+    expect(figures(holeOf(5, 2, 3), { shots: null })).toEqual({ strokes: 5, putts: 2, shots_to_green: null });
+    expect(figures(holeOf(5, 2, 3), { strokes: null })).toEqual({ strokes: null, putts: 2, shots_to_green: 3 });
+    expect(figures(holeOf(5, null, 3), { putts: null })).toEqual({ strokes: 5, putts: null, shots_to_green: 3 });
+  });
+
+  it("leaves a hole blank once every value on it is cleared, in any order", () => {
+    const blank = { strokes: null, putts: null, shots_to_green: null };
+    const read = holeOf(5, 2, 3);
+    const order = [["strokes", "putts", "shots"], ["shots", "strokes", "putts"], ["putts", "shots", "strokes"]] as const;
+    for (const cells of order) {
+      const edit: HoleEdits[number] = {};
+      for (const cell of cells) edit[cell] = null;
+      expect(figures(read, edit)).toEqual(blank);
+    }
+  });
+
+  it("does not bring a worked out value back when what it came from is cleared", () => {
+    const score = holeOf(5, null, null);
+    expect(figures(score, { shots: null })).toEqual({ strokes: 5, putts: null, shots_to_green: null });
+    expect(figures(score, { shots: 3, strokes: null })).toEqual({ strokes: null, putts: null, shots_to_green: 3 });
+    expect(figures(holeOf(null, null, null), { shots: 3, putts: 2 }).strokes).toBe(5);
+    expect(figures(holeOf(null, null, null), { shots: 3, putts: null })).toEqual({
+      strokes: null,
+      putts: null,
+      shots_to_green: 3,
+    });
+  });
+
+  it("leaves a hole nobody edited as the card read it", () => {
+    expect(figures(holeOf(5, null, null), {})).toEqual({ strokes: 5, putts: null, shots_to_green: null });
+    expect(figures(holeOf(null, 2, 3), { gir: true })).toEqual({ strokes: null, putts: 2, shots_to_green: 3 });
+  });
+
+  it("is what the scan's own marks say when no row is said to be recorded", () => {
+    expect(holeFiguresAfter(holeOf(5, null, null), { shots: 3 })).toEqual({ strokes: 5, putts: null, shots_to_green: 3 });
+  });
+});
+
+describe("a score the golfer's shots to green and putts have settled", () => {
+  it("is settled by both being typed, and not by one", () => {
+    expect(strokesToCheck(gappedCard)).toEqual([GAP_HOLE]);
+    expect(strokesToCheck(gappedCard, { [GAP_HOLE]: { shots: 3 } })).toEqual([GAP_HOLE]);
+    expect(strokesToCheck(gappedCard, { [GAP_HOLE]: { putts: 2 } })).toEqual([GAP_HOLE]);
+    expect(strokesToCheck(gappedCard, { [GAP_HOLE]: { shots: 3, putts: 2 } })).toEqual([]);
+    expect(notesToCheck(gappedCard, { [GAP_HOLE]: { shots: 3, putts: 2 } })).toEqual([]);
+  });
+
+  it("is settled once the golfer adds the one the card was missing", () => {
+    const shotsRead: ScanDto = {
+      ...gappedCard,
+      round: {
+        ...gappedCard.round,
+        hole_scores: gappedCard.round.hole_scores.map((score) =>
+          score.hole_number === GAP_HOLE ? { ...score, shots_to_green: 3 } : score,
+        ),
+      },
+    };
+    expect(notesToCheck(shotsRead)).toHaveLength(1);
+    expect(notesToCheck(shotsRead, { [GAP_HOLE]: { putts: 2 } })).toEqual([]);
+    expect(strokesToCheck(shotsRead, { [GAP_HOLE]: { putts: 2 } })).toEqual([]);
+  });
+
+  it("is not settled by a breakdown that disagrees with the score that was read", () => {
+    expect(strokesToCheck(unsureCard, { 11: { shots: 3, putts: 2 } })).toEqual(UNSURE_HOLES);
+    expect(strokesToCheck(unsureCard, { 11: { shots: 4, putts: 2 } })).toEqual([4]);
+  });
+
+  it("is settled for a score the scan worked out once both are typed", () => {
+    expect(strokesToCheck(workedOutCard, { 7: { shots: 4, putts: 2 } })).toEqual([3, 5]);
+  });
+
+  it("drops a shots to green reason once the shots are typed", () => {
+    const shotsNote: ScanDto = {
+      ...unsureCard,
+      review_notes: [{ hole_number: 7, field: "shots_to_green", message: REVIEW_REASONS.shotsOutOfRange }],
+    };
+    expect(notesToCheck(shotsNote, { 7: { shots: 3 } })).toEqual([]);
+    expect(notesToCheck(shotsNote, { 7: { shots: null } })).toHaveLength(1);
+  });
+});
+
+describe("the rows a card records", () => {
+  it("are the rows the scan has any value in, when the golfer didn't say", () => {
+    expect(rowsRecordedIn(scannedCard)).toEqual(["score", "putts"]);
+    expect(rowsRecordedIn(shotsCard)).toEqual(ALL_ROWS);
+    expect(rowsRecordedIn(cardWith(holeOf(5, null, null), holeOf(4, null, null)))).toEqual(["score"]);
+    expect(rowsRecordedIn(cardWith(holeOf(5, null, null), holeOf(4, null, 2)))).toEqual(["score", "shots"]);
+  });
+
+  it("are what was stored, when that makes sense", () => {
+    expect(recordedRowsFrom(["score", "shots"], scannedCard)).toEqual(["score", "shots"]);
+    expect(recordedRowsFrom(["shots", "score"], scannedCard)).toEqual(["score", "shots"]);
+  });
+
+  it("fall back to the scan's values for anything that can't be read", () => {
+    for (const stored of [undefined, null, "putts", 3, {}, ["putts", "elbow"], [null], ["score", 4]]) {
+      expect(recordedRowsFrom(stored, scannedCard)).toEqual(["score", "putts"]);
+    }
+  });
+
+  it("never fail on a scan with nothing readable in its holes", () => {
+    const odd = { ...scannedCard, round: { ...scannedCard.round, hole_scores: [null, {}] } } as unknown as ScanDto;
+    expect(recordedRowsFrom(undefined, odd)).toEqual(["score"]);
   });
 });

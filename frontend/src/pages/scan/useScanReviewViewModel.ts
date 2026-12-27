@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { scanRepository, type ScanRepository } from "@/data/scanRepository";
 import {
-  notesToCheck,
+  holesToFill,
+  notesWithGaps,
   scanOnNine,
   strokesToCheck,
   teeOptions,
@@ -45,6 +46,8 @@ export interface ScanReviewViewModel {
   notes: ReviewNote[];
   setStrokes: (hole: number, strokes: number | null) => void;
   setPutts: (hole: number, putts: number | null) => void;
+  recordsShots: boolean;
+  setShots: (hole: number, shots: number | null) => void;
   setGir: (hole: number, gir: boolean | null) => void;
 
   courseSearch: CourseSearch;
@@ -110,7 +113,9 @@ export function useScanReviewViewModel(
   useEffect(() => {
     if (nineHoleCourse && playedNine === "back") update(onNineHoleLayout);
   }, [nineHoleCourse, playedNine, update]);
-  const canSave = !saving && !(playedNine === "back" && (linkedQuery.isLoading || nineHoleCourse));
+  const reviewed = draft && scanOnNine(draft.scan, draft.nine);
+  const gaps = reviewed && draft.recorded ? holesToFill(reviewed, draft.holes, draft.recorded) : [];
+  const canSave = !saving && gaps.length === 0 && !(playedNine === "back" && (linkedQuery.isLoading || nineHoleCourse));
 
   const pickCourse = useCallback(
     (picked: CourseSummary) => {
@@ -159,7 +164,6 @@ export function useScanReviewViewModel(
     resetSave();
   }, [resetSearch, resetSave]);
 
-  const reviewed = draft && scanOnNine(draft.scan, draft.nine);
   const course = draft?.course;
   const courseMissing = course?.status === "picking";
   const scannedCourse = draft?.scan.round.course ?? null;
@@ -168,9 +172,11 @@ export function useScanReviewViewModel(
   return {
     round,
     toCheck: reviewed ? strokesToCheck(reviewed, draft.holes) : [],
-    notes: reviewed ? notesToCheck(reviewed, draft.holes) : [],
+    notes: reviewed ? notesWithGaps(reviewed, draft.holes, gaps) : [],
     setStrokes: (hole, strokes) => update((current) => withHoleEdit(current, hole, { strokes })),
     setPutts: (hole, putts) => update((current) => withHoleEdit(current, hole, { putts })),
+    recordsShots: draft?.recorded?.includes("shots") ?? false,
+    setShots: (hole, shots) => update((current) => withHoleEdit(current, hole, { shots })),
     setGir: (hole, gir) => update((current) => withHoleEdit(current, hole, { gir })),
 
     courseSearch,

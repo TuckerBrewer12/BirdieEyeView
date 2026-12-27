@@ -104,6 +104,7 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
         edits={{
           onStrokesChange: review.setStrokes,
           onPuttsChange: review.setPutts,
+          onShotsChange: review.recordsShots ? review.setShots : undefined,
           onGirChange: review.setGir,
         }}
       />

@@ -119,10 +119,20 @@ export interface HoleFigures {
   shots_to_green: number | null;
 }
 
+type Figure = keyof HoleFigures;
+
+const EDIT_OF: Record<Figure, "strokes" | "putts" | "shots"> = { strokes: "strokes", putts: "putts", shots_to_green: "shots" };
+
+const ROW_OF: Record<Figure, CardRow> = { strokes: "score", putts: "putts", shots_to_green: "shots" };
+
+export const ONLY_SCORE: readonly CardRow[] = ["score"];
+
 const workedOutOf = (hole: ScannedHoleScoreDto | undefined): readonly string[] => hole?.calculated ?? [];
 
 function scoreFrom(shots: number | null, putts: number | null): number | null {
-  return shots == null || putts == null || shots + putts > MAX_STROKES ? null : shots + putts;
+  if (shots == null || putts == null) return null;
+  const strokes = shots + putts;
+  return strokes >= 1 && strokes <= MAX_STROKES ? strokes : null;
 }
 
 function whatsLeft(strokes: number | null, taken: number | null, least: number): number | null {
@@ -131,28 +141,60 @@ function whatsLeft(strokes: number | null, taken: number | null, least: number):
   return left >= least && left <= MAX_SHOTS_OR_PUTTS ? left : null;
 }
 
-export function holeFiguresAfter(read: ScannedHoleScoreDto, edit: HoleEdits[number] = {}): HoleFigures {
-  const workedOut = workedOutOf(read);
-  const strokesTyped = edit.strokes !== undefined;
-  const puttsTyped = edit.putts !== undefined;
-  const putts = puttsTyped ? (edit.putts ?? null) : read.putts;
-  if (!strokesTyped && !puttsTyped) return { strokes: read.strokes, putts, shots_to_green: read.shots_to_green };
+type HoleEdit = HoleEdits[number];
 
-  const shotsRead = read.shots_to_green;
-  const strokesWorkedOut = workedOut.includes("strokes") ? scoreFrom(shotsRead, putts) : read.strokes;
-  const strokes = strokesTyped ? (edit.strokes ?? null) : strokesWorkedOut;
+const isEdited = (edit: HoleEdit) => edit.strokes !== undefined || edit.putts !== undefined || edit.shots !== undefined;
+
+function figuresRead(read: ScannedHoleScoreDto): HoleFigures {
+  return { strokes: read.strokes, putts: read.putts, shots_to_green: read.shots_to_green };
+}
+
+function figuresGiven(read: ScannedHoleScoreDto, edit: HoleEdit): HoleFigures {
+  const workedOut = workedOutOf(read);
+  const given = (figure: Figure) => {
+    const typed = edit[EDIT_OF[figure]];
+    return typed !== undefined ? typed : workedOut.includes(figure) ? null : read[figure];
+  };
+  return { strokes: given("strokes"), putts: given("putts"), shots_to_green: given("shots_to_green") };
+}
+
+function figuresToRedo(read: ScannedHoleScoreDto, edit: HoleEdit, recorded: readonly CardRow[]): Record<Figure, boolean> {
+  const workedOut = workedOutOf(read);
+  const open = (figure: Figure) => edit[EDIT_OF[figure]] === undefined;
+  const fromRecorded = (figure: Figure) => read[figure] == null && recorded.includes(ROW_OF[figure]);
+  const scoreFromTyped = read.strokes == null && (edit.shots != null || edit.putts != null);
   return {
-    strokes,
-    putts: workedOut.includes("putts") && !puttsTyped ? whatsLeft(strokes, shotsRead, 0) : putts,
-    shots_to_green: workedOut.includes("shots_to_green") ? whatsLeft(strokes, putts, 1) : shotsRead,
+    strokes: open("strokes") && (workedOut.includes("strokes") || scoreFromTyped),
+    putts: open("putts") && (workedOut.includes("putts") || fromRecorded("putts")),
+    shots_to_green: open("shots_to_green") && (workedOut.includes("shots_to_green") || fromRecorded("shots_to_green")),
   };
 }
 
+export function holeFiguresAfter(
+  read: ScannedHoleScoreDto,
+  edit: HoleEdit = {},
+  recorded: readonly CardRow[] = ONLY_SCORE,
+): HoleFigures {
+  if (!isEdited(edit)) return figuresRead(read);
+  const given = figuresGiven(read, edit);
+  const redo = figuresToRedo(read, edit, recorded);
+  const strokes = redo.strokes ? scoreFrom(given.shots_to_green, given.putts) : given.strokes;
+  const putts = redo.putts ? whatsLeft(strokes, given.shots_to_green, 0) : given.putts;
+  const shots = redo.shots_to_green ? whatsLeft(strokes, putts, 1) : given.shots_to_green;
+  return { strokes, putts, shots_to_green: shots };
+}
+
+const readOn = (scan: ScanDto, hole: number) => scan.round.hole_scores.find((score) => score.hole_number === hole);
+
+const scoreNeverRead = (scan: ScanDto, hole: number) => readOn(scan, hole)?.strokes == null;
+
 function scoreSettled(scan: ScanDto, edits: HoleEdits, hole: number): boolean {
-  const { strokes, putts } = edits[hole] ?? {};
+  const { strokes, putts, shots } = edits[hole] ?? {};
   if (strokes !== undefined) return strokes !== null;
-  const read = scan.round.hole_scores.find((score) => score.hole_number === hole);
-  if (putts == null || read?.strokes == null || read.shots_to_green == null) return false;
+  const read = readOn(scan, hole);
+  if (read?.strokes == null) return read != null && holeFiguresAfter(read, edits[hole]).strokes !== null;
+  if (putts != null && shots != null) return workedOutOf(read).includes("strokes") || read.strokes === shots + putts;
+  if (putts == null || read.shots_to_green == null) return false;
   if (workedOutOf(read).some((field) => field === "strokes" || field === "shots_to_green")) return false;
   return read.shots_to_green + putts === read.strokes;
 }
@@ -172,13 +214,15 @@ export interface ReviewNote {
   message: string;
 }
 
+const inHoleOrder = (a: ReviewNote, b: ReviewNote) => (a.hole ?? 0) - (b.hole ?? 0);
+
 const notesOf = (scan: ScanDto): readonly ScanReviewNoteDto[] => scan.review_notes ?? [];
 
 function noteSettled(scan: ScanDto, edits: HoleEdits, { hole_number: hole, field }: ScanReviewNoteDto): boolean {
   if (hole == null) return false;
-  const { strokes, putts, gir } = edits[hole] ?? {};
+  const { strokes, putts, shots, gir } = edits[hole] ?? {};
   if (field === "putts") return putts != null;
-  if (field === "shots_to_green") return strokes != null || putts != null || gir != null;
+  if (field === "shots_to_green") return strokes != null || putts != null || shots != null || gir != null;
   return scoreSettled(scan, edits, hole);
 }
 
@@ -186,7 +230,56 @@ export function notesToCheck(scan: ScanDto, edits: HoleEdits = {}): ReviewNote[]
   return notesOf(scan)
     .filter((note) => !noteSettled(scan, edits, note))
     .map(({ hole_number, message }) => ({ hole: hole_number, message }))
-    .sort((a, b) => (a.hole ?? 0) - (b.hole ?? 0));
+    .sort(inHoleOrder);
+}
+
+const GAP = {
+  score: "add the score.",
+  putts: "add the putts.",
+  shots: "add the shots to green.",
+  shotsAndPutts: "add the shots to green and putts.",
+};
+
+function gapOn({ strokes, putts, shots_to_green }: HoleFigures, recorded: readonly CardRow[]): string | null {
+  const recordsPutts = recorded.includes("putts");
+  const recordsShots = recorded.includes("shots");
+  const shots = recordsShots ? shots_to_green : null;
+  if (strokes != null) return putts == null && shots == null && recordsPutts && recordsShots ? GAP.shotsAndPutts : null;
+  if (putts == null && shots == null) return null;
+  if (shots == null) return recordsShots ? GAP.shots : GAP.score;
+  return putts == null && recordsPutts ? GAP.putts : GAP.score;
+}
+
+export function holesToFill(scan: ScanDto, edits: HoleEdits, recorded: readonly CardRow[]): ReviewNote[] {
+  return scan.round.hole_scores
+    .flatMap((read) => {
+      const message = gapOn(holeFiguresAfter(read, edits[read.hole_number], recorded), recorded);
+      return message === null ? [] : [{ hole: read.hole_number, message }];
+    })
+    .sort(inHoleOrder);
+}
+
+export function notesWithGaps(scan: ScanDto, edits: HoleEdits, gaps: readonly ReviewNote[]): ReviewNote[] {
+  const notes = notesToCheck(scan, edits);
+  const noted = new Set(notes.map(({ hole }) => hole));
+  const neverFound = new Set(strokesToCheck(scan, edits).filter((hole) => noted.has(hole) && scoreNeverRead(scan, hole)));
+  const said = gaps.filter(({ hole, message }) => message !== GAP.score || hole == null || !neverFound.has(hole));
+  const half = new Set(said.map(({ hole }) => hole));
+  return [...notes.filter(({ hole }) => !half.has(hole)), ...said].sort(inHoleOrder);
+}
+
+const FIGURE_OF_ROW: Record<CardRow, Figure> = { score: "strokes", putts: "putts", shots: "shots_to_green" };
+
+export function rowsRecordedIn(scan: ScanDto): CardRow[] {
+  const hasValue = (row: CardRow) => scan.round.hole_scores.some((hole) => hole?.[FIGURE_OF_ROW[row]] != null);
+  return ALL_ROWS.filter((row) => row === "score" || hasValue(row));
+}
+
+const isCardRow = (value: unknown): value is CardRow => ALL_ROWS.some((row) => row === value);
+
+export function recordedRowsFrom(stored: unknown, scan: ScanDto): CardRow[] {
+  if (!Array.isArray(stored) || !stored.every(isCardRow)) return rowsRecordedIn(scan);
+  return ALL_ROWS.filter((row) => stored.includes(row));
 }
 
 const NINE_HOLES: Record<PlayedNine, readonly number[]> = { front: FRONT_HOLES, back: BACK_HOLES };
