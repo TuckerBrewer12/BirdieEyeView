@@ -2,8 +2,9 @@ import { QueryClient } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "@/data/queryKeys";
 import { FakeRoundsRepository } from "@/testing/fakes/FakeRoundsRepository";
+import { halfMoonBayAnalytics } from "@/testing/fixtures/courseAnalytics";
 import { storedRounds } from "@/testing/fixtures/rounds";
-import { prefetchLatestRounds, prefetchPageData } from "../pageData";
+import { prefetchLastPlayedCourses, prefetchLatestRounds, prefetchPageData } from "../pageData";
 
 class FakeServer {
   readonly paths: string[] = [];
@@ -35,6 +36,12 @@ describe("prefetchPageData", () => {
     );
   });
 
+  it("asks for what Settings reads", async () => {
+    await prefetchPageData(client, "u1", "/settings");
+
+    expect(server.paths).toEqual(["/api/users/u1"]);
+  });
+
   it("fills in the round from the path", async () => {
     await prefetchPageData(client, "u1", "/rounds/r9");
 
@@ -42,7 +49,7 @@ describe("prefetchPageData", () => {
   });
 
   it("asks for nothing on a page it doesn't know", async () => {
-    await prefetchPageData(client, "u1", "/settings");
+    await prefetchPageData(client, "u1", "/scan");
 
     expect(server.paths).toEqual([]);
   });
@@ -77,5 +84,27 @@ describe("prefetchLatestRounds", () => {
     await prefetchLatestRounds(client, "u1");
 
     expect(server.paths).toEqual([]);
+  });
+});
+
+describe("prefetchLastPlayedCourses", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks for the three last played courses, and skips the ones already loaded", async () => {
+    const server = new FakeServer(halfMoonBayAnalytics);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const [round] = await new FakeRoundsRepository({ rounds: storedRounds }).getRoundsForUser();
+    const courseIds = ["c1", "c2", "c1", null, "c3", "c4", "c5", "c6"];
+    client.setQueryData(
+      queryKeys.rounds("u1"),
+      courseIds.map((courseId, i) => ({ ...round, id: `r${i}`, course: courseId && { id: courseId, name: null }, date: `2026-05-${20 - i}` })),
+    );
+    client.setQueryData(queryKeys.courseAnalytics("u1", "c3"), {});
+
+    await prefetchLastPlayedCourses(client, "u1");
+
+    expect(server.paths.filter((path) => path.startsWith("/api/courses/"))).toEqual(
+      ["c1", "c2"].map((id) => `/api/courses/${id}`),
+    );
   });
 });

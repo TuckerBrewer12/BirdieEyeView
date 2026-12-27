@@ -12,6 +12,7 @@ import { courseAnalyticsQuery, courseQuery, coursesQuery } from "@/pages/courses
 import { dashboardQuery } from "@/pages/dashboard/dashboardQuery";
 import { ALL_COURSES, filterRounds } from "@/pages/rounds/roundsModel";
 import { roundQuery, roundsQuery } from "@/pages/rounds/roundsQueries";
+import { settingsQuery } from "@/pages/settings/useSettings";
 
 type Prefetch = (client: QueryClient, userId: string, params: Params) => Array<Promise<void>>;
 
@@ -37,6 +38,7 @@ const PAGE_DATA: Array<[path: string, prefetch: Prefetch]> = [
     ],
   ],
   ["/career", (client, userId) => [client.prefetchQuery(analyticsQuery(userId, CAREER_FILTERS))]],
+  ["/settings", (client, userId) => [client.prefetchQuery(settingsQuery(userId))]],
 ];
 
 export function prefetchPageData(client: QueryClient, userId: string, pathname: string): Promise<unknown> {
@@ -48,11 +50,23 @@ export function prefetchPageData(client: QueryClient, userId: string, pathname: 
 }
 
 const ROUNDS_FETCHED_AHEAD = 5;
+const COURSES_FETCHED_AHEAD = 3;
+
+function newestRounds(client: QueryClient, userId: string): RoundSummary[] {
+  const rounds = client.getQueryData<RoundSummary[]>(queryKeys.rounds(userId)) ?? [];
+  return filterRounds(rounds, { scope: "all", course: ALL_COURSES, search: "", sort: "newest" });
+}
 
 export function prefetchLatestRounds(client: QueryClient, userId: string): Promise<unknown> {
-  const rounds = client.getQueryData<RoundSummary[]>(queryKeys.rounds(userId)) ?? [];
-  const latest = filterRounds(rounds, { scope: "all", course: ALL_COURSES, search: "", sort: "newest" });
-  return Promise.all(
-    latest.slice(0, ROUNDS_FETCHED_AHEAD).map((round) => client.prefetchQuery(roundQuery(round.id))),
-  );
+  const latest = newestRounds(client, userId).slice(0, ROUNDS_FETCHED_AHEAD);
+  return Promise.all(latest.map((round) => client.prefetchQuery(roundQuery(round.id))));
+}
+
+export async function prefetchLastPlayedCourses(client: QueryClient, userId: string): Promise<void> {
+  const played = new Set(newestRounds(client, userId).flatMap(({ course }) => course?.id ?? []));
+  for (const courseId of [...played].slice(0, COURSES_FETCHED_AHEAD)) {
+    if (client.getQueryData(queryKeys.courseAnalytics(userId, courseId)) === undefined) {
+      await prefetchPageData(client, userId, `/courses/${courseId}`);
+    }
+  }
 }
