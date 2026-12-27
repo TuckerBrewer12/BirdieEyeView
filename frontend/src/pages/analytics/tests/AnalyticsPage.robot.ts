@@ -55,6 +55,14 @@ export class AnalyticsRobot {
     return this;
   }
 
+  async openThenLoseConnection(): Promise<this> {
+    const comparison = this.page.waitForResponse(/\/benchmark\?/);
+    await this.open();
+    await comparison;
+    await this.page.context().setOffline(true);
+    return this;
+  }
+
   async openLab(): Promise<this> {
     await this.install({}, "/the-lab");
     return this;
@@ -282,6 +290,11 @@ export class AnalyticsRobot {
     return this;
   }
 
+  async seesStanding(): Promise<this> {
+    await expect(this.visible(this.page.locator("[data-slot=shape-standing]"))).toBeVisible();
+    return this;
+  }
+
   async seesSavers(heading: RegExp): Promise<this> {
     await expect(this.visible(this.page.locator("[data-slot=savers]"))).toContainText(heading);
     return this;
@@ -291,6 +304,11 @@ export class AnalyticsRobot {
     const card = this.visible(this.page.locator("[data-slot=peak-card]"));
     await expect(card).toContainText(lead);
     await expect(card.locator("[data-slot=peak-row]")).toHaveText(rows.map((row) => new RegExp(`^${row}`)));
+    return this;
+  }
+
+  async askedFirstFor(filters: Partial<AnalyticsFilters>): Promise<this> {
+    await expect.poll(() => this.backend?.analyticsRequests.at(0)).toMatchObject(filters);
     return this;
   }
 
