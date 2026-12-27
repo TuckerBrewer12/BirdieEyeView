@@ -41,3 +41,16 @@ export function roundsChanged(queryClient: QueryClient, userId: string, written:
 export function userChanged(queryClient: QueryClient, userId: string): Promise<void> {
   return markStale(queryClient, fromUser(userId));
 }
+
+const NOT_THE_GOLFERS: ReadonlySet<unknown> = new Set([
+  queryKeys.emailVerification("")[0],
+  queryKeys.scanText(null)[0],
+  queryKeys.scanReport(null)[0],
+]);
+
+export function forgetOtherGolfers(queryClient: QueryClient, userId: string | null): void {
+  queryClient.removeQueries({
+    type: "inactive",
+    predicate: ({ queryKey }) => !NOT_THE_GOLFERS.has(queryKey[0]) && !queryKey.includes(userId),
+  });
+}

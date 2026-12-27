@@ -61,6 +61,32 @@ test("going offline shows the amber offline bar, and coming back online clears i
   await shell.doesNotSeeOfflineBar();
 });
 
+test("a page opened hours ago is still there without waiting for the server", async ({ shell }) => {
+  await shell.openWithClock("/rounds");
+  await shell.seesText("Scanned Scorecard");
+  await shell.tapNav("Career");
+  await shell.isAt("/career");
+  await shell.settles();
+  await shell.hoursPass(4);
+  await shell.goesOffline();
+  await shell.seesOfflineBar();
+  await shell.tapNav("Rounds");
+  await shell.isAt("/rounds");
+  await shell.seesText("Scanned Scorecard");
+});
+
+test("signing in again loads the rounds afresh", async ({ shell }) => {
+  await shell.open("/rounds");
+  await shell.seesText("Scanned Scorecard");
+  await shell.sessionRunsOut();
+  await shell.seesSignIn();
+  await shell.roundsStopLoading();
+  await shell.signInAgain();
+  await shell.isAt("/rounds");
+  await shell.seesText("Please try again.");
+  await shell.doesNotSeeText("Scanned Scorecard");
+});
+
 test("the landing page shows no offline bar after signing out", async ({ shell }) => {
   await shell.open("/rounds");
   await shell.signOut();

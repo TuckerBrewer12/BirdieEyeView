@@ -3,6 +3,7 @@ import { useIsFetching, useQueryClient, type QueryClient } from "@tanstack/react
 import { matchPath, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/auth";
 import { queryKeys } from "@/data/queryKeys";
+import { forgetOtherGolfers } from "@/data/playerCache";
 import { lazyWithPreload, resolvedSynchronously } from "@/lib/lazyWithPreload";
 import { reloadOnceForNewDeploy } from "@/lib/reloadOnceForNewDeploy";
 import { hasSessionToken } from "@/lib/sessionToken";
@@ -147,6 +148,15 @@ export function PrefetchSignedInPages(): null {
   const replacedFigures = useRef<number | undefined>(undefined);
   const client = useQueryClient();
   const fetching = useIsFetching();
+  const lastUserId = useRef(userId);
+
+  useEffect(() => {
+    if (lastUserId.current && lastUserId.current !== userId) {
+      forgetOtherGolfers(client, userId);
+      preloadedFor = null;
+    }
+    lastUserId.current = userId;
+  }, [client, userId]);
 
   useEffect(() => {
     if (userId) prefetchPage(client, userId, pathname);

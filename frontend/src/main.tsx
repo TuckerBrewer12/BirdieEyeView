@@ -30,10 +30,13 @@ function shouldRetryQuery(failureCount: number, error: unknown): boolean {
   return failureCount < 1;
 }
 
+const KEPT_READY_MS = 24 * 60 * 60_000
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       staleTime: 30_000,
+      gcTime: KEPT_READY_MS,
       retry: shouldRetryQuery,
       refetchOnWindowFocus: false,
     },
