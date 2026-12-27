@@ -21,6 +21,7 @@ import {
   SettingsPage,
   SocialPage,
 } from "./app/signedInPages";
+import { AppErrorBoundary } from "./app/AppErrorBoundary";
 import { BrandHarness } from "./brand/BrandHarness";
 import { MonitoredRoutes } from "./platform/MonitoredRoutes";
 import { whenMonitoring } from "./platform/monitoringLoader";
@@ -157,9 +158,11 @@ function SignedOutRoutes({ signedOutByUser }: { signedOutByUser: boolean }) {
 
 export default function App({ lastVisit }: { lastVisit: LastVisit }) {
   return (
-    <BrowserRouter>
-      <ScrollToTop />
-      <RootRoutes lastVisit={lastVisit} />
-    </BrowserRouter>
+    <AppErrorBoundary onCrash={() => lastVisit.pageCrashed()}>
+      <BrowserRouter>
+        <ScrollToTop />
+        <RootRoutes lastVisit={lastVisit} />
+      </BrowserRouter>
+    </AppErrorBoundary>
   );
 }

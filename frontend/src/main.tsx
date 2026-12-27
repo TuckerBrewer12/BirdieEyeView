@@ -9,6 +9,7 @@ import { keepLastVisit } from './data/lastVisit'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider'
 import { loadMonitoring } from './platform/monitoringLoader'
+import { reportQueryErrors } from './platform/reportQueryErrors'
 import { isMissingOrForbidden } from './lib/userFacingErrors'
 
 loadMonitoring(import.meta.env)
@@ -43,6 +44,7 @@ const queryClient = new QueryClient({
 const lastVisit = keepLastVisit(queryClient, import.meta.env.VITE_SAVED_DATA_SHAPE as string)
 
 MotionGlobalConfig.skipAnimations = navigator.webdriver
+reportQueryErrors(queryClient)
 
 void SplashScreen.hide()
 
