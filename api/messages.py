@@ -90,6 +90,9 @@ UPLOAD_NOT_PROCESSED = "Uploaded file could not be processed"
 PLAYER_NAME_NOT_FOUND = (
     "Your name wasn't found on the card. Enter it exactly as it's written there, or try a clearer photo."
 )
+DIFFERENT_NAME_ON_SCORES = (
+    "The score row has a different name than yours. Check your name and the row order, then try again."
+)
 HOLE_NOT_READ = "Hole {hole} couldn't be read. Check it's filled in, then try a closer, brighter photo."
 HOLES_NOT_READ = "Several holes couldn't be read. Check they're filled in, then try a closer, brighter photo."
 UNREADABLE_SCORE_ROWS = (
@@ -164,6 +167,7 @@ SCAN_REVIEW_REASONS = {
 
 SCAN_FAILURE_MESSAGES = {
     "PLAYER_NAME_NOT_FOUND": PLAYER_NAME_NOT_FOUND,
+    "DIFFERENT_NAME_ON_SCORES": DIFFERENT_NAME_ON_SCORES,
     "HOLE_NOT_READ": HOLE_NOT_READ,
     "HOLES_NOT_READ": HOLES_NOT_READ,
     "UNREADABLE_SCORE_ROWS": UNREADABLE_SCORE_ROWS,

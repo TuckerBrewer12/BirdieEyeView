@@ -49,7 +49,7 @@ from api.messages import (
     FRIEND_REQUEST_ALREADY_SENT, FRIEND_REQUEST_AWAITING_YOU, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR,
     FRIEND_UNBLOCK_FIRST, USER_TEE_OUTSIDE_COURSE,
     COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, HOLE_NOT_READ, HOLES_NOT_READ,
-    PLAYER_NAME_NOT_FOUND, PLAYER_NAME_NOT_READ, REPORT_METADATA_INVALID, SCAN_REVIEW_NOTES, SCAN_REVIEW_REASONS,
+    DIFFERENT_NAME_ON_SCORES, PLAYER_NAME_NOT_FOUND, PLAYER_NAME_NOT_READ, REPORT_METADATA_INVALID, SCAN_REVIEW_NOTES, SCAN_REVIEW_REASONS,
     SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME, UNREADABLE_SCORE_ROWS,
 )
 from scripts.quick_scan_eval import SUITE_MANIFEST_PATHS, grade_case, load_cases
@@ -1337,20 +1337,14 @@ def test_a_dropped_score_nothing_can_place_leaves_its_nine_blank_and_keeps_the_o
     assert gemini["calls"] == []
 
 
-def test_an_empty_first_hole_is_not_taken_for_a_label(api, mistral_capture):
+@pytest.mark.parametrize("golfer", ["I am player 1", "my name is Tucker"])
+def test_an_empty_first_hole_is_not_taken_for_a_label(api, mistral_capture, golfer):
     mistral_capture["damage"] = with_blank_cells((2, 7, 1))
-    chosen = "no putts recorded. scores written to par. I am player 1"
-    case, extract = extract_case(api, mistral_capture, "eagle_vines_tucker", context=chosen)
+    context = f"no putts recorded. scores written to par. {golfer}"
+    case, extract = extract_case(api, mistral_capture, "eagle_vines_tucker", context=context)
 
     assert extract.status_code == 200, extract.text
     assert strokes_by_hole(extract.json()["round"]["hole_scores"]) == case.expected["strokes"] | {1: None}
-
-
-def test_an_empty_first_hole_is_named_in_the_golfers_row(api, mistral_capture):
-    mistral_capture["damage"] = with_blank_cells((2, 7, 1))
-    _, extract = extract_case(api, mistral_capture, "eagle_vines_tucker")
-
-    assert extract.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=1), [1])
 
 
 @pytest.mark.parametrize("hole", [4, *BACK_NINE])
@@ -1723,7 +1717,7 @@ def test_a_nine_hole_scan_returns_only_the_nine_played(api):
     assert back.json()["fields_needing_review"] == []
 
 
-def test_a_named_golfers_nine_on_an_eighteen_hole_card_is_read_only_when_nine_holes_were_played(api):
+def test_a_named_golfers_nine_on_an_eighteen_hole_card_is_read_and_the_other_nine_left_blank(api):
     alice = api.user("alice@example.com")
     sam = [PARS[n] + 1 for n in FRONT_NINE]
     tucker = [PARS[n] for n in FRONT_NINE]
@@ -1746,8 +1740,8 @@ def test_a_named_golfers_nine_on_an_eighteen_hole_card_is_read_only_when_nine_ho
     assert {h["hole_number"]: h["strokes"] for h in nine.json()["round"]["hole_scores"]} == dict(zip(FRONT_NINE, tucker))
 
     eighteen = extract("my name is Tucker. no putts recorded")
-    assert eighteen.status_code == 422, eighteen.text
-    assert eighteen.json()["failure"]["category"] == "unreadable_scores"
+    assert eighteen.status_code == 200, eighteen.text
+    assert strokes_by_hole(eighteen.json()["round"]["hole_scores"]) == front_nine_only(tucker)
 
 
 def test_a_scanned_nine_saves_on_a_new_course_as_a_nine_hole_round(api):
@@ -2184,21 +2178,137 @@ def one_golfer_split_card(front: list, back: list) -> str:
 
 
 @pytest.mark.parametrize(("golfer", "first_hole", "hole"), [("G", 1, 7), ("T", 1, 3), ("G", 1, 9), ("G", 10, 16)])
-def test_one_unread_hole_in_the_golfers_row_is_named(api, golfer, first_hole, hole):
+def test_one_unread_hole_in_the_golfers_row_opens_the_review_with_that_hole_blank(api, golfer, first_hole, hole):
     row = {golfer: [hole - first_hole + 1]}
-    failed = friends_scan(api, friends_card(blanks=row, first_hole=first_hole), golfer)
+    opened = friends_scan(api, friends_card(blanks=row, first_hole=first_hole), golfer)
     neighbour = friends_scan(api, friends_card(blanks=row, first_hole=first_hole), "T" if golfer == "G" else "G")
+    everyone = friends_scan(api, friends_card(first_hole=first_hole), golfer)
 
-    assert failed.status_code == 422, failed.text
-    assert failed.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=hole), [hole])
-    assert neighbour.status_code == 200, neighbour.text
+    assert opened.status_code == 200, opened.text
+    complete = strokes_by_hole(everyone.json()["round"]["hole_scores"])
+    assert strokes_by_hole(opened.json()["round"]["hole_scores"]) == complete | {hole: None}
+    assert review_messages(opened)[hole, "strokes"] == NO_SCORE
+    assert None not in strokes_by_hole(neighbour.json()["round"]["hole_scores"]).values()
 
 
-def test_several_unread_holes_get_one_message_and_stay_listed_for_the_report(api):
-    failed = friends_scan(api, friends_card(blanks={"G": [2, 7], "T": [4]}))
+def test_several_unread_holes_open_the_review_with_each_one_blank(api):
+    opened = friends_scan(api, friends_card(blanks={"G": [2, 7], "T": [4]}))
 
-    assert failed.status_code == 422, failed.text
-    assert failed.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, [2, 7])
+    assert opened.status_code == 200, opened.text
+    assert strokes_by_hole(opened.json()["round"]["hole_scores"]) == FRONT_NINE_STROKES | {2: None, 7: None}
+    assert {hole for (hole, _), message in review_messages(opened).items() if message == NO_SCORE} == {2, 7}
+
+
+@pytest.mark.parametrize("holes", [FRONT_NINE, BACK_NINE])
+@pytest.mark.parametrize("read", [
+    [5, 6, None, 4, 5, 6, 4, 5, 6],
+    [None, 6, None, 4, None, 6, None, 5, 6],
+    [5, None, 4, None, 5, None, 4, None, 6],
+    [None] * 8 + [6],
+], ids=["one blank", "four blanks", "five of nine", "one score"])
+def test_a_nine_with_blank_holes_is_reviewed_saved_and_reopened_with_the_same_holes_blank(api, holes, read):
+    alice = api.user("alice@example.com")
+    pars = [PARS[n] for n in holes]
+    card = "\n".join([card_row("HOLE", holes), card_row("PAR", pars), card_row("Sam", [7] * 9), card_row("Tucker", read)])
+    scanned = scan_ocr_text(api, alice, "my name is Tucker. no putts recorded. 9 holes played", card=card)
+
+    assert scanned.status_code == 200, scanned.text
+    hole_scores = scanned.json()["round"]["hole_scores"]
+    assert strokes_by_hole(hole_scores) == dict(zip(holes, read))
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": custom_course(api, alice), "tee_box": "Blue", "date": "2026-10-10",
+        "hole_scores": [{"hole_number": hole["hole_number"], "strokes": hole["strokes"]} for hole in hole_scores],
+    })
+    assert saved.status_code == 200, saved.text
+    reopened = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert strokes_by_hole(reopened["hole_scores"]) == dict(zip(holes, read))
+
+
+ROWS_BELOW_THE_NAME = (
+    "my name is Tucker. name on shots to green row. row order: shots to green, putts, score. nine holes played"
+)
+
+
+@pytest.mark.parametrize(("label", "accepted"), [
+    ("Sam", False), ("S", False), ("Sam score", False), ("Total Sam", False), ("Sam putts", False),
+    ("Tucker", True), ("Tucker score", True), ("", True), ("Score", True), ("Gross score", True), ("To par", True),
+])
+def test_a_complete_score_row_with_another_golfers_label_is_refused(api, label, accepted):
+    shots, putts, scores = [3, 2, 3, 4, 1, 3, 2, 3, 5], [2, 1, 2, 2, 2, None, 2, 1, 2], [5, 3, 5, 6, 3, 7, 4, 4, 7]
+    card = nine_hole_card(("Tucker", shots), ("", putts), (label, scores))
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), ROWS_BELOW_THE_NAME, card=card)
+
+    if not accepted:
+        assert scanned.status_code == 422, scanned.text
+        assert scanned.json() == scan_failure("DIFFERENT_NAME_ON_SCORES", DIFFERENT_NAME_ON_SCORES)
+        return
+    assert scanned.status_code == 200, scanned.text
+    assert [hole["strokes"] for hole in scanned.json()["round"]["hole_scores"]] == scores
+
+
+@pytest.mark.parametrize(("golfer", "missing", "accepted"), [
+    ("Sam", None, False), ("Sam", 7, False), ("Tucker", None, True), ("", None, True), ("", 7, True),
+])
+def test_a_score_row_with_the_golfer_and_the_word_score_in_separate_columns_belongs_to_that_golfer(
+    api, golfer, missing, accepted
+):
+    scores = [None if hole == missing else 5 for hole in FRONT_NINE]
+    rows = [("", "HOLE", FRONT_NINE), ("", "PAR", [4] * 9), ("Tucker", "Shots to green", [3] * 9),
+            ("", "Putts", [2] * 9), (golfer, "Score", scores)]
+    card = "\n".join(f"| {name} {card_row(label, values)}" for name, label, values in rows)
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), ROWS_BELOW_THE_NAME, card=card)
+
+    if not accepted:
+        assert scanned.json() == scan_failure("DIFFERENT_NAME_ON_SCORES", DIFFERENT_NAME_ON_SCORES)
+        return
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == scores
+
+
+@pytest.mark.parametrize(("second", "putts"), [("Pat putts", [2] * 9), ("Sam putts", [None] * 9)])
+def test_a_golfer_picked_by_number_keeps_the_putts_row_with_their_own_name(api, second, putts):
+    card = nine_hole_card(("Sam score", [6] * 9), ("Sam putts", [1] * 9), ("Pat score", [5] * 9), (second, [2] * 9))
+
+    scanned = scan_ocr_text(
+        api, api.user("alice@example.com"),
+        "I am player 2. name on score row. row order: score, putts. nine holes played", card=card,
+    )
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == [5] * 9
+    assert [hole["putts"] for hole in scanned.json()["round"]["hole_scores"]] == putts
+
+
+@pytest.mark.parametrize("below", ["Sam", "Sam putts"])
+@pytest.mark.parametrize("read", [[5] * 9, [5] * 6 + [None] + [5] * 2])
+def test_the_golfers_own_scores_are_kept_without_the_row_of_the_golfer_below(api, read, below):
+    card = nine_hole_card(("Tucker", read), (below, [4] * 9))
+
+    scanned = scan_ocr_text(
+        api, api.user("alice@example.com"),
+        "my name is Tucker. name on score row. row order: score, putts. nine holes played", card=card,
+    )
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == read
+    assert stitched_rows(scanned)[2] == [None] * 9
+
+
+@pytest.mark.parametrize("golfers", [
+    [("Tucker", [3] * 9), ("", [2] * 9), ("", [9] * 3 + [None] * 3 + [9] * 3)],
+    [("Tucker", [3] * 9), ("", [2] * 9)],
+], ids=["the rows do not add up", "the score row is missing"])
+def test_a_golfer_on_the_card_is_never_swapped_for_the_one_without_a_name(api, golfers):
+    pars = card_row("PAR", [4] * 9)
+    card = "\n".join([nine_hole_card(("", [4] * 9), ("", [1] * 9), ("", [5] * 9)), pars, *(card_row(*row) for row in golfers)])
+
+    refused = scan_ocr_text(api, api.user("alice@example.com"), ROWS_BELOW_THE_NAME, card=card)
+
+    assert refused.status_code == 422, refused.text
+    assert refused.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
 def test_a_card_with_no_scores_to_read_says_so_whether_or_not_a_name_was_typed(api):
@@ -2288,7 +2398,31 @@ def test_no_hole_is_named_unless_the_row_is_surely_the_golfers(api, rows, contex
     )
 
     assert failed.status_code == 422, failed.text
-    assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+    reason, message = (
+        ("DIFFERENT_NAME_ON_SCORES", DIFFERENT_NAME_ON_SCORES) if any(name == "Sam" for name, _ in rows)
+        else ("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+    )
+    assert failed.json() == scan_failure(reason, message)
+
+
+@pytest.mark.parametrize(("shots", "scores", "opened"), [
+    ([3] * 9, [1, *[None] * 7, 1], False),
+    ([3] * 9, [1, None, None, None, 1, None, None, None, 1], True),
+    ([1] * 5 + [3] * 4, [1] * 5 + [None, 1, 1, 1], True),
+], ids=["two holes add up", "three holes add up", "birdies written without a minus"])
+def test_blank_holes_need_three_holes_that_add_up_to_the_golfers_shots_and_putts(api, shots, scores, opened):
+    card = nine_hole_card(("Tucker", shots), ("", [2] * 9), ("", scores))
+
+    scanned = scan_ocr_text(
+        api, api.user("alice@example.com"), f"{ROWS_BELOW_THE_NAME}. scores written to par", card=card
+    )
+
+    if not opened:
+        assert scanned.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+        return
+    assert scanned.status_code == 200, scanned.text
+    strokes = [score and shots_to_green + 2 for score, shots_to_green in zip(scores, shots)]
+    assert strokes_by_hole(scanned.json()["round"]["hole_scores"]) == dict(zip(FRONT_NINE, strokes))
 
 
 def test_a_golfer_named_on_the_card_is_not_told_to_enter_their_name(api):
@@ -2312,12 +2446,155 @@ def test_scores_to_par_on_a_card_without_pars_are_not_blamed_on_the_name(api):
     assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
-def test_a_golfers_name_signed_below_the_scores_does_not_hide_which_hole_was_unread(api):
-    signed = nine_hole_card(("Tucker", [5] * 6 + [None] + [5] * 2)) + "\n| Tucker |\n" + card_row("Tucker", [None] * 9)
-    failed = scan_ocr_text(api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=signed)
+@pytest.mark.parametrize("strokes", [[5] * 8, [5] * 17, [5] * 10])
+def test_a_card_without_a_table_is_read_only_with_one_score_for_every_hole(api, strokes):
+    lines = [" ".join(["HOLE", *map(str, FULL_ROUND)]), " ".join(["PAR"] + ["4"] * 18)]
+    card = lambda scores: "\n".join([*lines, " ".join(["Tucker", *map(str, scores)]), " ".join(["Sam"] + ["7"] * 18)])
+    scan = lambda scores: scan_ocr_text(
+        api, api.user(f"{uuid.uuid4()}@example.com"), "my name is Tucker. no putts recorded", card=card(scores)
+    )
 
-    assert failed.status_code == 422, failed.text
-    assert failed.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
+    assert stitched_rows(scan([5] * 18))[0] == [5] * 18
+    assert scan(strokes).json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+@pytest.mark.parametrize(("putts", "label", "scores", "read"), [
+    ([2] * 9, "", [0, 1, 0, 1, 0, 1, 0, 1, 0, 4], [4, 5, 4, 5, 4, 5, 4, 5, 4]),
+    ([2] * 9, "", [0, 1, 0, 1, 0, 1, 0, 1, 0, 6], None),
+    ([2] * 8, "", [0, 1, 0, 1, 0, 1, 0, 1, 0], None),
+    ([2] * 9, "Sam", [0, 1, 0, 1, 0, 1, 0, 1, 0], None),
+], ids=["the total is the sum", "a tenth value", "a putt is missing", "another golfer's score"])
+def test_rows_without_a_table_are_read_only_when_each_one_is_complete_and_the_golfers(api, putts, label, scores, read):
+    lines = [("HOLE", FRONT_NINE), ("PAR", [4] * 9), ("Tucker", [2] * 9), ("", putts), (label, scores)]
+    card = "\n".join(" ".join([name, *map(str, values)]).strip() for name, values in lines)
+
+    scanned = scan_ocr_text(
+        api, api.user("alice@example.com"), f"{ROWS_BELOW_THE_NAME}. scores written to par", card=card
+    )
+
+    if read is None:
+        failure = ("DIFFERENT_NAME_ON_SCORES", DIFFERENT_NAME_ON_SCORES) if label else (
+            "UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+        assert scanned.json() == scan_failure(*failure)
+        return
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == read
+
+
+@pytest.mark.parametrize("table", [True, False], ids=["table", "no table"])
+@pytest.mark.parametrize(("below", "putts"), [
+    ([("Sam putts", [4] * 9)], [None] * 9),
+    ([("Sam", [4] * 9), ("", [1] * 9)], [None] * 9),
+    ([("Sam", [7] * 3), ("", [1] * 9)], [None] * 9),
+    ([("Sam", []), ("", [1] * 9)], [None] * 9),
+    ([("Sam", []), ("Putts", [1] * 9)], [None] * 9),
+    ([("Sam", [4] * 9), ("Putts", [1] * 9)], [None] * 9),
+    ([("", [2] * 9), ("Sam", [4] * 9)], [2] * 9),
+    ([("Putts", [2] * 9)], [2] * 9),
+    ([("Tucker putts", [2] * 9)], [2] * 9),
+], ids=["another golfer's putts", "another golfer's two rows", "another golfer's sparse row", "another golfer's name alone", "putts label under another golfer's name", "putts label under another golfer's scores", "own putts first", "a putts label", "own name again"])
+def test_putts_are_never_taken_from_another_golfer_when_the_form_has_no_row_order(api, table, below, putts):
+    rows = [("Tucker", [5] * 9), *below]
+    lines = [("HOLE", FRONT_NINE), ("PAR", [4] * 9), *rows]
+    text = "\n".join(" ".join([name, *map(str, values)]).strip() for name, values in lines)
+
+    scanned = scan_ocr_text(
+        api, api.user("alice@example.com"), "my name is Tucker. nine holes played",
+        card=nine_hole_card(*rows) if table else text,
+    )
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == [5] * 9
+    assert [hole["putts"] for hole in scanned.json()["round"]["hole_scores"]] == putts
+
+
+def test_a_score_row_below_another_golfers_name_is_refused(api):
+    card = nine_hole_card(("Tucker", [3] * 9), ("", [2] * 9), ("Sam", []), ("", [5] * 9))
+
+    refused = scan_ocr_text(api, api.user("alice@example.com"), ROWS_BELOW_THE_NAME, card=card)
+
+    assert refused.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_card_without_a_table_also_says_the_score_row_has_a_different_name(api):
+    card = "\n".join(["HOLE 1 2 3 4 5 6 7 8 9", "PAR 4 4 4 4 4 4 4 4 4", "Tucker 3 3 3 3 3 3 3 3 3",
+                      "2 2 2 2 2 2 2 2 2", "Sam 5 5 5 5 5 5 5 5 5"])
+
+    refused = scan_ocr_text(api, api.user("alice@example.com"), ROWS_BELOW_THE_NAME, card=card)
+
+    assert refused.json() == scan_failure("DIFFERENT_NAME_ON_SCORES", DIFFERENT_NAME_ON_SCORES)
+
+
+def test_another_name_on_the_putts_row_is_not_blamed_on_the_score_row(api):
+    card = nine_hole_card(("Tucker", [3] * 9), ("Sam putts", [2] * 9), ("", [5] * 9))
+
+    refused = scan_ocr_text(api, api.user("alice@example.com"), ROWS_BELOW_THE_NAME, card=card)
+
+    assert refused.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_blank_score_is_not_joined_by_another_golfers_putts(api):
+    read = [5] * 6 + [None] + [5] * 2
+    card = nine_hole_card(("Tucker", read), ("Sam putts", [4] * 9))
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), "my name is Tucker. 9 holes played", card=card)
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == read
+    assert [hole["putts"] for hole in scanned.json()["round"]["hole_scores"]] == [None] * 9
+
+
+@pytest.mark.parametrize(("rows", "context"), [
+    (["Tucker", "Sam 6 6 6 6 6 6 6 6 6"], "no putts recorded"),
+    (["Sam 6 6 6 6 6 6 6 6 6", "2 2 2 2 2 2 2 2 2", "Tucker"], "no putts recorded"),
+    (["Tucker 3 3 3 3 3 3 3 3 3", "2 2 2 2 2 2 2 2 2", "Sam 5 5 5 5 5 5 5 5 5"],
+     "first row is shots to green, second row is putts, third row is score"),
+    (["Tucker"], "no putts recorded"),
+    (["Tucker", "Sam", "6 6 6 6 6 6 6 6 6"], "no putts recorded"),
+    (["Tucker", "Sam 7 7 7", "6 6 6 6 6 6 6 6 6"], "no putts recorded"),
+    (["Tucker", "Sam", "Score 6 6 6 6 6 6 6 6 6"], "no putts recorded"),
+    (["Tucker", "Sam", "Score 6 6 6 6 6 6 6 6 6"], "putts recorded"),
+    (["Tucker 3 3 3 3 3 3 3 3 3", "2 2 2 2 2 2 2 2 2", "5 5", "Sam 6 6 6 6 6 6 6 6 6"],
+     "name on shots to green row. row order: shots to green, putts, score"),
+    (["Tucker 3 3 3 3 3 3 3 3 3", "2 2 2 2 2 2 2 2 2", "5 5"],
+     "name on shots to green row. row order: shots to green, putts, score"),
+], ids=["the next line", "the lines above", "the third row", "only the par row", "a name on its own line", "a name with three scores", "a score label under another name", "a score label when putts are recorded", "past an unread score row", "putts beside an unread score row"])
+def test_text_without_a_table_never_gives_a_golfer_scores_from_a_row_that_is_not_theirs(api, rows, context):
+    card = "\n".join(["HOLE 1 2 3 4 5 6 7 8 9", "PAR 4 4 4 4 4 4 4 4 4", *rows])
+
+    refused = scan_ocr_text(
+        api, api.user("alice@example.com"), f"my name is Tucker. {context}. nine holes played", card=card
+    )
+
+    assert refused.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_number_beside_the_name_above_the_scores_does_not_cost_the_card(api):
+    card = nine_hole_card(("Tucker", [None] * 8 + [3]), ("Tucker", [5] * 9))
+
+    opened = scan_ocr_text(api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=card)
+
+    assert opened.status_code == 200, opened.text
+    assert strokes_by_hole(opened.json()["round"]["hole_scores"]) == front_nine_only([5] * 9)
+
+
+def test_shots_to_green_with_a_blank_are_not_read_as_scores_when_the_form_has_no_score_row(api):
+    card = nine_hole_card(("Tucker", [3] * 6 + [None] + [3] * 2))
+
+    refused = scan_ocr_text(
+        api, api.user("alice@example.com"),
+        "my name is Tucker. name on shots to green row. row order: shots to green. no putts recorded", card=card,
+    )
+
+    assert refused.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
+
+
+def test_a_golfers_name_signed_below_the_scores_does_not_cost_the_card(api):
+    signed = nine_hole_card(("Tucker", [5] * 6 + [None] + [5] * 2)) + "\n| Tucker |\n" + card_row("Tucker", [None] * 9)
+    opened = scan_ocr_text(api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=signed)
+
+    assert opened.status_code == 200, opened.text
+    assert strokes_by_hole(opened.json()["round"]["hole_scores"]) == front_nine_only([5] * 6 + [None] + [5] * 2)
 
 
 @pytest.mark.parametrize("short", ["score", "putts"])
@@ -2338,7 +2615,7 @@ def test_a_dropped_cell_is_never_repaired_with_another_golfers_row(api, short, l
 
     if not accepted:
         assert scanned.status_code == 422, scanned.text
-        assert scanned.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+        assert scanned.json() == scan_failure("DIFFERENT_NAME_ON_SCORES", DIFFERENT_NAME_ON_SCORES)
         return
     assert scanned.status_code == 200, scanned.text
     assert [hole["strokes"] for hole in scanned.json()["round"]["hole_scores"]] == scores
@@ -2438,6 +2715,55 @@ def stitched_rows(response) -> tuple:
     return tuple([hole[field] for hole in holes] for field in ("strokes", "shots_to_green", "putts"))
 
 
+@pytest.mark.parametrize(("under_18", "under_in", "back"), [
+    ("", 44, [*STITCH_SCORES[9:17], None]),
+    ("", "", [None] * 9),
+    ("", 4, [None] * 9),
+    (18, 36, [None] * 9),
+], ids=["the total is under IN", "no total", "a score is under IN", "both totals are one column early"])
+def test_a_blank_last_hole_keeps_its_nine_only_when_a_printed_total_shows_the_row_did_not_slide(
+    api, gemini, under_18, under_in, back
+):
+    lines = scores_only_card(replaced(STITCH_SCORES, 17, None)).splitlines()
+    cells = lines[2].split("|")
+    cells[-4:-2] = [str(under_18), str(under_in)]
+    card = "\n".join([*lines[:2], "|".join(cells)])
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), "my name is Golfer. no putts recorded", card=card)
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == STITCH_SCORES[:9] + back
+    blank = {hole for hole, score in zip(BACK_NINE, back) if score is None}
+    assert {hole for (hole, _), message in review_messages(scanned).items() if message == NO_SCORE} == blank
+    assert gemini["calls"] == []
+
+
+@pytest.mark.parametrize(("front", "back", "kept"), [
+    ([None, 5, *STITCH_SCORES[2:9]], STITCH_SCORES[9:], False),
+    (replaced([6, 4, *STITCH_SCORES[2:9]], 7, None), STITCH_SCORES[9:], False),
+    (replaced([9, *STITCH_SCORES[1:9]], 7, None), STITCH_SCORES[9:], True),
+    ([6, 4, *STITCH_SCORES[2:9]], replaced(STITCH_SCORES[9:], 3, None), True),
+], ids=[
+    "a score is one hole off", "two scores disagree", "one score disagrees where it is", "the blank is on the other nine",
+])
+def test_a_blank_that_may_hide_a_moved_score_leaves_its_nine_blank(api, gemini, front, back, kept):
+    gemini["answer"] = ""
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), STITCH_CONTEXT, card=stitch_card(scores=front + back))
+
+    assert scanned.status_code == 200, scanned.text
+    assert stitched_rows(scanned)[0] == (front if kept else [None] * 9) + back
+
+
+def test_blank_holes_are_refused_when_the_hole_header_is_narrower_than_the_rows(api, gemini):
+    header, *rows = scores_only_card().splitlines()
+    card = "\n".join([header.replace("| OUT ", ""), *rows])
+
+    refused = scan_ocr_text(api, api.user("alice@example.com"), "my name is Golfer. no putts recorded", card=card)
+
+    assert refused.status_code == 422, refused.text
+
+
 @pytest.mark.parametrize("first", [
     {"putts": dropped(STITCH_PUTTS, 3)},
     {"scores": [*STITCH_SCORES[:3], *STITCH_SCORES[4:9], 6, *STITCH_SCORES[9:]]},
@@ -2521,8 +2847,8 @@ def test_a_slow_gemini_leaves_the_first_read(api, gemini, monkeypatch):
 def test_a_failed_read_is_rescued_only_by_a_readable_table(api, gemini):
     golfer = api.user("alice@example.com")
     context = "my name is Golfer. scores written as raw strokes. no putts recorded"
-    unreadable = scores_only_card([None if index % 2 else score for index, score in enumerate(STITCH_SCORES)])
-    still_unread = replaced(replaced(STITCH_SCORES, 1, None), 3, None)
+    unreadable = scores_only_card([None] * 18)
+    still_unread = replaced(replaced(STITCH_SCORES, 8, None), 17, None)
     refusals = []
     for answer in (scores_only_card(still_unread), scores_only_card().replace("Golfer", "")):
         gemini["answer"] = answer
@@ -2535,6 +2861,21 @@ def test_a_failed_read_is_rescued_only_by_a_readable_table(api, gemini):
     assert rescued.status_code == 200, rescued.text
     assert stitched_rows(rescued)[0] == STITCH_SCORES
     assert len(gemini["calls"]) == 3
+
+
+def test_several_blank_holes_ask_gemini_once_and_a_good_answer_fills_them(api, gemini):
+    golfer = api.user("alice@example.com")
+    context = "my name is Golfer. scores written as raw strokes. no putts recorded"
+    blanks = replaced(replaced(STITCH_SCORES, 1, None), 13, None)
+    read = []
+    for answer in (blanks, replaced(blanks, 1, STITCH_SCORES[1]), replaced(STITCH_SCORES, 0, 9), STITCH_SCORES):
+        gemini["answer"] = scores_only_card(answer)
+        scanned = scan_ocr_text(api, golfer, context, card=scores_only_card(blanks))
+        assert scanned.status_code == 200, scanned.text
+        read.append(stitched_rows(scanned)[0])
+
+    assert read == [blanks, replaced(blanks, 1, STITCH_SCORES[1]), blanks, STITCH_SCORES]
+    assert len(gemini["calls"]) == 4
 
 
 def test_a_stitched_table_with_a_row_still_shifted_is_ignored(api, gemini):
@@ -2567,7 +2908,8 @@ def test_gemini_is_not_called_when_the_golfer_or_one_hole_is_the_problem(api, ge
     assert chosen.status_code == 200, chosen.text
     assert stitched_rows(chosen)[2] == dropped(STITCH_PUTTS, 3)
     assert absent.json()["failure"]["reason"] == "PLAYER_NAME_NOT_FOUND"
-    assert (one_blank.json()["failure"]["reason"], one_blank.json()["failure"]["holes"]) == ("HOLE_NOT_READ", [5])
+    assert one_blank.status_code == 200, one_blank.text
+    assert stitched_rows(one_blank)[0] == replaced(STITCH_SCORES, 4, None)
     assert gemini["calls"] == []
 
 
@@ -3620,13 +3962,15 @@ def test_failed_scan_reports_are_anonymous_and_validated(api):
 
 
 @pytest.mark.parametrize(("card", "name", "reason"), [
-    (lambda: friends_card(blanks={"G": [7]}), "G", "HOLE_NOT_READ"),
-    (lambda: friends_card(blanks={"G": [1, 5, 9]}), "G", "HOLES_NOT_READ"),
+    (lambda: one_golfer_split_card(replaced([5] * 9, 6, None), [5] * 9), "Tucker", "HOLE_NOT_READ"),
+    (lambda: one_golfer_split_card([None, *[5] * 3, None, *[5] * 4], [5] * 9), "Tucker", "HOLES_NOT_READ"),
     (lambda: nine_hole_card(("Sam", [5] * 9)), "Zed", "PLAYER_NAME_NOT_FOUND"),
     (lambda: nine_hole_card(("", [None] * 9)), "G", "UNREADABLE_SCORE_ROWS"),
 ])
 def test_a_failed_scans_report_keeps_its_reason_and_the_message_the_golfer_saw(api, card, name, reason):
-    failed = friends_scan(api, card(), name)
+    failed = scan_ocr_text(
+        api, api.user("alice@example.com"), f"my name is {name}. no putts recorded", card=card()
+    )
     failure = failed.json()["failure"]
     assert failure["reason"] == reason
     store = MemoryReportStore()
@@ -3655,6 +3999,7 @@ def test_a_failed_scans_report_keeps_its_reason_and_the_message_the_golfer_saw(a
     {"reason": "HOLES_NOT_READ", "holes": [7, 7]},
     {"reason": "HOLES_NOT_READ", "holes": [7, 4]},
     {"reason": "PLAYER_NAME_NOT_FOUND", "holes": [7]},
+    {"reason": "DIFFERENT_NAME_ON_SCORES", "holes": [7]},
     {"holes": [7]},
     {"reason": "HOLE_NOT_READ", "holes": [7], "category": "network_error"},
     {"message": "Tuckers private note"},

@@ -8,13 +8,31 @@ from models.hole_layout import BACK_NINE, FRONT_NINE
 from services.scorecard_player_rows import MAX_MOVED_CELLS, STAT_ROW_LIMITS
 from services.scorecard_table import first_data_column, parse_int_cell, parse_to_par_cell
 
-_MIN_HOLES_ADDING_UP = 3
+MIN_HOLES_ADDING_UP = 3
 _MIN_CONFLICTS_ENDED = 2
 _HIGHEST_HOLE_VALUE = 20
 
 Cells = List[str]
 Values = Dict[int, Optional[int]]
 Breakdown = Tuple[Optional[int], Optional[int], Optional[int]]
+
+
+def breakdown_checks(
+    combination: Dict[str, Values], holes: Sequence[int], pars: Values, *, birdies_may_lack_a_minus: bool
+) -> List[bool]:
+    checks = []
+    for hole in holes:
+        score, shots, putts = (combination[kind][hole] for kind in ("score", "shots", "putts"))
+        par = pars[hole]
+        if score is not None and shots is not None and putts is not None and par is not None:
+            worked_out = shots + putts - par
+            checks.append(worked_out == score or (birdies_may_lack_a_minus and (score, worked_out) == (1, -1)))
+    return checks
+
+
+def printed_total(cells: Cells, col_map: Dict[int, int], last_hole: int, after: int = 1) -> Optional[int]:
+    col = col_map.get(last_hole, len(cells)) + after
+    return parse_int_cell(cells[col]) if col < len(cells) and col not in col_map.values() else None
 
 
 @dataclass(frozen=True)
@@ -52,12 +70,8 @@ class _Table:
             and all(abs(parse_int_cell(cells[col]) or 0) <= _HIGHEST_HOLE_VALUE for col in self.col_map.values())
         )
 
-    def total(self, cells: Cells, last_hole: int, after: int = 1) -> Optional[int]:
-        col = self.col_map.get(last_hole, len(cells)) + after
-        return parse_int_cell(cells[col]) if col < len(cells) and col not in self.col_map.values() else None
-
     def totals(self, cells: Cells) -> List[Optional[int]]:
-        return [self.total(cells, 9), self.total(cells, 18), self.total(cells, 18, after=2)]
+        return [printed_total(cells, self.col_map, 9), *(printed_total(cells, self.col_map, 18, after=n) for n in (1, 2))]
 
     def matches(self, total: Optional[int], scores: Sequence[Optional[int]], holes: Sequence[int]) -> bool:
         if total is None or None in scores:
@@ -71,7 +85,8 @@ class _Table:
 
     def nine_matches_its_total(self, cells: Cells, nine: List[int]) -> bool:
         values = self.values("score", cells)
-        return self.matches(self.total(cells, 9 if nine[0] < 10 else 18), [values[hole] for hole in nine], nine)
+        total = printed_total(cells, self.col_map, 9 if nine[0] < 10 else 18)
+        return self.matches(total, [values[hole] for hole in nine], nine)
 
     def readings(self, cells: Cells, cuts: int, blanks: int, cuttable: Sequence[int]) -> List[Cells]:
         first = first_data_column(self.col_map)
@@ -108,7 +123,8 @@ class _Table:
         def conflicts(reading: Cells) -> List[int]:
             combination = {**stats, "score": self.values("score", reading)}
             return [
-                self.checks(combination, nine, birdies_may_lack_a_minus=self.to_par).count(False) for nine in self.nines()
+                breakdown_checks(combination, nine, self.pars, birdies_may_lack_a_minus=self.to_par).count(False)
+                for nine in self.nines()
             ]
 
         as_it_stands = conflicts(cells)
@@ -152,19 +168,9 @@ class _Table:
             return score, shots, putts
         return (score, score + par - putts, putts) if shots is None else (score, shots, score + par - shots)
 
-    def checks(self, combination: Dict[str, Values], nine: List[int], *, birdies_may_lack_a_minus: bool) -> List[bool]:
-        checks = []
-        for hole in nine:
-            score, shots, putts = (combination[kind][hole] for kind in ("score", "shots", "putts"))
-            par = self.pars[hole]
-            if score is not None and shots is not None and putts is not None and par is not None:
-                worked_out = shots + putts - par
-                checks.append(worked_out == score or (birdies_may_lack_a_minus and (score, worked_out) == (1, -1)))
-        return checks
-
     def adds_up(self, combination: Dict[str, Values], nine: List[int], *, birdies_may_lack_a_minus: bool) -> bool:
-        checks = self.checks(combination, nine, birdies_may_lack_a_minus=birdies_may_lack_a_minus)
-        return len(checks) >= _MIN_HOLES_ADDING_UP and all(checks)
+        checks = breakdown_checks(combination, nine, self.pars, birdies_may_lack_a_minus=birdies_may_lack_a_minus)
+        return len(checks) >= MIN_HOLES_ADDING_UP and all(checks)
 
 
 def place_rows(

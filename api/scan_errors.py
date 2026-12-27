@@ -38,7 +38,7 @@ def _unread_reason(parsed: ParsedScorecardRows) -> FailureReason:
         return "PLAYER_NAME_NOT_FOUND"
     if parsed.several_players and not parsed.player_name:
         return "SEVERAL_PLAYERS_ENTER_NAME"
-    return "UNREADABLE_SCORE_ROWS"
+    return "DIFFERENT_NAME_ON_SCORES" if parsed.score_row_names_another else "UNREADABLE_SCORE_ROWS"
 
 
 def unread_card_error(parsed: ParsedScorecardRows) -> ScanExtractionError:

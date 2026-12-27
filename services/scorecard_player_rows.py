@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from itertools import pairwise
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from models.hole import HOLES_PER_NINE
 from services.scorecard_table import (
@@ -22,6 +22,9 @@ _STAT_ROW_WORDS = {
     "putt": "putts", "putts": "putts", "shot": "shots", "shots": "shots", "gir": "gir", "fir": "fairways",
     "fairway": "fairways", "fairways": "fairways", "fw": "fairways", "points": "points", "pts": "points",
     "stableford": "points", "net": "net",
+}
+_ROW_LABEL_WORDS = {
+    *_STAT_ROW_WORDS, "score", "scores", "strokes", "gross", "total", "to", "par", "green", "greens", "in", "regulation", "hit",
 }
 
 PlayerLayout = Tuple[int, int]
@@ -76,6 +79,16 @@ def _stat_of_row(cells: List[str], col_map: Dict[int, int]) -> Optional[str]:
 
 def labels_a_golfer(cells: List[str], col_map: Dict[int, int]) -> bool:
     return _label_has_name_text(cells, col_map) and _stat_of_row(cells, col_map) is None
+
+
+def golfer_in_label(cells: List[str], col_map: Dict[int, int]) -> Set[str]:
+    return set(re.findall(r"[^\W\d_]+", " ".join(_label_cells(cells, col_map)).lower())) - _ROW_LABEL_WORDS
+
+
+def labels_another_golfer(cells: List[str], anchor: List[str], col_map: Dict[int, int], name: Optional[str]) -> bool:
+    if name and row_matches_name(cells, col_map, name):
+        return False
+    return golfer_in_label(cells, col_map) not in (set(), golfer_in_label(anchor, col_map))
 
 
 def _looks_like_handicap_values(

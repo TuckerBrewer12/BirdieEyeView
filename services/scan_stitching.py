@@ -40,8 +40,14 @@ class ScanRead:
         return set(self.parsed.unplaced_holes) - set(self.scored_holes)
 
     @property
+    def unread_holes(self) -> Set[Optional[int]]:
+        return {note.hole for note in self.assembly.notes if note.kind is ScanNoteKind.STROKES_MISSING}
+
+    @property
     def doubts(self) -> int:
-        return self.missing_values + len(self.conflicting_holes) + len(self.unplaced_holes)
+        fields = ("strokes", *self.parsed.recorded_fields)
+        blanks = sum(hole[field] is None for hole in self.assembly.round["hole_scores"] for field in fields)
+        return blanks + len(self.conflicting_holes)
 
     @property
     def contradicted_scores(self) -> Set[int]:
@@ -67,7 +73,9 @@ def stitch_reason(read: ScanRead) -> Optional[StitchReason]:
         golfer_unclear = parsed.several_players or parsed.name_not_found
         one_blank_hole = len(parsed.unread_holes) == 1
         return None if golfer_unclear or one_blank_hole or "|" not in parsed.markdown else "no_scores"
-    if read.missing_values or (read.unplaced_holes and {"putts", "shots_to_green"} <= set(parsed.recorded_fields)):
+    if read.missing_values or len(read.unread_holes - read.unplaced_holes) > 1:
+        return "missing_values"
+    if read.unplaced_holes and {"putts", "shots_to_green"} <= set(parsed.recorded_fields):
         return "missing_values"
     return "holes_not_adding_up" if read.row_looks_shifted else None
 

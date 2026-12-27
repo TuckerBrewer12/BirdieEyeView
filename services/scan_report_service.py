@@ -10,7 +10,7 @@ FailureCategory = Literal[
 FailureStage = Literal["upload", "ocr", "parse", "assembly", "unknown"]
 FailureReason = Literal[
     "PLAYER_NAME_NOT_FOUND", "HOLE_NOT_READ", "HOLES_NOT_READ", "UNREADABLE_SCORE_ROWS",
-    "SEVERAL_PLAYERS_ENTER_NAME", "OCR_TEXT_TOO_LONG",
+    "SEVERAL_PLAYERS_ENTER_NAME", "OCR_TEXT_TOO_LONG", "DIFFERENT_NAME_ON_SCORES",
 ]
 
 
