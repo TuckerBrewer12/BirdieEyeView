@@ -1,5 +1,4 @@
-import { ChevronRight } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   Alert,
   AlertDescription,
@@ -16,14 +15,11 @@ import {
   Input,
   PageHeader,
   PageTitle,
-  PersonRow,
-  RowButton,
 } from "@/brand";
-import { useFromBreakpoint } from "@/brand/useFromBreakpoint";
-import type { Friendship } from "@/data/friendsModel";
 import { pluralize } from "@/domain/format";
+import { FriendRow } from "./components/FriendRow";
 import { YourCode } from "./components/YourCode";
-import { compareLink, friendDetail, personInitials, personName, requestsLabel } from "./present";
+import { requestsLabel } from "./present";
 import { useSocialPageViewModel } from "./useSocialPageViewModel";
 
 const CODE_INPUT = "friend-code";
@@ -32,39 +28,8 @@ interface SocialPageProps { userId: string; }
 
 export function SocialPage({ userId }: SocialPageProps) {
   const navigate = useNavigate();
-  const wide = useFromBreakpoint("md");
   const viewModel = useSocialPageViewModel(userId);
   const codeError = viewModel.codeMissing ? "Enter a friend code first." : viewModel.sendError;
-
-  const renderFriend = (friend: Friendship) => {
-    const name = personName(friend.other);
-    const row = (
-      <PersonRow
-        name={name}
-        initials={personInitials(friend.other)}
-        detail={friendDetail(friend.other)}
-        actions={
-          wide ? (
-            <Button variant="outline" size="sm" render={<Link to={compareLink(friend.other.id)} />} aria-label={`Compare with ${name}`}>
-              Compare
-            </Button>
-          ) : (
-            <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-          )
-        }
-      />
-    );
-    if (wide) return row;
-    return (
-      <RowButton
-        render={<Link to={compareLink(friend.other.id)} />}
-        aria-label={`Compare with ${name}`}
-        className="block w-full active:bg-muted"
-      >
-        {row}
-      </RowButton>
-    );
-  };
 
   return (
     <div>
@@ -156,7 +121,7 @@ export function SocialPage({ userId }: SocialPageProps) {
             loading={viewModel.loading}
             loadingLabel="Loading friends…"
             empty={viewModel.showEmpty ? "No friends yet. Send a friend your code, or add theirs above." : undefined}
-            renderItem={renderFriend}
+            renderItem={(friend) => <FriendRow friend={friend.other} onRest={viewModel.fetchAhead} />}
           />
         </Card>
       </div>
