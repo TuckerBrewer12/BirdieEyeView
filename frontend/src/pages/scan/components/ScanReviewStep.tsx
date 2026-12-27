@@ -23,7 +23,7 @@ import {
 } from "@/brand";
 import { formatCourseName } from "@/domain/course";
 import { pluralize } from "@/domain/format";
-import { holesToCheck, reviewReasons, ringedBelow } from "../present";
+import { cardPhotos, holesToCheck, reviewReasons, ringedBelow, type CardPhoto } from "../present";
 import { TeeField } from "./TeeField";
 import type { ScanReviewViewModel } from "../useScanReviewViewModel";
 
@@ -31,14 +31,15 @@ interface ScanReviewStepProps {
   review: ScanReviewViewModel;
   title: string;
   manual: boolean;
-  photoUrl: string | null;
+  photoUrls: readonly (string | null)[];
   onStartOver: () => void;
 }
 
-export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }: ScanReviewStepProps) {
+export function ScanReviewStep({ review, title, manual, photoUrls, onStartOver }: ScanReviewStepProps) {
   const { round, toCheck } = review;
   if (!round) return null;
-  const showPhoto = !manual && !!photoUrl;
+  const photos = manual ? [] : cardPhotos(photoUrls);
+  const showPhoto = photos.length > 0;
 
   return (
     <div data-slot="scan-review" className="flex flex-col gap-4 md:gap-5">
@@ -66,19 +67,22 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
       <div className={showPhoto ? "grid grid-cols-1 gap-4 md:grid-cols-scan-review" : "flex flex-col"}>
         {showPhoto && (
           <Card className="hidden md:flex">
-            <CardContent>
-              <img
-                src={photoUrl}
-                alt="Your scorecard"
-                className="h-card-photo w-full rounded-photo bg-muted object-cover"
-              />
+            <CardContent className="flex flex-col gap-3">
+              {photos.map(({ url, label }) => (
+                <img
+                  key={label}
+                  src={url}
+                  alt={label}
+                  className="h-card-photo w-full rounded-photo bg-muted object-cover"
+                />
+              ))}
             </CardContent>
           </Card>
         )}
 
         <Card>
           <CardContent className="flex flex-col gap-4">
-            {showPhoto && <PhotoRow photoUrl={photoUrl} />}
+            {showPhoto && <PhotoRow photos={photos} />}
             <CourseField review={review} />
             <div className="grid grid-cols-2 items-start gap-3">
               <TeeField id="review-tee" tees={review.tees} teeBox={review.teeBox} setTeeBox={review.setTeeBox} />
@@ -148,20 +152,22 @@ function WhatToCheck({ toCheck, notes }: Pick<ScanReviewViewModel, "toCheck" | "
   );
 }
 
-function PhotoRow({ photoUrl }: { photoUrl: string }) {
+function PhotoRow({ photos }: { photos: readonly CardPhoto[] }) {
   return (
     <Collapsible className="flex flex-col gap-3 border-b border-border pb-4 md:hidden">
       <div className="flex items-center gap-3">
         <img
-          src={photoUrl}
+          src={photos[0].url}
           alt=""
           className="aspect-4/3 w-photo-thumb shrink-0 rounded-lg bg-muted object-cover"
         />
         <span className="flex-1 text-body font-semibold text-foreground">Your card</span>
         <CollapsibleTrigger render={<Button variant="ghost" />}>View</CollapsibleTrigger>
       </div>
-      <CollapsibleContent>
-        <img src={photoUrl} alt="Your scorecard" className="w-full rounded-photo object-contain" />
+      <CollapsibleContent className="flex flex-col gap-3">
+        {photos.map(({ url, label }) => (
+          <img key={label} src={url} alt={label} className="w-full rounded-photo object-contain" />
+        ))}
       </CollapsibleContent>
     </Collapsible>
   );

@@ -123,6 +123,17 @@ test("the scanned card under review", async ({ scan }) => {
   await scan.capture("scan-review.png");
 });
 
+test("both sides of a card under review", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesCardPhotos("Your scorecard, 1 of 2", "Your scorecard, 2 of 2");
+  await scan.capture("scan-review-two-photos.png");
+});
+
 test("a card scanned as 9 holes, checked as one nine", async ({ scan }) => {
   await scan.open({ scan: nineCard });
   await scan.chooseScorecard();

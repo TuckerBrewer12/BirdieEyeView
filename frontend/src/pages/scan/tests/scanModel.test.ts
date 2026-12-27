@@ -14,7 +14,7 @@ import type { HoleEdits } from "@/domain";
 import type { PhotoFailure } from "@/domain/scanReport";
 import { photoFailuresOf, ScanFailedError } from "@/lib/scanReports";
 import { NEITHER_PHOTO_READ, PHOTOS_THAT_DONT_PAIR, SECOND_PHOTO_UNREAD, unreadCardReply } from "@/testing/fakes/scanResponses";
-import { holeList, holesToCheck, reviewReasons, ringedBelow, scanFailure } from "../present";
+import { cardPhotos, holeList, holesToCheck, reviewReasons, ringedBelow, scanFailure } from "../present";
 import {
   asksCourseHoles, onNineHoleLayout, reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
   withCourseHoles, withHoleEdit, withNine, type ScanReviewDraft,
@@ -422,6 +422,15 @@ describe("reviewReasons", () => {
   it("counts a hole once however many reasons it has, and a ringed hole with none", () => {
     expect(holesToCheck([4, 11], [{ hole: 4, message: "a" }, { hole: 4, message: "b" }, { hole: null, message: "c" }])).toBe(2);
     expect(holesToCheck([], [{ hole: null, message: "c" }])).toBe(0);
+  });
+});
+
+describe("cardPhotos", () => {
+  it("numbers two photos, and keeps the number when only one can be shown", () => {
+    expect(cardPhotos(["a"])).toEqual([{ url: "a", label: "Your scorecard" }]);
+    expect(cardPhotos([null])).toEqual([]);
+    expect(cardPhotos(["a", "b"]).map(({ label }) => label)).toEqual(["Your scorecard, 1 of 2", "Your scorecard, 2 of 2"]);
+    expect(cardPhotos([null, "b"])).toEqual([{ url: "b", label: "Your scorecard, 2 of 2" }]);
   });
 });
 

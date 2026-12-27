@@ -65,9 +65,9 @@ const newCourseReview: ScanReviewViewModel = {
 export default function ScanReviewStepPreview() {
   return (
     <div className="flex flex-col gap-10">
-      <ScanReviewStep review={review} title="Check your card" manual={false} photoUrl="/hero/physical-card.jpg" onStartOver={noop} />
-      <ScanReviewStep review={nineReview} title="Check your card" manual={false} photoUrl={null} onStartOver={noop} />
-      <ScanReviewStep review={newCourseReview} title="Check your card" manual={false} photoUrl={null} onStartOver={noop} />
+      <ScanReviewStep review={review} title="Check your card" manual={false} photoUrls={["/hero/physical-card.jpg"]} onStartOver={noop} />
+      <ScanReviewStep review={nineReview} title="Check your card" manual={false} photoUrls={[]} onStartOver={noop} />
+      <ScanReviewStep review={newCourseReview} title="Check your card" manual={false} photoUrls={[]} onStartOver={noop} />
     </div>
   );
 }

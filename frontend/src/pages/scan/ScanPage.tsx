@@ -53,7 +53,7 @@ export function ScanPage({ userId }: { userId: string }) {
             review={viewModel.review}
             title={title}
             manual={manual}
-            photoUrl={previewUrl}
+            photoUrls={viewModel.secondPhoto ? [previewUrl, secondPreviewUrl] : [previewUrl]}
             onStartOver={viewModel.startOver}
           />
         </div>

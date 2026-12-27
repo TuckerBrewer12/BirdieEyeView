@@ -57,4 +57,14 @@ export function scanFailure(error: string, photos: readonly PhotoFailure[]): { t
   return { title: failureTitle(photos), detail };
 }
 
+export interface CardPhoto {
+  url: string;
+  label: string;
+}
+
+export function cardPhotos(urls: readonly (string | null)[]): CardPhoto[] {
+  const labelOf = (i: number) => (urls.length > 1 ? `Your scorecard, ${i + 1} of ${urls.length}` : "Your scorecard");
+  return urls.flatMap((url, i) => (url ? [{ url, label: labelOf(i) }] : []));
+}
+
 export const SLOW_READ_NOTE = "Taking longer than usual. You can keep waiting, or cancel and try another photo.";

@@ -296,6 +296,23 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
   test.describe(`at ${viewport.width}px`, () => {
     test.use({ viewport });
 
+    test("the review shows every photo that was read, and just one after one photo", async ({ scan }) => {
+      await scan.open();
+      await scan.chooseScorecard();
+      await scan.tapExtract();
+      await scan.seesReview(SCANNED_COURSE_NAME);
+      await scan.seesCardPhotos("Your scorecard");
+
+      await scan.open();
+      await scan.chooseScorecard();
+      await scan.addOtherSideWithItsOwnPicture();
+      await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+      await scan.tapExtract();
+      await scan.seesReview(SCANNED_COURSE_NAME);
+      await scan.seesCardPhotos("Your scorecard, 1 of 2", "Your scorecard, 2 of 2");
+      await scan.seesDifferentCardPhotos();
+    });
+
     test("each hole to check says why, until it's corrected", async ({ scan }) => {
       await scan.open({ scan: unsureCard });
       await scan.chooseScorecard();

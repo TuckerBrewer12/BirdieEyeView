@@ -15,6 +15,8 @@ import { captureOptions, readyForCapture } from "../../../testing/fullPageCaptur
 const NINE_LABELS: Record<PlayedNine, string> = { front: "Front nine", back: "Back nine" };
 const CARD_PHOTO = fileURLToPath(new URL("../../../../public/hero/physical-card.jpg", import.meta.url));
 const CARD_NAME = "physical-card.jpg";
+const OTHER_PICTURE = fileURLToPath(new URL("../../../../public/icon-192.png", import.meta.url));
+
 const cardPhoto = (name: string) => ({ name, mimeType: "image/jpeg", buffer: readFileSync(CARD_PHOTO) });
 const ANOTHER_PHOTO = cardPhoto("another-card.jpg");
 
@@ -115,6 +117,11 @@ export class ScanRobot {
     await this.page.getByRole("button", { name: button, exact: true }).click();
     if (this.phone()) await this.page.getByRole("button", { name: "Photo Library" }).click();
     await (await chooser).setFiles(photo);
+  }
+
+  async addOtherSideWithItsOwnPicture(): Promise<this> {
+    await this.choosePhotoWith("Add the other side", { ...cardPhoto(BACK_SIDE), buffer: readFileSync(OTHER_PICTURE) });
+    return this;
   }
 
   private addOtherSideButton() {
@@ -333,6 +340,23 @@ export class ScanRobot {
     await expect(this.page.getByRole("button", { name: "Save round" })).toBeVisible();
     await expect(this.page.getByText(courseName).first()).toBeVisible();
     return this;
+  }
+
+  async seesCardPhotos(...labels: string[]): Promise<this> {
+    if (this.phone()) await this.page.getByRole("button", { name: "View", exact: true }).click();
+    await expect(this.cardPhotos()).toHaveCount(labels.length);
+    for (const [i, label] of labels.entries()) await expect(this.cardPhotos().nth(i)).toHaveAccessibleName(label);
+    return this;
+  }
+
+  async seesDifferentCardPhotos(): Promise<this> {
+    const [first, second] = await this.cardPhotos().evaluateAll((images: HTMLImageElement[]) => images.map(({ src }) => src));
+    expect(second).not.toBe(first);
+    return this;
+  }
+
+  private cardPhotos() {
+    return this.page.locator("[data-slot=scan-review]").getByRole("img", { name: /^Your scorecard/ });
   }
 
   private playerChoice() {
