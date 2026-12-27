@@ -65,6 +65,11 @@ test("Copy puts the golfer's own code on the clipboard", async ({ social }) => {
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
+  test("a friend's comparison is fetched while their row is on screen, before the row is tapped", async ({ social }) => {
+    await social.open(seed);
+    await social.seesComparisonFetched("user-avery");
+  });
+
   test("the code sits under the field, and a friend's row opens Profile against them", async ({ social }) => {
     await social.open(seed);
     await social.seesMyCode("TGOLF7Q2");
