@@ -30,6 +30,19 @@ function FieldLabel({
   );
 }
 
+function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
+  return (
+    <p
+      data-slot="field-description"
+      className={cn(
+        "text-body text-muted-foreground group-has-[[aria-invalid=true]]/field:text-destructive",
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 function FieldError({
   className,
   children,
@@ -50,4 +63,4 @@ function FieldError({
   );
 }
 
-export { Field, FieldLabel, FieldError };
+export { Field, FieldLabel, FieldDescription, FieldError };

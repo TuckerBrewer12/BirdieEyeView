@@ -59,7 +59,7 @@ export {
   teeSwatchVariants,
   toggleVariants,
 } from "./components/variants";
-export { Field, FieldLabel, FieldError } from "./components/Field";
+export { Field, FieldLabel, FieldDescription, FieldError } from "./components/Field";
 export { Checkbox, Input } from "./components/Input";
 export { LoadingState } from "./components/LoadingState";
 export { EmptyNote, EmptyCard } from "./components/EmptyNote";
@@ -76,6 +76,8 @@ export {
 export { PageHeader } from "./components/PageHeader";
 export { Avatar } from "./components/Avatar";
 export { CountBadge } from "./components/CountBadge";
+export { StatusTag } from "./components/StatusTag";
+export type { StatusTagProps, StatusTagTone } from "./components/StatusTag";
 export { PersonRow } from "./components/PersonRow";
 export { SettingsGroup, SettingsRow } from "./components/SettingsRow";
 export { Switch } from "./components/Switch";

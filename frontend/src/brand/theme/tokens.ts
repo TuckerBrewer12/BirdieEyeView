@@ -133,6 +133,7 @@ const light = {
   border: sage[200],
   borderStrong: sage[300],
   input: sage[450],
+  fieldFill: alias("card"),
   ring: alias("primary"),
   primary: fairway[700],
   primaryHover: fairway[800],
@@ -237,6 +238,8 @@ export const modes = {
     border: charcoal[800],
     borderStrong: charcoal[700],
     input: sage[500],
+    // Mixed with border-strong, not input, so the dark field fill stays as dark as before input got lighter.
+    fieldFill: mix("card", "border-strong", 35),
     primary: fairway[400],
     primaryHover: fairway[300],
     primaryForeground: fairway[950],
@@ -459,6 +462,8 @@ export const shadow = {
   sm: "0 1px 3px 0 var(--shadow), 0 1px 2px -1px var(--shadow)",
   md: "0 4px 6px -1px var(--shadow), 0 2px 4px -2px var(--shadow)",
   lg: "0 10px 15px -3px var(--shadow), 0 4px 6px -4px var(--shadow)",
+  "surface-near": "0 1px 2px var(--surface-shadow-near)",
+  autofill: "inset 0 0 0 100vmax var(--field-fill)",
 };
 
 export const gridColumns = {
