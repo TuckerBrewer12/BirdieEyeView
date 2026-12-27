@@ -1,11 +1,13 @@
+from contextlib import asynccontextmanager
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
 
 from api.request_models import SaveRoundRequest
+from models import Course, Hole
 from services.golfcourse_api_service import ProviderTee
-from services.scan_service import ReviewedScan, ScanService
+from services.scan_service import ReviewedScan, ScanSaveRejected, ScanService
 from tests.integration.helpers import create_user
 
 
@@ -111,3 +113,67 @@ async def test_verified_scan_updates_stale_master_and_reorders_handicaps(databas
     assert dict(master.get_tee("Blue").hole_yardages) == dict(enumerate(BLUE, start=1))
     assert [hole.handicap for hole in master.holes] == [10 - n for n in range(1, 10)]
     assert await count(database_manager, "SELECT COUNT(*) FROM users.rounds") == 2
+
+
+async def half_known_links(database_manager, user_id: str) -> Course:
+    return await database_manager.courses.create_course(Course(
+        name="Oak Links", total_holes=18,
+        holes=[Hole(number=n, par=par, handicap=2 * n - 1) for n, par in enumerate(PARS, start=1)],
+    ), user_id=user_id)
+
+
+async def back_nine_scan(database_manager, user_id: str, pars, *, tee="Blue", **fields) -> ReviewedScan:
+    return await make_scan(database_manager, user_id, **{
+        "course_name": "Oak Links", "nine": "back", "tee_box": tee,
+        "all_tees": [{"color": tee, "hole_yardages": {str(n): y for n, y in enumerate(BLUE, start=10)}}],
+        "course_holes": [{"hole_number": n, "par": par, "handicap": 2 * (n - 9)} for n, par in enumerate(pars, start=10)],
+        "hole_scores": [{"hole_number": n, "strokes": 5} for n in range(10, 19)],
+    } | fields)
+
+
+def save_first(database_manager, service, scan: ReviewedScan) -> None:
+    real_transaction = database_manager.transaction
+
+    @asynccontextmanager
+    async def transaction_after_the_other_save():
+        database_manager.transaction = real_transaction
+        await service.save_reviewed_scan(scan)
+        async with real_transaction() as conn:
+            yield conn
+
+    database_manager.transaction = transaction_after_the_other_save
+
+
+@pytest.mark.parametrize("picked", [False, True])
+async def test_two_saves_at_once_never_mix_the_pars_of_two_courses(database_manager, picked):
+    user = await create_user(database_manager, email="at-once@example.com")
+    service, _ = make_service(database_manager)
+    course = await half_known_links(database_manager, user.id)
+    other_pars = [5, *PARS[1:]]
+    late = await back_nine_scan(database_manager, user.id, other_pars, **({"course_id": course.id} if picked else {}))
+    save_first(database_manager, service, await back_nine_scan(database_manager, user.id, PARS))
+
+    if picked:
+        saved = await service.save_reviewed_scan(late)
+        assert [score.par_played for score in saved.hole_scores] == PARS
+    else:
+        with pytest.raises(ScanSaveRejected, match="with different pars"):
+            await service.save_reviewed_scan(late)
+
+    stored = await database_manager.courses.get_course(course.id)
+    assert [hole.par for hole in stored.holes] == PARS + PARS
+    assert await count(database_manager, "SELECT COUNT(*) FROM users.rounds") == (2 if picked else 1)
+
+
+async def test_a_tee_added_by_another_save_a_moment_ago_is_joined_not_repeated(database_manager):
+    user = await create_user(database_manager, email="tee-at-once@example.com")
+    service, _ = make_service(database_manager)
+    course = await half_known_links(database_manager, user.id)
+    late = await back_nine_scan(database_manager, user.id, PARS, tee="Blue Tees", course_id=course.id)
+    save_first(database_manager, service, await make_scan(database_manager, user.id, course_id=course.id, nine="front"))
+
+    saved = await service.save_reviewed_scan(late)
+
+    [blue] = (await database_manager.courses.get_course(course.id)).tees
+    assert (blue.color, blue.hole_yardages) == ("Blue", dict(enumerate(BLUE + BLUE, start=1)))
+    assert saved.tee_box == "Blue"

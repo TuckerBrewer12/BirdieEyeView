@@ -39,6 +39,7 @@ def make_scan_database():
                 update={"id": str(uuid4()), "user_id": user_id}
             )
         ),
+        lock_course=AsyncMock(side_effect=lambda *_args: courses.get_course.return_value),
         fill_course_gaps=AsyncMock(),
         apply_verified_scan=AsyncMock(),
     )
@@ -435,7 +436,7 @@ async def test_typed_name_creates_user_course_without_location_or_provider_call(
 async def test_typed_name_reuses_users_exact_name_course():
     service, db, _ = make_service()
     own = make_course(owner="user-1")
-    db.courses.find_owned_course_by_exact_name.return_value = own
+    db.courses.find_owned_course_by_exact_name.return_value = db.courses.get_course.return_value = own
 
     saved = await save(service, make_save_request())
 

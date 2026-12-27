@@ -1,5 +1,5 @@
 import logging
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -10,7 +10,7 @@ from database.exceptions import DuplicateError
 from models import Course, Hole, HoleScore, Round, Tee
 from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND, rated_coverage
-from models.tee import best_yardage_match
+from models.tee import TEE_COLORS, best_yardage_match, match_tees
 from services.golfcourse_api_service import (
     CourseProviderNotFound,
     CourseProviderUnavailable,
@@ -19,10 +19,6 @@ from services.golfcourse_api_service import (
 )
 
 logger = logging.getLogger(__name__)
-_TEE_COLOR_TOKENS = (
-    "black", "blue", "white", "gold", "red", "green",
-    "silver", "yellow", "orange", "purple", "brown", "combo",
-)
 
 
 class ScanSaveRejected(ValueError):
@@ -68,6 +64,7 @@ class _CoursePlan:
     create: bool = False
     fill_gaps: bool = False
     grow: bool = False
+    pars_must_match: bool = False
     verified_update: Optional[Course] = None
 
 
@@ -80,19 +77,22 @@ class ScanService:
         scanned = self._build_scanned_course(scan)
         plan = await self._plan_course(scan, scanned)
 
-        tee_box = (
-            self._canonicalize_played_tee_box(plan.course, scan.tee_box, scan.tees) if plan.course else None
-        )
-        par_by_hole, handicap_by_hole = self._build_par_lookup(scan, plan.verified_update or plan.course)
-        hole_scores = self._build_hole_scores(scan, par_by_hole, handicap_by_hole)
-        self._make_round(scan, plan.course, tee_box, hole_scores)
+        self._reviewed_round(plan, scan, plan.course)
 
         async with self._db.transaction() as conn:
-            course = await self._write_course(plan, scan, conn)
-            round_ = self._make_round(scan, course, tee_box, hole_scores)
+            if plan.fill_gaps:
+                course, scan = await self._fill_gaps(plan, scan, conn)
+            else:
+                course = await self._write_course(plan, conn)
             return await self._db.rounds.create_round(
-                round_, scan.user_id, course_id=str(course.id) if course else None, connection=conn
+                self._reviewed_round(plan, scan, course),
+                scan.user_id, course_id=str(course.id) if course else None, connection=conn,
             )
+
+    def _reviewed_round(self, plan: _CoursePlan, scan: ReviewedScan, course: Optional[Course]) -> Round:
+        tee_box = self._canonicalize_played_tee_box(course, scan.tee_box, scan.tees) if course else None
+        par_by_hole, handicap_by_hole = self._build_par_lookup(scan, plan.verified_update or course)
+        return self._make_round(scan, course, tee_box, self._build_hole_scores(scan, par_by_hole, handicap_by_hole))
 
     async def _plan_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
         if scan.course is not None:
@@ -123,7 +123,12 @@ class ScanService:
             raise ScanSaveRejected(["Enter the course name."])
         own = await self._db.courses.find_owned_course_by_exact_name(scanned.name, scan.user_id)
         if own:
-            return await self._plan_existing(own, scan, scanned)
+            plan = await self._plan_existing(own, scan, scanned)
+            known = {hole.number for hole in own.holes if hole.par is not None}
+            if known.issuperset(own.get_expected_holes() or FULL_ROUND):
+                return plan
+            self._refuse_another_course(own, scan)
+            return replace(plan, pars_must_match=True)
         if scan.intended_holes == BACK_NINE:
             return self._plan_unlinked(scanned)
         self._require_complete(scanned, scan.tee_box)
@@ -174,12 +179,25 @@ class ScanService:
                 f"'{course.name}' is saved as a 9-hole course.",
                 f"Add the par for holes {', '.join(map(str, missing))} to save this round there.",
             ])
-        if any(hole.par is not None and pars.get(hole.number) not in (None, hole.par) for hole in course.holes):
+        if ScanService._pars_differ(course, scan):
             raise ScanSaveRejected([
                 f"You already have a 9-hole course named '{course.name}' with different pars.",
                 "Check the pars, or give this course another name.",
             ])
         return True
+
+    @staticmethod
+    def _pars_differ(course: Course, scan: ReviewedScan) -> bool:
+        pars = {hole.number: hole.par for hole in scan.course_holes}
+        return any(hole.par is not None and pars.get(hole.number) not in (None, hole.par) for hole in course.holes)
+
+    @staticmethod
+    def _refuse_another_course(course: Course, scan: ReviewedScan) -> None:
+        if ScanService._pars_differ(course, scan):
+            raise ScanSaveRejected([
+                f"You already have a course named '{course.name}' with different pars.",
+                "If it is the same course, pick it from the course list. If not, give this one another name.",
+            ])
 
     async def _verify_with_provider(self, external_course_id: str, scanned: Course) -> Optional[Course]:
         try:
@@ -389,7 +407,7 @@ class ScanService:
         except ValidationError as exc:
             raise ScanSaveRejected(["The round does not fit this course.", *_messages(exc)]) from exc
 
-    async def _write_course(self, plan: _CoursePlan, scan: ReviewedScan, conn) -> Optional[Course]:
+    async def _write_course(self, plan: _CoursePlan, conn) -> Optional[Course]:
         if plan.course is None:
             return None
         if plan.create:
@@ -407,40 +425,59 @@ class ScanService:
                 raise ScanSaveRejected([
                     "A course with this name already exists. Select it from the course search instead."
                 ]) from None
-        course_id = str(plan.course.id)
         if plan.verified_update is not None:
-            scan = plan.verified_update
+            update = plan.verified_update
             await self._db.courses.apply_verified_scan(
-                course_id, scan.holes, scan.tees, total_holes=scan.total_holes, connection=conn
+                str(plan.course.id), update.holes, update.tees, total_holes=update.total_holes, connection=conn
             )
-        elif plan.fill_gaps:
-            holes = [Hole(number=h.number, par=h.par, handicap=h.handicap) for h in scan.course_holes]
-            if plan.grow:
-                await self._db.courses.grow_to_eighteen(course_id, holes, connection=conn)
-                await self._db.rounds.keep_as_front_nines(course_id, connection=conn)
-            numbers = tuple(sorted(h.number for h in scan.course_holes))
-            if scan.tees:
-                for index, t in enumerate(scan.tees):
-                    await self._db.courses.fill_course_gaps(
-                        course_id,
-                        holes if index == 0 else [],
-                        t.color,
-                        t.slope_rating,
-                        t.course_rating,
-                        dict(t.hole_yardages),
-                        rating_holes=rated_coverage(numbers, t.course_rating, t.slope_rating),
-                        connection=conn,
-                    )
-            elif holes:
-                await self._db.courses.fill_course_gaps(course_id, holes, connection=conn)
-        return await self._db.courses.get_course(course_id, connection=conn) if plan.grow else plan.course
+        return plan.course
+
+    async def _fill_gaps(self, plan: _CoursePlan, scan: ReviewedScan, conn) -> Tuple[Course, ReviewedScan]:
+        course_id = str(plan.course.id)
+        holes = [Hole(number=h.number, par=h.par, handicap=h.handicap) for h in scan.course_holes]
+        if plan.grow:
+            await self._db.courses.grow_to_eighteen(course_id, holes, connection=conn)
+            await self._db.rounds.keep_as_front_nines(course_id, connection=conn)
+        course = await self._db.courses.lock_course(course_id, conn)
+        if plan.pars_must_match:
+            self._refuse_another_course(course, scan)
+        numbers = tuple(sorted(h.number for h in scan.course_holes))
+        scan = self._with_course_tee_names(course, scan)
+        for index, t in enumerate(scan.tees):
+            await self._db.courses.fill_course_gaps(
+                course_id,
+                holes if index == 0 else [],
+                t.color,
+                t.slope_rating,
+                t.course_rating,
+                dict(t.hole_yardages),
+                rating_holes=rated_coverage(numbers, t.course_rating, t.slope_rating),
+                match_by_yardage=False,
+                connection=conn,
+            )
+        if holes and not scan.tees:
+            await self._db.courses.fill_course_gaps(course_id, holes, connection=conn)
+        return await self._db.courses.get_course(course_id, connection=conn), scan
+
+    def _with_course_tee_names(self, course: Course, scan: ReviewedScan) -> ReviewedScan:
+        names = match_tees(
+            {tee.color: tee.hole_yardages for tee in scan.tees},
+            {tee.color: tee.hole_yardages for tee in course.tees if tee.color},
+        )
+        played = next((t for t in scan.tees if t.color.casefold() == (scan.tee_box or "").casefold()), None)
+        return replace(
+            scan,
+            tees=[replace(tee, color=names.get(tee.color, tee.color)) for tee in scan.tees],
+            tee_box=names.get(played.color, played.color) if played and played.hole_yardages
+            else self._canonicalize_played_tee_box(course, scan.tee_box, scan.tees),
+        )
 
     @staticmethod
     def _extract_tee_color_token(value: Optional[str]) -> Optional[str]:
         text = (value or "").strip().lower()
         if not text:
             return None
-        for token in _TEE_COLOR_TOKENS:
+        for token in TEE_COLORS:
             if token in text.split():
                 return token
             if f"{token} " in text or f" {token}" in text:

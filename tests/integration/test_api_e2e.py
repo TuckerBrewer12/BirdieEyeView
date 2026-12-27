@@ -2152,6 +2152,313 @@ def test_a_nine_hole_course_does_not_grow_into_a_different_course(api):
     assert (course["total_holes"], len(course["holes"])) == (9, 9)
 
 
+INDEXES = {n: 2 * n - 1 if n <= 9 else 2 * (n - 9) for n in FULL_ROUND}
+BLUE_YARDS = {n: 300 + 5 * n for n in FULL_ROUND}
+BLUE_TEE = {"Blue": BLUE_YARDS}
+OTHER_NINE = [pytest.param(FRONT_NINE, BACK_NINE, id="front known"), pytest.param(BACK_NINE, FRONT_NINE, id="back known")]
+
+
+def half_known_course(api, golfer, known, *, tees=BLUE_TEE, **fields) -> str:
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Oak Links", total_holes=18,
+        holes=[Hole(number=n, par=PARS[n], handicap=INDEXES[n]) for n in known],
+        tees=[Tee(color=color, hole_yardages={n: yards[n] for n in known if n in yards}) for color, yards in tees.items()],
+    ).model_copy(update=fields)], owner=golfer["id"] if golfer else None))
+    return course_id
+
+
+def scan_card(api, golfer, holes, *, pars=PARS, indexes=INDEXES, tees=BLUE_TEE, course_id=None, nine=True):
+    card = "\n".join([
+        card_row("Hole", holes), "|---|" + "---|" * len(holes), card_row("Handicap", [indexes[n] for n in holes]),
+        card_row("Par", [pars[n] for n in holes]),
+        *(card_row(color, [yards[n] for n in holes]) for color, yards in tees.items()),
+        card_row("Tucker", [PARS[n] + 1 for n in holes]),
+    ])
+    played = ". 9 holes played" if nine and len(holes) == 9 else ""
+    response = scan_ocr_text(api, golfer, f"my name is Tucker. no putts recorded{played}", card=card, course_id=course_id)
+    assert response.status_code == 200, response.text
+    return response.json()["round"]
+
+
+def save_scan(api, golfer, scanned, *, date="2026-11-02", **fields):
+    holes = [h["hole_number"] for h in scanned["hole_scores"]]
+    nine = {FRONT_NINE: {"nine": "front"}, BACK_NINE: {"nine": "back"}}.get(tuple(holes), {})
+    return api.client.post("/api/scan/save", headers=golfer["headers"], json={
+        "tee_box": "Blue", "date": date, "hole_scores": scanned["hole_scores"],
+        "course_holes": [{"hole_number": h["number"], "par": h["par"], "handicap": h["handicap"]}
+                         for h in scanned["course"]["holes"]],
+        "all_tees": [{key: t[key] for key in ("color", "hole_yardages", "course_rating", "slope_rating")}
+                     for t in scanned["course"]["tees"]],
+    } | nine | fields)
+
+
+def played_at(api, golfer, course_id, holes) -> str:
+    saved = api.client.post("/api/scan/save", headers=golfer["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "date": "2026-11-01", "nine": "front" if 1 in holes else "back",
+        "hole_scores": [{"hole_number": n, "strokes": PARS[n] + 1} for n in holes],
+    })
+    assert saved.status_code == 200, saved.text
+    return saved.json()["id"]
+
+
+def read(api, golfer, path) -> dict:
+    response = api.client.get(f"/api/{path}", headers=golfer["headers"])
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def layout_of(course: dict) -> dict:
+    return {h["number"]: (h["par"], h["handicap"]) for h in course["holes"]}
+
+
+def yards_of(course: dict) -> dict:
+    return {t["color"]: {int(n): yards for n, yards in t["hole_yardages"].items()} for t in course["tees"]}
+
+
+def own_facts(round_: dict) -> dict:
+    played = {nine: facts for nine, facts in round_["nines"].items() if facts["to_par"] is not None}
+    return {key: value for key, value in round_.items() if key != "course"} | {"nines": played}
+
+
+@pytest.mark.parametrize("picked", ["before", "after"])
+@pytest.mark.parametrize("known, other", OTHER_NINE)
+def test_scanning_the_other_nine_completes_the_course_and_leaves_the_earlier_round_alone(api, known, other, picked):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    first_differential = lambda: read(api, alice, f"stats/analytics/{alice['id']}")["handicap_trend"][0]["differential"]
+    course_id = half_known_course(api, alice, known)
+    earlier = played_at(api, alice, course_id, known)
+    before, differential = read(api, alice, f"rounds/{earlier}"), first_differential()
+
+    scanned = scan_card(api, alice, other, course_id=course_id if picked == "before" else None)
+    saved = save_scan(api, alice, scanned, course_id=course_id)
+
+    assert saved.status_code == 200, saved.text
+    course = read(api, alice, f"courses/{course_id}")
+    assert layout_of(course) == {n: (PARS[n], INDEXES[n]) for n in FULL_ROUND}
+    assert yards_of(course) == {"Blue": BLUE_YARDS}
+    assert (course["total_holes"], course["par"], course["tees"][0]["total_yardage"]) == (18, 72, sum(BLUE_YARDS.values()))
+    assert own_facts(read(api, alice, f"rounds/{earlier}")) == own_facts(before)
+    assert first_differential() == differential is not None
+    detail = read(api, alice, f"rounds/{saved.json()['id']}")
+    assert (detail["course"]["id"], detail["tee_box"], detail["total_score"], detail["par"]) == (course_id, "Blue", 45, 36)
+    assert count_courses(api) == 1
+
+
+def test_a_full_card_adds_the_yardages_and_tees_a_picked_course_never_had_and_keeps_its_pars(api):
+    alice = api.user("alice@example.com")
+    course_id = half_known_course(api, alice, BACK_NINE, tees={})
+    disagrees = PARS | {12: 5}
+
+    scanned = scan_card(api, alice, FULL_ROUND, pars=disagrees, course_id=course_id)
+    saved = save_scan(api, alice, scanned, course_id=course_id)
+
+    assert scanned["course"]["par"] == 72
+    assert saved.status_code == 200, saved.text
+    course = read(api, alice, f"courses/{course_id}")
+    assert layout_of(course) == {n: (PARS[n], INDEXES[n]) for n in FULL_ROUND}
+    assert yards_of(course) == {"BLUE": BLUE_YARDS}
+    detail = read(api, alice, f"rounds/{saved.json()['id']}")
+    assert (detail["tee_box"], detail["par"], detail["total_score"]) == ("BLUE", 72, 90)
+
+
+def test_each_missing_fact_is_filled_alone_and_never_with_one_the_course_already_uses(api):
+    alice = api.user("alice@example.com")
+    holes = [Hole(number=n, par=None if n == 4 else PARS[n], handicap=None if n in (5, 6) else INDEXES[n]) for n in FULL_ROUND]
+    yards = {n: y for n, y in BLUE_YARDS.items() if n != 7}
+    course_id = half_known_course(api, alice, FULL_ROUND, holes=holes, tees={"Blue": yards})
+    card = {"pars": PARS | {1: 5}, "indexes": INDEXES | {6: INDEXES[1], 1: INDEXES[6]},
+            "tees": {"Blue": BLUE_YARDS | {8: 499}}}
+
+    scanned = scan_card(api, alice, FULL_ROUND, course_id=course_id, **card)
+    saved = save_scan(api, alice, scanned, course_id=course_id)
+
+    expected = {n: (PARS[n], None if n == 6 else INDEXES[n]) for n in FULL_ROUND}
+    assert saved.status_code == 200, saved.text
+    assert (layout_of(scanned["course"]), yards_of(scanned["course"])) == (expected, {"Blue": BLUE_YARDS})
+    course = read(api, alice, f"courses/{course_id}")
+    assert (layout_of(course), yards_of(course)) == (expected, {"Blue": BLUE_YARDS})
+
+
+@pytest.mark.parametrize("known, other", OTHER_NINE)
+def test_an_eighteen_with_a_rating_completes_the_course_and_gives_each_nine_its_share(api, known, other):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    course_id = half_known_course(api, alice, known, tees={"Blue": dict.fromkeys(FULL_ROUND, 400)})
+    earlier = played_at(api, alice, course_id, known)
+    before = read(api, alice, f"rounds/{earlier}")
+    assert (before["course_handicap"], before["net_score"]) == (None, None)
+
+    scanned = scan_card(api, alice, FULL_ROUND, course_id=course_id, tees={"Blue": dict.fromkeys(FULL_ROUND, 400)})
+    rated = [{"color": "Blue", "hole_yardages": scanned["course"]["tees"][0]["hole_yardages"],
+              "course_rating": 72.0, "slope_rating": 113}]
+    saved = save_scan(api, alice, scanned, course_id=course_id, all_tees=rated)
+
+    assert saved.status_code == 200, saved.text
+    eighteen, nine = (read(api, alice, f"rounds/{round_id}") for round_id in (saved.json()["id"], earlier))
+    assert (eighteen["par"], eighteen["course_handicap"], eighteen["net_score"]) == (72, 14, 76)
+    assert (nine["course_handicap"], nine["net_score"]) == (7, 38)
+    kept = ("total_score", "par", "to_par", "intended_holes", "hole_scores", "tee_box")
+    assert {key: nine[key] for key in kept} == {key: before[key] for key in kept}
+
+
+@pytest.mark.parametrize("known", [FRONT_NINE, BACK_NINE])
+def test_a_typed_name_never_mixes_two_courses_but_a_picked_course_is_trusted(api, known):
+    alice = api.user("alice@example.com")
+    course_id = half_known_course(api, alice, known)
+    before = read(api, alice, f"courses/{course_id}")
+    changed = known[0]
+    scanned = scan_card(api, alice, FULL_ROUND, pars=PARS | {changed: 5 if PARS[changed] != 5 else 4})
+
+    typed = save_scan(api, alice, scanned, course_name="oak links")
+
+    assert typed.status_code == 422, typed.text
+    assert typed.json()["detail"] == (
+        "You already have a course named 'Oak Links' with different pars. "
+        "If it is the same course, pick it from the course list. If not, give this one another name."
+    )
+    assert read(api, alice, f"courses/{course_id}") == before
+    assert read(api, alice, f"rounds/user/{alice['id']}") == []
+
+    picked = save_scan(api, alice, scanned, course_id=course_id)
+    assert picked.status_code == 200, picked.text
+    course = read(api, alice, f"courses/{course_id}")
+    assert {n: par for n, (par, _index) in layout_of(course).items()} == PARS
+
+
+def test_a_misread_par_never_blocks_a_round_at_a_course_whose_pars_are_all_known(api):
+    alice = api.user("alice@example.com")
+    course_id = half_known_course(api, alice, FULL_ROUND)
+    before = read(api, alice, f"courses/{course_id}")
+    scanned = scan_card(api, alice, FULL_ROUND, pars=PARS | {1: 5 if PARS[1] != 5 else 4})
+
+    typed = save_scan(api, alice, scanned, course_name="oak links")
+
+    assert typed.status_code == 200, typed.text
+    assert read(api, alice, f"courses/{course_id}") == before
+    detail = read(api, alice, f"rounds/{typed.json()['id']}")
+    assert (detail["course"]["id"], detail["par"]) == (course_id, 72)
+
+
+@pytest.mark.parametrize("table", [True, False], ids=["table", "no table"])
+def test_a_back_nine_card_scanned_as_eighteen_holes_stays_on_the_back_nine_without_a_course(api, table):
+    alice = api.user("alice@example.com")
+    rows = [("Hole", BACK_NINE), ("Par", [PARS[n] for n in BACK_NINE]), ("Tucker", [PARS[n] + 1 for n in BACK_NINE])]
+    text = "\n".join(" ".join([name, *map(str, values)]) for name, values in rows)
+    card = "\n".join(card_row(*row) for row in rows) if table else text
+
+    response = scan_ocr_text(api, alice, "my name is Tucker. no putts recorded", card=card)
+
+    assert response.status_code == 200, response.text
+    scanned = response.json()["round"]
+    assert {h["number"]: h["par"] for h in scanned["course"]["holes"]} == {
+        n: PARS[n] if n in BACK_NINE else None for n in FULL_ROUND
+    }
+    assert strokes_by_hole(scanned["hole_scores"]) == {n: PARS[n] + 1 if n in BACK_NINE else None for n in FULL_ROUND}
+
+
+def test_front_nine_scores_stay_put_when_only_the_back_nines_hole_numbers_are_read(api):
+    alice = api.user("alice@example.com")
+    lines = [
+        ("Par", [PARS[n] for n in FRONT_NINE]), ("Tucker", [5] * 9),
+        ("Hole", BACK_NINE), ("Par", [PARS[n] for n in BACK_NINE]), ("Tucker", [6] * 9),
+    ]
+    card = "\n".join(" ".join([name, *map(str, values)]) for name, values in lines)
+
+    response = scan_ocr_text(api, alice, "my name is Tucker. no putts recorded", card=card)
+
+    assert response.status_code == 200, response.text
+    scanned = response.json()["round"]
+    assert strokes_by_hole(scanned["hole_scores"]) == dict.fromkeys(FRONT_NINE, 5) | dict.fromkeys(BACK_NINE)
+    assert {h["number"]: h["par"] for h in scanned["course"]["holes"]} == {
+        n: PARS[n] if n in FRONT_NINE else None for n in FULL_ROUND
+    }
+
+
+@pytest.mark.parametrize("picked", ["before", "after"])
+@pytest.mark.parametrize("known, other", OTHER_NINE)
+def test_the_other_nines_tee_joins_the_only_tee_of_its_color(api, known, other, picked):
+    alice = api.user("alice@example.com")
+    white = {n: yards - 60 for n, yards in BLUE_YARDS.items()}
+    course_id = half_known_course(api, alice, known, tees={"Blue": BLUE_YARDS, "White": white})
+
+    scanned = scan_card(api, alice, other, tees={"Blue Tees": BLUE_YARDS, "White 69.1/123": white},
+                        course_id=course_id if picked == "before" else None)
+    saved = save_scan(api, alice, scanned, course_id=course_id, tee_box="BLUE TEES" if picked == "after" else "Blue")
+
+    assert saved.status_code == 200, saved.text
+    assert yards_of(read(api, alice, f"courses/{course_id}")) == {"Blue": BLUE_YARDS, "White": white}
+    detail = read(api, alice, f"rounds/{saved.json()['id']}")
+    assert detail["tee_box"] == "Blue"
+    assert {h["hole_number"]: h["yardage"] for h in detail["hole_scores"]} == {n: BLUE_YARDS[n] for n in other}
+
+
+@pytest.mark.parametrize("picked", ["before", "after"])
+@pytest.mark.parametrize("holes", [BACK_NINE, FULL_ROUND])
+@pytest.mark.parametrize("names", [("Blue/White Combo", "Blue"), ("Blue Senior", "Blue Tees")])
+def test_two_blue_tees_on_the_card_stay_separate(api, names, holes, picked):
+    alice = api.user("alice@example.com")
+    combo_name, blue_name = names
+    combo = {n: yards - (10 if n <= 9 else 40) for n, yards in BLUE_YARDS.items()}
+    course_id = half_known_course(api, alice, FRONT_NINE)
+
+    scanned = scan_card(api, alice, holes, tees={combo_name: combo, blue_name: BLUE_YARDS},
+                        course_id=course_id if picked == "before" else None)
+    saved = save_scan(api, alice, scanned, course_id=course_id, tee_box=combo_name.upper())
+
+    assert saved.status_code == 200, saved.text
+    yards = yards_of(read(api, alice, f"courses/{course_id}"))
+    assert yards[combo_name.upper()] == {n: combo[n] for n in holes}
+    detail = read(api, alice, f"rounds/{saved.json()['id']}")
+    assert {h["hole_number"]: h["yardage"] for h in detail["hole_scores"]} == {n: combo[n] for n in holes}
+    stored_blue = {n: y for name, tee in yards.items() if name != combo_name.upper() for n, y in tee.items()}
+    assert stored_blue == BLUE_YARDS
+
+
+def test_a_complete_course_or_a_shared_one_scans_as_itself_whatever_the_card_says(api):
+    alice = api.user("alice@example.com")
+    complete = half_known_course(api, alice, FULL_ROUND)
+    shared = half_known_course(api, None, FRONT_NINE)
+    card = {"pars": dict.fromkeys(FULL_ROUND, 5), "indexes": {n: 19 - n for n in FULL_ROUND},
+            "tees": {"Blue": dict.fromkeys(FULL_ROUND, 500), "White": dict.fromkeys(FULL_ROUND, 450)}}
+
+    whole = scan_card(api, alice, FULL_ROUND, course_id=complete, **card)["course"]
+    half = scan_card(api, alice, FULL_ROUND, course_id=shared, **card)
+
+    assert layout_of(whole) == {n: (PARS[n], INDEXES[n]) for n in FULL_ROUND}
+    assert (whole["par"], yards_of(whole)) == (72, {"Blue": BLUE_YARDS})
+    assert {n: index for n, (_par, index) in layout_of(half["course"]).items()} == {
+        n: INDEXES[n] if n in FRONT_NINE else None for n in FULL_ROUND
+    }
+    assert yards_of(half["course"]) == {"Blue": {n: BLUE_YARDS[n] for n in FRONT_NINE}}
+    before = read(api, alice, f"courses/{shared}")
+    assert save_scan(api, alice, half, course_id=shared).status_code == 200
+    assert read(api, alice, f"courses/{shared}") == before
+
+
+def test_a_back_nine_card_scanned_as_eighteen_holes_never_fills_the_front_nine(api):
+    alice = api.user("alice@example.com")
+    course_id = half_known_course(api, alice, BACK_NINE)
+
+    course = scan_card(api, alice, BACK_NINE, course_id=course_id, nine=False)["course"]
+
+    assert {n: facts for n, facts in layout_of(course).items() if n in FRONT_NINE} == dict.fromkeys(FRONT_NINE, (None, None))
+    assert yards_of(course) == {"Blue": {n: BLUE_YARDS[n] for n in BACK_NINE}}
+
+
+def test_holes_without_a_par_or_stroke_index_are_not_stored(api):
+    alice = api.user("alice@example.com")
+    course_id = half_known_course(api, alice, FRONT_NINE)
+
+    saved = save_named(api, alice, BACK_NINE, name="Oak Links", nine="back", tee_yardages=None, course_holes=[
+        {"hole_number": n, "handicap": 1 if n == 10 else 2 if n == 11 else None} for n in BACK_NINE
+    ])
+
+    assert saved.status_code == 200, saved.text
+    course = read(api, alice, f"courses/{course_id}")
+    assert layout_of(course) == {n: (PARS[n], INDEXES[n]) for n in FRONT_NINE} | {11: (None, 2)}
+
+
 def test_switching_the_nine_saves_the_holes_on_the_nine_chosen(api):
     alice = api.user("alice@example.com")
     course_id = rated_links(api)

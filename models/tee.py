@@ -1,3 +1,4 @@
+import re
 from typing import Annotated, Any, Dict, Iterable, Optional, Tuple, TypeVar
 
 from pydantic import Field, PrivateAttr, field_validator, model_serializer, model_validator
@@ -6,6 +7,7 @@ from .base import BaseGolfModel, checked_list
 from .hole_layout import FULL_ROUND, HoleCoverage, validate_coverage
 
 CourseRating = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
+MAX_HOLE_YARDAGE = 1000
 SlopeRating = Annotated[float, Field(strict=True, ge=55, le=155, allow_inf_nan=False)]
 
 
@@ -38,7 +40,7 @@ def validate_yardages(value) -> dict[int, int]:
             raise ValueError('Hole numbers must be integers from 1 to 18')
         if number in result:
             raise ValueError(f'Duplicate normalized hole number: {number}')
-        if type(yardage) is not int or not 0 <= yardage <= 1000:
+        if type(yardage) is not int or not 0 <= yardage <= MAX_HOLE_YARDAGE:
             raise ValueError('Yardages must be integers from 0 to 1,000; omit unknown entries')
         result[number] = yardage
     return result
@@ -150,6 +152,12 @@ MATCHING_TOLERANCE_YARDS = 25
 
 Candidate = TypeVar("Candidate")
 
+TEE_COLORS = (
+    "black", "blue", "white", "gold", "red", "green",
+    "silver", "yellow", "orange", "purple", "brown", "combo",
+)
+_COLOR_WORD = re.compile(rf"\b({'|'.join(TEE_COLORS)})s?\b")
+
 
 def yardage_similarity(
     incoming: Dict[int, int],
@@ -180,3 +188,43 @@ def best_yardage_match(
     if best is not None and best_overlap >= MIN_MATCHING_HOLES and best_ratio >= MIN_MATCHING_SHARE:
         return best
     return None
+
+
+def tee_colors(name: str) -> frozenset[str]:
+    return frozenset(_COLOR_WORD.findall(name.casefold()))
+
+
+def _yards_apart(one: Dict[int, int], other: Dict[int, int]) -> float:
+    shared = one.keys() & other.keys()
+    return sum(abs(one[hole] - other[hole]) for hole in shared) / len(shared)
+
+
+def match_tees(card: Dict[str, Dict[int, int]], course: Dict[str, Dict[int, int]]) -> Dict[str, str]:
+    by_name = {name.casefold(): name for name in course}
+    matches = {name: by_name[name.casefold()] for name in card if name.casefold() in by_name}
+    alike = sorted(
+        (_yards_apart(yards, known_yards), name, known)
+        for name, yards in card.items()
+        for known, known_yards in course.items()
+        if (not tee_colors(name) or tee_colors(known) in (frozenset(), tee_colors(name)))
+        and best_yardage_match(yards, [(known, known_yards)])
+    )
+    for name, known in [
+        *((name, known) for _apart, name, known in alike),
+        *((name, known) for name in card for known in course if _share_only_a_color(name, known, card, course)),
+    ]:
+        if name not in matches and known not in matches.values():
+            matches[name] = known
+    return matches
+
+
+def _share_only_a_color(
+    name: str, known: str, card: Dict[str, Dict[int, int]], course: Dict[str, Dict[int, int]]
+) -> bool:
+    colors = tee_colors(name)
+    return (
+        bool(colors)
+        and colors == tee_colors(known)
+        and not card[name].keys() & course[known].keys()
+        and all(sum(bool(colors & tee_colors(tee)) for tee in tees) == 1 for tees in (card, course))
+    )

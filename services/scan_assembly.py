@@ -6,8 +6,9 @@ from analytics.handicap import tee_rating
 from models import Course
 from models.hole import HOLES_PER_NINE
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
+from models.tee import MAX_HOLE_YARDAGE, match_tees
 from services.mistral_scorecard_parser import ParsedScorecardRows, as_chosen_player, parse_mistral_scorecard_rows
-from services.scorecard_sections import printed_hole_count
+from services.scorecard_sections import printed_hole_count, starts_at_hole_ten
 
 ConfidenceLevel = Literal["high", "medium", "low", "very_low"]
 ScanNoteField = Literal["strokes", "putts", "shots_to_green"]
@@ -186,7 +187,8 @@ def assemble_scan(
     notes: List[ScanNote] = []
 
     known_course = course is not None
-    if parsed.nine_holes_played:
+    at_an_eighteen = course is None or course.total_holes != HOLES_PER_NINE
+    if parsed.nine_holes_played or (at_an_eighteen and starts_at_hole_ten(parsed.markdown)):
         parsed = _aligned_to_printed_holes(parsed)
     played_nine = _played_nine(parsed) if parsed.nine_holes_played else None
     if played_nine is not None:
@@ -210,7 +212,11 @@ def assemble_scan(
             course_par = course.front_nine_par if hole_numbers == FRONT_NINE else course.back_nine_par
         else:
             course_par = course.get_par()
-        parsed_pars = _safe_list_attr("par_row")
+        columns_were_read = parsed.extraction_mode != "positional"
+        fillable = [n for n in hole_numbers if columns_were_read and course.user_id and n in (layout or FULL_ROUND)]
+        parsed_pars = parsed.par_row
+        parsed_handicaps = dict(enumerate(parsed.handicap_row, start=1))
+        used_handicaps = {hole.handicap for hole in course.holes}
         for i in hole_numbers:
             hole_obj = course.get_hole(i)
             p = hole_obj.par if hole_obj is not None else None
@@ -218,12 +224,28 @@ def assemble_scan(
                 parsed_par = parsed_pars[i - 1]
                 p = parsed_par if parsed_par is not None and 3 <= parsed_par <= 6 else None
             hcp = hole_obj.handicap if hole_obj is not None else None
+            read_handicap = parsed_handicaps.get(i) if hcp is None and i in fillable else None
+            if (
+                read_handicap in FULL_ROUND
+                and read_handicap not in used_handicaps
+                and parsed.handicap_row.count(read_handicap) == 1
+            ):
+                hcp = read_handicap
             hole_par_lookup[i] = p
             course_holes.append({"number": i, "par": p})
             if hcp is not None:
                 course_holes[-1]["handicap"] = hcp
+        if course_par is None and None not in hole_par_lookup.values():
+            course_par = sum(hole_par_lookup.values())
+        card_tees = {
+            row.label: {n: yards for n, yards in enumerate(row.yardages, start=1) if yards and yards <= MAX_HOLE_YARDAGE}
+            for row in parsed.tee_rows
+        }
+        known_names = match_tees(card_tees, {tee.color: tee.hole_yardages for tee in course.tees if tee.color})
+        read_yardages = {known: card_tees[name] for name, known in known_names.items()}
         for tee in (course.tees or []):
-            yardages = tee.hole_yardages or {}
+            read = read_yardages.get(tee.color, {})
+            yardages = {n: read[n] for n in fillable if n in read} | dict(tee.hole_yardages)
             rating = tee_rating(tee, layout, hole_numbers)
             course_rating, slope_rating = rating if rating is not None else (None, None)
             course_tees.append(
@@ -238,6 +260,12 @@ def assemble_scan(
                     },
                 }
             )
+        for name, read in card_tees.items():
+            new_yardages = {str(n): read[n] for n in fillable if n in read}
+            if new_yardages and name not in known_names and not course.has_required_course_data():
+                course_tees.append(
+                    {"color": name, "slope_rating": None, "course_rating": None, "hole_yardages": new_yardages}
+                )
     else:
         parsed_pars = list(_safe_list_attr("par_row")[:hole_count])
         while len(parsed_pars) < hole_count:

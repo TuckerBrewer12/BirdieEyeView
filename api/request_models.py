@@ -14,6 +14,7 @@ from api.input_validation import (
 from models import Course, Hole, Tee
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND, rated_coverage
 from models.hole import HOLES_PER_ROUND
+from models.tee import MAX_HOLE_YARDAGE
 from services.scan_normalization import normalize_decimal, normalize_whole_number
 from services.scan_service import ReviewedScan, ScannedHole, ScannedTee
 
@@ -34,7 +35,6 @@ def sanitized_text(field_name: str, max_length: int, *, allow_newlines: bool = F
     return AfterValidator(check)
 
 
-MAX_HOLE_YARDAGE = 1_000
 COURSE_RATING = Field(default=None, gt=0, allow_inf_nan=False)
 SLOPE_RATING = Field(default=None, ge=55, le=155, allow_inf_nan=False)
 
