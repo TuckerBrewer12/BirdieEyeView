@@ -21,7 +21,28 @@ function renderVm(seed: FakeRoundsRepositorySeed = { rounds: storedRounds }) {
   return renderHook(() => useRoundsPageViewModel("user-1", repository), { wrapper });
 }
 
+class ReadRounds extends FakeRoundsRepository {
+  readonly readIds: string[] = [];
+
+  override async getRound(roundId: string) {
+    this.readIds.push(roundId);
+    return super.getRound(roundId);
+  }
+}
+
 describe("useRoundsPageViewModel", () => {
+  it("fetches each round ahead once, and at most 30 of them", async () => {
+    const repository = new ReadRounds({ rounds: nRounds(35) });
+    const { result } = renderHook(() => useRoundsPageViewModel("user-1", repository), { wrapper });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    const ids = result.current.rounds.map((round) => round.id);
+
+    act(() => result.current.fetchAhead(ids[0]));
+    act(() => ids.forEach((id) => result.current.fetchAhead(id)));
+
+    await waitFor(() => expect(repository.readIds).toEqual(ids.slice(0, 30)));
+  });
+
   it("a failed load says so, and Retry loads the rounds", async () => {
     const repository = new FakeRoundsRepository({ rounds: storedRounds, roundsError: "Rounds are down." });
     const { result } = renderHook(() => useRoundsPageViewModel("user-1", repository), { wrapper });

@@ -123,6 +123,14 @@ test("a failed link says why and keeps the panel open", async ({ rounds }) => {
   await rounds.seesLinkPanel();
 });
 
+test("a round is fetched once its row comes into view, before it is opened", async ({ rounds }) => {
+  await rounds.open(nRounds(20));
+  await rounds.seesRoundFetched("round-n-20");
+  await rounds.seesRoundNotFetched("round-n-1");
+  await rounds.scrollToRound("Course 1");
+  await rounds.seesRoundFetched("round-n-1");
+});
+
 test("load more reveals the remaining rounds", async ({ rounds }) => {
   await rounds.open(nRounds(21));
   await rounds.doesNotSeeCourse("Course 1");
