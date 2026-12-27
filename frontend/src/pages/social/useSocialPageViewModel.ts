@@ -63,7 +63,8 @@ export function useSocialPageViewModel(
     (friendId: string) => {
       if (fetchedAhead.current.size >= MOST_FETCHED_AHEAD) return;
       fetchedAhead.current.add(friendId);
-      void queryClient.prefetchQuery(benchmarkComparisonQuery(userId, { against: "friend", friendId }, comparisons));
+      const comparison = benchmarkComparisonQuery(userId, { against: "friend", friendId }, comparisons);
+      void queryClient.prefetchQuery({ ...comparison, staleTime: Infinity });
     },
     [queryClient, userId, comparisons],
   );
