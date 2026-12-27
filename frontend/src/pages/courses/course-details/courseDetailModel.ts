@@ -70,6 +70,10 @@ export interface ScorecardNine {
 
 const NO_NINES: NineFigures = { front: null, back: null, total: null };
 
+export function ninesOf(course: CourseDto): ScorecardNine["side"][] {
+  return course.total_holes === 9 ? ["front"] : ["front", "back"];
+}
+
 export function nineFrom(
   course: CourseDto,
   side: "front" | "back",

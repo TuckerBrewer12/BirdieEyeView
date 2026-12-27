@@ -11,6 +11,13 @@ from tests.test_scan_assembly import _load_hmb_markdown
 from tests.test_scan_report_routes import client_for, image_bytes
 
 
+TWO_GOLFERS = """
+| HOLE | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
+| Sam | 5 | 4 | 4 | 6 | 5 | 5 | 5 | 4 | 4 |
+| Kim | 6 | 7 | 4 | 6 | 5 | 7 | 5 | 4 | 5 |
+""".strip()
+
+
 class CapturingTransport(Transport):
     def __init__(self):
         super().__init__()
@@ -117,3 +124,13 @@ def test_failed_scan_is_tagged_with_its_category_and_stage(transactions):
     sentry_sdk.flush()
     [tags] = [event["tags"] for event in transactions if SCAN_OUTCOME_TAG in (event.get("tags") or {})]
     assert (tags["scan.failure_category"], tags["scan.failure_stage"]) == ("unreadable_scores", "parse")
+
+
+def test_a_card_waiting_for_the_golfer_to_choose_a_player_is_not_a_failed_scan(transactions):
+    response = extract(scan_client(), TWO_GOLFERS)
+
+    assert (response.status_code, response.json()["code"]) == (422, "choose_player")
+    sentry_sdk.flush()
+    [tags] = [event["tags"] for event in transactions if SCAN_OUTCOME_TAG in (event.get("tags") or {})]
+    assert tags[SCAN_OUTCOME_TAG] == "choose_player"
+    assert not {"scan.failure_category", "scan.failure_stage"} & set(tags)

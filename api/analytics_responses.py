@@ -38,22 +38,24 @@ def _handicap_trend(history: PlayerHistory, rounds: List[Round], today: Optional
 def analytics_response(
     history: PlayerHistory,
     window: RoundWindow,
+    round_totals: RoundWindow,
     today: Optional[date] = None,
 ) -> AnalyticsResponse:
     rounds = window.rounds
+    totals = round_totals.rounds
     user = history.user
-    eighteen = el.complete_rounds(rounds, el.EIGHTEEN)
+    eighteen = el.complete_rounds(totals, el.EIGHTEEN)
     nine = el.complete_rounds(rounds, el.NINE)
     scores = [s for s in (r.calculate_total_score() for r in eighteen) if s is not None]
-    score_rows = scoring.score_trend_with_rolling_average(rounds)
+    score_rows = scoring.score_trend_with_rolling_average(totals)
     gir_rows = greens.gir_per_round(rounds)
-    putts_rows = putting.putts_per_round(rounds)
+    putts_rows = putting.putts_per_round(totals)
     scoring_by_par = scoring.scoring_by_par(rounds)
     player_index = history.handicap_index
-    best_round = best_rounds.best_round(window.newest_first)
+    best_round = best_rounds.best_round(round_totals.newest_first)
     best = round_summary(best_round) if best_round else None
     average_putts = _average([r.get_total_putts() for r in eighteen if r.get_total_putts() is not None])
-    three_putts = putting.three_putt_averages(rounds)
+    three_putts = putting.three_putt_averages(totals)
     shape = player_shape(rounds) or {}
     achievements = notable_achievements(
         history.rounds, reference_date=today, home_course_id=user.home_course_id if user else None
@@ -84,21 +86,21 @@ def analytics_response(
     return AnalyticsResponse(
         kpis=kpis,
         score_trend=score_rows,
-        net_score_trend=windows.with_rolling_average(scoring.net_score_trend(rounds, player_index), "net_score"),
+        net_score_trend=windows.with_rolling_average(scoring.net_score_trend(totals, player_index), "net_score"),
         gir_trend=windows.with_rolling_average(gir_rows, "gir_percentage"),
         putts_trend=windows.with_rolling_average(putts_rows, "total_putts"),
-        three_putts_trend=putting.three_putts_per_round(rounds),
+        three_putts_trend=putting.three_putts_per_round(totals),
         scoring_by_par=scoring_by_par,
         scoring_by_yardage=scoring.scoring_by_yardage_buckets(rounds),
-        scoring_by_handicap=scoring.scoring_vs_hole_handicap(rounds),
+        scoring_by_handicap=scoring.scoring_vs_hole_handicap(totals),
         gir_vs_non_gir=greens.gir_vs_non_gir_score_distribution(rounds),
         handicap_trend=_handicap_trend(history, rounds, today, achievements["window_days"]),
         notable_achievements=achievements,
         score_mix={
             kind: hcap.round_half_up(share, 2) for kind, share in dashboard.score_mix(rounds)["percentages"].items()
         },
-        peak_game=peak_game(rounds),
-        headline=headline(rounds, kpis.model_dump()),
+        peak_game=peak_game(totals),
+        headline=headline(rounds, kpis.model_dump(), round_totals=totals),
         putts_per_hole=putting.putts_per_hole(rounds),
         tour_short_game=benchmarks.TOUR_SHORT_GAME,
         next_level_handicap=next_level,

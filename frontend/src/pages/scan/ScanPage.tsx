@@ -10,6 +10,7 @@ import {
 import { isNative, pickImageNative } from "@/platform/nativeCamera";
 import { useFilePreview } from "@/platform/useFilePreview";
 import { ScanPhotoStepPhone, ScanPhotoStepWide } from "./components/ScanPhotoStep";
+import { ScanPlayerStep } from "./components/ScanPlayerStep";
 import { ScanProcessingStep } from "./components/ScanProcessingStep";
 import { ScanReviewStep } from "./components/ScanReviewStep";
 import { ScanSetupStep } from "./components/ScanSetupStep";
@@ -57,6 +58,22 @@ export function ScanPage({ userId }: { userId: string }) {
         </div>
       );
     }
+
+    case "player":
+      return (
+        viewModel.playerChoice && (
+          <div className="flex flex-col gap-4 pb-6 md:gap-5">
+            <PageHeader title={TITLE} revealAt={100} />
+            <PageTitle>{TITLE}</PageTitle>
+            <ScanPlayerStep
+              choice={viewModel.playerChoice}
+              onSelect={viewModel.selectPlayer}
+              onConfirm={viewModel.confirmPlayer}
+              onBack={viewModel.backToCard}
+            />
+          </div>
+        )
+      );
 
     case "processing":
       return (

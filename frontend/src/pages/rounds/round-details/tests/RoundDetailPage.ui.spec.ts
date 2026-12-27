@@ -3,6 +3,7 @@ import { searchableCourses } from "../../../../testing/fixtures/courses";
 import {
   halfMoonBayCourse,
   halfMoonBayRound,
+  nineHoleRound,
   pebbleBeachCourse,
   ratedHalfMoonBayCourse,
   ratedHalfMoonBayRound,
@@ -210,6 +211,13 @@ test.describe("on a phone", () => {
     await roundDetail.seesDeleteConfirm();
     await roundDetail.confirmDelete();
     await roundDetail.isAtRounds();
+  });
+
+  test("an 18 stacks both nines on a phone, and a nine shows only the nine played", async ({ roundDetail }) => {
+    await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+    await roundDetail.seesScorecardNines("Out", "In");
+    await roundDetail.open(nineHoleRound);
+    await roundDetail.seesScorecardNines("Out");
   });
 
   test("a score typed on the phone's front nine is kept after saving", async ({ roundDetail }) => {

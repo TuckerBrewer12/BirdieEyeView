@@ -1,7 +1,7 @@
 import { test } from "./CourseDetailPage.robot";
 import { populatedCourses } from "../../../../testing/fixtures/courses";
 import { halfMoonBayAnalytics } from "../../../../testing/fixtures/courseAnalytics";
-import { halfMoonBayCourse } from "../../../../testing/fixtures/roundDetails";
+import { halfMoonBayCourse, muniNineCourse } from "../../../../testing/fixtures/roundDetails";
 import { storedRounds } from "../../../../testing/fixtures/rounds";
 
 test("opening a course URL and back returns to the list", async ({ courseDetail }) => {
@@ -76,4 +76,20 @@ test("hovering a hole in greens and putts shows its GIR and putts", async ({ cou
   await courseDetail.seesPerformance();
   await courseDetail.hoverGreensAndPuttsHole(3);
   await courseDetail.seesGreensAndPuttsHoverCard(["Hole 3", "GIR 50%", "Putts 2.0"]);
+});
+
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("an 18-hole course stacks both nines, and a 9-hole course shows one", async ({ courseDetail }) => {
+    await courseDetail.open(halfMoonBayCourse);
+    await courseDetail.seesScorecardNines(2);
+    await courseDetail.open(muniNineCourse);
+    await courseDetail.seesScorecardNines(1);
+  });
+});
+
+test("a 9-hole course has no back nine or 18-hole total on a wide screen", async ({ courseDetail }) => {
+  await courseDetail.open(muniNineCourse);
+  await courseDetail.seesHoleRow([1, 2, 3, 4, 5, 6, 7, 8, 9, "Out"]);
 });

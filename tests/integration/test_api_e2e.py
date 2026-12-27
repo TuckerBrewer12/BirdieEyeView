@@ -32,7 +32,9 @@ from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityErr
 from database.repositories import user_repo
 from database.repositories.round_repo import RoundRepositoryDB
 from database.repositories.user_repo import UserRepositoryDB
-from models import Course, Hole, Tee
+from models import Course, Hole, HoleScore, Round, Tee
+from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
+from models.tee import TeeRating
 from tests.integration.conftest import SCHEMA_PATH, _get_test_database_url
 from api.error_responses import ROUND_SAVE_FAILED, SCAN_FAILED, UNEXPECTED_ERROR
 from database.repositories.course_repo import CourseRepositoryDB
@@ -44,8 +46,9 @@ from api.messages import (
     ITEM_CONFLICT, ITEM_NOT_FOUND, NOT_AUTHENTICATED, VALUES_INVALID,
     FRIEND_REQUEST_ALREADY_SENT, FRIEND_REQUEST_AWAITING_YOU, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR,
     FRIEND_UNBLOCK_FIRST, USER_TEE_OUTSIDE_COURSE,
-    COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, PLAYER_NAME_NOT_READ, UNCLEAR_PLAYER_NAME,
-    UNREADABLE_SCORE_ROWS,
+    COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, HOLE_NOT_READ, HOLES_NOT_READ,
+    PLAYER_NAME_NOT_FOUND, PLAYER_NAME_NOT_READ, REPORT_METADATA_INVALID, SCAN_REVIEW_NOTES, SCAN_REVIEW_REASONS,
+    SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME, UNREADABLE_SCORE_ROWS,
 )
 from scripts.quick_scan_eval import SUITE_MANIFEST_PATHS, grade_case, load_cases
 from tests.scan_report_fixtures import pdf_card
@@ -456,6 +459,371 @@ def test_putts_split_counts_only_scored_holes(api):
     assert analytics["putts_per_hole"] == {"holes": 17, "one_or_fewer": 0.0, "two": 100.0, "three_or_more": 0.0}
 
 
+NINE_PARS = {n: PARS[n] for n in range(1, 10)}
+
+
+def nine_hole_course(api: Api, owner: dict) -> str:
+    response = api.client.post("/api/courses", headers=owner["headers"], json={
+        "name": "Nine Links", "holes": [{"number": n, "par": p, "handicap": n} for n, p in NINE_PARS.items()],
+        "tees": [{"color": "Blue", "course_rating": 35.6, "slope_rating": 125, "hole_yardages": {str(n): 400 for n in NINE_PARS}}],
+    })
+    assert response.status_code == 201, response.text
+    return response.json()["id"]
+
+
+def _card(pars: dict, offsets: list, putts: list) -> list:
+    card = []
+    for i, (n, par) in enumerate(pars.items()):
+        strokes, hole_putts = par + offsets[i % len(offsets)], putts[i % len(putts)]
+        card.append({"hole_number": n, "strokes": strokes, "putts": hole_putts,
+                     "green_in_regulation": strokes - hole_putts <= par - 2})
+    return card
+
+
+def test_a_nine_moves_only_the_stats_that_count_nines_even_at_the_round_limit(api):
+    alice = api.user("alice@example.com")
+    eighteen = custom_course(api, alice)
+    nine = nine_hole_course(api, alice)
+    assert api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"scoring_goal": 85}).status_code == 200
+    for day, (offsets, putts) in enumerate([([0, 1, 2], [2]), ([1, 0, 1], [2, 3]), ([0, 2, 1], [1, 2]),
+                                            ([1, 1, 0], [2]), ([2, 0, 1], [2, 2, 3])], start=1):
+        api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": eighteen, "tee_box": "Blue", "date": f"2026-10-0{day}", "hole_scores": _card(PARS, offsets, putts),
+        }).raise_for_status()
+
+    def get(path):
+        return api.client.get(path, headers=alice["headers"]).json()
+
+    def stats():
+        return (get(f"/api/stats/analytics/{alice['id']}?limit=5"), get(f"/api/stats/{alice['id']}/goal-report?limit=5"),
+                get(f"/api/stats/dashboard/{alice['id']}"))
+
+    before, goal_before, dashboard_before = stats()
+    saved_nine = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": nine, "tee_box": "Blue", "date": "2026-10-09", "hole_scores": _card(NINE_PARS, [-1, 3, 0], [1, 3]),
+    })
+    saved_nine.raise_for_status()
+    after, goal_after, dashboard_after = stats()
+
+    for field in ("score_trend", "putts_trend", "three_putts_trend", "scoring_by_handicap", "peak_game"):
+        assert after[field] == before[field], field
+    assert [row["round_id"] for row in after["net_score_trend"]] == [row["round_id"] for row in before["net_score_trend"]]
+    for kpi in ("scoring_average", "average_putts", "three_putt_rate", "three_putts_per_round", "best_round"):
+        assert after["kpis"][kpi] == before["kpis"][kpi], kpi
+    def by_metric(reply):
+        return {row["metric"]: row for row in reply["headline"]}
+
+    for metric in ("scoring_average", "average_putts", "three_putt_rate"):
+        assert by_metric(after)[metric] == by_metric(before)[metric], metric
+    assert {k: v for k, v in goal_after.items() if k != "nine_hole"} == {k: v for k, v in goal_before.items() if k != "nine_hole"}
+    for field in ("scoring_average", "scoring_average_l5", "score_trend", "best_round", "average_putts"):
+        assert dashboard_after[field] == dashboard_before[field], field
+
+    nine_id = saved_nine.json()["id"]
+    assert nine_id in [row["round_id"] for row in after["gir_trend"]]
+    assert after["putts_per_hole"]["holes"] == 4 * 18 + 9
+    assert after["scoring_by_par"] != before["scoring_by_par"]
+    assert after["score_mix"] != before["score_mix"]
+    assert by_metric(after)["gir_percentage"]["trend"] != by_metric(before)["gir_percentage"]["trend"]
+
+
+def test_an_eighteens_best_nine_sets_the_nine_hole_records_while_the_round_counts_once_as_an_eighteen(api):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    out_33_in_41 = {1: -1, 2: -1, 4: -1, 10: 1, 11: 1, 12: 1, 13: 1, 14: 1}
+    out_37_in_37 = {1: 1, 10: 1}
+
+    def save_74(golfer, offsets):
+        response = api.client.post("/api/scan/save", headers=golfer["headers"], json={
+            "course_id": custom_course(api, golfer), "tee_box": "Blue", "date": "2026-10-01",
+            "hole_scores": [{"hole_number": n, "strokes": par + offsets.get(n, 0), "putts": 2,
+                             "green_in_regulation": n % 2 == 1} for n, par in PARS.items()],
+        })
+        assert response.status_code == 200, response.text
+        return response.json()["id"]
+
+    def analytics(golfer):
+        return api.client.get(f"/api/stats/analytics/{golfer['id']}", headers=golfer["headers"]).json()
+
+    split_id = save_74(alice, out_33_in_41)
+    save_74(bob, out_37_in_37)
+    split, even = analytics(alice), analytics(bob)
+
+    nines = split["notable_achievements"]["nine_holes"]
+    assert nines["records"]["lifetime"]["lowest_nine"] == 33
+    assert nines["records_events"]["lifetime"]["lowest_nine"]["round_id"] == split_id
+    under_par = nines["milestones"]["lifetime"]["first_nine_under_par"]
+    assert (under_par["score"], under_par["round_id"], under_par["in_window"]) == (33, split_id, True)
+    assert "first_nine_under_par" in nines["milestones"]["one_year"]["new_personal_records_achieved"]
+    even_nines = even["notable_achievements"]["nine_holes"]
+    assert even_nines["records"]["lifetime"]["lowest_nine"] == 37
+    assert even_nines["milestones"]["lifetime"]["first_nine_under_par"] is None
+
+    assert (split["kpis"]["total_rounds"], split["kpis"]["scoring_average"], split["kpis"]["best_round"]) == (1, 74.0, 74)
+    for kpi in ("total_rounds", "scoring_average", "best_round", "average_putts", "gir_percentage", "putts_per_gir"):
+        assert split["kpis"][kpi] == even["kpis"][kpi], kpi
+    for trend, field in (("score_trend", "total_score"), ("putts_trend", "total_putts"), ("gir_trend", "total_gir")):
+        assert [row[field] for row in split[trend]] == [row[field] for row in even[trend]], trend
+    records = split["notable_achievements"]["scoring_records"]["lifetime"]
+    assert records["lowest_round"] == 74
+    assert split["notable_achievements"]["round_milestones"]["lifetime"]["first_round_under_par"] is None
+    assert split["notable_achievements"]["career_totals"]["lifetime"]["total_rounds_played"] == 1
+
+
+def test_a_saved_nine_with_only_round_totals_sets_the_nine_hole_putting_and_green_records(api):
+    alice = api.user("alice@example.com")
+    now = datetime.now(timezone.utc)
+
+    async def persist(holes, putts, gir, played):
+        pool = await asyncpg.create_pool(api.url, min_size=1, max_size=1)
+        try:
+            return (await DatabaseManager(pool).rounds.create_round(Round(
+                date=played, intended_holes=holes, course_name_played="Totals Links", total_putts=putts, total_gir=gir,
+                hole_scores=[HoleScore(hole_number=n, strokes=PARS[n] + 1, par_played=PARS[n]) for n in holes],
+            ), alice["id"])).id
+        finally:
+            await pool.close()
+
+    front = asyncio.run(persist(FRONT_NINE, 15, 7, now - timedelta(days=500)))
+    back = asyncio.run(persist(BACK_NINE, 13, 5, now - timedelta(days=10)))
+    nines = api.client.get(f"/api/stats/analytics/{alice['id']}",
+                           headers=alice["headers"]).json()["notable_achievements"]["nine_holes"]
+
+    life, year = nines["records"]["lifetime"], nines["records"]["one_year"]
+    assert (life["fewest_putts_in_nine"], life["most_gir_in_nine"]) == (13, 7)
+    assert (year["fewest_putts_in_nine"], year["most_gir_in_nine"]) == (13, 5)
+    assert nines["records_events"]["lifetime"]["most_gir_in_nine"]["round_id"] == str(front)
+    putt_breaks = {row["threshold"]: row["achievement"] for row in nines["milestones"]["lifetime"]["putt_breaks"]}
+    assert (putt_breaks[16]["round_id"], putt_breaks[16]["in_window"]) == (str(front), False)
+    assert (putt_breaks[14]["round_id"], putt_breaks[14]["in_window"]) == (str(back), True)
+    gir_breaks = {row["threshold"]: row["achievement"] for row in nines["milestones"]["lifetime"]["gir_breaks"]}
+    assert (gir_breaks[7]["round_id"], gir_breaks[9]) == (str(front), None)
+
+
+def test_a_nine_updates_the_handicap_and_net_scores_but_keeps_eighteen_hole_gross_figures(api, monkeypatch):
+    from analytics import dashboard as dashboard_metrics
+    monkeypatch.setattr(dashboard_metrics, "today", lambda: datetime(2026, 10, 7, tzinfo=timezone.utc).date())
+    alice = api.user("alice@example.com")
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Rated Links", total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", ratings=[
+            TeeRating(hole_numbers=FULL_ROUND, course_rating=72.0, slope_rating=113),
+            TeeRating(hole_numbers=FRONT_NINE, course_rating=36.0, slope_rating=113),
+        ])],
+    )]))
+    for day, over in enumerate(range(12, 18), start=1):
+        save_round(api, alice, course_id, over=over, date=f"2026-09-{day:02d}")
+    get = lambda path: api.client.get(path, headers=alice["headers"]).json()
+    analytics_url = f"/api/stats/analytics/{alice['id']}?limit=5"
+    before = get(analytics_url)
+    assert before["kpis"]["handicap_index"] == 11.5
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "nine": "front", "date": "2026-10-07",
+        "hole_scores": _card(NINE_PARS, [0], [2]),
+    })
+    assert saved.status_code == 200, saved.text
+    after = get(analytics_url)
+    assert after["kpis"]["handicap_index"] == 9.7
+    for field in ("score_trend", "putts_trend", "three_putts_trend", "scoring_by_handicap", "peak_game"):
+        assert after[field] == before[field], field
+    assert [row["net_score"] for row in after["net_score_trend"]] == [row["net_score"] + 2 for row in before["net_score_trend"]]
+    latest = after["handicap_trend"][-1]
+    assert (latest["round_id"], latest["differential"], latest["handicap_index"], latest["differential_status"]) == (saved.json()["id"], 7.3, 9.7, "counting")
+    dashboard = get(f"/api/stats/dashboard/{alice['id']}")
+    assert dashboard["handicap_index"] == dashboard["handicap_trend"][-1]["handicap_index"] == 9.7
+    assert dashboard["handicap_change"]["this_month"] == -1.8
+    assert dashboard["whs"]["window_size"] == 7
+    nine, *eighteens = dashboard["whs"]["rows"]
+    assert all(row["nine_details"] is None and row["score"] is not None for row in eighteens)
+    assert (nine["differential"], nine["score"], nine["course_rating"], nine["slope_rating"]) == (7.3, None, None, None)
+    assert nine["nine_details"] == {"score": 36, "par": 36, "course_rating": 36.0, "slope_rating": 113,
+                                    "nine_differential": 0, "estimate_index": 11.5, "expected": 7.25}
+    assert (dashboard["whs"]["count_used"], dashboard["whs"]["diff_avg"]) == (2, 9.65)
+    api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "date": "2026-10-08", "hole_scores": [{"hole_number": 1, "strokes": 4}],
+    }).raise_for_status()
+    with_partial = get(f"/api/stats/dashboard/{alice['id']}")
+    assert with_partial["handicap_trend"] == dashboard["handicap_trend"]
+    assert with_partial["score_trend"] == dashboard["score_trend"]
+
+
+def test_usga_six_early_nines_wait_for_54_holes_then_each_uses_the_initial_index_unpaired(api):
+    alice = api.user("alice@example.com")
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Rated Nine", total_holes=9,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in NINE_PARS.items()],
+        tees=[Tee(color="Blue", course_rating=36.0, slope_rating=113)],
+    )]))
+    url = f"/api/stats/dashboard/{alice['id']}"
+    ids = []
+    for day in range(1, 8):
+        saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": course_id, "tee_box": "Blue", "date": f"2026-10-{day:02d}",
+            "hole_scores": _card(NINE_PARS, [1, 1, 0] if day < 7 else [0], [2]),
+        })
+        assert saved.status_code == 200, saved.text
+        ids.append(saved.json()["id"])
+        if day == 5:
+            waiting = api.client.get(url, headers=alice["headers"]).json()
+            assert waiting["handicap_index"] is None
+            assert [row["differential"] for row in waiting["handicap_trend"]] == [None] * 5
+            assert waiting["whs"]["rows"] == []
+    dashboard = api.client.get(url, headers=alice["headers"]).json()
+
+    assert dashboard["handicap_index"] == 11.0
+    assert dashboard["score_trend"] == []
+    assert [row["round_id"] for row in dashboard["handicap_trend"]] == ids
+    assert [row["differential"] for row in dashboard["handicap_trend"]] == [14.0] * 6 + [8.0]
+    assert [row["handicap_index"] for row in dashboard["handicap_trend"]] == [None] * 5 + [13.0, 11.0]
+    assert (dashboard["whs"]["window_size"], dashboard["whs"]["count_used"], dashboard["whs"]["diff_avg"]) == (7, 2, 11.0)
+    assert dashboard["whs"]["has_rated_rounds"] is True
+    latest, *early = dashboard["whs"]["rows"]
+    assert [row["used"] for row in dashboard["whs"]["rows"]] == [True, True] + [False] * 5
+    assert latest["nine_details"] == {"score": 36, "par": 36, "course_rating": 36.0, "slope_rating": 113,
+                                      "nine_differential": 0, "estimate_index": 13.0, "expected": 8.0}
+    for row in early:
+        assert (row["score"], row["course_rating"], row["differential"]) == (None, None, 14.0)
+        assert (row["nine_details"]["score"], row["nine_details"]["nine_differential"]) == (42, 6)
+        assert (row["nine_details"]["estimate_index"], row["nine_details"]["expected"]) == (13.0, 8.0)
+
+
+def test_a_nine_held_before_the_index_keeps_its_date_and_leaves_the_twenty_score_window_first(api):
+    alice = api.user("alice@example.com")
+    [nine_id, links_id] = asyncio.run(_create_master_courses(api.url, [
+        Course(name="Rated Nine", total_holes=9,
+               holes=[Hole(number=n, par=p, handicap=n) for n, p in NINE_PARS.items()],
+               tees=[Tee(color="Blue", course_rating=36.0, slope_rating=113)]),
+        Course(name="Rated Links", total_holes=18,
+               holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+               tees=[Tee(color="Blue", course_rating=72.0, slope_rating=113)]),
+    ]))
+    api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": nine_id, "tee_box": "Blue", "date": "2026-01-01", "hole_scores": _card(NINE_PARS, [0], [2]),
+    }).raise_for_status()
+    for day, over in enumerate([10, 12, 14] + [18] * 17, start=2):
+        save_round(api, alice, links_id, over=over, date=f"2026-01-{day:02d}")
+    dashboard = api.client.get(f"/api/stats/dashboard/{alice['id']}", headers=alice["headers"]).json()
+    analytics = api.client.get(f"/api/stats/analytics/{alice['id']}", headers=alice["headers"]).json()
+
+    assert dashboard["handicap_index"] == analytics["kpis"]["handicap_index"] == 15.8
+    assert [row["handicap_index"] for row in analytics["handicap_trend"][:5]] == [None, None, None, 1.0, 2.0]
+    nine, first_eighteen = analytics["handicap_trend"][:2]
+    assert (nine["differential"], nine["used_in_hi"], nine["differential_status"]) == (2.0, False, "out")
+    assert (first_eighteen["differential"], first_eighteen["differential_status"]) == (10.0, "counting")
+    assert (dashboard["whs"]["window_size"], dashboard["whs"]["count_used"], dashboard["whs"]["diff_avg"]) == (20, 8, 15.75)
+    assert all(row["nine_details"] is None for row in dashboard["whs"]["rows"])
+    assert dashboard["whs"]["rows"][-1]["differential"] == 10.0
+
+
+def test_twenty_nines_this_month_do_not_remove_the_previous_months_handicap_baseline(api, monkeypatch):
+    from analytics import dashboard as dashboard_metrics
+    monkeypatch.setattr(dashboard_metrics, "today", lambda: datetime(2026, 10, 25, tzinfo=timezone.utc).date())
+    alice = api.user("alice@example.com")
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Rated Links", total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", ratings=[
+            TeeRating(hole_numbers=FULL_ROUND, course_rating=72.0, slope_rating=113),
+            TeeRating(hole_numbers=FRONT_NINE, course_rating=36.0, slope_rating=113),
+        ])],
+    )]))
+    for day, over in enumerate((10, 12, 14), start=1):
+        save_round(api, alice, course_id, over=over, date=f"2026-09-{day:02d}")
+    url = f"/api/stats/dashboard/{alice['id']}"
+    before = api.client.get(url, headers=alice["headers"]).json()
+    assert before["handicap_index"] == 8.0
+    for day in range(1, 21):
+        api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": course_id, "tee_box": "Blue", "nine": "front", "date": f"2026-10-{day:02d}",
+            "hole_scores": _card(NINE_PARS, [0], [2]),
+        }).raise_for_status()
+    after = api.client.get(url, headers=alice["headers"]).json()
+
+    assert after["handicap_index"] == 3.0
+    assert after["handicap_change"] == {"this_month": -5.0, "this_month_verdict": "good"}
+    assert len(after["handicap_trend"]) == 20
+    assert after["score_trend"] == before["score_trend"]
+
+
+def test_where_to_find_strokes_ignores_nines_on_a_nine_hole_home_course(api):
+    alice = api.user("alice@example.com")
+    home = nine_hole_course(api, alice)
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"],
+                     json={"scoring_goal": 80, "home_course_id": home}).raise_for_status()
+    save_round(api, alice, custom_course(api, alice), over=18, date="2026-10-01")
+    for day in range(2, 8):
+        api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": home, "tee_box": "Blue", "date": f"2026-10-0{day}", "hole_scores": _card(NINE_PARS, [0, 0, 3], [2]),
+        }).raise_for_status()
+
+    report = api.client.get(f"/api/stats/{alice['id']}/goal-report", headers=alice["headers"]).json()
+
+    assert report["gap"] is not None
+    assert "home_course_demon" not in [saver["type"] for saver in report["savers"]]
+
+
+async def _make_front_nine(url, round_id):
+    conn = await asyncpg.connect(url)
+    try:
+        await conn.execute("UPDATE users.rounds SET intended_holes = '{1,2,3,4,5,6,7,8,9}' WHERE id = $1", uuid.UUID(round_id))
+    finally:
+        await conn.close()
+
+
+def test_course_score_trends_plot_only_18_hole_rounds(api):
+    alice = api.user("alice@example.com")
+    nine_course, eighteen_course = nine_hole_course(api, alice), custom_course(api, alice)
+    for day in (1, 2):
+        api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": nine_course, "tee_box": "Blue", "date": f"2026-10-0{day}", "hole_scores": _card(NINE_PARS, [0], [2]),
+        }).raise_for_status()
+    full = [save_round(api, alice, eighteen_course, over=over, date=f"2026-10-0{day}") for day, over in ((3, 6), (4, 2))]
+    front = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": eighteen_course, "tee_box": "Blue", "date": "2026-10-05", "hole_scores": _card(NINE_PARS, [0], [2]),
+    }).json()["id"]
+    asyncio.run(_make_front_nine(api.url, front))
+
+    def course(course_id):
+        return api.client.get(f"/api/stats/course-analytics/{alice['id']}/{course_id}", headers=alice["headers"]).json()
+
+    nines_only = course(nine_course)
+    assert nines_only["score_trend"] == []
+    assert nines_only["rounds_played"] == len(nines_only["rounds"]) == 2
+    assert len(nines_only["holes"]) == 9 and nines_only["hole_to_par_front_nine"] is not None
+    mixed = course(eighteen_course)
+    assert [row["round_id"] for row in mixed["score_trend"]] == full
+    assert all(row["total_score"] is not None for row in mixed["score_trend"])
+    assert mixed["rounds_played"] == 3
+
+
+def test_round_summaries_carry_their_format_and_rank_nines_among_nines(api):
+    alice = api.user("alice@example.com")
+    nine_course, eighteen_course = nine_hole_course(api, alice), custom_course(api, alice)
+    eighteens = [save_round(api, alice, eighteen_course, over=over, date=f"2026-10-0{day}") for day, over in ((1, 9), (2, 3))]
+    nines = [api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": nine_course, "tee_box": "Blue", "date": f"2026-10-0{day}", "hole_scores": _card(NINE_PARS, offsets, [2]),
+    }).json()["id"] for day, offsets in ((3, [0]), (4, [1]))]
+    front = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": eighteen_course, "tee_box": "Blue", "date": "2026-10-05", "hole_scores": _card(NINE_PARS, [-1], [2]),
+    }).json()["id"]
+    asyncio.run(_make_front_nine(api.url, front))
+    incomplete = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": eighteen_course, "tee_box": "Blue", "date": "2026-10-06", "hole_scores": _card(NINE_PARS, [0], [2]),
+    }).json()["id"]
+
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    by_id = {row["id"]: (row["holes"], row["best_rank"], row["worst_rank"]) for row in listed}
+    assert by_id == {
+        eighteens[0]: (18, 2, 1), eighteens[1]: (18, 1, 2),
+        nines[0]: (9, 2, 2), nines[1]: (9, 3, 1), front: (9, 1, 3),
+        incomplete: (18, None, None),
+    }
+    dashboard = api.client.get(f"/api/stats/dashboard/{alice['id']}", headers=alice["headers"]).json()
+    assert dashboard["best_round_id"] == eighteens[1]
+    assert [row["holes"] for row in dashboard["recent_rounds"]] == [18, 9, 9, 9]
+
+
 def test_saved_round_is_listed_edited_and_deleted(api):
     alice = api.user("alice@example.com")
     round_id = save_round(api, alice, custom_course(api, alice), over=10)
@@ -857,7 +1225,7 @@ def test_mistral_captures_extract_the_expected_scores(api, mistral_capture, case
     case, extract = extract_case(api, mistral_capture, case_id)
     assert extract.status_code == 200, extract.text
     body = extract.json()
-    assert set(body) == {"round", "confidence", "fields_needing_review"}
+    assert set(body) == {"round", "confidence", "fields_needing_review", "review_notes"}
 
     graded = grade_case(case, body["round"]["hole_scores"])
     assert graded.matched_cells >= FIXTURE_MINIMUMS[case_id], graded.mismatches
@@ -871,8 +1239,1009 @@ def test_missing_name_fallback_flags_the_round_for_review(api, mistral_capture):
     body = extract.json()
     assert sum(h["strokes"] is not None for h in body["round"]["hole_scores"]) >= 17
     assert PLAYER_NAME_NOT_READ in body["fields_needing_review"]
+    name_note = {"hole_number": None, "field": None, "message": SCAN_REVIEW_REASONS["player_name_not_read"]}
+    assert name_note in body["review_notes"]
     _case, found = extract_case(api, mistral_capture, "rancho_solano_g")
     assert PLAYER_NAME_NOT_READ not in found.json()["fields_needing_review"]
+    assert name_note not in found.json()["review_notes"]
+
+
+FRONT_NINE_CARD = (MISTRAL_FIXTURES / "front_nine_two_golfers.md").read_text()
+FRONT_NINE_CONTEXT = "scores written to par. {holes}name on shots to green row. row order: shots to green, putts, score"
+FRONT_NINE_STROKES = dict(zip(FRONT_NINE, [5, 4, 4, 6, 5, 5, 5, 4, 4]))
+FRONT_NINE_SECOND_PLAYER = dict(zip(FRONT_NINE, [6, 7, 4, 6, 5, 7, 5, 4, 5]))
+
+
+def scan_ocr_text(api, golfer, user_context: str, card: str = FRONT_NINE_CARD, course_id: str | None = None):
+    return api.client.post("/api/scan/extract", headers=golfer["headers"],
+                           files={"file": ("card.png", png_bytes(), "image/png")},
+                           data={"ocr_text": card, "user_context": user_context}
+                           | ({"course_id": course_id} if course_id else {}))
+
+
+def scan_failure(reason: str, detail: str, holes: list[int] | None = None) -> dict:
+    return {"detail": detail, "failure": {
+        "category": "unreadable_scores", "stage": "parse", "reason": reason, "holes": holes or [],
+    }}
+
+
+def extract_front_nine(api, golfer, *, nine_holes: bool, course_id: str | None = None) -> dict:
+    context = FRONT_NINE_CONTEXT.format(holes="9 holes played. " if nine_holes else "") + ". I am player 1"
+    response = scan_ocr_text(api, golfer, context, course_id=course_id)
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+def strokes_by_hole(hole_scores: list[dict]) -> dict:
+    return {h["hole_number"]: h["strokes"] for h in hole_scores}
+
+
+def card_row(label: str, values) -> str:
+    return "| " + " | ".join([label, *("" if v is None else str(v) for v in values)]) + " |"
+
+
+def test_a_card_with_several_players_and_no_name_found_asks_which_player_you_are(api):
+    alice = api.user("alice@example.com")
+    nine = FRONT_NINE_CONTEXT.format(holes="9 holes played. ")
+
+    def choice(detail: str, *players: dict) -> dict:
+        return {
+            "detail": detail, "code": "choose_player",
+            "players": [
+                {"player": n, "hole_scores": [{"hole_number": h, "strokes": s} for h, s in strokes.items()]}
+                for n, strokes in enumerate(players, start=1)
+            ],
+            "failure": {"category": "unreadable_scores", "stage": "parse"},
+        }
+
+    named = scan_ocr_text(api, alice, f"my name is G. {nine}")
+    assert named.status_code == 422, named.text
+    assert named.json() == choice(SEVERAL_PLAYERS_NO_NAME, FRONT_NINE_STROKES, FRONT_NINE_SECOND_PLAYER)
+    nameless = scan_ocr_text(api, alice, nine)
+    assert nameless.status_code == 422, nameless.text
+    assert nameless.json() == choice(SEVERAL_PLAYERS_NO_NAME, FRONT_NINE_STROKES, FRONT_NINE_SECOND_PLAYER)
+    eighteen = scan_ocr_text(api, alice, FRONT_NINE_CONTEXT.format(holes=""))
+    assert eighteen.json() == choice(
+        SEVERAL_PLAYERS_NO_NAME,
+        FRONT_NINE_STROKES | dict.fromkeys(BACK_NINE), FRONT_NINE_SECOND_PLAYER | dict.fromkeys(BACK_NINE),
+    )
+
+    second = scan_ocr_text(api, alice, f"my name is G. {nine}. I am player 2")
+    assert second.status_code == 200, second.text
+    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == FRONT_NINE_SECOND_PLAYER
+    assert PLAYER_NAME_NOT_READ not in second.json()["fields_needing_review"]
+    first = scan_ocr_text(api, alice, f"{nine}. I am player 1")
+    assert strokes_by_hole(first.json()["round"]["hole_scores"]) == FRONT_NINE_STROKES
+
+    no_such_player = scan_ocr_text(api, alice, f"{nine}. I am player 3")
+    assert no_such_player.status_code == 422, no_such_player.text
+    assert no_such_player.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_found_name_or_a_single_player_never_asks_which_player_you_are(api):
+    alice = api.user("alice@example.com")
+    nine = FRONT_NINE_CONTEXT.format(holes="9 holes played. ")
+    lines = FRONT_NINE_CARD.splitlines()
+    first_shots_row, second_shots_row = 5, 9
+    labeled = lines.copy()
+    labeled[first_shots_row] = labeled[first_shots_row].replace("|  |", "| G |", 1)
+    labeled[second_shots_row] = labeled[second_shots_row].replace("|  |", "| T |", 1)
+    one_player = lines[:second_shots_row] + lines[second_shots_row + 3:]
+
+    found = scan_ocr_text(api, alice, f"my name is T. {nine}", card="\n".join(labeled))
+    alone = scan_ocr_text(api, alice, nine, card="\n".join(one_player))
+
+    assert found.status_code == 200, found.text
+    assert strokes_by_hole(found.json()["round"]["hole_scores"]) == FRONT_NINE_SECOND_PLAYER
+    assert alone.status_code == 200, alone.text
+    assert strokes_by_hole(alone.json()["round"]["hole_scores"]) == FRONT_NINE_STROKES
+
+
+def test_choosing_a_player_reads_their_nine_on_an_eighteen_hole_card(api):
+    alice = api.user("alice@example.com")
+    sam = [PARS[n] + 1 for n in FRONT_NINE]
+    tucker = [PARS[n] for n in FRONT_NINE]
+    card = "\n".join([
+        card_row("HOLE", FULL_ROUND), card_row("PAR", PARS.values()),
+        card_row("", [*sam, *[None] * 9]), card_row("", [*tucker, *[None] * 9]),
+    ])
+    context = "no putts recorded. 9 holes played"
+
+    asked = scan_ocr_text(api, alice, context, card=card)
+    chosen = scan_ocr_text(api, alice, f"{context}. I am player 2", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert [(p["player"], strokes_by_hole(p["hole_scores"])) for p in asked.json()["players"]] == [
+        (1, dict(zip(FRONT_NINE, sam))), (2, dict(zip(FRONT_NINE, tucker))),
+    ]
+    assert chosen.status_code == 200, chosen.text
+    assert strokes_by_hole(chosen.json()["round"]["hole_scores"]) == dict(zip(FRONT_NINE, tucker))
+
+
+def test_a_chosen_player_with_a_blank_gets_their_own_row_never_another_players(api):
+    alice = api.user("alice@example.com")
+    first = [5] * 8 + [None]
+    card = "\n".join([
+        card_row("HOLE", FRONT_NINE), card_row("PAR", [4] * 9), card_row("", first), card_row("", [6] * 9),
+    ])
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    chosen = scan_ocr_text(api, alice, "no putts recorded. I am player 1", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert [(p["player"], strokes_by_hole(p["hole_scores"])) for p in asked.json()["players"]] == [
+        (1, dict(zip(FRONT_NINE, first)) | dict.fromkeys(BACK_NINE)),
+        (2, dict.fromkeys(FRONT_NINE, 6) | dict.fromkeys(BACK_NINE)),
+    ]
+    assert chosen.status_code == 200, chosen.text
+    assert strokes_by_hole(chosen.json()["round"]["hole_scores"]) == dict(zip(FRONT_NINE, first)) | dict.fromkeys(
+        BACK_NINE
+    )
+
+
+def test_a_split_card_offers_its_players_and_refuses_a_player_past_them(api):
+    alice = api.user("alice@example.com")
+    card = "\n".join([
+        card_row("HOLE", [*FRONT_NINE, "OUT"]), card_row("PAR", [4] * 9 + [36]),
+        card_row("", [5] * 9 + [45]), card_row("", [6] * 9 + [54]),
+        "",
+        card_row("HOLE", [*BACK_NINE, "IN"]), card_row("PAR", [4] * 9 + [36]),
+        card_row("", [4] * 9 + [36]), card_row("", [3] * 9 + [27]),
+    ])
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    third = scan_ocr_text(api, alice, "no putts recorded. I am player 3", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert [(p["player"], strokes_by_hole(p["hole_scores"])) for p in asked.json()["players"]] == [
+        (1, dict.fromkeys(FRONT_NINE, 5) | dict.fromkeys(BACK_NINE, 4)),
+        (2, dict.fromkeys(FRONT_NINE, 6) | dict.fromkeys(BACK_NINE, 3)),
+    ]
+    assert third.status_code == 422, third.text
+    assert third.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def nine_hole_card(*rows) -> str:
+    return "\n".join([card_row("HOLE", FRONT_NINE), card_row("PAR", [4] * 9), *(card_row(*row) for row in rows)])
+
+
+def offered_players(response) -> list:
+    return [(p["player"], strokes_by_hole(p["hole_scores"])) for p in response.json()["players"]]
+
+
+def front_nine_only(strokes) -> dict:
+    return dict(zip(FRONT_NINE, strokes)) | dict.fromkeys(BACK_NINE)
+
+
+def test_putts_rows_the_form_left_out_are_not_offered_as_players(api):
+    alice = api.user("alice@example.com")
+    card = nine_hole_card(("Sam", [5] * 9), ("", [2] * 9), ("Tucker", [4] * 9), ("", [1] * 9))
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    second = scan_ocr_text(api, alice, "no putts recorded. I am player 2", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert offered_players(asked) == [(1, front_nine_only([5] * 9)), (2, front_nine_only([4] * 9))]
+    assert second.status_code == 200, second.text
+    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == front_nine_only([4] * 9)
+
+
+def test_a_card_whose_rows_cannot_be_split_into_players_is_refused_without_a_choice(api):
+    alice = api.user("alice@example.com")
+    card = nine_hole_card(("", [5] * 9), ("", [6, 6, 6] + [None] * 6), ("", [7] * 9))
+
+    refused = scan_ocr_text(api, alice, "no putts recorded", card=card)
+
+    assert refused.status_code == 422, refused.text
+    assert refused.json() == scan_failure("SEVERAL_PLAYERS_ENTER_NAME", SEVERAL_PLAYERS_ENTER_NAME)
+
+
+def test_a_golfer_who_left_holes_blank_is_offered_and_keeps_everyone_elses_number(api):
+    alice = api.user("alice@example.com")
+    blanks = [6, None, None, None, 6, 6, 6, 6, 6]
+    card = nine_hole_card(("", [5] * 9), ("", blanks), ("", [7] * 9))
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    third = scan_ocr_text(api, alice, "no putts recorded. I am player 3", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert offered_players(asked) == [
+        (1, front_nine_only([5] * 9)), (2, front_nine_only(blanks)), (3, front_nine_only([7] * 9)),
+    ]
+    assert third.status_code == 200, third.text
+    assert strokes_by_hole(third.json()["round"]["hole_scores"]) == front_nine_only([7] * 9)
+
+
+def test_a_partly_scored_golfer_at_the_top_is_never_skipped_for_the_next_one(api):
+    alice = api.user("alice@example.com")
+    card = nine_hole_card(("", [4, 5, 4, None, None, None, None, None, None]), ("", [5] * 9), ("", [7] * 9))
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    first = scan_ocr_text(api, alice, "no putts recorded. I am player 1", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert asked.json() == scan_failure("SEVERAL_PLAYERS_ENTER_NAME", SEVERAL_PLAYERS_ENTER_NAME)
+    assert first.status_code == 422, first.text
+
+
+def test_a_named_golfer_with_no_scores_is_never_skipped_for_the_next_one(api):
+    alice = api.user("alice@example.com")
+    card = nine_hole_card(("Sam", [5] * 9), ("Pat", [None] * 9), ("Tucker", [7] * 9))
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    second = scan_ocr_text(api, alice, "no putts recorded. I am player 2", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert asked.json() == scan_failure("SEVERAL_PLAYERS_ENTER_NAME", SEVERAL_PLAYERS_ENTER_NAME)
+    assert second.status_code == 422, second.text
+    assert second.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_split_card_whose_back_table_puts_putts_above_the_score_is_refused(api):
+    alice = api.user("alice@example.com")
+    card = "\n".join([
+        card_row("HOLE", [*FRONT_NINE, "OUT"]), card_row("PAR", [4] * 9 + [36]),
+        card_row("Sam", [5] * 9 + [45]), card_row("Putts", [2] * 9 + [18]),
+        card_row("Tucker", [7] * 9 + [63]), card_row("Putts", [1] * 9 + [9]),
+        "",
+        card_row("HOLE", [*BACK_NINE, "IN"]), card_row("PAR", [4] * 9 + [36]),
+        card_row("Putts", [2] * 9 + [18]), card_row("Sam", [5] * 9 + [45]),
+        card_row("Putts", [1] * 9 + [9]), card_row("Tucker", [7] * 9 + [63]),
+    ])
+    context = "name on score row. row order: score, putts"
+
+    asked = scan_ocr_text(api, alice, context, card=card)
+    second = scan_ocr_text(api, alice, f"{context}. I am player 2", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert asked.json() == scan_failure("SEVERAL_PLAYERS_ENTER_NAME", SEVERAL_PLAYERS_ENTER_NAME)
+    assert second.status_code == 422, second.text
+    assert second.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_card_with_its_golfers_names_and_no_name_typed_asks_which_player_you_are(api):
+    alice = api.user("alice@example.com")
+    card = nine_hole_card(("Sam", [5] * 9), ("Tucker", [7] * 9))
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    second = scan_ocr_text(api, alice, "no putts recorded. i am player 2", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert asked.json()["code"] == "choose_player"
+    assert offered_players(asked) == [(1, front_nine_only([5] * 9)), (2, front_nine_only([7] * 9))]
+    assert second.status_code == 200, second.text
+    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == front_nine_only([7] * 9)
+
+
+@pytest.mark.parametrize("label", ["Pat", ""])
+@pytest.mark.parametrize(("pat", "read"), [
+    ([4, 5, 6, 3, 7, 8, 2, 10, 9], [4, 5, 6, 3, 7, 8, 2, 10, 9]),
+    ([4, 5, 6, 7, 8, 3, 9, 16, 2], [4, 5, 6, 7, 8, 3, 9, None, 2]),
+])
+def test_a_golfer_whose_strokes_are_all_different_is_offered_in_their_place(api, label, pat, read):
+    alice = api.user("alice@example.com")
+    card = nine_hole_card(("Sam", [5] * 9), (label, pat), ("Tucker", [7] * 9))
+
+    asked = scan_ocr_text(api, alice, "no putts recorded", card=card)
+    second = scan_ocr_text(api, alice, "no putts recorded. i am player 2", card=card)
+
+    assert asked.status_code == 422, asked.text
+    assert [player for player, _ in offered_players(asked)] == [1, 2, 3]
+    assert second.status_code == 200, second.text
+    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == front_nine_only(read)
+
+
+def test_a_second_golfer_the_form_reads_as_putts_is_offered_not_merged(api):
+    alice = api.user("alice@example.com")
+    two_golfers = nine_hole_card(("", [5] * 9), ("", [7] * 9))
+    one_golfer = nine_hole_card(("", [5] * 9), ("", [2] * 9))
+    context = "row order: score, putts. 9 holes played"
+
+    asked = scan_ocr_text(api, alice, context, card=two_golfers)
+    second = scan_ocr_text(api, alice, f"{context}. I am player 2", card=two_golfers)
+    alone = scan_ocr_text(api, alice, context, card=one_golfer)
+
+    assert asked.status_code == 422, asked.text
+    assert offered_players(asked) == [(1, dict.fromkeys(FRONT_NINE, 5)), (2, dict.fromkeys(FRONT_NINE, 7))]
+    assert second.status_code == 200, second.text
+    assert strokes_by_hole(second.json()["round"]["hole_scores"]) == dict.fromkeys(FRONT_NINE, 7)
+    assert alone.status_code == 200, alone.text
+    assert [(h["strokes"], h["putts"]) for h in alone.json()["round"]["hole_scores"]] == [(5, 2)] * 9
+
+
+def test_a_chosen_players_back_nine_on_a_split_card_is_never_a_neighbours(api):
+    alice = api.user("alice@example.com")
+    blanks = [4, None, None, None, 4, 4, 4, 4, 4]
+    card = "\n".join([
+        card_row("HOLE", [*FRONT_NINE, "OUT"]), card_row("PAR", [4] * 9 + [36]),
+        card_row("", [5] * 9 + [45]), card_row("", [6] * 9 + [54]),
+        "",
+        card_row("HOLE", [*BACK_NINE, "IN"]), card_row("PAR", [4] * 9 + [36]),
+        card_row("", [*blanks, None]), card_row("", [3] * 9 + [27]),
+    ])
+
+    first = scan_ocr_text(api, alice, "no putts recorded. I am player 1", card=card)
+
+    assert first.status_code == 200, first.text
+    assert strokes_by_hole(first.json()["round"]["hole_scores"]) == (
+        dict.fromkeys(FRONT_NINE, 5) | dict(zip(BACK_NINE, blanks))
+    )
+
+
+def test_a_nine_hole_scan_returns_only_the_nine_played(api):
+    alice = api.user("alice@example.com")
+
+    nine = extract_front_nine(api, alice, nine_holes=True)
+    eighteen = extract_front_nine(api, alice, nine_holes=False)
+
+    scanned = nine["round"]
+    assert {h["hole_number"]: h["strokes"] for h in scanned["hole_scores"]} == FRONT_NINE_STROKES
+    assert [h["number"] for h in scanned["course"]["holes"]] == list(FRONT_NINE)
+    assert scanned["course"]["par"] == 36
+    assert all(set(tee["hole_yardages"]) == {str(n) for n in FRONT_NINE} for tee in scanned["course"]["tees"])
+    assert [h["hole_number"] for h in nine["confidence"]["hole_scores"]] == list(FRONT_NINE)
+    assert nine["fields_needing_review"] == [SCAN_REVIEW_NOTES["sign_corrected"].format(hole=9)]
+    assert nine["confidence"]["level"] == "high"
+
+    assert [h["hole_number"] for h in eighteen["round"]["hole_scores"]] == list(FULL_ROUND)
+    assert {h["hole_number"]: h["strokes"] for h in eighteen["round"]["hole_scores"]} == (
+        FRONT_NINE_STROKES | dict.fromkeys(BACK_NINE)
+    )
+    assert eighteen["round"]["course"]["par"] is None
+    assert eighteen["fields_needing_review"] == [SCAN_REVIEW_NOTES["sign_corrected"].format(hole=9)] + [
+        SCAN_REVIEW_NOTES["strokes_missing"].format(hole=n) for n in BACK_NINE
+    ]
+
+    back_card = scan_table([None] * 9 + [PARS[n] + 1 for n in BACK_NINE], PARS.values())
+    back = api.client.post("/api/scan/extract", headers=alice["headers"],
+                           files={"file": ("card.png", png_bytes(), "image/png")},
+                           data={"ocr_text": back_card, "user_context": "no putts recorded. 9 holes played"})
+    assert back.status_code == 200, back.text
+    assert {h["hole_number"]: h["strokes"] for h in back.json()["round"]["hole_scores"]} == {
+        n: PARS[n] + 1 for n in BACK_NINE
+    }
+    assert [h["number"] for h in back.json()["round"]["course"]["holes"]] == list(BACK_NINE)
+    assert back.json()["fields_needing_review"] == []
+
+
+def test_a_named_golfers_nine_on_an_eighteen_hole_card_is_read_only_when_nine_holes_were_played(api):
+    alice = api.user("alice@example.com")
+    sam = [PARS[n] + 1 for n in FRONT_NINE]
+    tucker = [PARS[n] for n in FRONT_NINE]
+
+    def row(label, values):
+        return "| " + " | ".join([label, *[str(v) if v is not None else "" for v in values]]) + " |"
+
+    card = "\n".join([
+        row("HOLE", FULL_ROUND), row("PAR", PARS.values()),
+        row("Sam", [*sam, *[None] * 9]), row("Tucker", [*tucker, *[None] * 9]),
+    ])
+
+    def extract(context):
+        return api.client.post("/api/scan/extract", headers=alice["headers"],
+                               files={"file": ("card.png", png_bytes(), "image/png")},
+                               data={"ocr_text": card, "user_context": context})
+
+    nine = extract("my name is Tucker. no putts recorded. 9 holes played")
+    assert nine.status_code == 200, nine.text
+    assert {h["hole_number"]: h["strokes"] for h in nine.json()["round"]["hole_scores"]} == dict(zip(FRONT_NINE, tucker))
+
+    eighteen = extract("my name is Tucker. no putts recorded")
+    assert eighteen.status_code == 422, eighteen.text
+    assert eighteen.json()["failure"]["category"] == "unreadable_scores"
+
+
+def test_a_scanned_nine_saves_on_a_new_course_as_a_nine_hole_round(api):
+    alice = api.user("alice@example.com")
+    scanned = extract_front_nine(api, alice, nine_holes=True)["round"]
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_name": "Friends Links", "tee_box": scanned["course"]["tees"][1]["color"], "date": "2026-10-03",
+        "hole_scores": scanned["hole_scores"], "nine": "front",
+        "course_holes": [{"hole_number": h["number"], "par": h["par"], "handicap": h["handicap"]}
+                         for h in scanned["course"]["holes"]],
+        "all_tees": [{"color": t["color"], "hole_yardages": t["hole_yardages"]} for t in scanned["course"]["tees"]],
+    })
+
+    assert saved.status_code == 200, saved.text
+    assert saved.json()["total_score"] == 42
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert (detail["intended_holes"], detail["course"]["total_holes"], detail["par"]) == (list(FRONT_NINE), 9, 36)
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    assert [(row["id"], row["holes"], row["total_score"]) for row in listed] == [(saved.json()["id"], 9, 42)]
+
+
+def test_an_extracted_nine_saved_without_a_course_uses_its_played_par_for_the_handicap(api):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    scanned = extract_front_nine(api, alice, nine_holes=True)["round"]
+    pars = {h["number"]: h["par"] for h in scanned["course"]["holes"]}
+
+    async def persist_unlinked():
+        pool = await asyncpg.create_pool(api.url, min_size=1, max_size=1)
+        try:
+            return await DatabaseManager(pool).rounds.create_round(Round(
+                date=datetime.now(timezone.utc), intended_holes=FRONT_NINE, course_name_played="Unknown Links",
+                hole_scores=[HoleScore(**{**h, "par_played": pars[h["hole_number"]]}) for h in scanned["hole_scores"]],
+            ), alice["id"])
+        finally:
+            await pool.close()
+
+    saved = asyncio.run(persist_unlinked())
+    detail = api.client.get(f"/api/rounds/{saved.id}", headers=alice["headers"]).json()
+    assert (detail["course"], detail["tee_box"], detail["par"], detail["total_score"]) == (None, None, 36, 42)
+    analytics = api.client.get(f"/api/stats/analytics/{alice['id']}", headers=alice["headers"]).json()
+    assert analytics["handicap_trend"][0]["differential"] == 14.5
+    dashboard = api.client.get(f"/api/stats/dashboard/{alice['id']}", headers=alice["headers"]).json()
+    details = dashboard["whs"]["rows"][0]["nine_details"]
+    assert (details["estimate_index"], details["expected"]) == (14, 8.5)
+    assert (details["course_rating"], details["par"], details["nine_differential"]) == (None, 36, 6)
+
+
+def test_a_scanned_nine_on_an_18_hole_course_counts_as_a_nine_with_the_nines_course_handicap(api):
+    alice = api.user("alice@example.com")
+    assert api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"],
+                            json={"handicap": 14.0}).status_code == 200
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Rated Links", total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", hole_yardages={n: 400 for n in PARS}, ratings=[
+            TeeRating(hole_numbers=FULL_ROUND, course_rating=72.0, slope_rating=113),
+            TeeRating(hole_numbers=FRONT_NINE, course_rating=36.0, slope_rating=113),
+            TeeRating(hole_numbers=BACK_NINE, course_rating=37.0, slope_rating=113),
+        ])],
+    )]))
+    scanned = extract_front_nine(api, alice, nine_holes=True, course_id=course_id)["round"]
+    assert [h["hole_number"] for h in scanned["hole_scores"]] == list(FRONT_NINE)
+    assert [(t["course_rating"], t["slope_rating"], t["course_handicap"]) for t in scanned["course"]["tees"]] == [
+        (36.0, 113.0, 7)
+    ]
+    assert scanned["course"]["par"] == 36
+    assert [sorted(map(int, t["hole_yardages"])) for t in scanned["course"]["tees"]] == [list(FRONT_NINE)]
+
+    def save(**extra):
+        return api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": course_id, "tee_box": "Blue", "date": "2026-10-04", **extra,
+        })
+
+    outside = save(hole_scores=[*scanned["hole_scores"], {"hole_number": 12, "strokes": 4}], nine="front")
+    assert outside.status_code == 422, outside.text
+    assert "front nine" in outside.json()["detail"]
+    saved = save(hole_scores=scanned["hole_scores"], nine="front")
+
+    assert saved.status_code == 200, saved.text
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    blue = detail["course"]["tees"][0]
+    assert (blue["course_handicap"], blue["front_nine_course_handicap"], blue["back_nine_course_handicap"]) == (14, 7, 8)
+    assert (detail["intended_holes"], detail["course_handicap"], detail["net_score"]) == (list(FRONT_NINE), 7, 35)
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    assert [row["holes"] for row in listed] == [9]
+    analytics = api.client.get(f"/api/stats/analytics/{alice['id']}", headers=alice["headers"]).json()
+    assert (analytics["kpis"]["scoring_average_nine"], analytics["kpis"]["scoring_average"]) == (42.0, None)
+
+
+def test_saving_a_nine_on_your_own_18_hole_course_leaves_its_ratings_alone(api):
+    alice = api.user("alice@example.com")
+    assert api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"],
+                            json={"handicap": 14.0}).status_code == 200
+    course_id = custom_course(api, alice)
+
+    def tees():
+        return api.client.get(f"/api/courses/{course_id}", headers=alice["headers"]).json()["tees"]
+
+    before = tees()
+    scanned = extract_front_nine(api, alice, nine_holes=True, course_id=course_id)["round"]
+    assert [(t["course_rating"], t["slope_rating"], t["course_handicap"]) for t in scanned["course"]["tees"]] == [
+        (35.6, 125, 7)
+    ]
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "date": "2026-10-05", "nine": "front",
+        "tee_course_rating": 71.2, "tee_slope_rating": 125,
+        "course_holes": [{"hole_number": n, "par": PARS[n], "handicap": n} for n in FRONT_NINE],
+        "hole_scores": [{"hole_number": n, "strokes": PARS[n] + 1} for n in FRONT_NINE],
+    })
+
+    assert saved.status_code == 200, saved.text
+    assert tees() == before
+    assert [(t["course_rating"], t["slope_rating"], t["ratings"]) for t in before] == [(71.2, 125, [])]
+    assert (before[0]["front_nine_course_handicap"], before[0]["back_nine_course_handicap"]) == (7, 7)
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert (detail["course_handicap"], detail["net_score"]) == (7, 38)
+
+
+def test_a_nine_on_a_tee_rated_only_for_18_holes_counts_with_a_rating_derived_from_its_yardage(api):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    short_front = {n: 355 for n in range(1, 9)} | {9: 360}
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Split Links", total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", hole_yardages=short_front | {n: 400 for n in BACK_NINE},
+                  ratings=[TeeRating(hole_numbers=FULL_ROUND, course_rating=72.0, slope_rating=113)])],
+    )]))
+    get = lambda path: api.client.get(path, headers=alice["headers"]).json()
+    before = get(f"/api/courses/{course_id}")["tees"]
+    front_rating = 36.0 - 200 / 220
+
+    blue, = before
+    assert (blue["course_handicap"], blue["front_nine_course_handicap"], blue["back_nine_course_handicap"]) == (14, 6, 8)
+    scanned = extract_front_nine(api, alice, nine_holes=True, course_id=course_id)["round"]
+    [(rating, slope, strokes)] = [(t["course_rating"], t["slope_rating"], t["course_handicap"]) for t in scanned["course"]["tees"]]
+    assert (rating, slope, strokes) == (pytest.approx(front_rating), 113, 6)
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "nine": "front", "date": "2026-10-05",
+        "hole_scores": _card(NINE_PARS, [1, 1, 1, 1, 0, 0, 0, 0, 0], [2]),
+        "all_tees": [{"color": t["color"], "course_rating": t["course_rating"], "slope_rating": t["slope_rating"],
+                      "hole_yardages": t["hole_yardages"]} for t in scanned["course"]["tees"]],
+    })
+    assert saved.status_code == 200, saved.text
+
+    def published(tees):
+        return [(t["course_rating"], t["slope_rating"], t["rating_holes"], t["ratings"]) for t in tees]
+
+    assert published(get(f"/api/courses/{course_id}")["tees"]) == published(before)
+    detail = get(f"/api/rounds/{saved.json()['id']}")
+    assert (detail["total_score"], detail["course_handicap"], detail["net_score"]) == (40, 6, 34)
+    row, = get(f"/api/stats/dashboard/{alice['id']}")["whs"]["rows"]
+    assert (row["differential"], row["score"], row["course_rating"]) == (13.4, None, None)
+    assert row["nine_details"] == {
+        "score": 40, "par": 36, "course_rating": pytest.approx(front_rating), "slope_rating": 113,
+        "nine_differential": pytest.approx(40 - front_rating), "estimate_index": 14.0, "expected": 8.5,
+    }
+
+
+BACK_NINE_STROKES = {n: PARS[n] + 1 for n in BACK_NINE}
+
+
+def printed_nine_card(holes) -> str:
+    return "\n".join([
+        card_row("Hole", [*holes, "Total"]), "|---|" + "---|" * 10,
+        card_row("Par", [*(PARS[n] for n in BACK_NINE), 36]), card_row("Blue", [400] * 9 + [3600]),
+        card_row("Tucker", [*BACK_NINE_STROKES.values(), 45]),
+    ])
+
+
+def scan_printed_nine(api, golfer, holes=BACK_NINE, course_id: str | None = None) -> dict:
+    response = scan_ocr_text(api, golfer, "my name is Tucker. no putts recorded. 9 holes played",
+                             card=printed_nine_card(holes), course_id=course_id)
+    assert response.status_code == 200, response.text
+    return response.json()["round"]
+
+
+def rated_links(api) -> str:
+    [course_id] = asyncio.run(_create_master_courses(api.url, [Course(
+        name="Rated Links", total_holes=18,
+        holes=[Hole(number=n, par=p, handicap=n) for n, p in PARS.items()],
+        tees=[Tee(color="Blue", hole_yardages={n: 300 + n for n in PARS}, ratings=[
+            TeeRating(hole_numbers=FULL_ROUND, course_rating=72.0, slope_rating=113),
+            TeeRating(hole_numbers=FRONT_NINE, course_rating=36.0, slope_rating=113),
+            TeeRating(hole_numbers=BACK_NINE, course_rating=37.0, slope_rating=113),
+        ])],
+    )]))
+    return course_id
+
+
+def count_courses(api) -> int:
+    async def count():
+        conn = await asyncpg.connect(api.url)
+        try:
+            return await conn.fetchval("SELECT count(*) FROM courses.courses")
+        finally:
+            await conn.close()
+
+    return asyncio.run(count())
+
+
+def test_a_back_nine_card_returns_holes_10_to_18_and_saves_on_a_known_18_hole_course(api):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    course_id = rated_links(api)
+
+    front = scan_printed_nine(api, alice, holes=FRONT_NINE)
+    unknown = scan_printed_nine(api, alice)
+    known = scan_printed_nine(api, alice, course_id=course_id)
+
+    assert strokes_by_hole(front["hole_scores"]) == dict(zip(FRONT_NINE, BACK_NINE_STROKES.values()))
+    assert strokes_by_hole(unknown["hole_scores"]) == BACK_NINE_STROKES
+    assert [(h["number"], h["par"]) for h in unknown["course"]["holes"]] == [(n, PARS[n]) for n in BACK_NINE]
+    assert unknown["course"]["tees"][0]["hole_yardages"] == {str(n): 400 for n in BACK_NINE}
+    assert strokes_by_hole(known["hole_scores"]) == BACK_NINE_STROKES
+    assert [(t["course_rating"], t["course_handicap"], t["hole_yardages"]) for t in known["course"]["tees"]] == [
+        (37.0, 8, {str(n): 300 + n for n in BACK_NINE})
+    ]
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "date": "2026-10-06", "nine": "back",
+        "hole_scores": known["hole_scores"],
+    })
+
+    assert saved.status_code == 200, saved.text
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert (detail["intended_holes"], detail["total_score"], detail["par"]) == (list(BACK_NINE), 45, 36)
+    assert [h["hole_number"] for h in detail["hole_scores"]] == list(BACK_NINE)
+    assert (detail["course_handicap"], detail["net_score"]) == (8, 37)
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    assert [row["holes"] for row in listed] == [9]
+
+
+def test_a_back_nine_on_an_unknown_course_saves_its_pars_without_creating_a_course_or_keeping_a_tee(api):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    scanned = scan_printed_nine(api, alice)
+    courses_before = count_courses(api)
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_name": "Back Links", "tee_box": "Blue", "date": "2026-10-07", "nine": "back",
+        "hole_scores": scanned["hole_scores"],
+        "course_holes": [{"hole_number": h["number"], "par": h["par"], "handicap": h["handicap"]}
+                         for h in scanned["course"]["holes"]],
+        "all_tees": [{"color": t["color"], "hole_yardages": t["hole_yardages"]} for t in scanned["course"]["tees"]],
+    })
+
+    assert saved.status_code == 200, saved.text
+    assert count_courses(api) == courses_before
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert (detail["course"], detail["course_name_played"], detail["tee_box"]) == (None, "Back Links", None)
+    assert (detail["intended_holes"], detail["total_score"], detail["par"]) == (list(BACK_NINE), 45, 36)
+    assert {h["hole_number"]: h["par"] for h in detail["hole_scores"]} == {n: PARS[n] for n in BACK_NINE}
+    assert all(h["yardage"] is None for h in detail["hole_scores"])
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    assert [(row["holes"], row["course_name"], row["tee_box"]) for row in listed] == [(9, "Back Links", None)]
+    analytics = api.client.get(f"/api/stats/analytics/{alice['id']}", headers=alice["headers"]).json()
+    assert analytics["handicap_trend"][0]["differential"] == 17.5
+
+    front = scan_printed_nine(api, alice, holes=FRONT_NINE)
+    new_course = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_name": "Front Links", "tee_box": "Blue", "date": "2026-10-08", "nine": "front",
+        "hole_scores": front["hole_scores"],
+        "course_holes": [{"hole_number": h["number"], "par": h["par"]} for h in front["course"]["holes"]],
+        "all_tees": [{"color": t["color"], "hole_yardages": t["hole_yardages"]} for t in front["course"]["tees"]],
+    })
+    assert new_course.status_code == 200, new_course.text
+    assert count_courses(api) == courses_before + 1
+
+
+def save_named(api, golfer, holes, *, name="Nine Links", pars=PARS, date="2026-10-20", **fields):
+    return api.client.post("/api/scan/save", headers=golfer["headers"], json={
+        "course_name": name, "tee_box": "Blue", "date": date,
+        "hole_scores": [{"hole_number": n, "strokes": pars[n] + 1} for n in holes],
+        "course_holes": [{"hole_number": n, "par": pars[n], "handicap": n} for n in holes],
+        "tee_yardages": {str(n): 400 for n in holes},
+    } | fields)
+
+
+def nine_links(api, golfer) -> tuple[str, str]:
+    course_id = nine_hole_course(api, golfer)
+    earlier = api.client.post("/api/scan/save", headers=golfer["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "date": "2026-10-10",
+        "hole_scores": [{"hole_number": n, "strokes": p + 1} for n, p in NINE_PARS.items()],
+    })
+    assert earlier.status_code == 200, earlier.text
+    return course_id, earlier.json()["id"]
+
+
+@pytest.mark.parametrize("linked", [False, True])
+def test_an_eighteen_at_a_course_first_saved_as_a_nine_grows_the_course(api, linked):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    pars = PARS | NINE_PARS
+    course_id, earlier = nine_links(api, alice)
+
+    def round_at(round_id: str) -> dict:
+        return api.client.get(f"/api/rounds/{round_id}", headers=alice["headers"]).json()
+
+    before = round_at(earlier)
+    link = {"course_id": course_id} if linked else {}
+    saved = save_named(api, alice, FULL_ROUND, pars=pars, tee_slope_rating=120, tee_course_rating=71.0, **link)
+
+    assert saved.status_code == 200, saved.text
+    eighteen, after = round_at(saved.json()["id"]), round_at(earlier)
+    course = eighteen["course"]
+    assert (course["id"], course["total_holes"], course["par"]) == (course_id, 18, sum(pars.values()))
+    assert [(h["number"], h["par"], h["handicap"]) for h in course["holes"]] == [(n, pars[n], n) for n in FULL_ROUND]
+    [blue] = course["tees"]
+    assert (blue["course_rating"], blue["slope_rating"], blue["total_yardage"]) == (71.0, 120, 7200)
+    assert (eighteen["intended_holes"], eighteen["total_score"]) == (list(FULL_ROUND), sum(pars.values()) + 18)
+    assert after["intended_holes"] == list(FRONT_NINE)
+    kept = ("total_score", "par", "to_par", "course_handicap", "net_score")
+    assert before["course_handicap"] is not None
+    assert {key: after[key] for key in kept} == {key: before[key] for key in kept}
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    assert [row["holes"] for row in listed] == [18, 9]
+
+
+def test_a_back_nine_at_a_course_first_saved_as_a_nine_fills_in_the_other_nine(api):
+    alice = api.user("alice@example.com")
+    course_id, earlier = nine_links(api, alice)
+
+    saved = save_named(api, alice, BACK_NINE, nine="back")
+
+    assert saved.status_code == 200, saved.text
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert (detail["course"]["id"], detail["course"]["total_holes"]) == (course_id, 18)
+    assert (detail["intended_holes"], detail["par"]) == (list(BACK_NINE), sum(PARS[n] for n in BACK_NINE))
+    first = api.client.get(f"/api/rounds/{earlier}", headers=alice["headers"]).json()
+    assert first["intended_holes"] == list(FRONT_NINE)
+
+
+def test_a_nine_hole_course_does_not_grow_into_a_different_course(api):
+    alice = api.user("alice@example.com")
+    course_id, _ = nine_links(api, alice)
+    pars = PARS | NINE_PARS
+    other = pars | {1: 3 if pars[1] != 3 else 4}
+
+    different = save_named(api, alice, FULL_ROUND, pars=other)
+    unknown = save_named(api, alice, FULL_ROUND, pars=pars, course_holes=[
+        {"hole_number": n, "par": None if n == 12 else pars[n]} for n in FULL_ROUND
+    ])
+
+    assert different.status_code == 422, different.text
+    assert different.json()["detail"] == (
+        "You already have a 9-hole course named 'Nine Links' with different pars. "
+        "Check the pars, or give this course another name."
+    )
+    assert unknown.status_code == 422, unknown.text
+    assert unknown.json()["detail"] == (
+        "'Nine Links' is saved as a 9-hole course. Add the par for holes 12 to save this round there."
+    )
+    back = save_named(api, alice, BACK_NINE, nine="back", course_id=course_id)
+    assert back.status_code == 422, back.text
+    assert back.json()["detail"] == (
+        "'Nine Links' is a 9-hole course, so its holes are 1-9. Pick the course again, then save."
+    )
+    course = api.client.get(f"/api/courses/{course_id}", headers=alice["headers"]).json()
+    assert (course["total_holes"], len(course["holes"])) == (9, 9)
+
+
+def test_switching_the_nine_saves_the_holes_on_the_nine_chosen(api):
+    alice = api.user("alice@example.com")
+    course_id = rated_links(api)
+    front = scan_printed_nine(api, alice, holes=FRONT_NINE, course_id=course_id)
+
+    def save(nine: str, holes) -> dict:
+        renumbered = [{**h, "hole_number": n} for h, n in zip(front["hole_scores"], holes)]
+        response = api.client.post("/api/scan/save", headers=alice["headers"], json={
+            "course_id": course_id, "tee_box": "Blue", "date": "2026-10-09", "nine": nine, "hole_scores": renumbered,
+        })
+        assert response.status_code == 200, response.text
+        return api.client.get(f"/api/rounds/{response.json()['id']}", headers=alice["headers"]).json()
+
+    back = save("back", BACK_NINE)
+    again = save("front", FRONT_NINE)
+
+    assert back["intended_holes"] == list(BACK_NINE)
+    assert {h["hole_number"]: (h["strokes"], h["par"], h["yardage"]) for h in back["hole_scores"]} == {
+        n: (BACK_NINE_STROKES[n], PARS[n], 300 + n) for n in BACK_NINE
+    }
+    assert again["intended_holes"] == list(FRONT_NINE)
+    assert [h["hole_number"] for h in again["hole_scores"]] == list(FRONT_NINE)
+
+
+def test_a_round_entered_by_hand_on_a_nine_hole_course_without_choosing_nine_holes_is_a_nine(api):
+    alice = api.user("alice@example.com")
+    api.client.patch(f"/api/users/{alice['id']}", headers=alice["headers"], json={"handicap": 14.0}).raise_for_status()
+    course_id = nine_hole_course(api, alice)
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course_id, "tee_box": "Blue", "date": "2026-10-10",
+        "hole_scores": [{"hole_number": n, "strokes": p + 1} for n, p in NINE_PARS.items()],
+    })
+
+    assert saved.status_code == 200, saved.text
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    blue = detail["course"]["tees"][0]
+    assert (detail["intended_holes"], detail["course_handicap"]) == (list(FRONT_NINE), blue["course_handicap"])
+    assert detail["course_handicap"] is not None
+    eighteen = api.client.get(f"/api/rounds/{save_round(api, alice, custom_course(api, alice))}",
+                              headers=alice["headers"]).json()
+    assert eighteen["intended_holes"] == list(FULL_ROUND)
+
+
+GOLFER_ROWS = {"G": range(5, 8), "T": range(9, 12)}
+
+
+def friends_card(*, blanks: dict | None = None, names: bool = True, first_hole: int = 1) -> str:
+    lines = FRONT_NINE_CARD.splitlines()
+    rows = [[cell.strip() for cell in line.strip("|").split("|")] for line in lines[:14]]
+    rows[0][1:10] = [str(n) for n in range(first_hole, first_hole + 9)]
+    for golfer, (shots_row, _, score_row) in GOLFER_ROWS.items():
+        if names:
+            rows[shots_row][0] = golfer
+        for hole in (blanks or {}).get(golfer, []):
+            rows[score_row][hole] = ""
+    return "\n".join(card_row(row[0], row[1:]) for row in rows)
+
+
+def friends_scan(api, card: str, name: str = "G"):
+    context = FRONT_NINE_CONTEXT.format(holes="9 holes played. ")
+    return scan_ocr_text(api, api.user(f"{uuid.uuid4()}@example.com"), f"my name is {name}. {context}", card=card)
+
+
+def one_golfer_split_card(front: list, back: list) -> str:
+    return "\n".join([
+        card_row("HOLE", [*FRONT_NINE, "OUT"]), card_row("PAR", [4] * 9 + [36]), card_row("Tucker", [*front, 45]), "",
+        card_row("HOLE", [*BACK_NINE, "IN"]), card_row("PAR", [4] * 9 + [36]), card_row("Tucker", [*back, 45]),
+    ])
+
+
+@pytest.mark.parametrize(("golfer", "first_hole", "hole"), [("G", 1, 7), ("T", 1, 3), ("G", 1, 9), ("G", 10, 16)])
+def test_one_unread_hole_in_the_golfers_row_is_named(api, golfer, first_hole, hole):
+    row = {golfer: [hole - first_hole + 1]}
+    failed = friends_scan(api, friends_card(blanks=row, first_hole=first_hole), golfer)
+    neighbour = friends_scan(api, friends_card(blanks=row, first_hole=first_hole), "T" if golfer == "G" else "G")
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=hole), [hole])
+    assert neighbour.status_code == 200, neighbour.text
+
+
+def test_several_unread_holes_get_one_message_and_stay_listed_for_the_report(api):
+    failed = friends_scan(api, friends_card(blanks={"G": [2, 7], "T": [4]}))
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, [2, 7])
+
+
+def test_a_card_with_no_scores_to_read_says_so_whether_or_not_a_name_was_typed(api):
+    everyone = {"G": range(1, 10), "T": range(1, 10)}
+    lines = friends_card(blanks=everyone).splitlines()
+    for rows in GOLFER_ROWS.values():
+        for row in rows:
+            lines[row] = card_row("", [None] * 10)
+    blank = "\n".join(lines)
+
+    named = friends_scan(api, blank)
+    nameless = scan_ocr_text(api, api.user("alice@example.com"), "no putts recorded", card=blank)
+    not_a_card = friends_scan(api, "Thank you for shopping with us")
+
+    for failed in (named, nameless, not_a_card):
+        assert failed.status_code == 422, failed.text
+        assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_an_unread_hole_on_a_split_card_is_named_not_blamed_on_the_name(api):
+    alice = api.user("alice@example.com")
+    unread = lambda *holes: [None if n in holes else 5 for n in range(1, 10)]
+    scan_split = lambda front, back: scan_ocr_text(
+        api, alice, "my name is Tucker. no putts recorded", card=one_golfer_split_card(front, back)
+    )
+
+    front, both = scan_split(unread(7), unread()), scan_split(unread(7), unread(3))
+    back, blank_back = scan_split(unread(), unread(3, 4, 5)), scan_split(unread(), unread(*range(1, 10)))
+
+    assert front.status_code == 422, front.text
+    assert front.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
+    assert both.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, [7, 12])
+    assert back.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, [12, 13, 14])
+    assert blank_back.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, list(range(10, 19)))
+
+
+def test_the_only_golfer_on_a_card_hears_which_hole_without_typing_a_name(api):
+    card = nine_hole_card(("Sam", [5] * 6 + [None] + [5] * 2))
+    alone = scan_ocr_text(api, api.user("alice@example.com"), "no putts recorded", card=card)
+
+    assert alone.status_code == 422, alone.text
+    assert alone.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
+
+
+@pytest.mark.parametrize(("rows", "context"), [
+    pytest.param([("Tucker", [5] * 8)], "no putts recorded", id="a cell dropped from the row"),
+    pytest.param([("Tucker", [5] * 8 + [None])], "no putts recorded", id="a cell dropped and the row padded"),
+    pytest.param(
+        [("Tucker", [4, None, 6, 4, 7, 3, 5, 6, None])], "no putts recorded",
+        id="a cell dropped and the row padded beside a blank hole",
+    ),
+    pytest.param([("Tucker", [5] * 8 + [40])], "no putts recorded", id="the total slid under hole 9"),
+    pytest.param(
+        [("Tucker", [5] * 3 + [None] + [5] * 5), ("Tucker", [6] * 4 + [None] + [6] * 4)], "no putts recorded", id="two rows match",
+    ),
+    pytest.param(
+        [("Tucker", [2] * 9), ("Sam", [5] * 7 + [None, 5])],
+        "name on putts row. row order: putts, score", id="the score row is a neighbour's",
+    ),
+    pytest.param(
+        [("Tucker", [5] * 9), ("", [6] * 9), ("", [7] * 7 + [None, 7])],
+        "name on shots to green row. row order: shots to green, putts, score", id="the rows don't add up to one golfer",
+    ),
+    pytest.param(
+        [("Tucker", [3] * 9), ("", [2] * 9), ("Sam", [5] * 7 + [None, 5])],
+        "name on shots to green row. row order: shots to green, putts, score", id="a neighbour's row that happens to add up",
+    ),
+    pytest.param(
+        [("Tucker", [3] * 9), ("", [2] * 9), ("", [5] * 3 + [6] * 4 + [None, 6])],
+        "name on shots to green row. row order: shots to green, putts, score", id="only a few holes add up",
+    ),
+    pytest.param(
+        [
+            ("Tucker", [None] * 3 + [3] * 6), ("", [5] * 3 + [2] * 2 + [None] * 3 + [2]),
+            ("", [5] * 5 + [None] * 3 + [5]),
+        ],
+        "name on shots to green row. row order: shots to green, putts, score",
+        id="half the holes only add up if unread shots to green count as zero",
+    ),
+    pytest.param(
+        [("Tucker", [5, 5, None, 5, 5, 5, 5, 5, 40])], "no putts recorded", id="a hole blank and the total slid under hole 9",
+    ),
+])
+def test_no_hole_is_named_unless_the_row_is_surely_the_golfers(api, rows, context):
+    failed = scan_ocr_text(
+        api, api.user("alice@example.com"), f"my name is Tucker. {context}", card=nine_hole_card(*rows)
+    )
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_golfer_named_on_the_card_is_not_told_to_enter_their_name(api):
+    front = nine_hole_card(("Tucker", [5] * 5), ("Sam", [6] * 9))
+    back = "\n".join([card_row("HOLE", BACK_NINE), card_row("PAR", [4] * 9), card_row("Tucker", [5] * 5)])
+    failed = scan_ocr_text(
+        api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=f"{front}\n\n{back}"
+    )
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_scores_to_par_on_a_card_without_pars_are_not_blamed_on_the_name(api):
+    card = "\n".join([card_row("HOLE", FRONT_NINE), card_row("", [1, 0, 1, 2, 1, 0, 1, 1, 2])])
+    failed = scan_ocr_text(
+        api, api.user("alice@example.com"), "my name is Tucker. scores written to par. no putts recorded", card=card
+    )
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
+
+
+def test_a_golfers_name_signed_below_the_scores_does_not_hide_which_hole_was_unread(api):
+    signed = nine_hole_card(("Tucker", [5] * 6 + [None] + [5] * 2)) + "\n| Tucker |\n" + card_row("Tucker", [None] * 9)
+    failed = scan_ocr_text(api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=signed)
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
+
+
+def test_an_unread_hole_in_another_golfers_row_is_never_named(api):
+    card = nine_hole_card(("Sam", [5] * 7 + [None, 5]))
+    failed = scan_ocr_text(api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=card)
+
+    assert failed.status_code == 422, failed.text
+    assert failed.json() == scan_failure("PLAYER_NAME_NOT_FOUND", PLAYER_NAME_NOT_FOUND)
+
+
+def test_a_named_golfers_nine_on_a_split_out_in_card_is_read(api, scan_providers):
+    alice = api.user("alice@example.com")
+
+    def split_card(tucker_front, tucker_back):
+        def row(label, values):
+            return "| " + " | ".join([label, *values]) + " |"
+        pars = ["4", "4", "3", "5", "4", "4", "3", "5", "4", "36"]
+        blank = [""] * 10
+        return "\n".join([
+            row("Hole", [*map(str, range(1, 10)), "Out"]), "|---|" + "---|" * 10, row("Par", pars),
+            row("Sam", blank), row("Tucker", tucker_front), "",
+            row("Hole", [*map(str, range(10, 19)), "In"]), "|---|" + "---|" * 10, row("Par", pars),
+            row("Sam", blank), row("Tucker", tucker_back),
+        ])
+
+    def extract(card: str, context: str):
+        return api.client.post("/api/scan/extract", headers=alice["headers"], files=upload(),
+                               data={"ocr_text": card, "user_context": context})
+
+    nine = ["4", "5", "3", "5", "4", "5", "3", "6", "4", "39"]
+    strokes = [4, 5, 3, 5, 4, 5, 3, 6, 4]
+    played = "my name is Tucker. no putts recorded. 9 holes played"
+
+    front = extract(split_card(nine, [""] * 10), played)
+    assert front.status_code == 200, front.text
+    assert [(h["hole_number"], h["strokes"]) for h in front.json()["round"]["hole_scores"]] == list(zip(range(1, 10), strokes))
+
+    back = extract(split_card([""] * 10, nine), played)
+    assert back.status_code == 200, back.text
+    assert [(h["hole_number"], h["strokes"]) for h in back.json()["round"]["hole_scores"]] == list(zip(range(10, 19), strokes))
+
+    eighteen = extract(split_card(nine, [""] * 10), "my name is Tucker. no putts recorded")
+    assert eighteen.status_code == 422, eighteen.text
 
 
 def test_scan_error_message_matches_what_was_detected(api, scan_providers):
@@ -886,13 +2255,11 @@ def test_scan_error_message_matches_what_was_detected(api, scan_providers):
 
     nobody = extract(EAGLE_VINES_WITH_INITIALS, "Zed")
     assert nobody.status_code == 422, nobody.text
-    assert nobody.json() == {"detail": UNCLEAR_PLAYER_NAME, "failure": {"category": "unreadable_scores", "stage": "parse"}}
+    assert nobody.json() == scan_failure("PLAYER_NAME_NOT_FOUND", PLAYER_NAME_NOT_FOUND)
 
     unreadable = extract(INCOMPLETE_FULL_ROW, "Tucker")
     assert unreadable.status_code == 422, unreadable.text
-    assert unreadable.json() == {
-        "detail": UNREADABLE_SCORE_ROWS, "failure": {"category": "unreadable_scores", "stage": "parse"},
-    }
+    assert unreadable.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
 @pytest.fixture
@@ -949,6 +2316,14 @@ def test_scan_keeps_hole_identity_and_only_reports_complete_par(api, scan_markdo
     assert len(response.json()["round"]["hole_scores"]) == 18
 
 
+def review_note(hole: int, field: str, reason: str) -> dict:
+    return {"hole_number": hole, "field": field, "message": SCAN_REVIEW_REASONS[reason]}
+
+
+def notes_on_the_front(body: dict) -> list:
+    return [note for note in body["review_notes"] if note["hole_number"] in FRONT_NINE]
+
+
 def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_markdown):
     state, _ = scan_markdown
     state["text"] = scan_table([-4] + [1] * 17, [4] * 18)
@@ -958,6 +2333,7 @@ def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_ma
     body = response.json()
     assert body["round"]["hole_scores"][0]["strokes"] is None
     assert "Hole 1 score couldn't be read; check it" in body["fields_needing_review"]
+    assert body["review_notes"] == [review_note(1, "strokes", "strokes_misread")]
     assert body["confidence"]["hole_scores"][0]["fields"]["strokes"]["level"] == "very_low"
 
     state["text"] = "\n".join([
@@ -974,6 +2350,7 @@ def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_ma
     body = response.json()
     assert body["round"]["hole_scores"][0]["strokes"] == 3
     assert "Hole 1 score sign corrected (birdie vs bogey disambiguated)" in body["fields_needing_review"]
+    assert notes_on_the_front(body) == [review_note(1, "strokes", "sign_corrected")]
     assert body["confidence"]["hole_scores"][0]["fields"]["strokes"]["level"] == "high"
     assert body["confidence"]["hole_scores"][1]["fields"]["strokes"]["level"] == "high"
 
@@ -985,7 +2362,22 @@ def test_scan_misread_and_conflicting_scores_are_flagged_for_review(api, scan_ma
     body = response.json()
     assert body["round"]["hole_scores"][0]["strokes"] == 6
     assert "Hole 1 score breakdown conflicts with total strokes" in body["fields_needing_review"]
+    assert notes_on_the_front(body) == [review_note(1, "strokes", "breakdown_conflict")]
     assert body["confidence"]["hole_scores"][0]["fields"]["strokes"]["level"] == "medium"
+
+
+def test_doubtful_putts_and_shots_to_green_come_with_their_own_note(api):
+    card = nine_hole_card(
+        ("Tucker", [4, 4, 4, 4, 3, 4, 4, 4, 4]), ("", [2, 2, 2, 2, 4, 2, 2, 2, 2]), ("", [2, 2, 5, 2, 1, 2, 2, 2, 2]),
+    )
+    context = "my name is Tucker. 9 holes played. name on score row. row order: score, putts, shots to green"
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), context, card=card)
+
+    assert scanned.status_code == 200, scanned.text
+    assert scanned.json()["review_notes"] == [
+        review_note(3, "shots_to_green", "shots_exceed_strokes"), review_note(5, "putts", "putts_exceed_strokes"),
+    ]
 
 
 @pytest.mark.parametrize("route", ["ocr", "extract"])
@@ -1001,7 +2393,9 @@ def test_scan_rejects_oversized_ocr_at_both_boundaries(api, scan_markdown, route
     assert response.status_code == 422, response.text[:300]
     expected = {"detail": "This file has more text than a scorecard. Try a photo of just the card."}
     if route == "extract":
-        expected["failure"] = {"category": "unreadable_scores", "stage": "ocr"}
+        expected["failure"] = {
+            "category": "unreadable_scores", "stage": "ocr", "reason": "OCR_TEXT_TOO_LONG", "holes": [],
+        }
     assert response.json() == expected
     assert len(calls["merge"]) == (0 if source == "provider" else 1)
 
@@ -1649,9 +3043,10 @@ def test_stats_endpoints_answer_from_seeded_rounds(api):
         })
         assert response.status_code == 200, response.text
     dashboard = get(paths["dashboard"]).json()
-    assert dashboard["handicap_index"] == body["dashboard"]["handicap_index"]
+    assert dashboard["handicap_index"] == 3.1
     assert dashboard["scoring_average_l5"] == 82.0
-    assert sum(row["used"] for row in dashboard["whs"]["rows"]) == dashboard["whs"]["count_used"] == 1
+    assert dashboard["whs"]["window_size"] == 20
+    assert sum(row["used"] for row in dashboard["whs"]["rows"]) == dashboard["whs"]["count_used"] == 8
 
     edited = api.client.put(f"/api/rounds/{rounds[0]}", headers=alice["headers"],
                             json={"hole_scores": [{"hole_number": 1, "strokes": 5, "putts": 3}]})
@@ -1870,9 +3265,63 @@ def test_failed_scan_reports_are_anonymous_and_validated(api):
     assert (saved.status_code, saved.json()) == (200, {"status": "saved"})
     [report] = store.reports
     assert {f.name for f in dataclasses.fields(report)} == {
-        "image", "media_type", "retry_key", "category", "stage", "http_status", "schema_version"}
+        "image", "media_type", "retry_key", "category", "stage", "http_status", "schema_version",
+        "reason", "holes", "message"}
     assert (report.image, report.media_type, str(report.retry_key), report.category) == (
         image, "image/png", key, "unreadable_scores")
+    assert (report.reason, report.holes, report.message) == (None, (), None)
+
+
+@pytest.mark.parametrize(("card", "name", "reason"), [
+    (lambda: friends_card(blanks={"G": [7]}), "G", "HOLE_NOT_READ"),
+    (lambda: friends_card(blanks={"G": [1, 5, 9]}), "G", "HOLES_NOT_READ"),
+    (lambda: nine_hole_card(("Sam", [5] * 9)), "Zed", "PLAYER_NAME_NOT_FOUND"),
+    (lambda: nine_hole_card(("", [None] * 9)), "G", "UNREADABLE_SCORE_ROWS"),
+])
+def test_a_failed_scans_report_keeps_its_reason_and_the_message_the_golfer_saw(api, card, name, reason):
+    failed = friends_scan(api, card(), name)
+    failure = failed.json()["failure"]
+    assert failure["reason"] == reason
+    store = MemoryReportStore()
+    api.client.app.dependency_overrides[scan_reports.get_scan_report_store] = lambda: store
+
+    saved = api.client.post("/api/scan/reports", files={"file": ("card.png", png_bytes(), "image/png")},
+                            data={"metadata": report_metadata(**failure)})
+
+    assert (saved.status_code, saved.json()) == (200, {"status": "saved"})
+    [report] = store.reports
+    assert (report.reason, list(report.holes)) == (reason, failure["holes"])
+    assert report.message == failed.json()["detail"]
+    assert name not in str(report.message).split()
+
+
+@pytest.mark.parametrize("extra", [
+    {"reason": "TUCKERS_PRIVATE_NOTE"},
+    {"reason": "HOLE_NOT_READ", "holes": [19]},
+    {"reason": "HOLE_NOT_READ", "holes": [0]},
+    {"reason": "HOLE_NOT_READ", "holes": ["7"]},
+    {"reason": "HOLE_NOT_READ", "holes": [True]},
+    {"reason": "HOLE_NOT_READ", "holes": ["Tuckers private note"]},
+    {"reason": "HOLE_NOT_READ", "holes": []},
+    {"reason": "HOLE_NOT_READ", "holes": [4, 7]},
+    {"reason": "HOLES_NOT_READ", "holes": [7]},
+    {"reason": "HOLES_NOT_READ", "holes": [7, 7]},
+    {"reason": "HOLES_NOT_READ", "holes": [7, 4]},
+    {"reason": "PLAYER_NAME_NOT_FOUND", "holes": [7]},
+    {"holes": [7]},
+    {"reason": "HOLE_NOT_READ", "holes": [7], "category": "network_error"},
+    {"message": "Tuckers private note"},
+    {"reason": "PLAYER_NAME_NOT_FOUND", "message": "Tuckers private note"},
+])
+def test_a_report_takes_only_a_known_reason_and_real_holes(api, extra):
+    store = MemoryReportStore()
+    api.client.app.dependency_overrides[scan_reports.get_scan_report_store] = lambda: store
+
+    refused = api.client.post("/api/scan/reports", files={"file": ("card.png", png_bytes(), "image/png")},
+                              data={"metadata": report_metadata(**extra)})
+
+    assert (refused.status_code, refused.json()) == (422, {"detail": REPORT_METADATA_INVALID})
+    assert store.reports == []
 
 
 def test_scan_uploads_are_rejected_before_ocr(api, scan_providers):

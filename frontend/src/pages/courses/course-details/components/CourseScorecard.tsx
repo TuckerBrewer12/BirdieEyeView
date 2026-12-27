@@ -68,12 +68,12 @@ export function CourseScorecard({ teeLine, nines, played }: CourseScorecardProps
   const shown = rows.filter((row) => row !== false);
 
   return (
-    <ScorecardCard data-slot="course-scorecard" bar={teeLine}>
+    <ScorecardCard data-slot="course-scorecard" bar={teeLine} sides={nines.map((nine) => nine.side)}>
       {(side) => (
         <ScorecardGrid
           nines={side ? nines.filter((nine) => nine.side === side) : nines}
           nineLabel={(nine) => (nine.side === "front" ? "Out" : "In")}
-          withTot={side == null}
+          withTot={side == null && course != null}
           rows={shown}
         />
       )}

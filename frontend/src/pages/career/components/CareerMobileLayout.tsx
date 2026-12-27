@@ -1,25 +1,13 @@
-import { PageTitle, ToggleGroup, ToggleGroupItem } from "@/brand";
-import { MILESTONE_GROUPS } from "../model";
-import {
-  MILESTONE_GROUP_LABEL,
-  NO_NEW_RECORDS,
-  newRecordsNote,
-  noRoundsInWindow,
-  scoreMixNote,
-  totalsTitle,
-} from "../present";
+import { PageTitle } from "@/brand";
+import { EIGHTEEN_HOLE_TITLES, NINE_HOLE_TITLES, noRoundsInWindow, scoreMixNote, totalsTitle } from "../present";
 import type { CareerLayoutProps } from "./CareerDesktopLayout";
 import { CareerWindowPicker } from "./CareerWindowPicker";
 import { HandicapTrendCard } from "./HandicapTrendCard";
-import { MilestonesCard } from "./MilestonesCard";
+import { PhoneRecordsAndMilestones } from "./PhoneRecordsAndMilestones";
 import { PlayerProfileCard } from "./PlayerProfileCard";
-import { RecordsCard } from "./RecordsCard";
 import { TotalsCard } from "./TotalsCard";
 
 export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerLayoutProps) {
-  const group = vm.milestoneGroup;
-  const scoring = group === "scoring";
-
   return (
     <div className="flex flex-col gap-4 pt-2 pb-6">
       <div className="flex flex-col gap-3">
@@ -41,30 +29,21 @@ export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerL
         holeInOnes={figures.holeInOnes}
       />
       <PlayerProfileCard profile={career.profile} compact />
-      <RecordsCard records={figures.records} onOpenRound={onOpenRound} />
-      <MilestonesCard
-        title="Milestones"
-        milestones={figures[group]}
-        note={scoring && figures.newRecords != null ? newRecordsNote(figures.newRecords, career.windowDays) : null}
-        empty={scoring ? NO_NEW_RECORDS : undefined}
+      <PhoneRecordsAndMilestones
+        figures={figures}
+        titles={EIGHTEEN_HOLE_TITLES}
+        windowDays={career.windowDays}
+        group={vm.milestoneGroup}
+        onGroupChange={vm.setMilestoneGroup}
         onOpenRound={onOpenRound}
-        controls={
-          <ToggleGroup
-            data-slot="milestone-tabs"
-            aria-label="Milestones"
-            value={[group]}
-            onValueChange={(values) => {
-              const next = MILESTONE_GROUPS.find((option) => option === values[0]);
-              if (next) vm.setMilestoneGroup(next);
-            }}
-          >
-            {MILESTONE_GROUPS.map((option) => (
-              <ToggleGroupItem key={option} value={option}>
-                {MILESTONE_GROUP_LABEL[option]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        }
+      />
+      <PhoneRecordsAndMilestones
+        figures={figures.nineHoles}
+        titles={NINE_HOLE_TITLES}
+        windowDays={career.windowDays}
+        group={vm.nineHoleMilestoneGroup}
+        onGroupChange={vm.setNineHoleMilestoneGroup}
+        onOpenRound={onOpenRound}
       />
     </div>
   );

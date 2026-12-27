@@ -77,7 +77,9 @@ def test_app_configuration_wires_real_encryption_and_sanitation_without_database
     from uuid import UUID
     restored = store.retrieve(UUID(values["retry_key"]))
     assert restored.metadata.category == values["category"]
-    assert set(restored.metadata.model_dump()) == {"schema_version", "retry_key", "category", "stage", "http_status", "media_type"}
+    assert set(restored.metadata.model_dump()) == {
+        "schema_version", "retry_key", "category", "stage", "http_status", "media_type", "reason", "holes", "message",
+    }
     assert len(store.client.objects) == 2
     assert sum(key.endswith(".bev") for key in store.client.objects) == 1
 
@@ -115,6 +117,7 @@ def test_anonymous_report_has_only_allowlisted_data_and_retries_are_idempotent()
     assert (report.category, report.stage, report.http_status) == ("unreadable_scores", "parse", 422)
     assert set(asdict(report)) == {
         "image", "media_type", "retry_key", "category", "stage", "http_status", "schema_version",
+        "reason", "holes", "message",
     }
     assert "private-user" not in repr(report)
 
@@ -246,4 +249,6 @@ def test_unreadable_scan_and_invalid_upload_have_distinct_categories():
         files={"file": ("card.png", image_bytes(), "image/png")},
     )
     assert unreadable.status_code == 422
-    assert unreadable.json()["failure"] == {"category": "unreadable_scores", "stage": "parse"}
+    assert unreadable.json()["failure"] == {
+        "category": "unreadable_scores", "stage": "parse", "reason": "UNREADABLE_SCORE_ROWS", "holes": [],
+    }

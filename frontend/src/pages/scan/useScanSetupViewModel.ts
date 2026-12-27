@@ -1,5 +1,5 @@
 import { useCallback } from "react";
-import { teeOptions, type TeeChoice } from "@/domain";
+import { teeOptions, type RoundFormat, type TeeChoice } from "@/domain";
 import { useCourseSearch, type CourseSearch } from "@/data/useCourseSearch";
 import type { CourseSummary } from "@/domain/course";
 import { coursesRepository, type CoursesRepository } from "../courses/coursesRepository";
@@ -23,6 +23,9 @@ export interface ScanSetupViewModel {
   date: string;
   setDate: (date: string) => void;
   today: string;
+
+  holes: RoundFormat;
+  setHoles: (holes: RoundFormat) => void;
 
   start: () => void;
   reset: () => void;
@@ -89,6 +92,9 @@ export function useScanSetupViewModel(
     date: setup.date,
     setDate: (date) => update({ date }),
     today: todayIso(),
+
+    holes: setup.holes,
+    setHoles: (holes) => update({ holes }),
 
     start,
     reset: resetSearch,

@@ -11,7 +11,8 @@ import type { TryItYourselfViewModel } from "../useTryItYourselfViewModel";
 
 const ScanningCard = lazyWithPreload(() => import("./TryItCards").then((m) => m.ScanningCard));
 const SetupCard = lazyWithPreload(() => import("./TryItCards").then((m) => m.SetupCard));
-const TRY_IT_CARDS = [ScanningCard, SetupCard];
+const PlayerCard = lazyWithPreload(() => import("./TryItCards").then((m) => m.PlayerCard));
+const TRY_IT_CARDS = [ScanningCard, SetupCard, PlayerCard];
 
 export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }) {
   const previewUrl = useFilePreview(viewModel.photo);
@@ -57,6 +58,18 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
           >
             <Suspense fallback={null}>
               <ScanningCard viewModel={viewModel} previewUrl={previewUrl} />
+            </Suspense>
+          </motion.div>
+        ) : viewModel.playerChoice ? (
+          <motion.div
+            key="player"
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: tokens.motion.scanStep.upload }}
+          >
+            <Suspense fallback={null}>
+              <PlayerCard viewModel={viewModel} choice={viewModel.playerChoice} />
             </Suspense>
           </motion.div>
         ) : viewModel.photo ? (

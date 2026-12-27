@@ -9,11 +9,11 @@ from services.scorecard_table import parse_int_cell, split_pipe_row
 Section = Tuple[List[str], Dict[int, int], int]
 
 
-def find_hole_column_map(raw_lines: List[str]) -> Optional[Dict[int, int]]:
+def find_hole_column_map(raw_lines: List[str], *, nine_holes_played: bool = False) -> Optional[Dict[int, int]]:
     col_map = _find_col_map_in_lines(raw_lines)
     if col_map is None:
         return None
-    if min(col_map.keys()) != 1:
+    if min(col_map.keys()) != 1 and not (nine_holes_played and min(col_map) == HOLES_PER_NINE + 1):
         return None
     return col_map
 

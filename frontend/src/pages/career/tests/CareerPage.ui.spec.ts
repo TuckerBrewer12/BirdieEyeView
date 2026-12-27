@@ -1,4 +1,10 @@
-import { BREAK_80_ROUND_ID, LOWEST_ROUND_ID, test } from "./CareerPage.robot";
+import {
+  BREAK_80_ROUND_ID,
+  LOWEST_NINE_ROUND_ID,
+  LOWEST_ROUND_ID,
+  NINE_BREAK_38_ROUND_ID,
+  test,
+} from "./CareerPage.robot";
 
 test("career asks for every round, the same request as Analytics' All", async ({ career }) => {
   await career.open();
@@ -89,6 +95,39 @@ test("a year on, a putting milestone first reached before the last year drops ou
   await career.seesMilestone("GIR milestones", "9/18 GIR", true);
 });
 
+test("the 9-hole records and milestones follow the window", async ({ career }) => {
+  await career.openLater();
+  await career.seesRecord("Lowest nine", "36", "9-hole records");
+  await career.seesMilestone("9-hole milestones", "Break 40", true);
+  await career.seesMilestone("9-hole milestones", "Nine under par", false);
+  await career.seesMilestone("9-hole putting milestones", "Break 14 putts", true);
+
+  await career.pickWindow("Last 365 days");
+
+  await career.seesMilestoneNote("9-hole milestones", "1 new personal record in the last 365 days.");
+  await career.seesMilestone("9-hole milestones", "Break 38", true);
+  await career.seesNoMilestone("9-hole milestones", "Break 40");
+  await career.seesMilestone("9-hole putting milestones", "Break 14 putts", false);
+  await career.seesMilestone("9-hole GIR milestones", "5/9 GIR", true);
+  await career.seesRecord("Fewest putts", "14", "9-hole records");
+});
+
+test("a 9-hole record opens the round its nine was played in", async ({ career }) => {
+  await career.open();
+
+  await career.openRecord("Lowest nine", "9-hole records");
+
+  await career.isAtRound(LOWEST_NINE_ROUND_ID);
+});
+
+test("a 9-hole milestone opens the round its nine was first reached in", async ({ career }) => {
+  await career.open();
+
+  await career.openMilestone("9-hole milestones", "Break 38");
+
+  await career.isAtRound(NINE_BREAK_38_ROUND_ID);
+});
+
 test("the handicap trend follows the window: every round, then only the last year's", async ({ career }) => {
   await career.openLater();
   await career.seesTrendRounds("24 rounds");
@@ -143,5 +182,16 @@ test.describe("on a phone", () => {
     await career.tapMilestoneTab("GIR");
     await career.seesMilestone("Milestones", "9/18 GIR", true);
     await career.seesNoMilestone("Milestones", "Break 30 putts");
+  });
+
+  test("the 9-hole milestone tabs switch their own list and leave the 18-hole one alone", async ({ career }) => {
+    await career.open();
+    await career.seesMilestone("9-hole milestones", "Break 38", true);
+
+    await career.tapMilestoneTab("GIR", "9-hole milestones");
+
+    await career.seesMilestone("9-hole milestones", "5/9 GIR", true);
+    await career.seesNoMilestone("9-hole milestones", "Break 38");
+    await career.seesMilestone("Milestones", "Break 80", true);
   });
 });

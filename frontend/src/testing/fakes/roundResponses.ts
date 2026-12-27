@@ -20,6 +20,7 @@ export interface StoredRound {
   notes: string | null;
   course_name_played: string | null;
   user_tee: UserTeeDto | null;
+  intended_holes?: number[] | null;
 }
 
 type ScoreKind = NonNullable<HoleScoreDto["kind"]>;
@@ -36,9 +37,27 @@ function holeHandicap(round: StoredRound, hole: StoredHole): number | null {
   return round.course?.holes.find((h) => h.number === hole.hole_number)?.handicap ?? hole.handicap_played;
 }
 
-function teePlayed(
-  round: StoredRound,
-): { total_yardage?: number | null; hole_yardages: Record<string, number>; course_handicap?: number | null } | null {
+function intendedHoles(round: StoredRound): number[] | null {
+  if (round.intended_holes) return round.intended_holes;
+  const layout = round.course?.holes.length ?? 0;
+  if (layout === 9) return holeNumbers(1, 9);
+  if (layout === 18 || new Set(round.hole_scores.map((h) => h.hole_number)).size === 18) return holeNumbers(1, 18);
+  return null;
+}
+
+function playedNine(round: StoredRound): { first: number; last: number } | null {
+  const intended = intendedHoles(round);
+  if (intended?.length !== 9) return null;
+  return { first: intended[0], last: intended[8] };
+}
+
+function teePlayed(round: StoredRound): {
+  total_yardage?: number | null;
+  hole_yardages: Record<string, number>;
+  course_handicap?: number | null;
+  front_nine_course_handicap?: number | null;
+  back_nine_course_handicap?: number | null;
+} | null {
   const color = round.tee_box?.toLowerCase();
   const tee = color ? round.course?.tees.find((t) => t.color?.toLowerCase() === color) : undefined;
   return tee ?? round.user_tee ?? null;
@@ -51,6 +70,8 @@ function holeYardage(round: StoredRound, holeNumber: number): number | null {
 function totalYardage(round: StoredRound): number | null {
   const tee = teePlayed(round);
   if (!tee) return null;
+  const nine = playedNine(round);
+  if (nine) return allOrNull(holeNumbers(nine.first, nine.last).map((n) => holeYardage(round, n)));
   if (tee.total_yardage != null) return tee.total_yardage;
   const yards = Object.values(tee.hole_yardages);
   return yards.length > 0 ? sum(yards) : null;
@@ -64,6 +85,8 @@ function kindFor(toPar: number | null): ScoreKind | null {
 }
 
 function roundPar(round: StoredRound): number | null {
+  const nine = playedNine(round);
+  if (nine) return nineFigures(round, nine.first, nine.last).par;
   if (round.course) return coursePar(round.course);
   const pars = round.hole_scores.map((h) => h.par_played).filter((p): p is number => p != null);
   return pars.length > 0 ? sum(pars) : null;
@@ -82,7 +105,13 @@ function toPar(round: StoredRound, total: number | null): number | null {
 }
 
 function courseHandicap(round: StoredRound): number | null {
-  return holesPlayed(round) >= 18 ? (teePlayed(round)?.course_handicap ?? null) : null;
+  const nine = playedNine(round);
+  const tee = teePlayed(round);
+  if (nine) {
+    if (nineTotal(round.hole_scores, nine.first, nine.last) == null) return null;
+    return (nine.first === 1 ? tee?.front_nine_course_handicap : tee?.back_nine_course_handicap) ?? null;
+  }
+  return holesPlayed(round) >= 18 ? (tee?.course_handicap ?? null) : null;
 }
 
 function nineTotal(holes: StoredHole[], first: number, last: number): number | null {
@@ -205,25 +234,34 @@ export function roundResponse(round: StoredRound): RoundDto {
     ...figured,
     course: round.course ? courseResponse(round.course) : null,
     hole_scores: holes,
-    intended_holes: null,
+    intended_holes: intendedHoles(round),
     course_handicap: handicap,
     net_score: handicap != null && figured.total_score != null ? figured.total_score - handicap : null,
     worst_stretch: worstStretch(round),
   };
 }
 
+function roundFormat(round: StoredRound): 9 | 18 | null {
+  const intended = intendedHoles(round);
+  return intended ? (intended.length === 9 ? 9 : 18) : null;
+}
+
 export function listRanks(rounds: StoredRound[]): { best: number | null; worst: number | null }[] {
   const keyed = rounds.map((round, i) => {
     const scored = round.hole_scores.filter((h) => h.strokes != null);
     const total = scored.length > 0 ? sum(scored.map((h) => h.strokes!)) : null;
-    return { i, short: holesPlayed(round) < 18, toPar: toPar(round, total) };
+    const nine = roundFormat(round) === 9;
+    return { i, nine, short: holesPlayed(round) < (nine ? 9 : 18), toPar: toPar(round, total) };
   });
   const placed = keyed.filter((k) => k.toPar != null);
+  const groups = [placed.filter((k) => !k.nine), placed.filter((k) => k.nine)];
   const place = (direction: 1 | -1) => {
     const ranks: (number | null)[] = rounds.map(() => null);
-    [...placed]
-      .sort((a, b) => Number(a.short) - Number(b.short) || direction * (a.toPar! - b.toPar!) || a.i - b.i)
-      .forEach((k, at) => (ranks[k.i] = at + 1));
+    for (const group of groups) {
+      [...group]
+        .sort((a, b) => Number(a.short) - Number(b.short) || direction * (a.toPar! - b.toPar!) || a.i - b.i)
+        .forEach((k, at) => (ranks[k.i] = at + 1));
+    }
     return ranks;
   };
   const best = place(1);
@@ -243,6 +281,7 @@ export function summaryResponse(
     course_name: round.course_name_played ?? round.course?.name ?? null,
     tee_box: round.tee_box,
     date: round.date,
+    holes: roundFormat(round),
     total_score,
     to_par,
     front_nine,
@@ -277,5 +316,6 @@ export function storedFromRound(round: RoundDto): StoredRound {
     notes: round.notes,
     course_name_played: round.course_name_played,
     user_tee: round.user_tee,
+    intended_holes: round.intended_holes,
   };
 }

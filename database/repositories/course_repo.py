@@ -9,7 +9,7 @@ from database.connection import write_transaction
 from database.converters import course_from_rows, course_to_row, tee_yardages_to_rows, tee_to_row, tee_ratings_to_rows
 from database.exceptions import DuplicateError, DuplicateProviderIdError, IntegrityError, NotFoundError
 from database.repositories import course_summaries
-from database.repositories.course_gaps import fill_hole_gaps, fill_tee_gaps
+from database.repositories.course_gaps import fill_hole_gaps, fill_tee_gaps, grow_nine_hole_course
 
 _PROVIDER_ID_INDEXES = {"idx_courses_external_master", "idx_courses_external_owner"}
 
@@ -248,6 +248,13 @@ class CourseRepositoryDB:
                     normalized_yardages,
                     rating_holes,
                 )
+
+    async def grow_to_eighteen(self, course_id: str, holes: List[Hole], *, connection=None) -> None:
+        cid = UUID(course_id)
+        async with write_transaction(self._pool, connection) as conn:
+            layout = await conn.fetchval("SELECT total_holes FROM courses.courses WHERE id=$1 FOR UPDATE", cid)
+            if layout == HOLES_PER_NINE:
+                await grow_nine_hole_course(conn, cid, holes)
 
     async def create_course(self, course: Course, *, user_id: Optional[str] = None, connection=None) -> Course:
         try:
