@@ -12,7 +12,7 @@ interface FriendRowProps {
 
 export function FriendRow({ friend, onRest }: FriendRowProps) {
   const wide = useFromBreakpoint("md");
-  const seen = useRestingInView<HTMLDivElement>(() => onRest(friend.id));
+  const link = useRestingInView<HTMLAnchorElement>(() => onRest(friend.id));
   const name = personName(friend);
   const row = (
     <PersonRow
@@ -21,7 +21,7 @@ export function FriendRow({ friend, onRest }: FriendRowProps) {
       detail={friendDetail(friend)}
       actions={
         wide ? (
-          <Button variant="outline" size="sm" render={<Link to={compareLink(friend.id)} />} aria-label={`Compare with ${name}`}>
+          <Button variant="outline" size="sm" render={<Link ref={link} to={compareLink(friend.id)} />} aria-label={`Compare with ${name}`}>
             Compare
           </Button>
         ) : (
@@ -30,19 +30,14 @@ export function FriendRow({ friend, onRest }: FriendRowProps) {
       }
     />
   );
+  if (wide) return row;
   return (
-    <div ref={seen}>
-      {wide ? (
-        row
-      ) : (
-        <RowButton
-          render={<Link to={compareLink(friend.id)} />}
-          aria-label={`Compare with ${name}`}
-          className="block w-full active:bg-muted"
-        >
-          {row}
-        </RowButton>
-      )}
-    </div>
+    <RowButton
+      render={<Link ref={link} to={compareLink(friend.id)} />}
+      aria-label={`Compare with ${name}`}
+      className="block w-full active:bg-muted"
+    >
+      {row}
+    </RowButton>
   );
 }
