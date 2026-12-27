@@ -4,10 +4,14 @@ from statistics import mode
 from typing import Dict, List, Optional, Tuple
 
 from models.hole import HOLES_PER_NINE
+from models.hole_layout import BACK_NINE, FRONT_NINE
 from services.mistral_ocr_service import MistralOCRService, align_rows_to_header
-from services.scorecard_table import parse_int_cell, split_pipe_row
+from services.scorecard_table import first_data_column, identify_row_label, parse_int_cell, split_pipe_row
 
 Section = Tuple[List[str], Dict[int, int]]
+
+NEXT_PHOTO = "<!-- next photo -->"
+_NOT_HOLE_LABELS = {"par", "handicap", "tee"}
 
 
 def find_hole_column_map(raw_lines: List[str], *, nine_holes_played: bool = False) -> Optional[Dict[int, int]]:
@@ -19,7 +23,49 @@ def find_hole_column_map(raw_lines: List[str], *, nine_holes_played: bool = Fals
     return col_map
 
 
+def printed_nines(lines: List[str]) -> Dict[int, Section]:
+    blocks = _split_pipe_blocks(lines)
+    sections = {nine[0]: _section_of_nine(blocks, nine) for nine in (FRONT_NINE, BACK_NINE)}
+    return {first_hole: section for first_hole, section in sections.items() if section}
+
+
+def _section_of_nine(blocks: List[List[str]], nine: Tuple[int, ...]) -> Optional[Section]:
+    for n, block in enumerate(blocks):
+        for line in block:
+            printed = _printed_holes(line)
+            if set(nine) <= set(printed):
+                header = split_pipe_row(line)
+                other_holes = [col for hole, col in printed.items() if hole not in nine]
+                aligned = [row for block in blocks[n:] for row in _align_block(block, header)]
+                rows = [_without_columns(row, other_holes, len(header)) for row in aligned]
+                return rows, {hole: printed[hole] for hole in nine}
+    return None
+
+
+def _printed_holes(line: str) -> Dict[int, int]:
+    col_map = _find_col_map_in_lines([line])
+    if col_map is None or identify_row_label(split_pipe_row(line), first_data_column(col_map)) in _NOT_HOLE_LABELS:
+        return {}
+    return col_map
+
+
+def _without_columns(line: str, columns: List[int], width: int) -> str:
+    cells = split_pipe_row(line)
+    if not columns or len(cells) != width:
+        return line
+    return MistralOCRService.rows_to_markdown([["" if col in columns else cell for col, cell in enumerate(cells)]])
+
+
+def _sections_by_photo(raw_lines: List[str]) -> Optional[Tuple[Section, Section]]:
+    at = raw_lines.index(NEXT_PHOTO)
+    front = printed_nines(raw_lines[:at]).get(FRONT_NINE[0])
+    back = printed_nines(raw_lines[at + 1:]).get(BACK_NINE[0])
+    return (front, back) if front and back else None
+
+
 def split_sections(raw_lines: List[str]) -> Optional[Tuple[Section, Section]]:
+    if NEXT_PHOTO in raw_lines:
+        return _sections_by_photo(raw_lines)
     blocks = _split_pipe_blocks(raw_lines)
     front_at = back_at = None
     front_map = back_map = None

@@ -199,6 +199,7 @@ class _Nine:
     lines: List[_GolferLine]
     labeled: List[_GolferLine]
     col_map: Dict[int, int]
+    unlabeled_print: List[int]
 
     @property
     def written(self) -> List[_GolferLine]:
@@ -295,20 +296,29 @@ def _par_row_without_a_label(half: Half, other: Half, *, to_par: bool) -> Tuple[
     return pars[0][0] if len(pars) == 1 else None, len(pars) == 1 or not alike
 
 
+def _is_unlabeled_handicap_row(line: str, col_map: Dict[int, int]) -> bool:
+    cells = split_pipe_row(line)
+    values = extract_values_by_col_map(cells, col_map, parse_fn=parse_int_cell).values()
+    one_of_each = len({value for value in values if value is not None and 1 <= value <= 18}) == len(col_map)
+    has_total = any(parse_int_cell(cell) is not None for cell in cells[max(col_map.values(), default=0) + 1:])
+    return one_of_each and not has_total and not any(cell.strip(_EMPTY_MARKS) for cell in cells[:first_data_column(col_map)])
+
+
 def _golfers_nine(half: Half, par_row: Optional[int]) -> _Nine:
     lines, col_map = half
     found: List[_GolferLine] = []
     labeled: List[_GolferLine] = []
+    unlabeled_print = [idx for idx, line in enumerate(lines) if idx == par_row or _is_unlabeled_handicap_row(line, col_map)]
     for idx, line in enumerate(lines):
         cells = split_pipe_row(line)
-        if not cells or idx == par_row or identify_row_label(cells, first_data_column(col_map)) == "par":
+        if not cells or idx in unlabeled_print or identify_row_label(cells, first_data_column(col_map)) == "par":
             continue
         if not _is_printed_row(cells, col_map):
             found.append(_GolferLine(idx, cells, golfer_in_label(cells, col_map), _is_written(cells, col_map)))
             labeled += [found[-1]] if found[-1].names else []
         elif not any(row.written for row in found):
             found = []
-    return _Nine(found, labeled, col_map)
+    return _Nine(found, labeled, col_map, unlabeled_print)
 
 
 def line_up_nines(front: Half, back: Half, row_hints: dict, diagnostics: List[str]) -> SplitNines:
@@ -453,6 +463,11 @@ def _player_layout(
     return one_row_each if _layout_fits(rows, col_map, row_hints, one_row_each) else None
 
 
+def _without_rows(half: Half, rows: List[int]) -> Half:
+    lines, col_map = half
+    return ["" if idx in rows else line for idx, line in enumerate(lines)], col_map
+
+
 def card_players(
     halves: List[Tuple[List[str], Dict[int, int]]], row_hints: dict, diagnostics: List[str]
 ) -> Optional[List[List[Optional[int]]]]:
@@ -462,6 +477,7 @@ def card_players(
         if not (nines.in_order and nines.names_agree) and not one_nine_is_enough:
             diagnostics.append("players not numbered: the nines do not line up")
             return None
+        halves = [_without_rows(half, nine.unlabeled_print) for half, nine in zip(halves, (nines.front, nines.back))]
     layout: Optional[PlayerLayout] = None
     anchors_by_half: List[List[int]] = []
     for lines, col_map in halves:

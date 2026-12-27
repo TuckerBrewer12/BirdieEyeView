@@ -6011,6 +6011,17 @@
             ],
             "title": "Ocr Text"
           },
+          "second_ocr_text": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Second Ocr Text"
+          },
           "user_context": {
             "anyOf": [
               {

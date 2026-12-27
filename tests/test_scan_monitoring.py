@@ -1,3 +1,5 @@
+import json
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -6,7 +8,7 @@ from sentry_sdk.transport import Transport
 
 import api.main
 from api.dependencies import get_db, get_optional_current_user
-from api.monitoring import SCAN_OUTCOME_TAG, init_monitoring, scan_aware_sampler
+from api.monitoring import SCAN_OUTCOME_TAG, SCAN_PHOTOS_TAG, init_monitoring, scan_aware_sampler
 from tests.test_scan_assembly import _load_hmb_markdown
 from tests.test_scan_report_routes import client_for, image_bytes
 
@@ -134,3 +136,52 @@ def test_a_card_waiting_for_the_golfer_to_choose_a_player_is_not_a_failed_scan(t
     [tags] = [event["tags"] for event in transactions if SCAN_OUTCOME_TAG in (event.get("tags") or {})]
     assert tags[SCAN_OUTCOME_TAG] == "choose_player"
     assert not {"scan.failure_category", "scan.failure_stage"} & set(tags)
+
+
+FRONT_SIDE = """
+| HOLE | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | OUT |
+| Kimberly | 6 | 7 | 4 | 6 | 5 | 7 | 5 | 4 | 5 | 49 |
+""".strip()
+BACK_SIDE = FRONT_SIDE.replace("1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | OUT", "10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | IN", 1)
+CARD_TEXT = ("Kimberly", "6 | 7 | 4", "'6', '7', '4'", "next photo", "HOLE |")
+
+
+def extract_two(client, first, second):
+    client.app.dependency_overrides[get_optional_current_user] = lambda: SimpleNamespace(id="golfer")
+    return client.post(
+        "/api/scan/extract", files={"file": ("card.png", image_bytes(), "image/png")},
+        data={"ocr_text": first, "second_ocr_text": second, "user_context": "my name is Kimberly. no putts recorded"},
+    )
+
+
+def scan_tags(events):
+    sentry_sdk.flush()
+    return [event["tags"] for event in events if SCAN_OUTCOME_TAG in (event.get("tags") or {})]
+
+
+def test_a_scan_is_tagged_with_how_many_photos_it_had(transactions):
+    client = scan_client()
+    extract(client, TWO_GOLFERS)
+    extract_two(client, FRONT_SIDE, "")
+    client.app.dependency_overrides[get_optional_current_user] = lambda: None
+    refused = client.post(
+        "/api/scan/extract", files={"file": ("card.png", image_bytes(), "image/png")}, data={"second_ocr_text": BACK_SIDE},
+    )
+
+    assert refused.status_code == 401
+    assert [str(tags[SCAN_PHOTOS_TAG]) for tags in scan_tags(transactions)] == ["1", "2", "2"]
+
+
+def test_two_photo_events_hold_no_name_score_or_card_text(transactions, caplog):
+    caplog.set_level(logging.INFO)
+    client = scan_client()
+
+    refused = [extract_two(client, FRONT_SIDE, FRONT_SIDE), extract_two(client, "Kimberly", BACK_SIDE)]
+
+    assert [response.json()["failure"]["photos"] for response in refused] == [[1, 2], [1]]
+    assert "reason=TWO_FRONT_NINES photos=[1, 2]" in caplog.text
+    assert not [text for text in CARD_TEXT if text in caplog.text]
+    assert extract_two(client, BACK_SIDE, FRONT_SIDE).status_code == 200
+    assert [tags[SCAN_OUTCOME_TAG] for tags in scan_tags(transactions)] == ["failed", "failed", "passed"]
+    events = json.dumps(transactions)
+    assert not [text for text in CARD_TEXT if text in events]

@@ -87,6 +87,7 @@ class ParsedScorecardRows(BaseGolfModel):
     score_row_names_another: bool = False
     uneven_nines: bool = False
     nines_unmatched: bool = False
+    golfers_differ: bool = False
     rows_on_card: List[List[Optional[int]]] = Field(default_factory=list)
     markdown: str = ""
     extraction_mode: str = "positional"
@@ -111,6 +112,10 @@ def _golfers_on_card(text: str, halves: List[Tuple[List[str], Dict[int, int]]], 
 
 def _name_on_table(lines: List[str], col_map: Dict[int, int], name: str) -> bool:
     return any(row_matches_name(split_pipe_row(line), col_map, name) for line in lines)
+
+
+def says_nine_holes_played(user_context: Optional[str]) -> bool:
+    return _NINE_HOLES_PLAYED_RE.search(user_context or "") is not None
 
 
 def as_chosen_player(user_context: Optional[str], player: int) -> str:
@@ -196,6 +201,7 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
 
     def _finish(result: ParsedScorecardRows) -> ParsedScorecardRows:
         result.markdown = text
+        result.golfers_differ = nines is not None and not nines.uneven and not (nines.in_order and nines.names_agree)
         result.diagnostics = diag + [d for d in result.diagnostics if d not in diag]
         _apply_field_suppression(result, row_hints_2d)
         return _with_what_went_wrong(result)
@@ -643,7 +649,7 @@ def _printed_rows(
         if label in ("separator", "hole", "par", "handicap"):
             continue
         tee_label = cells[0].upper().strip()
-        if not tee_label:
+        if not tee_label or first_data_column(col_map) == 0:
             continue
         d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c))
         yardages = _col_map_to_18_list(d)
@@ -936,7 +942,7 @@ def _extract_row_hints(user_context: Optional[str]) -> dict:
             and ("score" in ctx or "final score" in ctx)
         ),
         "score_to_par": ("to par" in ctx) or ("scored to par" in ctx) or ("score-to-par" in ctx),
-        "nine_holes_played": bool(_NINE_HOLES_PLAYED_RE.search(ctx)),
+        "nine_holes_played": says_nine_holes_played(ctx),
         "player": _chosen_player(ctx),
         "single_score_row": single_score_row,
         "suppress_putts": any(

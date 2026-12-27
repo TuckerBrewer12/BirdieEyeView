@@ -2062,6 +2062,8 @@ export interface components {
             file: string;
             /** Ocr Text */
             ocr_text?: string | null;
+            /** Second Ocr Text */
+            second_ocr_text?: string | null;
             /** User Context */
             user_context?: string | null;
         };

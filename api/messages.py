@@ -97,6 +97,17 @@ UNEVEN_NINES = (
     "The front and back nine have a different number of score rows. "
     "Make sure every row is in the photo, then try again."
 )
+GOLFERS_DONT_MATCH = (
+    "These photos don't go together: the golfers' names or rows don't match. Use the two sides of the same card."
+)
+HOLE_NUMBERS_NOT_FOUND = (
+    "The hole numbers couldn't be found. Take the photo again with the whole row of hole numbers in it."
+)
+TOO_MANY_HOLES = "These photos show more than 18 holes. If one photo has the whole card, remove the other."
+TWO_FRONT_NINES = "Both photos show holes 1 to 9. Replace one with the other side of the card."
+TWO_BACK_NINES = "Both photos show holes 10 to 18. Replace one with the other side of the card."
+SIGN_IN_FOR_TWO_PHOTOS = "Sign in to scan two photos."
+TWO_PHOTOS_ARE_EIGHTEEN = "Two photos make 18 holes. Remove one to scan 9 holes."
 HOLE_NOT_READ = "Hole {hole} couldn't be read. Check it's filled in, then try a closer, brighter photo."
 HOLES_NOT_READ = "Several holes couldn't be read. Check they're filled in, then try a closer, brighter photo."
 UNREADABLE_SCORE_ROWS = (
@@ -140,6 +151,8 @@ USER_CONTEXT_INVALID = "user_context must be plain text of at most {limit} chara
 
 OCR_TEXT_INVALID = "ocr_text must be plain text of at most {limit} characters."
 
+SECOND_OCR_TEXT_INVALID = "second_ocr_text must be plain text of at most {limit} characters."
+
 OCR_TEXT_TOO_LONG = "This file has more text than a scorecard. Try a photo of just the card."
 
 SCAN_REVIEW_NOTES = {
@@ -175,6 +188,11 @@ SCAN_FAILURE_MESSAGES = {
     "PLAYER_NAME_NOT_FOUND": PLAYER_NAME_NOT_FOUND,
     "DIFFERENT_NAME_ON_SCORES": DIFFERENT_NAME_ON_SCORES,
     "UNEVEN_NINES": UNEVEN_NINES,
+    "GOLFERS_DONT_MATCH": GOLFERS_DONT_MATCH,
+    "HOLE_NUMBERS_NOT_FOUND": HOLE_NUMBERS_NOT_FOUND,
+    "TOO_MANY_HOLES": TOO_MANY_HOLES,
+    "TWO_FRONT_NINES": TWO_FRONT_NINES,
+    "TWO_BACK_NINES": TWO_BACK_NINES,
     "HOLE_NOT_READ": HOLE_NOT_READ,
     "HOLES_NOT_READ": HOLES_NOT_READ,
     "UNREADABLE_SCORE_ROWS": UNREADABLE_SCORE_ROWS,

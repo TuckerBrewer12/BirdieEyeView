@@ -10,18 +10,21 @@ from database.db_manager import DatabaseManager
 from database.exceptions import IntegrityError
 from api.messages import (
     COURSE_ID_MUST_BE_A_VALID_UUID, COURSE_ID_NOT_FOUND, FORBIDDEN, OCR_TEXT_INVALID, OCR_TEXT_TOO_LONG,
-    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES, SEVERAL_PLAYERS_NO_NAME, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
+    PLAYER_NAME_NOT_READ, SCAN_REVIEW_NOTES, SECOND_OCR_TEXT_INVALID, SEVERAL_PLAYERS_NO_NAME, SIGN_IN_FOR_TWO_PHOTOS,
+    TWO_PHOTOS_ARE_EIGHTEEN, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
 )
 from api.course_access import load_linkable_course
 from api.dependencies import get_current_user, get_optional_current_user, get_db
 from api.stats_answers import warm_stats_afterwards
 from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
-from api.monitoring import record_scan_outcome, scan_step
+from api.monitoring import record_scan_outcome, record_scan_photos, scan_step
 from api.request_models import SaveRoundRequest, ScanExtractRequest, ScanOcrRequest
 from analytics.player_history import PlayerHistory
 from analytics.handicap import coverage_course_handicap
-from api.scan_errors import ScanExtractionError, unread_card_error
+from api.scan_errors import (
+    ScanExtractionError, blank_side_error, golfers_differ_error, unpaired_photos_error, unread_card_error,
+)
 from api.scan_responses import review_notes
 from api.scan_uploads import check_upload_name, prepared_upload
 from api.scan_schemas import (
@@ -29,9 +32,11 @@ from api.scan_schemas import (
 )
 from api.schemas import ErrorResponse
 from models import User
-from services.mistral_scorecard_parser import parse_mistral_scorecard_rows
+from models.hole_layout import FULL_ROUND
+from services.mistral_scorecard_parser import parse_mistral_scorecard_rows, says_nine_holes_played
 from services.scan_assembly import assemble_scan, player_previews, scan_confidence
 from services.scan_ocr import LOG_SENSITIVE_OCR_DEBUG, MAX_OCR_TEXT_CHARS, OcrTextTooLong, read_scorecard
+from services.scan_photos import BOTH_PHOTOS, JoinedPhotos, PhotosDontPair, join_photos, without_photo_marker
 from services.scan_service import ScanSaveRejected, ScanService
 from services.scan_stitching import ScanRead, is_better_read, stitch_reason, stitch_tables
 
@@ -77,6 +82,29 @@ async def prefetch_ocr(form: Annotated[ScanOcrRequest, File()]):
     return OcrTextResponse(ocr_text=markdown_text)
 
 
+def _clean_ocr_text(text: Optional[str], invalid: str) -> Optional[str]:
+    if text is None:
+        return None
+    try:
+        return sanitize_ocr_text(text, max_length=MAX_OCR_TEXT_CHARS)
+    except ValueError:
+        raise HTTPException(422, invalid.format(limit=MAX_OCR_TEXT_CHARS)) from None
+
+
+def _joined_photos(first: str, second: str, diagnostics: List[str]) -> JoinedPhotos:
+    if len(first) + len(second) > MAX_OCR_TEXT_CHARS:
+        raise ScanExtractionError(
+            422, OCR_TEXT_TOO_LONG, category="unreadable_scores", stage="ocr", reason="OCR_TEXT_TOO_LONG",
+            photos=BOTH_PHOTOS,
+        )
+    try:
+        joined = join_photos(first, second)
+    except PhotosDontPair as refusal:
+        raise unpaired_photos_error(refusal) from None
+    diagnostics.append(f"two photos: photo {joined.front} is the front nine")
+    return joined
+
+
 @router.post(
     "/extract", response_model=ScanResponse, responses={422: {"model": ErrorResponse | ScanPlayerChoiceError}}
 )
@@ -85,9 +113,24 @@ async def extract_scan(
     db: DatabaseManager = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
 ):
-    file, user_context, course_id, ocr_text = form.file, form.user_context, form.course_id, form.ocr_text
-    request_t0 = time.perf_counter()
+    two_photos = form.second_ocr_text is not None
     record_scan_outcome("failed")
+    record_scan_photos(2 if two_photos else 1)
+    if two_photos and current_user is None:
+        raise HTTPException(401, SIGN_IN_FOR_TWO_PHOTOS)
+    try:
+        return await _extract_scan(form, db, current_user)
+    except ScanExtractionError as exc:
+        if two_photos:
+            exc.name_failed_photos()
+            logger.info("Two-photo scan stopped: reason=%s photos=%s", exc.failure.get("reason"), exc.failure.get("photos"))
+        raise
+
+
+async def _extract_scan(form: ScanExtractRequest, db: DatabaseManager, current_user: Optional[User]) -> ScanResponse:
+    file, user_context, course_id, ocr_text = form.file, form.user_context, form.course_id, form.ocr_text
+    second_text = form.second_ocr_text
+    request_t0 = time.perf_counter()
     logger.info(
         "Scan extract request received: filename=%s course_id=%s user_id=%s",
         file.filename,
@@ -111,6 +154,8 @@ async def extract_scan(
             raise HTTPException(
                 422, USER_CONTEXT_INVALID.format(limit=MAX_USER_CONTEXT_CHARS)
             ) from None
+    if second_text is not None and says_nine_holes_played(user_context):
+        raise HTTPException(422, TWO_PHOTOS_ARE_EIGHTEEN)
     if course_id is not None and course_id.strip():
         try:
             course_id = ensure_uuid_str(course_id, "course_id")
@@ -118,13 +163,8 @@ async def extract_scan(
             raise HTTPException(422, COURSE_ID_MUST_BE_A_VALID_UUID) from None
     elif course_id is not None:
         course_id = None
-    if ocr_text is not None:
-        try:
-            ocr_text = sanitize_ocr_text(ocr_text, max_length=MAX_OCR_TEXT_CHARS)
-        except ValueError:
-            raise HTTPException(
-                422, OCR_TEXT_INVALID.format(limit=MAX_OCR_TEXT_CHARS)
-            ) from None
+    ocr_text = _clean_ocr_text(ocr_text, OCR_TEXT_INVALID)
+    second_text = _clean_ocr_text(second_text, SECOND_OCR_TEXT_INVALID)
 
     failure_stage = "upload"
     diagnostics: List[str] = []
@@ -142,6 +182,8 @@ async def extract_scan(
                     raise HTTPException(404, COURSE_ID_NOT_FOUND.format(course_id=course_id))
                 if course_model.user_id and (current_user is None or str(course_model.user_id) != str(current_user.id)):
                     raise HTTPException(403, FORBIDDEN)
+                if second_text is not None and tuple(course_model.get_expected_holes() or FULL_ROUND) != FULL_ROUND:
+                    raise HTTPException(422, TWO_PHOTOS_ARE_EIGHTEEN)
             t_course_lookup_end = time.perf_counter()
             logger.info(
                 "Scan stage complete: stage=course_lookup has_course_id=%s found=%s lookup_ms=%.1f",
@@ -168,9 +210,13 @@ async def extract_scan(
                 logger.info("OCR markdown chars=%d", len(markdown_text))
 
             failure_stage = "parse"
+            joined = None if second_text is None else _joined_photos(markdown_text, second_text, diagnostics)
+            markdown_text = joined.text if joined else without_photo_marker(markdown_text)
             t_parse_start = time.perf_counter()
             with scan_step("parse"):
                 parsed_rows = parse_mistral_scorecard_rows(markdown_text, user_context=user_context)
+            if joined and parsed_rows.golfers_differ:
+                raise golfers_differ_error()
             failure_stage = "assembly"
             with scan_step("assembly"):
                 read = ScanRead(parsed_rows, assemble_scan(
@@ -214,9 +260,12 @@ async def extract_scan(
                         )
                     ])
                 else:
-                    error = unread_card_error(parsed_rows)
+                    error = unread_card_error(parsed_rows, joined)
                 error.diagnostics = diagnostics
                 raise error
+            blank_side = blank_side_error(read, joined) if joined else None
+            if blank_side is not None:
+                raise blank_side
             name_notes = [PLAYER_NAME_NOT_READ] if name_missing else []
             fields_needing_review.extend(name_notes)
             _log_diagnostics("extract", diagnostics)

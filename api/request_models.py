@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Dict, Iterable, List, Literal, Optional
+from typing import Annotated, ClassVar, Dict, Iterable, List, Literal, Optional
 from uuid import UUID
 
 from fastapi import UploadFile
@@ -398,10 +398,12 @@ class FriendshipStatusRequest(BaseModel):
 
 
 class MultipartRequest(BaseModel):
+    kept_when_blank: ClassVar[frozenset[str]] = frozenset()
+
     @field_validator("*", mode="before")
     @classmethod
-    def _blank_is_missing(cls, value):
-        return None if value == "" else value
+    def _blank_is_missing(cls, value, info):
+        return None if value == "" and info.field_name not in cls.kept_when_blank else value
 
 
 class ScanOcrRequest(MultipartRequest):
@@ -409,10 +411,13 @@ class ScanOcrRequest(MultipartRequest):
 
 
 class ScanExtractRequest(MultipartRequest):
+    kept_when_blank: ClassVar[frozenset[str]] = frozenset({"second_ocr_text"})
+
     file: UploadFile
     user_context: Optional[str] = None
     course_id: Optional[str] = None
     ocr_text: Optional[str] = None
+    second_ocr_text: Optional[str] = None
 
 
 class ScanReportRequest(MultipartRequest):

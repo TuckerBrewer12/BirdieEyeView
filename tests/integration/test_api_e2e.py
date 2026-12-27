@@ -8,7 +8,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 from urllib.parse import parse_qs, urlparse
 
 import asyncpg
@@ -29,6 +29,8 @@ from api import stats_answers
 from api.routers import auth, courses, scan, scan_reports
 from services.golfcourse_api_service import CourseProviderUnavailable
 from services import gemini_table_merger, scan_ocr
+from services.scorecard_sections import NEXT_PHOTO
+from services.scorecard_table import split_pipe_row
 from database import DatabaseManager
 from database.exceptions import DatabaseFaultError, DuplicateError, IntegrityError, NotFoundError
 from database.repositories import user_repo
@@ -49,7 +51,7 @@ from api.messages import (
     FRIEND_REQUEST_ALREADY_SENT, FRIEND_REQUEST_AWAITING_YOU, FRIEND_REQUEST_BLOCKED_FOR_THIS_PAIR,
     FRIEND_UNBLOCK_FIRST, USER_TEE_OUTSIDE_COURSE,
     COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, HOLE_NOT_READ, HOLES_NOT_READ,
-    DIFFERENT_NAME_ON_SCORES, PLAYER_NAME_NOT_FOUND, PLAYER_NAME_NOT_READ, REPORT_METADATA_INVALID, SCAN_REVIEW_NOTES, SCAN_REVIEW_REASONS,
+    OCR_TEXT_TOO_LONG, DIFFERENT_NAME_ON_SCORES, PLAYER_NAME_NOT_FOUND, PLAYER_NAME_NOT_READ, REPORT_METADATA_INVALID, SCAN_REVIEW_NOTES, SCAN_REVIEW_REASONS,
     SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME, UNEVEN_NINES, UNREADABLE_SCORE_ROWS,
 )
 from scripts.quick_scan_eval import SUITE_MANIFEST_PATHS, grade_case, load_cases
@@ -2469,10 +2471,7 @@ def test_the_back_nine_of_a_two_golfer_split_card_belongs_to_the_golfer_not_the_
 
     scanned = scan_ocr_text(api, api.user("alice@example.com"), context, card=card)
 
-    if par_label or "player" not in context:
-        assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
-    else:
-        assert scanned.status_code == 422, scanned.text
+    assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
 
 
 @pytest.mark.parametrize("unread", [["NR"], ["NR", "XX", "NR"], ["illegible"], ["NR"] * 9, ["illegible"] * 9],
@@ -2689,6 +2688,431 @@ def test_a_back_nine_with_only_its_total_read_is_sent_to_gemini_once(api, gemini
 
     assert len(gemini["calls"]) == 1
     assert scanned_strokes(scanned) == TUCKER_FRONT + back
+
+
+FRONT_TABLES = {
+    "blue_rock_round": {0}, "rancho_solano": {0, 2, 4}, "ko_olina": {0}, "franklin_canyon": {0, 1, 2},
+    "corica_park_south": {0}, "boundary_oaks": {0, 1, 2, 3}, "blue_rock_springs_west": {0, 1, 2}, "bay_view": {0, 1, 2},
+}
+TEE_TABLE = "\n".join([card_row("Tee", ["Rating", "Slope"]), card_row("Blue", [71.2, 130]), card_row("White", [69.8, 126])])
+
+
+def only_tables(kept):
+    return lambda tables: [table.clear() for n, table in enumerate(tables) if not kept(n)]
+
+
+def cut_between_out_and_ten(text: str) -> tuple[str, str]:
+    rows = [split_pipe_row(line) for line in text.splitlines()]
+    header = next(cells for cells in rows if {str(hole) for hole in FULL_ROUND} <= set(cells))
+    one, after_out = header.index("1"), header.index("9") + 2
+    front = [card_row(cells[0], cells[1:after_out]) for cells in rows if cells]
+    back = [card_row(cells[0], cells[1:one] + cells[after_out:]) for cells in rows if cells]
+    return "\n".join(front), "\n".join(back)
+
+
+def with_its_own_hole_table(text: str) -> str:
+    lines = text.splitlines()
+    at = next(n for n, line in enumerate(lines) if {"1", "9"} <= set(split_pipe_row(line)) or {"10", "18"} <= set(split_pipe_row(line)))
+    return "\n".join([*lines[:at + 1], "", *lines[at + 1:]])
+
+
+def scan_two(api, first: str | None, second: str, context: str = SPLIT_SCORES, *, golfer: dict | None = None, **fields):
+    golfer = golfer or api.user(f"{uuid.uuid4()}@example.com")
+    return api.client.post(
+        "/api/scan/extract", headers=golfer["headers"], files={"file": ("card.png", png_bytes(), "image/png")},
+        data={"second_ocr_text": second, "user_context": context} | ({} if first is None else {"ocr_text": first}) | fields,
+    )
+
+
+def two_halves(front: list, back: list) -> tuple[str, str]:
+    first, second = split_card(front, back).split("\n\n")
+    return first, second
+
+
+PAIR_MESSAGES = {
+    "HOLE_NUMBERS_NOT_FOUND": "The hole numbers couldn't be found. Take the photo again with the whole row of hole numbers in it.",
+    "TOO_MANY_HOLES": "These photos show more than 18 holes. If one photo has the whole card, remove the other.",
+    "TWO_FRONT_NINES": "Both photos show holes 1 to 9. Replace one with the other side of the card.",
+    "TWO_BACK_NINES": "Both photos show holes 10 to 18. Replace one with the other side of the card.",
+    "GOLFERS_DONT_MATCH": (
+        "These photos don't go together: the golfers' names or rows don't match. Use the two sides of the same card."
+    ),
+    "UNEVEN_NINES": UNEVEN_NINES,
+    "HOLES_NOT_READ": HOLES_NOT_READ,
+    "OCR_TEXT_TOO_LONG": OCR_TEXT_TOO_LONG,
+}
+
+
+def pair_failure(reason: str, photos: list, holes: list | None = None) -> dict:
+    failed = scan_failure(reason, PAIR_MESSAGES[reason], holes)
+    return failed | {"failure": failed["failure"] | {"photos": photos}}
+
+
+TWO_GOLFERS_FRONT = [("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)]
+TWO_GOLFERS_BACK = [("", SAM_BACK), ("", TUCKER_BACK)]
+FRONT_PHOTO, BACK_PHOTO = two_halves(TWO_GOLFERS_FRONT, TWO_GOLFERS_BACK)
+WHOLE_CARD = stitch_card()
+NO_HOLE_NUMBERS = "\n".join(BACK_PHOTO.splitlines()[1:])
+
+
+@pytest.mark.parametrize("case_id", sorted(FIXTURE_MINIMUMS))
+def test_a_card_photographed_in_two_halves_reads_like_one_photo(api, mistral_capture, case_id):
+    case = EVAL_CASES[case_id]
+    image = mistral_capture["image"] = case.image.rsplit(".", 1)[0]
+    alice = api.user("alice@example.com")
+
+    def photo_text(kept=lambda table: True) -> str:
+        mistral_capture["damage"] = only_tables(kept)
+        read = api.client.post("/api/scan/ocr", headers=alice["headers"], files=upload(case.image))
+        assert read.status_code == 200, read.text
+        return read.json()["ocr_text"]
+
+    whole = photo_text()
+    front_tables = FRONT_TABLES.get(image)
+    front, back = cut_between_out_and_ten(whole) if front_tables is None else (
+        photo_text(lambda table: table in front_tables), photo_text(lambda table: table not in front_tables)
+    )
+    one_photo = scan_ocr_text(api, alice, case.user_context, card=whole)
+    assert one_photo.status_code == 200, one_photo.text
+
+    for first, second in [
+        (front, back), (back, front), (front, f"{TEE_TABLE}\n\n{back}"), (f"{TEE_TABLE}\n\n{back}", front),
+        (f"{TEE_TABLE}\n\n{front}", f"{TEE_TABLE}\n\n{back}"),
+        (with_its_own_hole_table(front), with_its_own_hole_table(back)),
+    ]:
+        both = scan_two(api, first, second, case.user_context, golfer=alice)
+        assert both.status_code == 200, both.text
+        read, expected = both.json()["round"], one_photo.json()["round"]
+        assert read["hole_scores"] == expected["hole_scores"]
+        assert [hole["par"] for hole in read["course"]["holes"]] == [hole["par"] for hole in expected["course"]["holes"]]
+
+
+@pytest.mark.parametrize(("first", "second", "reason", "photos"), [
+    (FRONT_PHOTO, NO_HOLE_NUMBERS, "HOLE_NUMBERS_NOT_FOUND", [2]),
+    (NO_HOLE_NUMBERS, FRONT_PHOTO, "HOLE_NUMBERS_NOT_FOUND", [1]),
+    (FRONT_PHOTO.replace("| 9 | OUT", "|  | OUT"), BACK_PHOTO, "HOLE_NUMBERS_NOT_FOUND", [1]),
+    (NO_HOLE_NUMBERS, NO_HOLE_NUMBERS, "HOLE_NUMBERS_NOT_FOUND", [1, 2]),
+    (WHOLE_CARD, NO_HOLE_NUMBERS, "HOLE_NUMBERS_NOT_FOUND", [2]),
+    (FRONT_PHOTO, "", "HOLE_NUMBERS_NOT_FOUND", [2]),
+    (FRONT_PHOTO, " \n ", "HOLE_NUMBERS_NOT_FOUND", [2]),
+    (WHOLE_CARD, "", "HOLE_NUMBERS_NOT_FOUND", [2]),
+    (WHOLE_CARD, BACK_PHOTO, "TOO_MANY_HOLES", [1, 2]),
+    (FRONT_PHOTO, WHOLE_CARD, "TOO_MANY_HOLES", [1, 2]),
+    (WHOLE_CARD, WHOLE_CARD, "TOO_MANY_HOLES", [1, 2]),
+    (FRONT_PHOTO, FRONT_PHOTO, "TWO_FRONT_NINES", [1, 2]),
+    (BACK_PHOTO, BACK_PHOTO, "TWO_BACK_NINES", [1, 2]),
+], ids=[
+    "no numbers on photo 2", "no numbers on photo 1", "eight numbers on photo 1", "no numbers on either", "whole card and no numbers", "empty second text",
+    "blank second text", "whole card and empty second text", "whole card and back", "front and whole card",
+    "whole card twice", "front twice", "back twice",
+])
+def test_two_photos_that_are_not_two_sides_of_a_card_are_refused_before_parsing(
+    api, gemini, monkeypatch, first, second, reason, photos
+):
+    monkeypatch.setattr(scan, "parse_mistral_scorecard_rows", Mock(side_effect=AssertionError("the pair was parsed")))
+
+    refused = scan_two(api, first, second)
+
+    assert (refused.status_code, refused.json()) == (422, pair_failure(reason, photos))
+    assert gemini["calls"] == []
+
+
+@pytest.mark.parametrize("back_first", [False, True])
+@pytest.mark.parametrize("context", [SPLIT_SCORES, "no putts recorded", "no putts recorded. I am player 2"])
+def test_two_photos_with_a_different_number_of_score_rows_are_refused(api, gemini, context, back_first):
+    photos = two_halves(TWO_GOLFERS_FRONT, [("Tucker", TUCKER_BACK)])
+
+    refused = scan_two(api, *(photos[::-1] if back_first else photos), context)
+
+    assert (refused.status_code, refused.json()) == (422, pair_failure("UNEVEN_NINES", [1, 2]))
+    assert gemini["calls"] == []
+
+
+@pytest.mark.parametrize("back_first", [False, True])
+@pytest.mark.parametrize("context", [SPLIT_SCORES, "no putts recorded", "no putts recorded. I am player 2"])
+@pytest.mark.parametrize(("front", "back"), [
+    *GOLFERS_OUT_OF_ORDER,
+    (TWO_GOLFERS_FRONT, [("Sann", SAM_BACK), ("Tucker", TUCKER_BACK)]),
+    ([("Tucker", TUCKER_FRONT)], [("Sam", SAM_BACK)]),
+], ids=[*OUT_OF_ORDER_IDS, "a friend's name differs", "two golfers' cards"])
+def test_two_photos_whose_golfers_do_not_match_are_refused_and_never_open_a_blank_back_nine(
+    api, gemini, front, back, context, back_first
+):
+    gemini["answer"] = stitch_card(scores=TUCKER_FRONT + TUCKER_BACK, name="Tucker")
+    photos = two_halves(front, back)
+
+    refused = scan_two(api, *(photos[::-1] if back_first else photos), context)
+
+    assert (refused.status_code, refused.json()) == (422, pair_failure("GOLFERS_DONT_MATCH", [1, 2]))
+    assert gemini["calls"] == []
+
+
+@pytest.mark.parametrize("back_name", ["Tucker", ""])
+@pytest.mark.parametrize("missing", [(7, 12), (3,), (10, 17), (2, 4, 6, 11, 13, 15)])
+def test_blank_holes_on_two_photos_stay_blank_and_move_no_other_score(api, back_name, missing):
+    read = [None if hole in missing else score for hole, score in zip(FULL_ROUND, TUCKER_FRONT + TUCKER_BACK)]
+    front, back = two_halves(
+        [("Sam", SAM_FRONT), ("Tucker", read[:9])], [("Sam" if back_name else "", SAM_BACK), (back_name, read[9:])]
+    )
+
+    for first, second in [(front, back), (back, front)]:
+        opened = scan_two(api, first, second)
+        assert scanned_strokes(opened) == read
+        assert {hole for (hole, _), message in review_messages(opened).items() if message == NO_SCORE} == set(missing)
+
+
+@pytest.mark.parametrize("back_first", [False, True])
+@pytest.mark.parametrize(("front", "back", "unread", "calls"), [
+    (TUCKER_FRONT, [*NO_SCORES, 39], BACK_NINE, 1),
+    ([*NO_SCORES, 39], TUCKER_BACK, FRONT_NINE, 1),
+    (TUCKER_FRONT, [*TUCKER_BACK[:8], None], BACK_NINE, 0),
+], ids=["only the back's total", "only the front's total", "a back row that may have slid"])
+def test_a_side_with_no_score_left_is_refused_and_names_only_its_photo(api, gemini, front, back, unread, calls, back_first):
+    photos = two_halves([("Tucker", front)], [("Tucker", back)])
+
+    refused = scan_two(api, *(photos[::-1] if back_first else photos))
+
+    unread_photo = 1 if (unread == FRONT_NINE) != back_first else 2
+    assert (refused.status_code, refused.json()) == (422, pair_failure("HOLES_NOT_READ", [unread_photo], list(unread)))
+    assert len(gemini["calls"]) == calls
+
+
+def test_a_side_scored_to_par_without_its_pars_opens_with_blank_scores_and_says_why(api):
+    front, back = two_halves([("Tucker", [0, 1, -1] * 3)], [("Tucker", [1, 0, -1] * 3)])
+    back = "\n".join(line for line in back.splitlines() if "PAR" not in line)
+
+    opened = scan_two(api, front, back, f"{SPLIT_SCORES}. scores written to par")
+
+    assert scanned_strokes(opened) == [4, 5, 3] * 3 + NO_SCORES
+    no_par = SCAN_REVIEW_REASONS["to_par_without_par"]
+    assert {hole for (hole, _), message in review_messages(opened).items() if message == no_par} == set(BACK_NINE)
+
+
+@pytest.mark.parametrize(("answer", "front_putts"), [
+    (stitch_card(), STITCH_PUTTS[:9]),
+    (stitch_card(scores=[9] * 18), [None, None, *STITCH_PUTTS[2:9]]),
+    (RuntimeError("Gemini is down"), [None, None, *STITCH_PUTTS[2:9]]),
+], ids=["a good answer is used", "a bad answer is ignored", "a failure is ignored"])
+@pytest.mark.parametrize("back_first", [False, True])
+def test_a_broken_side_asks_gemini_once_with_both_nines(api, gemini, answer, front_putts, back_first):
+    gemini["answer"] = answer
+
+    def rows(name, nine, putts, scores):
+        return [(name, scores), ("", STITCH_SHOTS[nine]), ("", putts)]
+
+    front = rows("Golfer", slice(0, 9), [None, None, *STITCH_PUTTS[2:9]], [None, None, *STITCH_SCORES[2:9]])
+    photos = two_halves(front, rows("", slice(9, 18), STITCH_PUTTS[9:], STITCH_SCORES[9:]))
+
+    scanned = scan_two(api, *(photos[::-1] if back_first else photos), STITCH_CONTEXT)
+
+    assert scanned.status_code == 200, scanned.text
+    [prompt] = gemini["calls"]
+    sent = prompt.split("DATA TO MERGE:")[1]
+    assert sent.index(photos[0]) < sent.index(photos[1])
+    holes = scanned.json()["round"]["hole_scores"]
+    assert [hole["putts"] for hole in holes] == [*front_putts, *STITCH_PUTTS[9:]]
+    assert [hole["strokes"] for hole in holes][2:] == STITCH_SCORES[2:]
+    assert [hole["strokes"] for hole in holes][:2] in ([None, None], STITCH_SCORES[:2])
+
+
+@pytest.mark.parametrize("back_first", [False, True])
+def test_two_photos_without_a_typed_name_ask_which_player_and_then_read_both_sides(api, back_first):
+    alice = api.user("alice@example.com")
+    photos = (BACK_PHOTO, FRONT_PHOTO) if back_first else (FRONT_PHOTO, BACK_PHOTO)
+
+    asked = scan_two(api, *photos, "no putts recorded", golfer=alice)
+
+    assert (asked.status_code, asked.json()["code"]) == (422, "choose_player")
+    assert [[hole["strokes"] for hole in player["hole_scores"]] for player in asked.json()["players"]] == [
+        SAM_FRONT + SAM_BACK, TUCKER_FRONT + TUCKER_BACK,
+    ]
+    chosen = scan_two(api, *photos, "no putts recorded. I am player 2", golfer=alice)
+    assert scanned_strokes(chosen) == TUCKER_FRONT + TUCKER_BACK
+
+
+def test_a_par_row_on_only_one_photo_keeps_the_scores_and_leaves_the_other_pars_blank(api):
+    back = "\n".join(line for line in BACK_PHOTO.splitlines() if "PAR" not in line)
+
+    scanned = scan_two(api, FRONT_PHOTO, back)
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
+    course = scanned.json()["round"]["course"]
+    assert ([hole["par"] for hole in course["holes"]], course["par"]) == ([4] * 9 + [None] * 9, None)
+
+
+@pytest.mark.parametrize("back_first", [False, True])
+def test_a_back_nine_photo_without_a_label_column_needs_its_totals_to_tell_par_from_a_score_row(api, back_first):
+    rows = [[*BACK_NINE, "IN", "TOT"], [*SAM_BACK, 53, 106], [*TUCKER_BACK, 39, 78], [4] * 9 + [36, 72]]
+    with_totals = "\n".join(card_row(str(cells[0]), cells[1:]) for cells in rows)
+    without_totals = "\n".join(card_row(str(cells[0]), cells[1:-1]) for cells in rows)
+    order = -1 if back_first else 1
+
+    read = scan_two(api, *(FRONT_PHOTO, with_totals)[::order])
+    refused = scan_two(api, *(FRONT_PHOTO, without_totals)[::order])
+
+    assert scanned_strokes(read) == TUCKER_FRONT + TUCKER_BACK
+    assert (refused.status_code, refused.json()) == (422, pair_failure("GOLFERS_DONT_MATCH", [1, 2]))
+
+
+@pytest.mark.parametrize("back_first", [False, True])
+@pytest.mark.parametrize("label_column", [True, False])
+def test_a_back_nine_photo_without_any_label_still_asks_which_player_and_names_no_tee_after_a_yardage(
+    api, label_column, back_first
+):
+    alice = api.user("alice@example.com")
+    yards = [410, 380, 170, 520, 390, 400, 160, 370, 510]
+    header, *printed = FRONT_PHOTO.splitlines()
+    front = "\n".join([header, card_row("Blue", [*yards, sum(yards)]), *printed])
+    rows = [[*BACK_NINE, "IN", "TOT"], [*yards, sum(yards), 2 * sum(yards)], [4] * 9 + [36, 72], [*SAM_BACK, 53, 106], [*TUCKER_BACK, 39, 78]]
+    back = "\n".join(card_row("", cells) if label_column else card_row(str(cells[0]), cells[1:]) for cells in rows)
+    photos = (back, front) if back_first else (front, back)
+
+    asked = scan_two(api, *photos, "no putts recorded", golfer=alice)
+    assert (asked.status_code, asked.json()["code"]) == (422, "choose_player")
+    assert [[hole["strokes"] for hole in player["hole_scores"]] for player in asked.json()["players"]] == [
+        SAM_FRONT + SAM_BACK, TUCKER_FRONT + TUCKER_BACK,
+    ]
+    for player, scores in ((1, SAM_FRONT + SAM_BACK), (2, TUCKER_FRONT + TUCKER_BACK)):
+        chosen = scan_two(api, *photos, f"no putts recorded. I am player {player}", golfer=alice)
+        assert scanned_strokes(chosen) == scores
+        assert [tee["color"] for tee in chosen.json()["round"]["course"]["tees"]] == ["BLUE"]
+
+
+@pytest.mark.parametrize("indexes", [[4, 9, 8, 14, 11, 12, 10, 13, 3], [1, 2, 3, 5, 4, 7, 6, 9, 8]])
+@pytest.mark.parametrize("context", ["no putts recorded. I am player 1", "no putts recorded. I am player 2", SPLIT_SCORES])
+def test_a_handicap_row_without_a_label_never_stands_in_for_a_golfers_missing_row(api, context, indexes):
+    rows = [[*BACK_NINE, "IN", "TOT"], [4] * 9 + [36, 72], [*indexes, None, None], [*TUCKER_BACK, 39, 78]]
+
+    refused = scan_two(api, FRONT_PHOTO, "\n".join(card_row("", cells) for cells in rows), context)
+
+    assert (refused.status_code, refused.json()) == (422, pair_failure("UNEVEN_NINES", [1, 2]))
+
+
+def test_a_golfer_with_nine_different_scores_on_an_unlabeled_back_is_told_from_the_handicap_row_by_their_total(api):
+    different = [4, 5, 6, 3, 7, 8, 2, 10, 9]
+    rows = [[*BACK_NINE, "IN", "TOT"], [4] * 9 + [36, 72], [*SAM_BACK, 53, 106], [*different, 54, 93]]
+    with_totals, without = (
+        "\n".join(card_row("", cells) for cells in [*rows[:-1], last]) for last in (rows[-1], [*different, None, None])
+    )
+
+    assert scanned_strokes(scan_two(api, FRONT_PHOTO, with_totals)) == TUCKER_FRONT + different
+    refused = scan_two(api, FRONT_PHOTO, without)
+    assert (refused.status_code, refused.json()) == (422, pair_failure("UNEVEN_NINES", [1, 2]))
+
+
+@pytest.mark.parametrize("second", ["the other side", ""])
+def test_two_photos_are_always_eighteen_holes(api, gemini, monkeypatch, second):
+    front, back = two_halves([("Tucker", TUCKER_FRONT)], [("Tucker", replaced(TUCKER_BACK, 3, None))])
+    alice = api.user("alice@example.com")
+    assert scanned_strokes(scan_two(api, front, back, golfer=alice)) == TUCKER_FRONT + replaced(TUCKER_BACK, 3, None)
+    monkeypatch.setattr(scan, "parse_mistral_scorecard_rows", Mock(side_effect=AssertionError("the pair was parsed")))
+    refusal = (422, {"detail": "Two photos make 18 holes. Remove one to scan 9 holes."})
+
+    for said in ("9 holes played", "played nine holes", "９ holes played"):
+        refused = scan_two(api, front, second and back, f"{SPLIT_SCORES}. {said}", golfer=alice)
+        assert (refused.status_code, refused.json()) == refusal
+    on_nine_holes = scan_two(api, front, second and back, golfer=alice, course_id=nine_hole_course(api, alice))
+    assert (on_nine_holes.status_code, on_nine_holes.json()["detail"]) == (422, refusal[1]["detail"])
+    assert "photos" not in on_nine_holes.json()["failure"]
+    assert gemini["calls"] == []
+
+
+@pytest.mark.parametrize("second", [BACK_PHOTO, "", "  "], ids=["back nine", "empty", "blank"])
+@pytest.mark.parametrize("headers", [{}, {"Authorization": "Bearer not-a-real-token"}], ids=["no session", "junk token"])
+def test_a_guest_can_not_scan_two_photos(api, scan_providers, monkeypatch, second, headers):
+    monkeypatch.setattr(scan, "parse_mistral_scorecard_rows", Mock(side_effect=AssertionError("the pair was parsed")))
+
+    for first in (FRONT_PHOTO, None):
+        refused = scan_two(api, first, second, golfer={"headers": headers})
+        assert (refused.status_code, refused.json()) == (401, {"detail": "Sign in to scan two photos."})
+    assert scan_providers["ocr"] == []
+
+
+def test_the_text_limit_covers_both_photos_together(api):
+    alice = api.user("alice@example.com")
+    half = scan_ocr.MAX_OCR_TEXT_CHARS // 2
+    fits = scan_two(api, FRONT_PHOTO.ljust(half), BACK_PHOTO.ljust(half), golfer=alice)
+    assert scanned_strokes(fits) == TUCKER_FRONT + TUCKER_BACK
+
+    refused = scan_two(api, FRONT_PHOTO.ljust(half), BACK_PHOTO.ljust(half + 1), golfer=alice)
+
+    too_long = pair_failure("OCR_TEXT_TOO_LONG", [1, 2])
+    assert (refused.status_code, refused.json()) == (422, too_long | {"failure": too_long["failure"] | {"stage": "ocr"}})
+    not_text = scan_two(api, FRONT_PHOTO, "\x00", golfer=alice)
+    assert (not_text.status_code, not_text.json()) == (
+        422, {"detail": "second_ocr_text must be plain text of at most 300000 characters."}
+    )
+
+
+def test_the_first_photo_is_read_once_when_only_the_second_text_is_sent(api, monkeypatch):
+    reads = []
+
+    async def read_front(self, file_path, **kwargs):
+        reads.append(file_path)
+        return {"pages": [{"markdown": FRONT_PHOTO}]}
+
+    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", read_front)
+
+    scanned = scan_two(api, None, BACK_PHOTO)
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
+    assert len(reads) == 1
+
+
+def test_only_failures_about_a_photo_name_one(api, scan_providers, monkeypatch):
+    alice = api.user("alice@example.com")
+    send = lambda file, **fields: api.client.post(
+        "/api/scan/extract", headers=alice["headers"], files={"file": file}, data={"second_ocr_text": BACK_PHOTO} | fields,
+    ).json()["failure"]
+    card = ("card.png", png_bytes(), "image/png")
+
+    assert send(("card.png", b"not an image", "image/png"))["photos"] == [1]
+    assert send(("card.exe", b"bad", "application/octet-stream"))["photos"] == [1]
+    assert "photos" not in send(card, course_id=str(uuid.uuid4()))
+    monkeypatch.setattr(scan, "parse_mistral_scorecard_rows", Mock(side_effect=RuntimeError("private")))
+    assert "photos" not in api.client.post(
+        "/api/scan/extract", headers=alice["headers"], files={"file": card}, data={"ocr_text": FRONT_PHOTO},
+    ).json()["failure"]
+
+
+@pytest.mark.parametrize("marker", [NEXT_PHOTO, f"  {NEXT_PHOTO}\t", f"{NEXT_PHOTO}\n{NEXT_PHOTO}"])
+def test_a_marker_line_in_the_text_a_client_sends_never_makes_another_photo(api, marker):
+    alice = api.user("alice@example.com")
+    lee_front, lee_back = two_halves([("Lee", [9] * 9), ("Tucker", [8] * 9)], [("Lee", [9] * 9), ("Tucker", [8] * 9)])
+
+    faked = scan_ocr_text(api, alice, SPLIT_SCORES, card=f"{TEE_TABLE}\n{marker}\n{WHOLE_CARD}".replace("Golfer", "Tucker"))
+    unmarked = scan_ocr_text(api, alice, SPLIT_SCORES, card=f"{TEE_TABLE}\n{WHOLE_CARD}".replace("Golfer", "Tucker"))
+    assert (faked.status_code, faked.json()) == (unmarked.status_code, unmarked.json())
+    *sams_rows, tuckers_row = FRONT_PHOTO.splitlines()
+    hiding_a_golfer = "\n".join([*sams_rows, marker, tuckers_row])
+    one_back_row = two_halves([], [("", TUCKER_BACK)])[1]
+    sam = "my name is Sam. no putts recorded"
+    one_text = scan_ocr_text(api, alice, sam, card=f"{hiding_a_golfer}\n\n{one_back_row}")
+    assert (one_text.status_code, one_text.json()) == (422, scan_failure("UNEVEN_NINES", UNEVEN_NINES))
+    hidden = scan_two(api, hiding_a_golfer, one_back_row, sam, golfer=alice)
+    assert (hidden.status_code, hidden.json()) == (422, pair_failure("UNEVEN_NINES", [1, 2]))
+    for first, second in [
+        (f"{FRONT_PHOTO}\n{marker}\n{lee_back}", BACK_PHOTO), (FRONT_PHOTO, f"{lee_front}\n{marker}\n{BACK_PHOTO}"),
+    ]:
+        refused = scan_two(api, first, second, golfer=alice)
+        assert (refused.status_code, refused.json()) == (422, pair_failure("TOO_MANY_HOLES", [1, 2]))
+    joined = scan_two(api, f"{marker}\n{FRONT_PHOTO}", f"{BACK_PHOTO}\n{marker}", golfer=alice)
+    assert scanned_strokes(joined) == TUCKER_FRONT + TUCKER_BACK
+
+
+def test_a_card_read_from_two_photos_saves_as_an_ordinary_eighteen(api):
+    alice = api.user("alice@example.com")
+    course = custom_course(api, alice)
+    scanned = scan_two(api, BACK_PHOTO, FRONT_PHOTO, golfer=alice, course_id=course)
+
+    saved = api.client.post("/api/scan/save", headers=alice["headers"], json={
+        "course_id": course, "tee_box": "Blue", "date": "2026-10-01",
+        "hole_scores": as_saved(scanned.json()["round"]["hole_scores"]),
+    })
+
+    assert (saved.status_code, saved.json()["total_score"]) == (200, sum(TUCKER_FRONT + TUCKER_BACK))
+    detail = api.client.get(f"/api/rounds/{saved.json()['id']}", headers=alice["headers"]).json()
+    assert strokes_by_hole(detail["hole_scores"]) == dict(zip(FULL_ROUND, TUCKER_FRONT + TUCKER_BACK))
 
 
 def test_the_only_golfer_on_a_card_hears_which_hole_without_typing_a_name(api):
@@ -4473,13 +4897,20 @@ def test_failed_scan_reports_are_anonymous_and_validated(api):
     (lambda: nine_hole_card(("Sam", [None, *[5] * 3, None, *[5] * 4])), "", "HOLES_NOT_READ"),
     (lambda: split_card([("Tucker", [5] * 9)], [("Tucker", [5] * 9), ("Sam", [5] * 9)]), "Tucker", "UNEVEN_NINES"),
     (lambda: nine_hole_card(("Sam", [5] * 9)), "Zed", "PLAYER_NAME_NOT_FOUND"),
-    (lambda: nine_hole_card(("", [None] * 9)), "G", "UNREADABLE_SCORE_ROWS"),
+    (lambda: nine_hole_card(("", [None] * 9)), "G", "UNREADABLE_SCORE_ROWS"),    (lambda: (FRONT_PHOTO, NO_HOLE_NUMBERS), "Tucker", "HOLE_NUMBERS_NOT_FOUND"),
+    (lambda: (FRONT_PHOTO, WHOLE_CARD), "Tucker", "TOO_MANY_HOLES"),
+    (lambda: (FRONT_PHOTO, FRONT_PHOTO), "Tucker", "TWO_FRONT_NINES"),
+    (lambda: (BACK_PHOTO, BACK_PHOTO), "Tucker", "TWO_BACK_NINES"),
+    (lambda: two_halves(*GOLFERS_OUT_OF_ORDER[0]), "Tucker", "GOLFERS_DONT_MATCH"),
+    (lambda: two_halves(TWO_GOLFERS_FRONT, [("", TUCKER_BACK)]), "Tucker", "UNEVEN_NINES"),
 ])
 def test_a_failed_scans_report_keeps_its_reason_and_the_message_the_golfer_saw(api, card, name, reason):
-    failed = scan_ocr_text(
-        api, api.user("alice@example.com"), f"my name is {name}. no putts recorded", card=card()
+    context, text = f"my name is {name}. no putts recorded", card()
+    failed = (
+        scan_two(api, *text, context) if isinstance(text, tuple)
+        else scan_ocr_text(api, api.user("alice@example.com"), context, card=text)
     )
-    failure = failed.json()["failure"]
+    failure = {key: value for key, value in failed.json()["failure"].items() if key != "photos"}
     assert failure["reason"] == reason
     store = MemoryReportStore()
     api.client.app.dependency_overrides[scan_reports.get_scan_report_store] = lambda: store

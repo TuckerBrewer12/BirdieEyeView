@@ -35,6 +35,11 @@ export const UNREAD_CARDS: readonly UnreadCard[] = [
   { reason: "PLAYER_NAME_NOT_FOUND", holes: [] },
   { reason: "DIFFERENT_NAME_ON_SCORES", holes: [] },
   { reason: "UNEVEN_NINES", holes: [] },
+  { reason: "HOLE_NUMBERS_NOT_FOUND", holes: [] },
+  { reason: "TOO_MANY_HOLES", holes: [] },
+  { reason: "TWO_FRONT_NINES", holes: [] },
+  { reason: "TWO_BACK_NINES", holes: [] },
+  { reason: "GOLFERS_DONT_MATCH", holes: [] },
   UNREAD_HOLE,
   { reason: "HOLES_NOT_READ", holes: [2, 7] },
   { reason: "UNREADABLE_SCORE_ROWS", holes: [] },
@@ -49,6 +54,13 @@ const FAILURE_MESSAGES: Record<FailureReason, string> = {
     "The score row has a different name than yours. Check your name and the row order, then try again.",
   UNEVEN_NINES:
     "The front and back nine have a different number of score rows. Make sure every row is in the photo, then try again.",
+  HOLE_NUMBERS_NOT_FOUND:
+    "The hole numbers couldn't be found. Take the photo again with the whole row of hole numbers in it.",
+  TOO_MANY_HOLES: "These photos show more than 18 holes. If one photo has the whole card, remove the other.",
+  TWO_FRONT_NINES: "Both photos show holes 1 to 9. Replace one with the other side of the card.",
+  TWO_BACK_NINES: "Both photos show holes 10 to 18. Replace one with the other side of the card.",
+  GOLFERS_DONT_MATCH:
+    "These photos don't go together: the golfers' names or rows don't match. Use the two sides of the same card.",
   HOLE_NOT_READ: "Hole {hole} couldn't be read. Check it's filled in, then try a closer, brighter photo.",
   HOLES_NOT_READ: "Several holes couldn't be read. Check they're filled in, then try a closer, brighter photo.",
   UNREADABLE_SCORE_ROWS:
