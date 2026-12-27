@@ -271,3 +271,18 @@ test("the Rounds button goes straight back when the edit changed nothing", async
   await roundDetail.tapBack();
   await roundDetail.isAt("/rounds");
 });
+
+test("sharing makes a picture with the score line in it", async ({ roundDetail }) => {
+  await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+
+  await roundDetail.tapShare();
+  await roundDetail.seesScoreLineInSharedPicture();
+});
+
+test("sharing in the dark theme makes a picture with the score line in it", async ({ roundDetail }) => {
+  await roundDetail.dark();
+  await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+
+  await roundDetail.tapShare();
+  await roundDetail.seesScoreLineInSharedPicture();
+});

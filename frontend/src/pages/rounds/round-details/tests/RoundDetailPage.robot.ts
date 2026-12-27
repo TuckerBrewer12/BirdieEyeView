@@ -347,6 +347,45 @@ export class RoundDetailRobot {
     return this;
   }
 
+  async tapShare(): Promise<this> {
+    await this.page.evaluate(() => {
+      navigator.canShare = () => true;
+      navigator.share = async (data) => {
+        const picture = document.createElement("img");
+        picture.src = URL.createObjectURL(data!.files![0]);
+        picture.alt = "Shared picture";
+        document.body.append(picture);
+        await picture.decode();
+      };
+    });
+    await this.page.getByRole("button", { name: "Share", exact: true }).click();
+    return this;
+  }
+
+  async seesScoreLineInSharedPicture(): Promise<this> {
+    const picture = this.page.getByAltText("Shared picture");
+    await expect(picture).toBeVisible();
+    const drawn = await picture.evaluate(async (image: HTMLImageElement) => {
+      await image.decode();
+      const canvas = document.createElement("canvas");
+      canvas.width = image.naturalWidth;
+      canvas.height = image.naturalHeight;
+      const context = canvas.getContext("2d")!;
+      const card = document.querySelector('[data-slot="round-share-card"]')!;
+      const chart = card.querySelector('[data-slot="running-to-par-line"] svg')!;
+      context.fillStyle = getComputedStyle(chart.querySelector("path")!).stroke;
+      context.fillRect(0, 0, 1, 1);
+      const line = context.getImageData(0, 0, 1, 1).data.join();
+      context.drawImage(image, 0, 0);
+      const origin = card.getBoundingClientRect();
+      const area = chart.getBoundingClientRect();
+      const { data } = context.getImageData((area.x - origin.x) * 2, (area.y - origin.y) * 2, area.width * 2, area.height * 2);
+      return Array.from({ length: data.length / 4 }, (_, i) => data.slice(i * 4, i * 4 + 4).join()).includes(line);
+    });
+    expect(drawn).toBe(true);
+    return this;
+  }
+
   async capture(name: string, options: { fullPage?: boolean } = {}): Promise<this> {
     if (await this.page.locator('[data-slot="round-flow"]').isVisible()) {
       await expect(this.page.locator("svg circle").last()).toBeVisible();
