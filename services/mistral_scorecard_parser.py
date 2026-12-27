@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import logging
 import re
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Dict, Iterable, List, Optional, Tuple
 
 from pydantic import Field
 
@@ -478,6 +478,195 @@ def _col_map_to_18_list(d: Dict[int, Optional[int]]) -> List[Optional[int]]:
     return out
 
 
+_NOT_PLAYER_LABELS = ("separator", "hole", "par", "handicap", "tee")
+# OCR multi-line cells and differing row counts between front/back can shift rows by up to ±4.
+_OCR_ROW_SHIFT = 4
+
+_TableRow = Tuple[str, List[str], int]
+
+
+def _classify_rows(raw_lines: List[str], first_data_col: int) -> List[_TableRow]:
+    rows: List[_TableRow] = []
+    for i, line in enumerate(raw_lines):
+        cells = split_pipe_row(line)
+        if len(cells) >= 2:
+            rows.append((identify_row_label(cells, first_data_col), cells, i))
+    return rows
+
+
+def _ints_by_column(
+    cells: List[str], col_map: Dict[int, int], max_abs: Optional[int] = None
+) -> Dict[int, Optional[int]]:
+    return extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=max_abs))
+
+
+def _filled(values: Iterable[Optional[int]]) -> int:
+    return sum(v is not None for v in values)
+
+
+def _par_row(
+    rows: List[_TableRow],
+    col_map: Dict[int, int],
+    row_hints: dict,
+    preferred_name: str,
+    min_scores: int,
+    diag: List[str],
+) -> List[Optional[int]]:
+    labelled = next((cells for label, cells, _ in rows if label == "par"), None)
+    if labelled is not None:
+        values = _col_map_to_18_list(_ints_by_column(labelled, col_map, 10))
+        if len([v for v in values if v is not None and 3 <= v <= 6]) >= min_scores // 2 + 1:
+            return values
+    if not row_hints.get("score_to_par"):
+        return []
+    for label, cells, raw_idx in rows:
+        if label in ("separator", "hole", "handicap", "tee"):
+            continue
+        if preferred_name and row_matches_name(cells, col_map, preferred_name):
+            continue
+        evidence = par_row_evidence(cells, col_map)
+        if evidence:
+            label_cells = cells[: first_data_column(col_map)]
+            diag.append(f"par row taken from line {raw_idx} by its values ({evidence}); label {label_cells!r}")
+            return _col_map_to_18_list(_ints_by_column(cells, col_map, 10))
+    return []
+
+
+def _handicap_row(rows: List[_TableRow], col_map: Dict[int, int]) -> List[Optional[int]]:
+    cells = next((cells for label, cells, _ in rows if label == "handicap"), None)
+    return [] if cells is None else _col_map_to_18_list(_ints_by_column(cells, col_map, 18))
+
+
+def _tee_rows(rows: List[_TableRow], col_map: Dict[int, int], min_scores: int) -> List[ParsedTeeRow]:
+    tees: List[ParsedTeeRow] = []
+    for label, cells, _ in rows:
+        tee_label = cells[0].upper().strip()
+        if label in ("separator", "hole", "par", "handicap") or not tee_label:
+            continue
+        yardages = _col_map_to_18_list(_ints_by_column(cells, col_map))
+        values = [v for v in yardages if v is not None]
+        if len(values) < max(4, min_scores // 2) or any(v <= 0 for v in values):
+            continue
+        long_enough = len([v for v in values if v >= 100]) >= max(4, len(values) // 2)
+        if long_enough and not any(tee.label == tee_label for tee in tees):
+            tees.append(ParsedTeeRow(label=tee_label, yardages=yardages))
+    return tees
+
+
+def _forced_anchor(
+    rows: List[_TableRow], col_map: Dict[int, int], line_idx: int, exact: bool, min_scores: int, diag: List[str]
+) -> Optional[int]:
+    shift = 0 if exact else _OCR_ROW_SHIFT
+    window = range(max(0, line_idx - shift), line_idx + shift + 1)
+    best, best_count = None, 0
+    for i, (label, cells, raw_idx) in enumerate(rows):
+        if raw_idx not in window or label in _NOT_PLAYER_LABELS or "/" in cells[0]:
+            continue
+        count = _filled(_ints_by_column(cells, col_map, 15).values())
+        if count > best_count:
+            best, best_count = i, count
+    if best is not None and best_count >= min_scores:
+        return best
+    diag.append(f"no usable row at forced anchor line {line_idx} (best had {best_count} values, needed {min_scores})")
+    return None
+
+
+def _named_anchor(
+    rows: List[_TableRow], col_map: Dict[int, int], player_name: str, min_scores: int, diag: List[str]
+) -> Optional[int]:
+    preferred_name = player_name.lower().strip()
+    name_rows = 0
+    for i, (_label, cells, raw_idx) in enumerate(rows):
+        if not row_matches_name(cells, col_map, preferred_name):
+            continue
+        name_rows += 1
+        found = _filled(_ints_by_column(cells, col_map, 15).values())
+        if found >= max(2, min_scores // 2):
+            return i
+        diag.append(f"row at line {raw_idx} matches the name but has only {found} hole values")
+    diag.append(
+        f"no row labeled {player_name!r} with hole values ({name_rows} label match(es)) among {len(rows)} table rows"
+    )
+    return None
+
+
+def _first_score_row_below_handicap(rows: List[_TableRow], col_map: Dict[int, int], min_scores: int) -> Optional[int]:
+    handicap = next((i for i, (label, _, _) in enumerate(rows) if label == "handicap"), -1)
+    return next(
+        (
+            i
+            for i, (label, cells, _) in enumerate(rows)
+            if i > handicap
+            and label == "score_candidate"
+            and _filled(_ints_by_column(cells, col_map, 15).values()) >= min_scores
+        ),
+        None,
+    )
+
+
+def _score_values(cells: List[str], col_map: Dict[int, int], written_to_par: bool) -> Tuple[List[Optional[int]], bool]:
+    if not written_to_par:
+        strokes = _ints_by_column(cells, col_map, 15)
+        if not any(v is not None and v <= 0 for v in strokes.values()):
+            return _col_map_to_18_list(strokes), False
+    to_par = extract_values_by_col_map(cells, col_map, parse_fn=_parse_to_par_cell)
+    return _col_map_to_18_list(to_par), True
+
+
+def _read_rows_by_order(
+    parsed: ParsedScorecardRows,
+    rows: List[_TableRow],
+    anchor: int,
+    col_map: Dict[int, int],
+    name_on_row: str,
+    row_order: List[str],
+    written_to_par: bool,
+) -> None:
+    def cells_for(row_type: str) -> Optional[List[str]]:
+        if row_type not in row_order:
+            return None
+        idx = anchor + row_order.index(row_type) - row_order.index(name_on_row)
+        return rows[idx][1] if 0 <= idx < len(rows) else None
+
+    score_cells = cells_for("score")
+    if score_cells is not None:
+        parsed.score_row, read_to_par = _score_values(score_cells, col_map, written_to_par)
+        if read_to_par:
+            parsed.score_to_par_hint = True
+    putts_cells = cells_for("putts")
+    if putts_cells is not None:
+        parsed.putts_row = _col_map_to_18_list(_ints_by_column(putts_cells, col_map, 6))
+    shots_cells = cells_for("shots")
+    if shots_cells is not None:
+        parsed.shots_to_green_row = _col_map_to_18_list(_ints_by_column(shots_cells, col_map, 10))
+    parsed.sign_evidence_trusted = (
+        "putts" in row_order
+        and "shots" in row_order
+        and _filled(parsed.putts_row) == len(col_map)
+        and _filled(parsed.shots_to_green_row) == len(col_map)
+    )
+
+
+def _read_rows_below_anchor(
+    parsed: ParsedScorecardRows, rows: List[_TableRow], anchor: int, col_map: Dict[int, int], min_scores: int
+) -> None:
+    found_putts = False
+    for label, cells, _ in rows[anchor + 1 : anchor + 6]:
+        if label in _NOT_PLAYER_LABELS:
+            continue
+        values = _col_map_to_18_list(_ints_by_column(cells, col_map, 6))
+        if _filled(values) < min_scores // 2:
+            continue
+        if not found_putts:
+            parsed.putts_row = values
+            found_putts = True
+            logger.info("2D extract: putts found via scan cells=%s", cells)
+        elif _looks_like_shots_row(values):
+            parsed.raw_shots_to_green_row = values
+            logger.info("2D extract: internal secondary row captured for sign disambiguation")
+            return
+
+
 def _extract_2d_from_raw_lines(
     raw_lines: List[str],
     col_map: Dict[int, int],
@@ -493,260 +682,46 @@ def _extract_2d_from_raw_lines(
     parsed = ParsedScorecardRows(extraction_mode="2d_column", player_name=player_name)
     diag = diagnostics if diagnostics is not None else parsed.diagnostics
     preferred_name = (player_name or "").lower().strip()
-    first_data_col = first_data_column(col_map)
+    rows = _classify_rows(raw_lines, first_data_column(col_map))
 
-    classified: List[Tuple[str, List[str], int]] = []
-    for i, line in enumerate(raw_lines):
-        cells = split_pipe_row(line)
-        if len(cells) < 2:
-            continue
-        label = identify_row_label(cells, first_data_col)
-        classified.append((label, cells, i))
+    parsed.par_row = _par_row(rows, col_map, row_hints, preferred_name, min_scores, diag)
+    parsed.handicap_row = _handicap_row(rows, col_map)
+    parsed.tee_rows = _tee_rows(rows, col_map, min_scores)
 
-    for label, cells, _ in classified:
-        if label == "par":
-            d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=10))
-            vals = _col_map_to_18_list(d)
-            valid = [v for v in vals if v is not None and 3 <= v <= 6]
-            if len(valid) >= (min_scores // 2 + 1):
-                parsed.par_row = vals
-            break
-    if not parsed.par_row and row_hints.get("score_to_par"):
-        for label, cells, raw_idx in classified:
-            if label in ("separator", "hole", "handicap", "tee"):
-                continue
-            if preferred_name and row_matches_name(cells, col_map, preferred_name):
-                continue
-            evidence = par_row_evidence(cells, col_map)
-            if evidence:
-                parsed.par_row = _col_map_to_18_list(
-                    extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=10))
-                )
-                diag.append(f"par row taken from line {raw_idx} by its values ({evidence}); label {cells[:first_data_col]!r}")
-                break
-
-    for label, cells, _ in classified:
-        if label == "handicap":
-            d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=18))
-            parsed.handicap_row = _col_map_to_18_list(d)
-            break
-
-    for label, cells, _ in classified:
-        if label in ("separator", "hole", "par", "handicap"):
-            continue
-        tee_label = cells[0].upper().strip()
-        if not tee_label:
-            continue
-        d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c))
-        yardages = _col_map_to_18_list(d)
-        vals = [v for v in yardages if v is not None]
-        if len(vals) < max(4, min_scores // 2):
-            continue
-        if any(v <= 0 for v in vals):
-            continue
-        large = [v for v in vals if v >= 100]
-        if len(large) >= max(4, len(vals) // 2):
-            if not any(tr.label == tee_label for tr in parsed.tee_rows):
-                parsed.tee_rows.append(ParsedTeeRow(label=tee_label, yardages=yardages))
-
-    anchor_classified_idx: Optional[int] = None
-    anchor_cells: Optional[List[str]] = None
-    anchor_raw_line_idx: int = -1
-
-    # OCR multi-line cells and differing row counts between front/back can shift rows by up to ±4.
+    anchor: Optional[int] = None
     if forced_anchor_line_idx is not None and forced_anchor_line_idx >= 0:
-        best_cls_i: Optional[int] = None
-        best_count: int = 0
-        window = (
-            range(forced_anchor_line_idx, forced_anchor_line_idx + 1)
-            if exact_anchor
-            else range(max(0, forced_anchor_line_idx - 4), forced_anchor_line_idx + 5)
-        )
-        for cls_i, (label, cells, raw_idx) in enumerate(classified):
-            if raw_idx not in window:
-                continue
-            if label in ("separator", "hole", "par", "handicap", "tee"):
-                continue
-            if "/" in cells[0]:
-                continue
-            d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
-            cnt = sum(1 for v in d.values() if v is not None)
-            if cnt > best_count:
-                best_count = cnt
-                best_cls_i = cls_i
-        if best_cls_i is not None and best_count >= min_scores:
-            anchor_classified_idx = best_cls_i
-            anchor_cells = classified[best_cls_i][1]
-            anchor_raw_line_idx = classified[best_cls_i][2]
-        else:
-            diag.append(
-                f"no usable row at forced anchor line {forced_anchor_line_idx} "
-                f"(best had {best_count} values, needed {min_scores})"
-            )
-
-    if anchor_cells is None:
-        handicap_classified_idx = next(
-            (i for i, (lbl, _, _) in enumerate(classified) if lbl == "handicap"), -1
-        )
-
-        if preferred_name:
-            name_rows = 0
-            for i, (_label, cells, raw_idx) in enumerate(classified):
-                if not row_matches_name(cells, col_map, preferred_name):
-                    continue
-                name_rows += 1
-                d = extract_values_by_col_map(
-                    cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15)
-                )
-                found = sum(1 for v in d.values() if v is not None)
-                if found >= max(2, min_scores // 2):
-                    anchor_classified_idx = i
-                    anchor_cells = cells
-                    parsed.player_row_found = True
-                    break
-                diag.append(f"row at line {raw_idx} matches the name but has only {found} hole values")
-            if anchor_cells is None:
-                diag.append(
-                    f"no row labeled {player_name!r} with hole values ({name_rows} label match(es)) "
-                    f"among {len(classified)} table rows"
-                )
-
-        if anchor_cells is None and require_name_match and preferred_name:
+        anchor = _forced_anchor(rows, col_map, forced_anchor_line_idx, exact_anchor, min_scores, diag)
+    if anchor is None and preferred_name:
+        anchor = _named_anchor(rows, col_map, player_name or "", min_scores, diag)
+        if anchor is not None:
+            parsed.player_row_found = True
+        elif require_name_match:
             return None, -1
-
-        if anchor_cells is None:
-            for i, (label, cells, _raw_idx) in enumerate(classified):
-                if i <= handicap_classified_idx:
-                    continue
-                if label != "score_candidate":
-                    continue
-                d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
-                if sum(1 for v in d.values() if v is not None) >= min_scores:
-                    anchor_classified_idx = i
-                    anchor_cells = cells
-                    break
-
-        if anchor_cells is not None and anchor_classified_idx is not None:
-            anchor_raw_line_idx = classified[anchor_classified_idx][2]
-
-    if anchor_cells is None:
+    if anchor is None:
+        anchor = _first_score_row_below_handicap(rows, col_map, min_scores)
+    if anchor is None:
         diag.append("no player score row found below the handicap row")
         return None, -1
 
-    logger.info(
-        "2D extract: anchor at classified_idx=%s raw_line=%s cells=%s",
-        anchor_classified_idx, anchor_raw_line_idx, anchor_cells,
-    )
+    _, anchor_cells, anchor_line = rows[anchor]
+    logger.info("2D extract: anchor at classified_idx=%s raw_line=%s cells=%s", anchor, anchor_line, anchor_cells)
 
-    if row_hints.get("score_to_par"):
-        score_parse_fn: Callable[[str], Optional[int]] = _parse_to_par_cell
+    written_to_par = bool(row_hints.get("score_to_par"))
+    parsed.score_row, read_to_par = _score_values(anchor_cells, col_map, written_to_par)
+    if read_to_par:
         parsed.score_to_par_hint = True
-    else:
-        score_parse_fn = lambda c: parse_int_cell(c, max_abs=15)
-
-    score_dict = extract_values_by_col_map(anchor_cells, col_map, parse_fn=score_parse_fn)
-
-    raw_score_vals = list(score_dict.values())
-    if not row_hints.get("score_to_par") and any(v is not None and v <= 0 for v in raw_score_vals):
-        score_dict = extract_values_by_col_map(anchor_cells, col_map, parse_fn=_parse_to_par_cell)
-        parsed.score_to_par_hint = True
-
-    parsed.score_row = _col_map_to_18_list(score_dict)
 
     name_on_row: Optional[str] = row_hints.get("name_on_row")
     row_order: List[str] = row_hints.get("row_order") or []
-
-    logger.debug(
-        "2D extract: row_order=%s name_on_row=%s anchor_is_score_offset=0",
-        row_order, name_on_row,
-    )
-
-    def _classified_at_offset(offset: int) -> Optional[List[str]]:
-        if anchor_classified_idx is None:
-            return None
-        idx = anchor_classified_idx + offset
-        if 0 <= idx < len(classified):
-            return classified[idx][1]
-        return None
-
-    if name_on_row and row_order and name_on_row in row_order:
-        name_pos = row_order.index(name_on_row)
-
-        def _offset_for(row_type: str) -> Optional[int]:
-            return row_order.index(row_type) - name_pos if row_type in row_order else None
-
-        score_offset = _offset_for("score")
-        putts_offset = _offset_for("putts")
-        shots_offset = _offset_for("shots")
-
-        logger.debug(
-            "2D extract: name_pos=%d score_offset=%s putts_offset=%s shots_offset=%s",
-            name_pos, score_offset, putts_offset, shots_offset,
-        )
-
-        if score_offset is not None:
-            score_cells = _classified_at_offset(score_offset)
-            logger.debug("2D extract: score_offset=%d", score_offset)
-            if score_cells is not None:
-                if row_hints.get("score_to_par"):
-                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=_parse_to_par_cell)
-                else:
-                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
-                raw_sd = list(sd.values())
-                if not row_hints.get("score_to_par") and any(v is not None and v <= 0 for v in raw_sd):
-                    sd = extract_values_by_col_map(score_cells, col_map, parse_fn=_parse_to_par_cell)
-                    parsed.score_to_par_hint = True
-                parsed.score_row = _col_map_to_18_list(sd)
-
-        if putts_offset is not None:
-            putts_cells = _classified_at_offset(putts_offset)
-            logger.debug("2D extract: putts_offset=%d", putts_offset)
-            if putts_cells is not None:
-                d = extract_values_by_col_map(putts_cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=6))
-                parsed.putts_row = _col_map_to_18_list(d)
-                logger.debug("2D extract: putts_values_detected=%d", sum(v is not None for v in parsed.putts_row))
-
-        if shots_offset is not None:
-            shots_cells = _classified_at_offset(shots_offset)
-            logger.debug("2D extract: shots_offset=%d", shots_offset)
-            if shots_cells is not None:
-                d = extract_values_by_col_map(shots_cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=10))
-                parsed.shots_to_green_row = _col_map_to_18_list(d)
-                logger.debug("2D extract: shots_values_detected=%d", sum(v is not None for v in parsed.shots_to_green_row))
-
-        parsed.sign_evidence_trusted = (
-            putts_offset is not None
-            and shots_offset is not None
-            and sum(value is not None for value in parsed.putts_row) == len(col_map)
-            and sum(value is not None for value in parsed.shots_to_green_row) == len(col_map)
-        )
-
+    if name_on_row and name_on_row in row_order:
+        _read_rows_by_order(parsed, rows, anchor, col_map, name_on_row, row_order, written_to_par)
     else:
-        logger.debug("2D extract: no row_order/name_on_row, using default putts scan")
-        if anchor_classified_idx is not None:
-            found_putts = False
-            for label, cells, _ in classified[anchor_classified_idx + 1:anchor_classified_idx + 6]:
-                if label in ("separator", "hole", "par", "handicap", "tee"):
-                    continue
-                d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=6))
-                vals = _col_map_to_18_list(d)
-                if sum(1 for v in vals if v is not None) >= min_scores // 2:
-                    if not found_putts:
-                        parsed.putts_row = vals
-                        found_putts = True
-                        logger.info("2D extract: putts found via scan cells=%s", cells)
-                        continue
-                    if _looks_like_shots_row(vals):
-                        parsed.raw_shots_to_green_row = vals
-                        logger.info("2D extract: internal secondary row captured for sign disambiguation")
-                        break
+        _read_rows_below_anchor(parsed, rows, anchor, col_map, min_scores)
 
-    score_count = sum(1 for v in parsed.score_row if v is not None)
+    score_count = _filled(parsed.score_row)
     required_scores = len(col_map) if require_name_match and player_name else min_scores
     if score_count < required_scores:
-        diag.append(
-            f"score row at line {anchor_raw_line_idx} has {score_count} of {required_scores} required hole values"
-        )
+        diag.append(f"score row at line {anchor_line} has {score_count} of {required_scores} required hole values")
         return None, -1
 
     if not parsed.sign_evidence_trusted:
@@ -759,7 +734,7 @@ def _extract_2d_from_raw_lines(
         [v for v in parsed.shots_to_green_row if v is not None],
     )
 
-    return parsed, anchor_raw_line_idx
+    return parsed, anchor_line
 
 
 def _sign_evidence_is_consistent(parsed: ParsedScorecardRows, expected_count: int) -> bool:
