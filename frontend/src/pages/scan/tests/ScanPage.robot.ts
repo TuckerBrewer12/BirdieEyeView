@@ -7,6 +7,7 @@ import type { FakeBackend, FakeBackendSeed } from "../../../testing/fakes/FakeBa
 import type { CourseDto } from "../../../types/api";
 import type { PlayedNine } from "../../../domain/round";
 import { scannedCard } from "../../../testing/fixtures/scan";
+import { cardTextOf } from "../../../testing/fakes/scanResponses";
 import { seenInFull } from "../../../testing/seenInFull";
 import { switchToDark } from "../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
@@ -14,7 +15,13 @@ import { captureOptions, readyForCapture } from "../../../testing/fullPageCaptur
 const NINE_LABELS: Record<PlayedNine, string> = { front: "Front nine", back: "Back nine" };
 const CARD_PHOTO = fileURLToPath(new URL("../../../../public/hero/physical-card.jpg", import.meta.url));
 const CARD_NAME = "physical-card.jpg";
-const ANOTHER_PHOTO = { name: "another-card.jpg", mimeType: "image/jpeg", buffer: readFileSync(CARD_PHOTO) };
+const cardPhoto = (name: string) => ({ name, mimeType: "image/jpeg", buffer: readFileSync(CARD_PHOTO) });
+const ANOTHER_PHOTO = cardPhoto("another-card.jpg");
+
+export const FRONT_SIDE = CARD_NAME;
+export const BACK_SIDE = "back-side.jpg";
+
+type PhotoNumber = 1 | 2;
 
 export class ScanRobot {
   private readonly page: Page;
@@ -96,8 +103,101 @@ export class ScanRobot {
   }
 
   async chooseAnotherPhoto(): Promise<this> {
-    await expect(this.page.getByRole("button", { name: "Try another photo" })).toBeVisible();
-    await this.page.locator("[data-slot=file-button-input]").setInputFiles(ANOTHER_PHOTO);
+    await this.choosePhotoWith("Try another photo", ANOTHER_PHOTO);
+    return this;
+  }
+
+  private async choosePhotoWith(button: string, photo: ReturnType<typeof cardPhoto>): Promise<void> {
+    const chooser = this.page.waitForEvent("filechooser");
+    await this.page.getByRole("button", { name: button, exact: true }).click();
+    if (this.phone()) await this.page.getByRole("button", { name: "Photo Library" }).click();
+    await (await chooser).setFiles(photo);
+  }
+
+  private addOtherSideButton() {
+    return this.page.getByRole("button", { name: "Add the other side", exact: true });
+  }
+
+  async seesAddOtherSide(): Promise<this> {
+    await expect(this.addOtherSideButton()).toBeVisible();
+    return this;
+  }
+
+  async addOtherSide(name: string = BACK_SIDE): Promise<this> {
+    await this.choosePhotoWith("Add the other side", cardPhoto(name));
+    return this;
+  }
+
+  async replacePhoto(number: PhotoNumber, name: string): Promise<this> {
+    await this.choosePhotoWith(`Replace photo ${number}`, cardPhoto(name));
+    return this;
+  }
+
+  async removePhoto(number: PhotoNumber): Promise<this> {
+    await this.page.getByRole("button", { name: `Remove photo ${number}`, exact: true }).click();
+    return this;
+  }
+
+  async seesTwoPhotos(...names: [string, string]): Promise<this> {
+    const photos = this.page.locator("[data-slot=scan-photo]");
+    await expect(photos).toHaveCount(2);
+    for (const [i, name] of names.entries()) {
+      const photo = photos.nth(i);
+      await expect(photo).toContainText(`Photo ${i + 1}`);
+      await expect(photo).toContainText(name);
+      await expect(photo.locator('img[src^="data:image/"]')).toBeVisible();
+      await expect(photo.getByRole("button", { name: `Replace photo ${i + 1}` })).toBeVisible();
+      await expect(photo.getByRole("button", { name: `Remove photo ${i + 1}` })).toBeVisible();
+    }
+    await expect(this.addOtherSideButton()).toHaveCount(0);
+    return this;
+  }
+
+  async seesOnlyPhoto(name: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=scan-photo]")).toHaveCount(1);
+    await expect(this.page.getByRole("button", { name: /^(Replace|Remove) photo/ })).toHaveCount(0);
+    return this.seesChosenCard(name);
+  }
+
+  async seesEighteenFromTwoPhotos(): Promise<this> {
+    await expect(this.page.getByText("Two photos, 18 holes", { exact: true })).toBeVisible();
+    await expect(this.page.getByRole("group", { name: "Holes" })).toHaveCount(0);
+    return this;
+  }
+
+  async seesHolesChosen(holes: 9 | 18): Promise<this> {
+    await expect(this.page.getByText("Two photos, 18 holes")).toHaveCount(0);
+    await expect(
+      this.page.getByRole("group", { name: "Holes" }).getByRole("button", { name: `${holes} holes` }),
+    ).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async seesPhotosRead(names: readonly string[]): Promise<this> {
+    await expect.poll(() => this.backend?.photosRead).toEqual(names);
+    return this;
+  }
+
+  async seesPhotosSentTogether(first: string, second: string): Promise<this> {
+    await expect
+      .poll(() => this.backend?.scanRequests.at(-1))
+      .toMatchObject({ file: first, ocr_text: cardTextOf(first), second_ocr_text: cardTextOf(second) });
+    return this;
+  }
+
+  async seesPhotoSentAlone(name: string): Promise<this> {
+    await expect.poll(() => this.backend?.scanRequests.at(-1)?.file).toBe(name);
+    expect(this.backend?.scanRequests.at(-1)).not.toHaveProperty("second_ocr_text");
+    return this;
+  }
+
+  async tapReadBothAgain(): Promise<this> {
+    await this.page.getByRole("button", { name: "Read these photos again", exact: true }).click();
+    return this;
+  }
+
+  photosReadNextTime(): this {
+    if (this.backend) this.backend.unreadPhotos = {};
     return this;
   }
 
@@ -105,7 +205,7 @@ export class ScanRobot {
     const card = this.page.locator("[data-slot=scan-upload]");
     await expect(card.getByRole("button", { name: "Try another photo" })).toBeVisible();
     await expect(card.getByRole("button", { name: "Read this photo again" })).toBeVisible();
-    await this.page.locator("[data-slot=file-button-input]").setInputFiles(ANOTHER_PHOTO);
+    await this.choosePhotoWith("Try another photo", ANOTHER_PHOTO);
     return this;
   }
 
@@ -213,6 +313,11 @@ export class ScanRobot {
 
   async finishScan(): Promise<this> {
     this.backend?.finishScan();
+    return this;
+  }
+
+  async finishPhotoReads(): Promise<this> {
+    this.backend?.finishPhotoReads();
     return this;
   }
 

@@ -1,4 +1,4 @@
-import { test } from "./ScanPage.robot";
+import { BACK_SIDE, FRONT_SIDE, test } from "./ScanPage.robot";
 import { pebbleBeachCourse } from "../../../testing/fixtures/roundDetails";
 import {
   SCANNED_COURSE_NAME,
@@ -27,6 +27,17 @@ test("a chosen card, ready to scan", async ({ scan }) => {
   await scan.chooseScorecard();
   await scan.seesChosenCard();
   await scan.capture("scan-card-chosen.png");
+});
+
+test("both sides of a card, ready to scan, light and dark", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.seesEighteenFromTwoPhotos();
+  await scan.capture("scan-two-photos.png");
+  await scan.switchToDark();
+  await scan.capture("scan-two-photos-dark.png");
 });
 
 test("a course picked ahead of the scan", async ({ scan }) => {

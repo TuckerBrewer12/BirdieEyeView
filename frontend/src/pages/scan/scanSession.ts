@@ -7,6 +7,7 @@ import { todayIso, type ManualSetup, type PickedCourse, type ScanMode, type Scan
 export interface ScanSession {
   mode: ScanMode;
   photo: PickedPhoto | null;
+  secondPhoto: PickedPhoto | null;
   card: CardFacts;
   presetCourse: PickedCourse | null;
   setup: ManualSetup;
@@ -21,6 +22,7 @@ export function newScanSession(today: string = todayIso()): ScanSession {
   return {
     mode: "scan",
     photo: null,
+    secondPhoto: null,
     card: NO_CARD_FACTS,
     presetCourse: null,
     setup: { course: null, teeBox: "", date: today, holes: 18 },
@@ -30,6 +32,20 @@ export function newScanSession(today: string = todayIso()): ScanSession {
     error: null,
     failedScan: null,
   };
+}
+
+export type PhotoSlot = "photo" | "secondPhoto";
+
+export function withPhotos(session: ScanSession, photos: Partial<Pick<ScanSession, PhotoSlot>>): ScanSession {
+  return { ...session, ...photos, playerChoice: null, error: null, failedScan: null };
+}
+
+export function withoutPhoto(session: ScanSession, slot: PhotoSlot): ScanSession {
+  return withPhotos(session, { photo: slot === "photo" ? session.secondPhoto : session.photo, secondPhoto: null });
+}
+
+export function cardPhotographed({ card, secondPhoto }: ScanSession): CardFacts {
+  return secondPhoto ? { ...card, holes: 18 } : card;
 }
 
 export function scanAtCourse(session: ScanSession, course: PickedCourse): ScanSession {

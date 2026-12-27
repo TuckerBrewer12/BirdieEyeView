@@ -27,13 +27,15 @@ export class FakeSession {
   }
 }
 
+const fileNameIn = (part: string) => part.slice('; filename="'.length, -1);
+
 function formFields(data: Buffer | null): Record<string, string> {
   const fields: Record<string, string> = {};
   if (!data) return fields;
   const text = data.toString("latin1");
   const part = /Content-Disposition: form-data; name="([^"]+)"(; filename="[^"]*")?\r\n(?:[^\r\n]+\r\n)*\r\n([\s\S]*?)\r\n--/g;
   for (const [, name, file, value] of text.matchAll(part)) {
-    if (!file) fields[name] = Buffer.from(value, "latin1").toString("utf8");
+    fields[name] = file ? fileNameIn(file) : Buffer.from(value, "latin1").toString("utf8");
   }
   return fields;
 }

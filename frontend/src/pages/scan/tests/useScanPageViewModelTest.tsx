@@ -1,6 +1,6 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 import { FakeCoursesRepository } from "@/testing/fakes/FakeCoursesRepository";
 import { FakeHandler } from "@/testing/fakes/FakeHandler";
@@ -22,6 +22,7 @@ import {
   twoGolfersNine,
 } from "@/testing/fixtures/scan";
 import { UNREAD_HOLE, unreadCardMessage } from "@/testing/fakes/scanResponses";
+import { configurePhotoUpload } from "@/data/photoUpload";
 import { ScanSessionProvider } from "../ScanSessionProvider";
 import {
   useScanPageViewModel,
@@ -49,7 +50,7 @@ function wrapperFor(client: QueryClient) {
   };
 }
 
-const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: 1, retryDelay: 0, staleTime: 30_000 } } });
 
 function renderVm(seed?: FakeScanRepositorySeed) {
   const doubles = fakes(seed);
@@ -68,6 +69,22 @@ async function pick(result: Current, file = photo()) {
   await waitFor(() => expect(result.current.photo).toBe(file));
   return file;
 }
+
+const FRONT = new File(["front"], "front.jpg", { type: "image/jpeg" });
+const BACK = new File(["back"], "back.jpg", { type: "image/jpeg" });
+const TEXTS = { [FRONT.name]: "HOLE 1 2 3", [BACK.name]: "HOLE 10 11 12" };
+
+async function pickSecond(result: Current, file = BACK) {
+  act(() => result.current.pickSecondPhoto(file));
+  await waitFor(() => expect(result.current.secondPhoto).toBe(file));
+}
+
+async function pickBoth(result: Current) {
+  await pick(result, FRONT);
+  await pickSecond(result);
+}
+
+const timesRead = (scan: FakeScanRepository, file: File) => scan.readPhotos.filter((read) => read === file).length;
 
 async function scanToReview(result: Current) {
   await pick(result);
@@ -538,5 +555,315 @@ describe("useScanPageViewModel", () => {
     expect(result.current.review.round).toBeNull();
     expect(result.current.review.error).toBeNull();
     expect(result.current.photo).toBeNull();
+  });
+});
+
+class HeldPhotoPreparation {
+  private readonly held = new Map<File, () => void>();
+
+  constructor() {
+    configurePhotoUpload((file) => new Promise((resolve) => this.held.set(file, () => resolve(file))));
+  }
+
+  async finish(file: File): Promise<void> {
+    await act(async () => this.held.get(file)?.());
+  }
+}
+
+describe("two photos of one card", () => {
+  afterEach(() => configurePhotoUpload(async (file) => file));
+
+  it("reads each photo once and sends both texts with the first photo, as one 18-hole card", async () => {
+    const { result, scan } = renderVm({ result: scannedCard, texts: TEXTS });
+    act(() => result.current.pickPresetCourse(pebbleBeachSummary));
+    act(() => result.current.setCard({ name: "Sam", putts: true, holes: 9 }));
+    await pickBoth(result);
+
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(scan.readPhotos).toEqual([FRONT, BACK]);
+    expect(scan.extractRequests).toEqual([{
+      photo: FRONT,
+      userContext: "my name is Sam. name on score row. row order: score, putts",
+      ocrText: TEXTS[FRONT.name],
+      secondOcrText: TEXTS[BACK.name],
+      courseId: pebbleBeachSummary.id,
+      signal: expect.any(AbortSignal),
+    }]);
+    expect(result.current.review.nine).toBeNull();
+    expect(result.current.review.round?.holes).toHaveLength(18);
+  });
+
+  it("keeps the 9 picked before the second photo, for when that photo is removed", async () => {
+    const { result, scan } = renderVm({ result: nineCard, texts: TEXTS });
+    act(() => result.current.setCard({ holes: 9 }));
+    await pickBoth(result);
+
+    act(() => result.current.removeSecondPhoto());
+
+    expect(result.current.secondPhoto).toBeNull();
+    expect(result.current.photo).toBe(FRONT);
+    expect(result.current.card.holes).toBe(9);
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(scan.extractRequests[0].userContext).toBe("no putts recorded. 9 holes played");
+    expect(scan.extractRequests[0]).not.toHaveProperty("secondOcrText");
+  });
+
+  it("waits for a photo still being read instead of reading it again", async () => {
+    const { result, scan } = renderVm({ result: scannedCard, texts: TEXTS, holdReads: true });
+    await pickBoth(result);
+
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("processing"));
+    expect(scan.extractRequests).toHaveLength(0);
+    act(() => scan.finishReads());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(scan.readPhotos).toEqual([FRONT, BACK]);
+    expect(scan.extractRequests).toHaveLength(1);
+  });
+
+  it.each(["nothing", "throws"] as const)(
+    "reads a photo exactly once more when its early read had failed (%s)",
+    async (failure) => {
+      const { result, scan } = renderVm({ result: scannedCard, texts: TEXTS, earlyReads: { [BACK.name]: failure } });
+      await pickBoth(result);
+      await waitFor(() => expect(timesRead(scan, BACK)).toBe(1));
+      await act(async () => {});
+
+      act(() => result.current.extract());
+
+      await waitFor(() => expect(result.current.step).toBe("review"));
+      expect(timesRead(scan, FRONT)).toBe(1);
+      expect(timesRead(scan, BACK)).toBe(2);
+      expect(scan.extractRequests[0].secondOcrText).toBe(TEXTS[BACK.name]);
+    },
+  );
+
+  it.each(["nothing", "throws"] as const)(
+    "reads a photo exactly once more when its early read fails after Read card (%s)",
+    async (failure) => {
+      const { result, scan } = renderVm({
+        result: scannedCard, texts: TEXTS, holdReads: true, earlyReads: { [BACK.name]: failure },
+      });
+      await pickBoth(result);
+      act(() => result.current.extract());
+      await waitFor(() => expect(result.current.step).toBe("processing"));
+
+      act(() => scan.finishReads());
+      await waitFor(() => expect(timesRead(scan, BACK)).toBe(2));
+      act(() => scan.finishReads());
+
+      await waitFor(() => expect(result.current.step).toBe("review"));
+      expect(timesRead(scan, FRONT)).toBe(1);
+      expect(timesRead(scan, BACK)).toBe(2);
+      expect(scan.extractRequests).toHaveLength(1);
+    },
+  );
+
+  it("doesn't pay again for a photo read on the second try", async () => {
+    const { result, scan } = renderVm({
+      players: twoGolfersNine, texts: TEXTS, earlyReads: { [FRONT.name]: "throws", [BACK.name]: "nothing" },
+    });
+    await pickBoth(result);
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("player"));
+    expect(scan.readPhotos).toHaveLength(4);
+
+    act(() => result.current.selectPlayer(2));
+    act(() => result.current.confirmPlayer());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(scan.readPhotos).toHaveLength(4);
+    expect(scan.extractRequests).toHaveLength(2);
+    expect(scan.extractRequests[1]).toMatchObject({
+      userContext: "no putts recorded. I am player 2",
+      ocrText: TEXTS[FRONT.name],
+      secondOcrText: TEXTS[BACK.name],
+    });
+  });
+
+  it("shows why a photo couldn't be read, sends no scan, and keeps the other photo's text", async () => {
+    const { result, scan } = renderVm({
+      result: scannedCard, texts: TEXTS, earlyReads: { [FRONT.name]: "nothing" },
+      unreadPhotos: { [FRONT.name]: "Too much text." },
+    });
+    await pickBoth(result);
+
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.error).toBe("Too much text."));
+    expect(result.current.step).toBe("upload");
+    expect(result.current.photo).toBe(FRONT);
+    expect(result.current.secondPhoto).toBe(BACK);
+    expect(result.current.report.available).toBe(false);
+    expect(scan.extractRequests).toHaveLength(0);
+
+    await pick(result, photo());
+    expect(result.current.error).toBeNull();
+    act(() => result.current.extract());
+    await waitFor(() => expect(scan.readPhotos).toHaveLength(4));
+    expect(timesRead(scan, BACK)).toBe(1);
+  });
+
+  it("cancelling while the photos are read sends nothing and keeps both", async () => {
+    const { result, scan } = renderVm({ result: scannedCard, texts: TEXTS, holdReads: true });
+    await pickBoth(result);
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("processing"));
+
+    act(() => result.current.cancelRead());
+
+    await waitFor(() => expect(result.current.step).toBe("upload"));
+    await act(async () => scan.finishReads());
+    expect(scan.extractRequests).toHaveLength(0);
+    expect(result.current.photo).toBe(FRONT);
+    expect(result.current.secondPhoto).toBe(BACK);
+    expect(result.current.error).toBeNull();
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(scan.readPhotos).toEqual([FRONT, BACK]);
+  });
+
+  it("doesn't start a second try once the read is cancelled", async () => {
+    const { result, scan } = renderVm({
+      result: scannedCard, texts: TEXTS, holdReads: true, earlyReads: { [BACK.name]: "throws" },
+    });
+    await pickBoth(result);
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("processing"));
+    act(() => result.current.cancelRead());
+    await waitFor(() => expect(result.current.step).toBe("upload"));
+
+    await act(async () => scan.finishReads());
+
+    expect(scan.readPhotos).toEqual([FRONT, BACK]);
+  });
+
+  it("shares one second try between a cancelled read and the next", async () => {
+    const { result, scan } = renderVm({
+      result: scannedCard, texts: TEXTS, holdReads: true, earlyReads: { [BACK.name]: "throws" },
+    });
+    await pickBoth(result);
+    act(() => result.current.extract());
+    act(() => scan.finishReads());
+    await waitFor(() => expect(timesRead(scan, BACK)).toBe(2));
+    act(() => result.current.cancelRead());
+    await waitFor(() => expect(result.current.step).toBe("upload"));
+
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("processing"));
+    act(() => scan.finishReads());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(timesRead(scan, BACK)).toBe(2);
+    expect(scan.extractRequests).toHaveLength(1);
+  });
+
+  it("shows why a shared second try failed instead of paying for a third", async () => {
+    const { result, scan } = renderVm({
+      result: scannedCard, texts: TEXTS, holdReads: true, earlyReads: { [BACK.name]: "throws" },
+      unreadPhotos: { [BACK.name]: "Too much text." },
+    });
+    await pickBoth(result);
+    act(() => result.current.extract());
+    act(() => scan.finishReads());
+    await waitFor(() => expect(timesRead(scan, BACK)).toBe(2));
+    act(() => result.current.cancelRead());
+    await waitFor(() => expect(result.current.step).toBe("upload"));
+
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("processing"));
+    await act(async () => scan.finishReads());
+    await act(async () => scan.finishReads());
+
+    await waitFor(() => expect(result.current.error).toBe("Too much text."));
+    expect(timesRead(scan, BACK)).toBe(2);
+    expect(scan.extractRequests).toHaveLength(0);
+  });
+
+  it("never reads a photo again just because the golfer left the page and came back", async () => {
+    const doubles = fakes({ result: scannedCard, texts: TEXTS, earlyReads: { [FRONT.name]: "throws", [BACK.name]: "throws" } });
+    const Session = wrapperFor(newClient());
+    let onPage = true;
+    const { result, rerender } = renderHook(() => useScanPageViewModel("user-1", doubles.repositories), {
+      wrapper: ({ children }) => <Session>{onPage ? children : null}</Session>,
+    });
+    await pickBoth(result);
+    await waitFor(() => expect(doubles.scan.readPhotos).toHaveLength(2));
+    await act(async () => {});
+
+    onPage = false;
+    rerender();
+    onPage = true;
+    rerender();
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(doubles.scan.readPhotos).toEqual([FRONT, BACK, FRONT, BACK]);
+  });
+
+  it("keeps both photos when they are replaced at the same moment, and drops the replaced ones", async () => {
+    const held = new HeldPhotoPreparation();
+    const { result } = renderVm();
+    const [lateFront, lateBack] = [photo(), photo()];
+    act(() => result.current.pickPhoto(lateFront));
+    act(() => result.current.pickSecondPhoto(lateBack));
+    act(() => result.current.pickPhoto(FRONT));
+    act(() => result.current.pickSecondPhoto(BACK));
+
+    await held.finish(BACK);
+    await held.finish(FRONT);
+    await held.finish(lateFront);
+    await held.finish(lateBack);
+
+    expect(result.current.photo).toBe(FRONT);
+    expect(result.current.secondPhoto).toBe(BACK);
+  });
+
+  it("removing the first photo leaves the second as the only one, and drops a photo still being prepared", async () => {
+    const { result, scan } = renderVm({ result: scannedCard, texts: TEXTS });
+    await pickBoth(result);
+    const held = new HeldPhotoPreparation();
+    const late = photo();
+    act(() => result.current.pickSecondPhoto(late));
+
+    act(() => result.current.removePhoto());
+    await held.finish(late);
+
+    expect(result.current.photo).toBe(BACK);
+    expect(result.current.secondPhoto).toBeNull();
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(scan.extractRequests[0]).toMatchObject({ photo: BACK, ocrText: TEXTS[BACK.name] });
+    expect(scan.readPhotos).toEqual([FRONT, BACK]);
+  });
+
+  it("drops the reply for a photo replaced while it was being read", async () => {
+    const { result, scan } = renderVm({ result: scannedCard, texts: TEXTS, holdExtract: true });
+    await pickBoth(result);
+    act(() => result.current.extract());
+    await waitFor(() => expect(scan.extractRequests).toHaveLength(1));
+    const replacement = photo();
+    await pickSecond(result, replacement);
+
+    act(() => scan.finishExtract());
+
+    await waitFor(() => expect(result.current.step).toBe("upload"));
+    expect(result.current.review.round).toBeNull();
+    expect(result.current.secondPhoto).toBe(replacement);
+  });
+
+  it("starting over and entering by hand drop both photos", async () => {
+    const { result } = renderVm();
+    await pickBoth(result);
+    act(() => result.current.startOver());
+    expect([result.current.photo, result.current.secondPhoto]).toEqual([null, null]);
+
+    await pickBoth(result);
+    act(() => result.current.setMode("manual"));
+    expect([result.current.photo, result.current.secondPhoto]).toEqual([null, null]);
   });
 });

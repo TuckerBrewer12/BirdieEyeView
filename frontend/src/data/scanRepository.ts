@@ -7,12 +7,14 @@ export interface ExtractRequest {
   photo: File;
   userContext: string;
   ocrText: string | null;
+  secondOcrText?: string;
   courseId?: string | null;
   signal?: AbortSignal;
 }
 
 export interface ScanRepository {
   readText(photo: File): Promise<string | null>;
+  readPhotoText(photo: File): Promise<string>;
   extract(request: ExtractRequest): Promise<ScanDto>;
   save(request: SaveScanRequestDto): Promise<string>;
 }
@@ -24,7 +26,7 @@ export function scanPlayerFrom(dto: ScanPlayerOptionDto): ScanPlayer {
   };
 }
 
-export type ScanClient = Pick<typeof api, "readScanText" | "extractScan" | "saveScan">;
+export type ScanClient = Pick<typeof api, "readScanText" | "readPhotoText" | "extractScan" | "saveScan">;
 
 export function createScanRepository(client: ScanClient = api): ScanRepository {
   return {
@@ -32,11 +34,16 @@ export function createScanRepository(client: ScanClient = api): ScanRepository {
       return client.readScanText(photo);
     },
 
-    async extract({ photo, userContext, ocrText, courseId, signal }) {
+    readPhotoText(photo) {
+      return client.readPhotoText(photo);
+    },
+
+    async extract({ photo, userContext, ocrText, secondOcrText, courseId, signal }) {
       const fields: Record<string, string | File> = { file: photo };
       if (courseId) fields.course_id = courseId;
       if (userContext.trim()) fields.user_context = userContext.trim();
       if (ocrText) fields.ocr_text = ocrText;
+      if (secondOcrText) fields.second_ocr_text = secondOcrText;
       try {
         return await client.extractScan(fields, signal);
       } catch (error) {

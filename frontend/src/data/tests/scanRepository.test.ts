@@ -3,7 +3,7 @@ import { PlayerChoiceNeeded } from "@/domain/scan";
 import { ScanFailedError } from "@/lib/scanReports";
 import { FakeBackend } from "@/testing/fakes/FakeBackend";
 import { FakeBackendScanClient } from "@/testing/fakes/FakeBackendScanClient";
-import { cardPlayers, twoGolfersNine } from "@/testing/fixtures/scan";
+import { cardPlayers, scannedCard, twoGolfersNine } from "@/testing/fixtures/scan";
 import { createScanRepository } from "../scanRepository";
 
 const photo = new File(["card"], "card.jpg", { type: "image/jpeg" });
@@ -28,6 +28,26 @@ describe("scanRepository.extract", () => {
     await expect(extract(client, "my name is G. 9 holes played. I am player 2")).resolves.toEqual(twoGolfersNine[1]);
     expect(client.backend.scanRequests).toEqual([
       { user_context: "my name is G. 9 holes played. I am player 2", ocr_text: "| HOLE | 1 |" },
+    ]);
+  });
+
+  it("sends one photo with its text and nothing else about photos", async () => {
+    const client = new FakeBackendScanClient(new FakeBackend({ scan: scannedCard }));
+
+    await extract(client, "my name is G");
+
+    expect(client.forms).toEqual([{ file: photo, user_context: "my name is G", ocr_text: "| HOLE | 1 |" }]);
+  });
+
+  it("sends two photos as the first photo and both texts", async () => {
+    const client = new FakeBackendScanClient(new FakeBackend({ scan: scannedCard }));
+
+    await createScanRepository(client).extract({
+      photo, userContext: "", ocrText: "| HOLE | 1 |", secondOcrText: "| HOLE | 10 |", courseId: "course-1",
+    });
+
+    expect(client.forms).toEqual([
+      { file: photo, course_id: "course-1", ocr_text: "| HOLE | 1 |", second_ocr_text: "| HOLE | 10 |" },
     ]);
   });
 

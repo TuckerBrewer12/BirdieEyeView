@@ -4,7 +4,7 @@ import { PresetCourseField } from "./PresetCourseField";
 
 type CardForm = Pick<
   ScanPageViewModel,
-  "card" | "setCard" | "courseSearch" | "presetCourse" | "pickPresetCourse" | "clearPresetCourse"
+  "card" | "setCard" | "secondPhoto" | "courseSearch" | "presetCourse" | "pickPresetCourse" | "clearPresetCourse"
 >;
 
 export function ScanCardForm({ form }: { form: CardForm }) {
@@ -16,7 +16,12 @@ export function ScanCardForm({ form }: { form: CardForm }) {
         </FieldLabel>
         <PresetCourseField course={form} inputId="scan-course" />
       </Field>
-      <CardFactsForm card={form.card} onChange={form.setCard} idPrefix="scan" />
+      <CardFactsForm
+        card={form.card}
+        onChange={form.setCard}
+        idPrefix="scan"
+        fixedHoles={form.secondPhoto ? "Two photos, 18 holes" : undefined}
+      />
     </div>
   );
 }

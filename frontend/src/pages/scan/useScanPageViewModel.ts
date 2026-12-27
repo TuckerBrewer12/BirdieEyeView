@@ -31,7 +31,14 @@ import {
   type ScanMode,
   type ScanStep,
 } from "./scanModel";
-import { newScanSession, useScanSession } from "./scanSession";
+import {
+  cardPhotographed,
+  newScanSession,
+  useScanSession,
+  withoutPhoto,
+  withPhotos,
+  type PhotoSlot,
+} from "./scanSession";
 import { useSavedRound } from "./useSavedRound";
 import { useScanReviewViewModel, type ScanReviewViewModel } from "./useScanReviewViewModel";
 import { useScanSetupViewModel, type ScanSetupViewModel } from "./useScanSetupViewModel";
@@ -60,6 +67,10 @@ export interface ScanPageViewModel {
 
   photo: File | null;
   pickPhoto: (photo: File) => void;
+  removePhoto: () => void;
+  secondPhoto: File | null;
+  pickSecondPhoto: (photo: File) => void;
+  removeSecondPhoto: () => void;
   card: CardFacts;
   setCard: (patch: Partial<CardFacts>) => void;
   extract: () => void;
@@ -95,13 +106,15 @@ export function useScanPageViewModel(
   const { session, setSession, readingRef } = useScanSession();
   const [phase, setPhase] = useState(0);
   const [slow, setSlow] = useState(false);
-  const latestPick = useRef(0);
+  const latestPicks = useRef<Record<PhotoSlot, number>>({ photo: 0, secondPhoto: 0 });
 
   const courseSearch = useCourseSearch(userId, courses);
   const setup = useScanSetupViewModel(userId, courses);
   const review = useScanReviewViewModel(userId, repositories);
 
-  const cardText = useCardText(session.photo, scan);
+  const twoPhotos = session.secondPhoto !== null;
+  const cardText = useCardText(session.photo, scan, { readOnce: twoPhotos });
+  useCardText(session.secondPhoto, scan, { readOnce: true });
   const { mutateAsync: extractCard } = useExtractScorecard(scan);
   const extracting = useIsExtractingScorecard();
   const savedRound = useSavedRound(session.savedRoundId, rounds);
@@ -139,35 +152,52 @@ export function useScanPageViewModel(
   const { reset: resetReview } = review;
   const { setQuery: setReviewQuery } = review.courseSearch;
 
+  const dropPendingPicks = useCallback((...slots: PhotoSlot[]) => {
+    for (const slot of slots) latestPicks.current[slot] += 1;
+  }, []);
+
   const startOver = useCallback(() => {
-    latestPick.current += 1;
+    dropPendingPicks("photo", "secondPhoto");
     setSession(newScanSession());
     resetCourseSearch();
     resetSetup();
     resetReview();
-  }, [setSession, resetCourseSearch, resetSetup, resetReview]);
+  }, [dropPendingPicks, setSession, resetCourseSearch, resetSetup, resetReview]);
 
   const setMode = useCallback(
     (mode: ScanMode) => {
-      latestPick.current += 1;
+      dropPendingPicks("photo", "secondPhoto");
       setSession((current) => ({ ...newScanSession(), mode, card: current.card }));
       resetCourseSearch();
       resetSetup();
     },
-    [setSession, resetCourseSearch, resetSetup],
+    [dropPendingPicks, setSession, resetCourseSearch, resetSetup],
   );
 
-  const pickPhoto = useCallback(
-    (picked: File) => {
-      const pick = ++latestPick.current;
+  const pickInto = useCallback(
+    (slot: PhotoSlot, picked: File) => {
+      const pick = ++latestPicks.current[slot];
       void preparePhotoForUpload(picked).then((file) => {
-        if (pick !== latestPick.current) return;
-        const id = `${file.name}-${file.size}-${Date.now()}`;
-        setSession((current) => ({ ...current, photo: { id, file }, playerChoice: null, error: null, failedScan: null }));
+        if (pick !== latestPicks.current[slot]) return;
+        const id = `${slot}-${file.name}-${file.size}-${Date.now()}`;
+        setSession((current) => withPhotos(current, { [slot]: { id, file } }));
       });
     },
     [setSession],
   );
+
+  const pickPhoto = useCallback((picked: File) => pickInto("photo", picked), [pickInto]);
+  const pickSecondPhoto = useCallback((picked: File) => pickInto("secondPhoto", picked), [pickInto]);
+
+  const removePhoto = useCallback(() => {
+    dropPendingPicks("photo", "secondPhoto");
+    setSession((current) => withoutPhoto(current, "photo"));
+  }, [dropPendingPicks, setSession]);
+
+  const removeSecondPhoto = useCallback(() => {
+    dropPendingPicks("secondPhoto");
+    setSession((current) => withoutPhoto(current, "secondPhoto"));
+  }, [dropPendingPicks, setSession]);
 
   const setCard = useCallback(
     (patch: Partial<CardFacts>) => setSession((current) => ({ ...current, card: { ...current.card, ...patch } })),
@@ -188,16 +218,17 @@ export function useScanPageViewModel(
   );
 
   const readCard = useCallback((player: number | null) => {
-    const { photo, card, presetCourse } = session;
+    const { photo, secondPhoto, presetCourse } = session;
     if (!photo) return;
-    const stillPicked = (current: typeof session) => current.photo?.id === photo.id;
+    const card = cardPhotographed(session);
+    const stillPicked = (current: typeof session) =>
+      current.photo?.id === photo.id && current.secondPhoto?.id === secondPhoto?.id;
     const read = new AbortController();
     readingRef.current = read;
     setSession((current) => ({ ...current, error: null, failedScan: null }));
     extractCard({
-      photo: photo.file,
+      ...(secondPhoto ? { photos: [photo, secondPhoto] } : { photo: photo.file, ocrText: cardText }),
       userContext: cardContext(card, player),
-      ocrText: cardText,
       courseId: presetCourse?.id ?? null,
       signal: read.signal,
     })
@@ -226,7 +257,7 @@ export function useScanPageViewModel(
                 ...current,
                 playerChoice: null,
                 error: messageFrom(err, USER_FACING_ERRORS.scan),
-                failedScan: failedScanAttempt(photo.file, scanFailureOf(err)),
+                failedScan: secondPhoto ? null : failedScanAttempt(photo.file, scanFailureOf(err)),
               }
             : current,
         );
@@ -282,6 +313,10 @@ export function useScanPageViewModel(
 
     photo: session.photo?.file ?? null,
     pickPhoto,
+    removePhoto,
+    secondPhoto: session.secondPhoto?.file ?? null,
+    pickSecondPhoto,
+    removeSecondPhoto,
     card: session.card,
     setCard,
     extract,

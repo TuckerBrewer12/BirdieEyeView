@@ -38,14 +38,14 @@ import {
   USER_FACING_ERRORS,
 } from "@/lib/userFacingErrors";
 
-export async function readScanReply(res: Response): Promise<ScanDto> {
+export async function readScanReply<Reply = ScanDto>(res: Response): Promise<Reply> {
   if (!res.ok) {
     const failure = await readScanFailure(res);
     const players = await readPlayerChoice(res);
     throw new ScanFailedError(await getUserFacingError(res, USER_FACING_ERRORS.scan), failure, players);
   }
   try {
-    return await parseJsonResponse<ScanDto>(res, USER_FACING_ERRORS.scan);
+    return await parseJsonResponse<Reply>(res, USER_FACING_ERRORS.scan);
   } catch (error) {
     throw new ScanFailedError(messageFrom(error, USER_FACING_ERRORS.scan), {
       category: "invalid_response", stage: "unknown", http_status: res.status,
@@ -108,6 +108,16 @@ async function postForm(
   }, fallback);
 }
 
+async function postScan(path: string, fields: Record<string, string | File>, signal?: AbortSignal): Promise<Response> {
+  try {
+    return await postForm(path, fields, USER_FACING_ERRORS.scan, signal);
+  } catch (error) {
+    throw new ScanFailedError(messageFrom(error, USER_FACING_ERRORS.scan), {
+      category: "network_error", stage: "unknown", http_status: null,
+    });
+  }
+}
+
 function isReportError(payload: unknown): payload is ScanReportErrorDto {
   return typeof payload === "object" && payload !== null && "code" in payload;
 }
@@ -140,17 +150,17 @@ export const api = {
     return body.ocr_text || null;
   },
 
-  extractScan: async (fields: Record<string, string | File>, signal?: AbortSignal): Promise<ScanDto> => {
-    let res: Response;
-    try {
-      res = await postForm("/scan/extract", fields, USER_FACING_ERRORS.scan, signal);
-    } catch (error) {
-      throw new ScanFailedError(messageFrom(error, USER_FACING_ERRORS.scan), {
-        category: "network_error", stage: "unknown", http_status: null,
-      });
-    }
-    return readScanReply(res);
+  readPhotoText: async (photo: File): Promise<string> => {
+    const res = await postScan("/scan/ocr", { file: photo });
+    const { ocr_text: text } = await readScanReply<OcrTextDto>(res);
+    if (text.trim()) return text;
+    throw new ScanFailedError(USER_FACING_ERRORS.scan, {
+      category: "unreadable_scores", stage: "ocr", http_status: res.status,
+    });
   },
+
+  extractScan: async (fields: Record<string, string | File>, signal?: AbortSignal): Promise<ScanDto> =>
+    readScanReply(await postScan("/scan/extract", fields, signal)),
 
   reportFailedScan: async (attempt: FailedScanAttempt): Promise<ScanReportDto> => {
     const form = new FormData();

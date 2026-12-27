@@ -3,6 +3,12 @@ import type { ScanDto, ScanPlayerChoiceDto } from "../../types/api";
 
 export const SEVERAL_PLAYERS = "This card has more than one player. Choose which one is you.";
 
+export const TWO_PHOTOS_ARE_EIGHTEEN = "Two photos make 18 holes. Remove one to scan 9 holes.";
+
+export function cardTextOf(fileName: string): string {
+  return `| HOLE | ${fileName} |`;
+}
+
 export function playerChoiceFor(scans: readonly ScanDto[]): ScanPlayerChoiceDto {
   return {
     detail: SEVERAL_PLAYERS,

@@ -21,7 +21,14 @@ import type { AnalyticsFilters } from "../../domain/analyticsFilters";
 import { AUTH_MESSAGES } from "./FakeAuth";
 import { HttpError } from "../../lib/userFacingErrors";
 import { analyticsForCourse } from "./analyticsResponses";
-import { chosenPlayer, playerChoiceFor, unreadCardReply, type UnreadCard } from "./scanResponses";
+import {
+  cardTextOf,
+  chosenPlayer,
+  playerChoiceFor,
+  TWO_PHOTOS_ARE_EIGHTEEN,
+  unreadCardReply,
+  type UnreadCard,
+} from "./scanResponses";
 
 export const TEST_USER = {
   user_id: "user-1",
@@ -59,6 +66,8 @@ export interface FakeBackendSeed extends InMemoryRoundsSeed {
   scanPlayers?: readonly ScanDto[];
   unreadCard?: UnreadCard;
   holdScan?: boolean;
+  holdPhotoReads?: boolean;
+  unreadPhotos?: Record<string, string>;
   reportStorage?: boolean;
   profileError?: string | null;
   updateUserError?: string | null;
@@ -89,6 +98,7 @@ export class FakeBackend {
   scan: ScanDto | undefined;
   scanPlayers: readonly ScanDto[] | undefined;
   unreadCard: UnreadCard | undefined;
+  unreadPhotos: Record<string, string>;
   reportStorage: boolean;
   profileError: string | null;
   updateUserError: string | null;
@@ -105,6 +115,8 @@ export class FakeBackend {
   readonly friendships: InMemoryFriendships;
   private scanHold: Promise<void> | null = null;
   private releaseScan: (() => void) | null = null;
+  private photoReadHold: Promise<void> | null = null;
+  private releasePhotoReads: (() => void) | null = null;
   private goalReportHold: Promise<void> | null = null;
   private releaseGoalReports: (() => void) | null = null;
 
@@ -125,6 +137,8 @@ export class FakeBackend {
       scanPlayers,
       unreadCard,
       holdScan,
+      holdPhotoReads,
+      unreadPhotos,
       reportStorage,
       profileError,
       updateUserError,
@@ -140,6 +154,11 @@ export class FakeBackend {
         this.releaseScan = resolve;
       });
     }
+    if (holdPhotoReads) {
+      this.photoReadHold = new Promise((resolve) => {
+        this.releasePhotoReads = resolve;
+      });
+    }
     this.user = user ?? TEST_USER;
     this.profile = profile;
     this.dashboard = dashboard;
@@ -153,6 +172,7 @@ export class FakeBackend {
     this.scan = scan;
     this.scanPlayers = scanPlayers;
     this.unreadCard = unreadCard;
+    this.unreadPhotos = unreadPhotos ?? {};
     this.reportStorage = reportStorage ?? false;
     this.profileError = profileError ?? null;
     this.updateUserError = updateUserError ?? null;
@@ -223,11 +243,18 @@ export class FakeBackend {
 
   scanRequests: Record<string, string>[] = [];
 
+  photosRead: string[] = [];
+
   reportRequests: Record<string, string>[] = [];
 
   finishScan(): void {
     this.releaseScan?.();
     this.scanHold = null;
+  }
+
+  finishPhotoReads(): void {
+    this.releasePhotoReads?.();
+    this.photoReadHold = null;
   }
 
   holdGoalReports(): void {
@@ -245,10 +272,29 @@ export class FakeBackend {
     if (this.scanHold && method.toUpperCase() === "POST" && url.includes("/api/scan/extract")) {
       await this.scanHold;
     }
+    if (method.toUpperCase() === "POST" && url.includes("/api/scan/ocr")) {
+      const reply = this.readPhoto(String((body as Record<string, string>).file));
+      await this.photoReadHold;
+      return reply;
+    }
     if (this.goalReportHold && method.toUpperCase() === "GET" && url.includes("/goal-report")) {
       await this.goalReportHold;
     }
     return this.handle(method, url, body);
+  }
+
+  private readPhoto(name: string): FakeReply {
+    this.photosRead = [...this.photosRead, name];
+    const refusal = this.unreadPhotos[name];
+    return refusal
+      ? { status: 422, body: { detail: refusal } }
+      : { status: 200, body: { ocr_text: cardTextOf(name) } };
+  }
+
+  private refusesTwoPhotos(fields: Record<string, string>): boolean {
+    if (!("second_ocr_text" in fields)) return false;
+    const course = this.store.fullCourses.find(({ id }) => id === fields.course_id);
+    return /\b9 holes played\b/.test(fields.user_context) || course?.total_holes === 9;
   }
 
   currentProfile(): UserDto {
@@ -299,6 +345,7 @@ export class FakeBackend {
     if (verb === "POST" && path.includes("/api/scan/extract")) {
       const fields = (body ?? {}) as Record<string, string>;
       this.scanRequests = [...this.scanRequests, fields];
+      if (this.refusesTwoPhotos(fields)) return { status: 422, body: { detail: TWO_PHOTOS_ARE_EIGHTEEN } };
       if (this.scanPlayers) {
         const player = chosenPlayer(fields.user_context);
         const picked = player != null ? this.scanPlayers[player - 1] : undefined;

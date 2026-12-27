@@ -5,10 +5,16 @@ import { InMemoryRounds } from "./InMemoryRounds";
 import { chosenPlayer, playerChoiceFor, unreadCardReply, type UnreadCard } from "./scanResponses";
 import { ScanFailedError } from "@/lib/scanReports";
 
+export type EarlyReadFailure = "nothing" | "throws";
+
 export interface FakeScanRepositorySeed {
   result?: ScanDto;
   players?: readonly ScanDto[];
   text?: string | null;
+  texts?: Record<string, string>;
+  earlyReads?: Record<string, EarlyReadFailure>;
+  unreadPhotos?: Record<string, string>;
+  holdReads?: boolean;
   extractError?: string;
   unreadCard?: UnreadCard;
   holdExtract?: boolean;
@@ -21,6 +27,7 @@ export class FakeScanRepository implements ScanRepository {
   readonly store: InMemoryRounds;
   private readonly seed: FakeScanRepositorySeed;
   private release: (() => void) | null = null;
+  private releaseReads: (() => void)[] = [];
 
   constructor(seed: FakeScanRepositorySeed = {}) {
     this.seed = seed;
@@ -33,7 +40,32 @@ export class FakeScanRepository implements ScanRepository {
 
   async readText(photo: File): Promise<string | null> {
     this.readPhotos.push(photo);
-    return this.seed.text ?? null;
+    await this.readFinished();
+    const failure = this.seed.earlyReads?.[photo.name];
+    if (failure === "throws") throw new Error("We couldn't complete your request. Please try again.");
+    return failure === "nothing" ? null : this.textOf(photo);
+  }
+
+  async readPhotoText(photo: File): Promise<string> {
+    this.readPhotos.push(photo);
+    await this.readFinished();
+    const refusal = this.seed.unreadPhotos?.[photo.name];
+    if (refusal) {
+      throw new ScanFailedError(refusal, { category: "unreadable_scores", stage: "ocr", http_status: 422 });
+    }
+    return this.textOf(photo) ?? "";
+  }
+
+  private textOf(photo: File): string | null {
+    return this.seed.texts?.[photo.name] ?? this.seed.text ?? null;
+  }
+
+  private async readFinished(): Promise<void> {
+    if (this.seed.holdReads) await new Promise<void>((resolve) => this.releaseReads.push(resolve));
+  }
+
+  finishReads(): void {
+    for (const release of this.releaseReads.splice(0)) release();
   }
 
   async extract(request: ExtractRequest): Promise<ScanDto> {

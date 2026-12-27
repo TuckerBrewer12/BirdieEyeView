@@ -10,6 +10,7 @@ export interface PickedPhoto {
 export function useCardText(
   photo: PickedPhoto | null,
   repository: ScanRepository = scanRepository,
+  { readOnce = false }: { readOnce?: boolean } = {},
 ): string | null {
   const { data } = useQuery({
     queryKey: queryKeys.scanText(photo?.id ?? null),
@@ -17,6 +18,8 @@ export function useCardText(
     enabled: photo != null,
     staleTime: Infinity,
     retry: false,
+    retryOnMount: !readOnce,
+    refetchOnReconnect: !readOnce,
   });
   return data ?? null;
 }

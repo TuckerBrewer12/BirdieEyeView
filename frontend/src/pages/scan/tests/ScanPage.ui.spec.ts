@@ -1,4 +1,4 @@
-import { test } from "./ScanPage.robot";
+import { BACK_SIDE, FRONT_SIDE, test } from "./ScanPage.robot";
 import { BACK_HOLES, FRONT_HOLES } from "../../../domain/course";
 import { SCAN_SLOW_AFTER_MS } from "../../../domain/scan";
 import { strokesToPar, toParLabel } from "../../../domain/score";
@@ -30,7 +30,13 @@ import {
   WORKED_OUT_HOLES,
   workedOutCard,
 } from "../../../testing/fixtures/scan";
-import { REVIEW_REASONS, UNREAD_CARDS, UNREAD_HOLE, unreadCardMessage } from "../../../testing/fakes/scanResponses";
+import {
+  REVIEW_REASONS,
+  TWO_PHOTOS_ARE_EIGHTEEN,
+  UNREAD_CARDS,
+  UNREAD_HOLE,
+  unreadCardMessage,
+} from "../../../testing/fakes/scanResponses";
 
 const CARD_SCORE = scannedCard.round.hole_scores.reduce((total, score) => total + (score.strokes ?? 0), 0);
 const CARD_PAR = scannedCard.round.course!.par!;
@@ -1247,4 +1253,174 @@ test("9 holes entered by hand at a saved course don't ask for the course's holes
   await scan.tapSave();
   await scan.seesSaved();
   await scan.seesSavedCourseHoles(null);
+});
+
+test("the front and back of a card are each read once, sent together, and save as one 18-hole round", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE]);
+  await scan.seesScansSent(1);
+  await scan.seesPhotosSentTogether(FRONT_SIDE, BACK_SIDE);
+  await scan.seesHoles([...FRONT_HOLES, ...BACK_HOLES]);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedNine(null);
+  await scan.seesSavedHoles([...FRONT_HOLES, ...BACK_HOLES]);
+});
+
+test("one photo is still read once and sent alone", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesPhotosRead([FRONT_SIDE]);
+  await scan.seesScansSent(1);
+  await scan.seesPhotoSentAlone(FRONT_SIDE);
+});
+
+test("the other side can be added to a 9-hole round, which makes it 18 until the photo is removed", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.seesAddOtherSide();
+  await scan.chooseHoles(9);
+  await scan.seesAddOtherSide();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.seesEighteenFromTwoPhotos();
+  await scan.removePhoto(2);
+  await scan.seesOnlyPhoto(FRONT_SIDE);
+  await scan.seesHolesChosen(9);
+  await scan.seesAddOtherSide();
+});
+
+test("two photos never say 9 holes were played, even when 9 was picked first", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesScanNote("no putts recorded");
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNoNineChoice();
+  await scan.seesHoles([...FRONT_HOLES, ...BACK_HOLES]);
+});
+
+test("either photo can be replaced, and removing the first leaves the second", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.replacePhoto(1, "new-front.jpg");
+  await scan.seesTwoPhotos("new-front.jpg", BACK_SIDE);
+  await scan.replacePhoto(2, "new-back.jpg");
+  await scan.seesTwoPhotos("new-front.jpg", "new-back.jpg");
+  await scan.removePhoto(1);
+  await scan.seesOnlyPhoto("new-back.jpg");
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesPhotoSentAlone("new-back.jpg");
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE, "new-front.jpg", "new-back.jpg"]);
+});
+
+test("cancelling while both photos are read sends nothing, and reading again reads neither twice", async ({ scan }) => {
+  await scan.open({ holdPhotoReads: true });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesProcessing();
+  await scan.tapCancelRead();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.seesNoScanFailure();
+  await scan.finishPhotoReads();
+  await scan.seesScansSent(0);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesScansSent(1);
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE]);
+});
+
+test("two photos still being read when the golfer leaves are a card to check when they come back", async ({ scan }) => {
+  await scan.open({ holdPhotoReads: true });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesProcessing();
+  await scan.leaveTo("Rounds");
+  await scan.returnToScan();
+  await scan.seesProcessing();
+  await scan.finishPhotoReads();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE]);
+  await scan.seesScansSent(1);
+});
+
+test("a photo that can't be read says why, keeps both photos, and only it is read again", async ({ scan }) => {
+  const refusal = "This file has more text than a scorecard. Try a photo of just the card.";
+  await scan.open({ unreadPhotos: { [BACK_SIDE]: refusal } });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesWholeFailure(refusal);
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.seesNoReport();
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE, BACK_SIDE]);
+  await scan.seesScansSent(0);
+  scan.photosReadNextTime();
+  await scan.tapReadBothAgain();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE, BACK_SIDE, BACK_SIDE]);
+  await scan.seesPhotosSentTogether(FRONT_SIDE, BACK_SIDE);
+});
+
+test("two photos on a picked nine-hole course show the server's reason, with both photos kept", async ({ scan }) => {
+  await scan.openFromCourse(muniNineCourse);
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesWholeFailure(TWO_PHOTOS_ARE_EIGHTEEN);
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.seesPresetCourse("Muni Nine");
+});
+
+test("the player picked from two photos is read from the same two texts", async ({ scan }) => {
+  await scan.open({ scanPlayers: twoGolfersNine });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesPlayerSelected(1);
+  await scan.selectPlayer(2);
+  await scan.confirmPlayer(2);
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesRoundScore(SECOND_PLAYER_SCORE);
+  await scan.seesScanNote("no putts recorded. I am player 2");
+  await scan.seesPhotosSentTogether(FRONT_SIDE, BACK_SIDE);
+  await scan.seesScansSent(2);
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE]);
+});
+
+test("the rows marked on the card still decide what a half-filled hole asks for with two photos", async ({ scan }) => {
+  await scan.open({ scan: shotsCard });
+  await scan.chooseScorecard();
+  await scan.markOnCard("Putts");
+  await scan.markOnCard("Shots to green");
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNothingToCheck();
+  await scan.clearHole(12, ["strokes", "shots"]);
+  await scan.seesReasons("1 hole to check", [HALF_FILLED.shots(12)]);
+  await scan.seesSaveWaiting();
+  await scan.typeStrokes(12, 5);
+  await scan.seesSaveReady();
 });

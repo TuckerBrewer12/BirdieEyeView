@@ -9,6 +9,10 @@ const previewUrl = "/hero/physical-card.jpg";
 const blank: Parameters<typeof ScanPhotoStepWide>[0]["step"] = {
   photo: null,
   pickPhoto: noop,
+  removePhoto: noop,
+  secondPhoto: null,
+  pickSecondPhoto: noop,
+  removeSecondPhoto: noop,
   extract: noop,
   error: null,
   report: { available: false, status: "idle", error: null, submit: noop },
@@ -27,13 +31,16 @@ const failed = {
   report: { ...blank.report, available: true },
 };
 
+const twoPhotos = { ...blank, photo, secondPhoto: new File(["card"], "back-side.jpg", { type: "image/jpeg" }) };
+
 export default function ScanPhotoStepPreview() {
   return (
     <div className="flex max-w-4xl flex-col gap-6">
-      <ScanPhotoStepWide step={blank} previewUrl={null} />
-      <ScanPhotoStepWide step={failed} previewUrl={previewUrl} />
+      <ScanPhotoStepWide step={blank} previewUrl={null} secondPreviewUrl={null} />
+      <ScanPhotoStepWide step={failed} previewUrl={previewUrl} secondPreviewUrl={null} />
+      <ScanPhotoStepWide step={twoPhotos} previewUrl={previewUrl} secondPreviewUrl={previewUrl} />
       <div className="flex w-preview flex-col gap-4">
-        <ScanPhotoStepPhone step={failed} previewUrl={previewUrl} />
+        <ScanPhotoStepPhone step={failed} previewUrl={previewUrl} secondPreviewUrl={null} />
       </div>
     </div>
   );

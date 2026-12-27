@@ -23,6 +23,7 @@ export function ScanPage({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const viewModel = useScanPageViewModel(userId);
   const previewUrl = useFilePreview(viewModel.photo);
+  const secondPreviewUrl = useFilePreview(viewModel.secondPhoto);
   const wide = useFromBreakpoint("md");
 
   switch (viewModel.step) {
@@ -113,11 +114,12 @@ export function ScanPage({ userId }: { userId: string }) {
           {viewModel.step === "setup" ? (
             <ScanSetupStep setup={viewModel.setup} />
           ) : wide ? (
-            <ScanPhotoStepWide step={viewModel} previewUrl={previewUrl} />
+            <ScanPhotoStepWide step={viewModel} previewUrl={previewUrl} secondPreviewUrl={secondPreviewUrl} />
           ) : (
             <ScanPhotoStepPhone
               step={viewModel}
               previewUrl={previewUrl}
+              secondPreviewUrl={secondPreviewUrl}
               pickNative={isNative ? pickImageNative : undefined}
             />
           )}

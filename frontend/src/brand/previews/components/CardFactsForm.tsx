@@ -17,6 +17,12 @@ export default function CardFactsFormPreview() {
     <div className="flex max-w-lg flex-col gap-10">
       <CardFactsForm card={blank} onChange={(patch) => setBlank({ ...blank, ...patch })} idPrefix="blank" />
       <CardFactsForm card={filled} onChange={(patch) => setFilled({ ...filled, ...patch })} idPrefix="filled" />
+      <CardFactsForm
+        card={blank}
+        onChange={(patch) => setBlank({ ...blank, ...patch })}
+        idPrefix="fixed"
+        fixedHoles="Two photos, 18 holes"
+      />
     </div>
   );
 }

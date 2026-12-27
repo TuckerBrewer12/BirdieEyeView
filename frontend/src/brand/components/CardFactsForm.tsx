@@ -10,9 +10,10 @@ interface CardFactsFormProps {
   card: CardFacts;
   onChange: (patch: Partial<CardFacts>) => void;
   idPrefix?: string;
+  fixedHoles?: string;
 }
 
-function CardFactsForm({ card, onChange, idPrefix = "card" }: CardFactsFormProps) {
+function CardFactsForm({ card, onChange, idPrefix = "card", fixedHoles }: CardFactsFormProps) {
   const rows = cardRows(card);
   return (
     <div data-slot="card-facts-form" className="flex flex-col gap-4">
@@ -26,7 +27,13 @@ function CardFactsForm({ card, onChange, idPrefix = "card" }: CardFactsFormProps
           onChange={(event) => onChange({ name: event.target.value })}
         />
       </Field>
-      <RoundFormatPicker format={card.holes} onChange={(holes) => onChange({ holes })} />
+      {fixedHoles ? (
+        <p data-slot="fixed-holes" className="text-body font-semibold text-foreground">
+          {fixedHoles}
+        </p>
+      ) : (
+        <RoundFormatPicker format={card.holes} onChange={(holes) => onChange({ holes })} />
+      )}
       <Field>
         <FieldLabel>Scores written as</FieldLabel>
         <ToggleGroup

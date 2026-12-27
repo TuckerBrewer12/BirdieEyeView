@@ -7,6 +7,7 @@ const noop = () => {};
 const blank: Parameters<typeof ScanCardForm>[0]["form"] = {
   card: NO_CARD_FACTS,
   setCard: noop,
+  secondPhoto: null,
   courseSearch: { query: "", setQuery: noop, results: [], searching: false, reset: noop },
   presetCourse: null,
   pickPresetCourse: noop,

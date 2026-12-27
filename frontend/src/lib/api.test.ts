@@ -345,3 +345,40 @@ describe("deleteRound", () => {
     await expect(api.deleteRound("r1")).rejects.toThrow(USER_FACING_ERRORS.deleteRound);
   });
 });
+
+describe("api.readPhotoText", () => {
+  const photo = new File(["card"], "card.jpg", { type: "image/jpeg" });
+  const failed = () => api.readPhotoText(photo).catch((error: unknown) => error);
+
+  it("sends the photo alone and gives back its text", async () => {
+    transport.answer(200, { ocr_text: "| HOLE | 10 |" });
+
+    await expect(api.readPhotoText(photo)).resolves.toBe("| HOLE | 10 |");
+    expect(transport.last.url).toBe("/api/scan/ocr");
+    expect([...(transport.last.body as FormData).keys()]).toEqual(["file"]);
+  });
+
+  it("keeps the server's reason", async () => {
+    transport.answer(422, { detail: "This file has more text than a scorecard." });
+
+    expect(await failed()).toMatchObject({
+      name: "ScanFailedError", message: "This file has more text than a scorecard.", failure: { http_status: 422 },
+    });
+  });
+
+  it.each(["", "  \n"])("counts a photo with no text as unread (%j)", async (text) => {
+    transport.answer(200, { ocr_text: text });
+
+    expect(await failed()).toMatchObject({
+      message: USER_FACING_ERRORS.scan,
+      failure: { category: "unreadable_scores", stage: "ocr", http_status: 200 },
+    });
+  });
+
+  it("says a lost connection and an unreadable reply apart", async () => {
+    transport.goOffline();
+    expect(await failed()).toMatchObject({ message: USER_FACING_ERRORS.scan, failure: { category: "network_error" } });
+    transport.answerText(200, "<html>");
+    expect(await failed()).toMatchObject({ message: USER_FACING_ERRORS.scan, failure: { category: "invalid_response" } });
+  });
+});
