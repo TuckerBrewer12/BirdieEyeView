@@ -30,6 +30,7 @@ DEFAULT_MANIFEST_PATH = SCORECARD_DIR / "quick_eval_cases.json"
 SUITE_MANIFEST_PATHS = {
     "quick": DEFAULT_MANIFEST_PATH,
     "large": SCORECARD_DIR / "scan_eval_cases.json",
+    "two_photo": SCORECARD_DIR / "two_photo_eval_cases.json",
 }
 SUPPORTED_FIELDS = frozenset({"strokes", "putts", "shots_to_green"})
 SUPPORTED_SCORE_FORMATS = frozenset({"raw_strokes", "to_par"})
@@ -54,6 +55,15 @@ class EvalCase:
     user_context: str
     expected: Mapping[str, Mapping[int, int]]
     known_gap: Optional[str] = None
+    second_image: Optional[str] = None
+
+    @property
+    def images(self) -> tuple[str, ...]:
+        return (self.image, self.second_image) if self.second_image else (self.image,)
+
+    @property
+    def card(self) -> str:
+        return " + ".join(self.images)
 
     @property
     def expected_cells(self) -> int:
@@ -119,7 +129,7 @@ class SuiteRun:
 
     def _images_reporting(self, *outcomes: str) -> int:
         return len({
-            result.case.image for result in self.case_results
+            result.case.card for result in self.case_results
             if any(outcome in line for line in result.diagnostics for outcome in outcomes)
         })
 
@@ -133,6 +143,14 @@ def _require_string(raw: Mapping[str, Any], key: str, case_label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise EvalConfigurationError(f"{case_label}: {key} must be a non-empty string")
     return value.strip()
+
+
+def _require_photo(raw: Mapping[str, Any], key: str, label: str, scorecard_dir: Path) -> str:
+    image = _require_string(raw, key, label)
+    path = (scorecard_dir / image).resolve()
+    if path.parent != scorecard_dir.resolve() or not path.is_file():
+        raise EvalConfigurationError(f"{label}: image not found in {scorecard_dir}: {image}")
+    return image
 
 
 def load_cases(
@@ -155,7 +173,6 @@ def load_cases(
 
     cases: list[EvalCase] = []
     seen_ids: set[str] = set()
-    base_dir = scorecard_dir.resolve()
 
     for index, raw in enumerate(raw_cases, start=1):
         label = f"case #{index}"
@@ -168,10 +185,10 @@ def load_cases(
             raise EvalConfigurationError(f"Duplicate case id: {case_id}")
         seen_ids.add(case_id)
 
-        image = _require_string(raw, "image", label)
-        image_path = (scorecard_dir / image).resolve()
-        if image_path.parent != base_dir or not image_path.is_file():
-            raise EvalConfigurationError(f"{label}: image not found in {scorecard_dir}: {image}")
+        image = _require_photo(raw, "image", label, scorecard_dir)
+        second_image = _require_photo(raw, "second_image", label, scorecard_dir) if "second_image" in raw else None
+        if second_image == image:
+            raise EvalConfigurationError(f"{label}: second_image must be another photo")
 
         player_name = _require_string(raw, "player_name", label)
         source_score_format = _require_string(raw, "source_score_format", label)
@@ -230,6 +247,7 @@ def load_cases(
                 user_context=user_context,
                 expected=expected,
                 known_gap=raw.get("known_gap"),
+                second_image=second_image,
             )
         )
 
@@ -391,7 +409,7 @@ async def run_suite(
 
     grouped: dict[str, list[EvalCase]] = defaultdict(list)
     for case in cases:
-        grouped[case.image].append(case)
+        grouped[case.card].append(case)
     if not grouped:
         raise EvalConfigurationError("No runnable cases")
 
@@ -418,6 +436,34 @@ async def run_suite(
             logging.getLogger(name).setLevel(level)
 
 
+@dataclass(frozen=True)
+class PhotoRead:
+    name: str
+    content: bytes
+    text: str
+
+
+async def _read_photo(image_name: str, scorecard_dir: Path, prefetch: PrefetchCallable) -> PhotoRead:
+    name, content = prepare_image_for_upload(image_name, (scorecard_dir / image_name).read_bytes())
+    upload = _make_upload(name, content)
+    try:
+        response = _as_json(await prefetch(upload))
+    finally:
+        await upload.close()
+    if not isinstance(response, Mapping):
+        raise RuntimeError("OCR prefetch returned an invalid response")
+    text = response.get("ocr_text")
+    if not isinstance(text, str) or not text.strip():
+        raise RuntimeError("OCR prefetch returned empty text")
+    return PhotoRead(name, content, text)
+
+
+def _second_photo_fields(photos: list[PhotoRead]) -> dict[str, Any]:
+    if len(photos) == 1:
+        return {"current_user": None}
+    return {"second_ocr_text": photos[1].text, "current_user": SimpleNamespace(id=None)}
+
+
 async def _run_grouped(
     grouped: dict[str, list[EvalCase]],
     scorecard_dir: Path,
@@ -430,45 +476,34 @@ async def _run_grouped(
     ocr_diagnostics_by_image: dict[str, list[str]],
     capture: _DiagnosticsCapture,
 ) -> SuiteRun:
-    for image_name, image_cases in grouped.items():
-        image_path = scorecard_dir / image_name
-        prepared_name, image_bytes = prepare_image_for_upload(
-            image_name,
-            image_path.read_bytes(),
-        )
-        ocr_upload = _make_upload(prepared_name, image_bytes)
+    for card, card_cases in grouped.items():
+        photos: list[PhotoRead] = []
         ocr_start = clock()
         capture.take()
         try:
-            response = _as_json(await prefetch(ocr_upload))
-            ocr_seconds = clock() - ocr_start
-            ocr_seconds_by_image[image_name] = ocr_seconds
-            ocr_diagnostics_by_image[image_name] = capture.take()
-            if not isinstance(response, Mapping):
-                raise RuntimeError("OCR prefetch returned an invalid response")
-            ocr_text = response.get("ocr_text")
-            if not isinstance(ocr_text, str) or not ocr_text.strip():
-                raise RuntimeError("OCR prefetch returned empty text")
+            for image_name in card_cases[0].images:
+                photos.append(await _read_photo(image_name, scorecard_dir, prefetch))
         except Exception as exc:  # noqa: BLE001 - provider failures belong in the report
-            ocr_seconds_by_image[image_name] = clock() - ocr_start
-            ocr_diagnostics_by_image[image_name] = capture.take()
-            error = _error_text(exc)
-            for case in image_cases:
+            unread = card_cases[0].images[len(photos)]
+            error = f"{unread}: {_error_text(exc)}" if len(card_cases[0].images) > 1 else _error_text(exc)
+            for case in card_cases:
                 results.append(
                     CaseResult(
                         case=case,
                         matched_cells=0,
                         total_cells=case.expected_cells,
-                        effective_seconds=ocr_seconds_by_image[image_name],
+                        effective_seconds=clock() - ocr_start,
                         operational_error=f"OCR failed: {error}",
                     )
                 )
             continue
         finally:
-            await ocr_upload.close()
+            ocr_seconds = clock() - ocr_start
+            ocr_seconds_by_image[card] = ocr_seconds
+            ocr_diagnostics_by_image[card] = capture.take()
 
-        for case in image_cases:
-            extract_upload = _make_upload(prepared_name, image_bytes)
+        for case in card_cases:
+            extract_upload = _make_upload(photos[0].name, photos[0].content)
             extract_start = clock()
             capture.take()
             try:
@@ -476,9 +511,9 @@ async def _run_grouped(
                     extract_upload,
                     user_context=case.user_context,
                     course_id=None,
-                    ocr_text=ocr_text,
+                    ocr_text=photos[0].text,
                     db=SimpleNamespace(),
-                    current_user=None,
+                    **_second_photo_fields(photos),
                 ))
                 extraction_seconds = clock() - extract_start
                 round_payload = response.get("round") if isinstance(response, Mapping) else getattr(response, "round", None)
@@ -531,12 +566,16 @@ def _case_status(result: CaseResult) -> str:
     return "FAILED"
 
 
+def _suite_title(suite: str) -> str:
+    return f"{suite.replace('_', ' ').capitalize()} scan evaluation"
+
+
 def render_report(run: SuiteRun, *, suite: str = "quick") -> str:
     summary = summarize(run.case_results)
     total_cells = sum(result.total_cells for result in run.case_results)
     matched_cells = sum(result.matched_cells for result in run.case_results)
     lines = [
-        f"{suite.capitalize()} scan evaluation",
+        _suite_title(suite),
         "=" * 72,
         f"{len(run.ocr_seconds_by_image)} images | {summary.total} cases | "
         f"{matched_cells}/{total_cells} numeric cells correct",
@@ -570,7 +609,7 @@ def render_report(run: SuiteRun, *, suite: str = "quick") -> str:
                 f"    {mismatch.field_name} hole {mismatch.hole_number}: "
                 f"expected {mismatch.expected}, got {mismatch.actual!r}"
             )
-        for line in [*run.ocr_diagnostics_by_image.get(result.case.image, []), *result.diagnostics]:
+        for line in [*run.ocr_diagnostics_by_image.get(result.case.card, []), *result.diagnostics]:
             lines.append(f"    - {line}")
 
     lines.extend(["", "Timing"])
@@ -651,8 +690,10 @@ def results_payload(run, *, suite, metadata, scorecard_dir=SCORECARD_DIR):
         digest.update(json.dumps({"expected": case.expected, "user_context": case.user_context,
                                   "player": case.player_name, "source_score_format": case.source_score_format},
                                  sort_keys=True, separators=(",", ":")).encode())
+        if case.second_image:
+            digest.update((Path(scorecard_dir) / case.second_image).read_bytes())
         cases.append({
-            "id": case.case_id, "image": case.image, "player": case.player_name,
+            "id": case.case_id, "image": case.card, "player": case.player_name,
             "fingerprint": digest.hexdigest(), "status": _case_status(result),
             "matched_cells": result.matched_cells, "total_cells": result.total_cells,
             "known_gap": short(case.known_gap), "operational_error": short(result.operational_error),
@@ -708,7 +749,7 @@ def render_markdown(run=None, payload=None):
         return text.replace("\r", " ").replace("\n", "<br>")
 
     info = payload["run"]
-    lines = [f"# {info['suite'].capitalize()} scan evaluation", "",
+    lines = [f"# {_suite_title(info['suite'])}", "",
              "Branch: " + escape(info["branch"] or "unknown"), "",
              "Tested commit: " + escape(info["commit"] or "unknown"), "",
              "Working tree: " + ({True: "modified", False: "clean", None: "unknown"}[info["dirty"]]), "",
@@ -758,10 +799,10 @@ def main(argv: Optional[list[str]] = None) -> int:
         cases = load_cases(SUITE_MANIFEST_PATHS[suite])
         run = asyncio.run(run_suite(cases))
     except EvalConfigurationError as exc:
-        print(f"{suite.capitalize()} scan evaluation could not start: {exc}", file=sys.stderr)
+        print(f"{_suite_title(suite)} could not start: {exc}", file=sys.stderr)
         return 2
     except KeyboardInterrupt:
-        print(f"{suite.capitalize()} scan evaluation interrupted.", file=sys.stderr)
+        print(f"{_suite_title(suite)} interrupted.", file=sys.stderr)
         return 130
 
     print(render_report(run, suite=suite))

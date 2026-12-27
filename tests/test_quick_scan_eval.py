@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 from io import BytesIO
 from pathlib import Path
 from types import SimpleNamespace
@@ -63,6 +64,7 @@ def test_every_committed_case_loads_with_its_image_and_full_hole_coverage(manife
         ([], "quick_eval_cases.json", "Quick"),
         (["--suite", "quick"], "quick_eval_cases.json", "Quick"),
         (["--suite", "large"], "scan_eval_cases.json", "Large"),
+        (["--suite", "two_photo"], "two_photo_eval_cases.json", "Two photo"),
     ],
 )
 def test_main_selects_requested_suite(argv, manifest_name, suite, monkeypatch, capsys):
@@ -337,6 +339,138 @@ async def test_runner_reports_one_image_error_for_all_dependent_cases(tmp_path):
 
     assert run.completed_cases == 0
     assert all("provider timeout" in (result.operational_error or "") for result in run.case_results)
+
+
+def two_photo_case(case_id="pair"):
+    return replace(make_case(case_id, image="front.png"), second_image="back.png")
+
+
+def write_sides(folder):
+    Image.new("RGB", (900, 1200), "white").save(folder / "front.png")
+    Image.new("RGB", (800, 1200), "white").save(folder / "back.png")
+
+
+def test_two_photo_cases_are_the_quick_cards_cut_in_half():
+    whole = {case.case_id: case for case in load_cases(SUITE_MANIFEST_PATHS["quick"])}
+
+    halves = load_cases(SUITE_MANIFEST_PATHS["two_photo"])
+
+    assert {case.case_id for case in halves} == {f"{case_id}_two_photos" for case_id in whole}
+    for half in halves:
+        card = whole[half.case_id.removesuffix("_two_photos")]
+        assert half.second_image and (quick_eval.SCORECARD_DIR / half.second_image).is_file()
+        assert (half.expected, half.user_context) == (card.expected, card.user_context)
+
+
+def test_a_second_photo_must_be_another_photo_that_exists(tmp_path):
+    for second_image, reason in (("missing.png", "image not found"), ("card.png", "must be another photo"), ("", "non-empty")):
+        manifest_path, scorecard_dir = write_manifest(tmp_path, second_image=second_image)
+        with pytest.raises(EvalConfigurationError, match=reason):
+            load_cases(manifest_path, scorecard_dir=scorecard_dir)
+
+
+@pytest.mark.asyncio
+async def test_runner_reads_each_side_once_and_sends_both_texts_as_a_signed_in_golfer(tmp_path):
+    write_sides(tmp_path)
+    read, sent = [], []
+
+    async def fake_prefetch(upload):
+        read.append(upload.filename)
+        return {"ocr_text": f"text of {upload.filename}"}
+
+    async def fake_extract(upload, *, current_user, **fields):
+        sent.append((upload.filename, fields["ocr_text"], fields["second_ocr_text"], current_user is not None))
+        return SimpleNamespace(round={"hole_scores": [{"hole_number": hole, "strokes": hole} for hole in range(1, 19)]})
+
+    run = await run_suite(
+        [two_photo_case("first"), two_photo_case("second")],
+        scorecard_dir=tmp_path, prefetch=fake_prefetch, extract=fake_extract,
+    )
+
+    assert read == ["front.jpg", "back.jpg"]
+    assert sent == [("front.jpg", "text of front.jpg", "text of back.jpg", True)] * 2
+    assert [result.matched_cells for result in run.case_results] == [18, 18]
+    assert list(run.ocr_seconds_by_image) == ["front.png + back.png"]
+
+
+@pytest.mark.asyncio
+async def test_one_photo_is_still_sent_alone_and_signed_out(tmp_path):
+    write_sides(tmp_path)
+    sent = []
+
+    async def fake_prefetch(upload):
+        return {"ocr_text": "text"}
+
+    async def fake_extract(upload, **fields):
+        sent.append(fields)
+        return {"round": {"hole_scores": []}}
+
+    await run_suite([make_case(image="front.png")], scorecard_dir=tmp_path, prefetch=fake_prefetch, extract=fake_extract)
+
+    assert "second_ocr_text" not in sent[0] and sent[0]["current_user"] is None
+
+
+@pytest.mark.asyncio
+async def test_a_side_that_cannot_be_read_is_named_and_nothing_is_extracted(tmp_path):
+    write_sides(tmp_path)
+
+    async def fake_prefetch(upload):
+        if upload.filename == "back.jpg":
+            raise RuntimeError("provider timeout")
+        return {"ocr_text": "text"}
+
+    async def unused_extract(*args, **kwargs):
+        raise AssertionError("extract should not run")
+
+    run = await run_suite([two_photo_case()], scorecard_dir=tmp_path, prefetch=fake_prefetch, extract=unused_extract)
+
+    assert run.case_results[0].operational_error == "OCR failed: back.png: RuntimeError: provider timeout"
+
+
+@pytest.mark.asyncio
+async def test_two_sides_run_through_the_real_scan_routes(monkeypatch):
+    from services import scan_ocr
+
+    sides = {
+        "front": "| HOLE | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | OUT |\n|---|---|---|---|---|---|---|---|---|---|---|\n"
+                 "| Blue 70.8/127 | 376 | 332 | 140 | 481 | 431 | 365 | 155 | 500 | 166 | 2946 |\n"
+                 "| Par | 5 | 3 | 4 | 4 | 3 | 5 | 4 | 4 | 5 | 37 |\n| Tucker | 1 | 1 | 0 | 0 | 0 | 1 | 2 | 0 | 1 | 43 |",
+        "back": "| HOLE | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | IN |\n|---|---|---|---|---|---|---|---|---|---|---|\n"
+                "| Blue 70.8/127 | 539 | 422 | 195 | 409 | 506 | 385 | 381 | 149 | 527 | 3513 |\n"
+                "| Par | 4 | 5 | 4 | 4 | 3 | 4 | 3 | 4 | 4 | 35 |\n|  | 1 | 1 | 1 | 2 | 2 | 1 | 2 | 1 | 1 | 47 |",
+    }
+    replies = iter(sides.values())
+
+    async def side_ocr(self, file_path, **kwargs):
+        return {"pages": [{"index": 0, "markdown": next(replies)}]}
+
+    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", side_ocr)
+    [case] = [case for case in load_cases(SUITE_MANIFEST_PATHS["two_photo"]) if case.case_id.startswith("eagle_vines")]
+
+    run = await run_suite([case])
+
+    assert [result.operational_error for result in run.case_results] == [None]
+    assert run.case_results[0].matched_cells == run.case_results[0].total_cells == 18
+
+
+def test_a_two_photo_run_exports_both_photos_and_notices_when_either_changes(tmp_path):
+    write_sides(tmp_path)
+    case = two_photo_case()
+    run = SuiteRun([grade_case(case, [])], {case.card: 1.0}, 2.0)
+
+    def export():
+        return quick_eval.results_payload(
+            run, suite="two_photo", metadata=quick_eval.results_metadata({}), scorecard_dir=tmp_path,
+        )
+
+    first = export()
+    (tmp_path / "back.png").write_bytes(b"another back")
+    second = export()
+
+    assert first["cases"][0]["image"] == first["images"][0]["image"] == "front.png + back.png"
+    assert first["cases"][0]["fingerprint"] != second["cases"][0]["fingerprint"]
+    assert "Two photo scan evaluation" in quick_eval.render_markdown(first)
+    assert "OCR front.png + back.png" in render_report(run, suite="two_photo")
 
 
 def test_accuracy_failure_does_not_fail_process_but_unusable_run_does():

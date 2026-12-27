@@ -34,6 +34,7 @@ The eval grades unknown-course scans only (`course_id=None`) and grades values, 
 | Capture replay (E2E) | free; needs `TEST_DATABASE_URL` | OCR clean-up, parser, assembly and router on committed Mistral captures (taken 2026-11-13) of all 26 cases; Gemini off except in the tests that replay a saved answer | `FIXTURE_MINIMUMS`: matched cells per case, kept equal to the current scores |
 | Quick live eval | paid: 3 Mistral OCR calls, plus a Gemini call for each case whose table looks broken (at most 4), about 25 s | the whole pipeline; 4 cases, 3 cards, 144 cells | a recorded run on `eval-results`, or a new run |
 | Large live eval (`--suite large`) | paid: 14 Mistral OCR calls, plus a Gemini call for each case whose table looks broken (at most 22) | 22 cases, 14 cards, 1,116 cells | the same |
+| Two-photo live eval (`--suite two_photo`, local only) | paid: 6 Mistral OCR calls, plus a Gemini call for each case whose table looks broken (at most 4) | the quick suite's cards cut in half, read as two photos; 4 cases, 3 cards, 144 cells | the quick suite's score for the same card |
 
 - Grading is per cell: strokes, putts and shots to green for holes 1-18 against the manifest's answer key. A case scores matched/total cells; an operational error scores 0.
 - `known_gap` marks a case the scanner can't read yet, with the reason (today `lake_chabot_g` and `lake_chabot_d`). `disabled_cases` in `scan_eval_cases.json` never run.
