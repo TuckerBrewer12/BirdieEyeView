@@ -3,6 +3,7 @@ import { useIsFetching, useQueryClient, type QueryClient } from "@tanstack/react
 import { matchPath, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/auth";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
+import { reloadOnceForNewDeploy } from "@/lib/reloadOnceForNewDeploy";
 import { hasSessionToken } from "@/lib/sessionToken";
 import { AnalyticsPage as AnalyticsNow } from "@/pages/analytics";
 import { CareerPage as CareerNow } from "@/pages/career";
@@ -17,26 +18,6 @@ type Page = ComponentType<{ userId: string }>;
 type PageModule = { default: Page };
 
 const loaders: Array<{ path: string; load: () => Promise<Page> }> = [];
-
-const RELOADED_AT_KEY = "signed-in-page-reload";
-const RELOAD_COOLDOWN_MS = 60_000;
-
-function claimReload(): boolean {
-  try {
-    const last = Number(sessionStorage.getItem(RELOADED_AT_KEY) ?? 0);
-    if (Date.now() - last <= RELOAD_COOLDOWN_MS) return false;
-    sessionStorage.setItem(RELOADED_AT_KEY, String(Date.now()));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function reloadOnceForNewDeploy(error: unknown): Promise<never> {
-  if (!claimReload()) return Promise.reject(error);
-  window.location.reload();
-  return new Promise<never>(() => undefined);
-}
 
 function resolvedSynchronously(page: Page): Promise<PageModule> {
   const thenable = { then: (resolve: (module: PageModule) => void) => resolve({ default: page }) };
