@@ -1,4 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query";
+import { photoReadFailure, UnreadPhotosError } from "@/lib/scanReports";
 import type { ScanDto } from "@/types/api";
 import { queryKeys } from "./queryKeys";
 import type { ExtractRequest, ScanRepository } from "./scanRepository";
@@ -47,6 +48,14 @@ async function textOf(
   return read(() => repository.readPhotoText(photo.file));
 }
 
+function whyUnread(first: PromiseSettledResult<string>, second: PromiseSettledResult<string>): unknown {
+  const [firstError, secondError] = [first, second].map((read): unknown =>
+    read.status === "rejected" ? read.reason : null,
+  );
+  const photos = [...photoReadFailure(1, firstError), ...photoReadFailure(2, secondError)];
+  return photos.length > 0 ? new UnreadPhotosError(photos) : (firstError ?? secondError);
+}
+
 export async function readTwoPhotos(
   { photos, ...request }: TwoPhotoRequest,
   repository: ScanRepository,
@@ -61,8 +70,7 @@ export async function readTwoPhotos(
     ]),
     signal,
   );
-  if (first.status === "rejected") throw first.reason;
-  if (second.status === "rejected") throw second.reason;
+  if (first.status === "rejected" || second.status === "rejected") throw whyUnread(first, second);
   return repository.extract({
     ...request,
     photo: photos[0].file,

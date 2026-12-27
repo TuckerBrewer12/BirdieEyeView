@@ -31,12 +31,21 @@ import {
   workedOutCard,
 } from "../../../testing/fixtures/scan";
 import {
+  NEITHER_PHOTO_READ,
+  PHOTOS_THAT_DONT_PAIR,
   REVIEW_REASONS,
+  SCAN_LIMIT_REACHED,
+  SECOND_PHOTO_UNREAD,
+  TWO_FRONTS,
   TWO_PHOTOS_ARE_EIGHTEEN,
   UNREAD_CARDS,
   UNREAD_HOLE,
   unreadCardMessage,
 } from "../../../testing/fakes/scanResponses";
+
+const PHOTO_2_UNREAD = "Couldn't read photo 2.";
+const NEITHER_READ = "Couldn't read either photo.";
+const NOT_TOGETHER = "Couldn't read these photos together.";
 
 const CARD_SCORE = scannedCard.round.hole_scores.reduce((total, score) => total + (score.strokes ?? 0), 0);
 const CARD_PAR = scannedCard.round.course!.par!;
@@ -307,6 +316,23 @@ for (const viewport of [{ width: 1280, height: 720 }, { width: 390, height: 844 
         await scan.chooseScorecard();
         await scan.tapExtract();
         await scan.seesWholeFailure(unreadCardMessage(card));
+      }
+    });
+
+    test("a failed scan of two photos says which one, neither, or that they don't go together", async ({ scan }) => {
+      const failures = [
+        { card: SECOND_PHOTO_UNREAD, title: PHOTO_2_UNREAD, replace: [2] as const },
+        { card: NEITHER_PHOTO_READ, title: NEITHER_READ, replace: [1, 2] as const },
+        ...PHOTOS_THAT_DONT_PAIR.map((card) => ({ card, title: NOT_TOGETHER, replace: [1, 2] as const })),
+      ];
+      for (const { card, title, replace } of failures) {
+        await scan.open({ unreadCard: card });
+        await scan.chooseScorecard();
+        await scan.addOtherSide();
+        await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+        await scan.tapExtract();
+        await scan.seesWholeFailure(unreadCardMessage(card), title);
+        await scan.seesPhotosToReplace(...replace);
       }
     });
   });
@@ -1368,9 +1394,8 @@ test("a photo that can't be read says why, keeps both photos, and only it is rea
   await scan.addOtherSide();
   await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
   await scan.tapExtract();
-  await scan.seesWholeFailure(refusal);
+  await scan.seesWholeFailure(refusal, PHOTO_2_UNREAD);
   await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
-  await scan.seesNoReport();
   await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE, BACK_SIDE]);
   await scan.seesScansSent(0);
   scan.photosReadNextTime();
@@ -1387,6 +1412,8 @@ test("two photos on a picked nine-hole course show the server's reason, with bot
   await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
   await scan.tapExtract();
   await scan.seesWholeFailure(TWO_PHOTOS_ARE_EIGHTEEN);
+  await scan.seesPhotosToReplace();
+  await scan.seesNoReport();
   await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
   await scan.seesPresetCourse("Muni Nine");
 });
@@ -1423,4 +1450,111 @@ test("the rows marked on the card still decide what a half-filled hole asks for 
   await scan.seesSaveWaiting();
   await scan.typeStrokes(12, 5);
   await scan.seesSaveReady();
+});
+
+test("a photo without its hole numbers is the only one replaced, and the only one read again", async ({ scan }) => {
+  await scan.open({ unreadCard: SECOND_PHOTO_UNREAD, reportStorage: true });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesWholeFailure(unreadCardMessage(SECOND_PHOTO_UNREAD), PHOTO_2_UNREAD);
+  await scan.seesPhotosToReplace(2);
+  await scan.tapReportScan();
+  await scan.tapSendReport();
+  await scan.seesReportsSentFor("HOLE_NUMBERS_NOT_FOUND", 1);
+  await scan.replacePhoto(2, "new-back.jpg");
+  await scan.seesTwoPhotos(FRONT_SIDE, "new-back.jpg");
+  await scan.seesNoScanFailure();
+  await scan.seesNoReport();
+  scan.cardReadsNextTime();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE, "new-back.jpg"]);
+  await scan.seesPhotosSentTogether(FRONT_SIDE, "new-back.jpg");
+  await scan.seesScansSent(2);
+});
+
+test("a first photo whose own read fails is named and replaced, and the second isn't read again", async ({ scan }) => {
+  const refusal = "File too large. Maximum size is 20 MB.";
+  await scan.open({ unreadPhotos: { [FRONT_SIDE]: { status: 413, body: { detail: refusal } } } });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesWholeFailure(refusal, "Couldn't read photo 1.");
+  await scan.seesPhotosToReplace(1);
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE, FRONT_SIDE]);
+  await scan.replacePhoto(1, "new-front.jpg");
+  await scan.seesTwoPhotos("new-front.jpg", BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesPhotosRead([FRONT_SIDE, BACK_SIDE, FRONT_SIDE, "new-front.jpg"]);
+  await scan.seesPhotosSentTogether("new-front.jpg", BACK_SIDE);
+  await scan.seesScansSent(1);
+});
+
+test("two photos that each fail on their own are both named, each with its own reason", async ({ scan }) => {
+  await scan.open({
+    unreadPhotos: { [FRONT_SIDE]: "This file has more text than a scorecard.", [BACK_SIDE]: "Invalid or unreadable image upload." },
+  });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesWholeFailure(
+    "Photo 1: This file has more text than a scorecard. Photo 2: Invalid or unreadable image upload.", NEITHER_READ,
+  );
+  await scan.seesPhotosToReplace(1, 2);
+  await scan.seesScansSent(0);
+});
+
+test("two fronts are both reported with one tap, and only the report that wasn't saved is sent again", async ({ scan }) => {
+  await scan.open({ unreadCard: TWO_FRONTS, reportStorage: true, failedReports: 1 });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.tapReportScan();
+  await scan.seesReportDisclaimer("both photos");
+  await scan.tapSendReport();
+  await scan.seesReportNotSaved("Your report wasn't saved. Please try again.");
+  await scan.tapSendReport();
+  await scan.seesOnlyTheUnsavedReportSentAgain();
+});
+
+test("both reports of a pair are sent once each when they save", async ({ scan }) => {
+  await scan.open({ unreadCard: TWO_FRONTS, reportStorage: true });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.tapReportScan();
+  await scan.tapSendReport();
+  await scan.seesReportsSentFor("TWO_FRONT_NINES", 2);
+});
+
+test("the scan limit names no photo and offers no report", async ({ scan }) => {
+  await scan.open({ unreadPhotos: { [BACK_SIDE]: { status: 429, body: { detail: SCAN_LIMIT_REACHED } } } });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesWholeFailure(SCAN_LIMIT_REACHED);
+  await scan.seesPhotosToReplace();
+  await scan.seesNoReport();
+});
+
+test("removing the good photo leaves the failed one alone, with no failure, report or photo number", async ({ scan }) => {
+  await scan.open({ unreadCard: SECOND_PHOTO_UNREAD });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesWholeFailure(unreadCardMessage(SECOND_PHOTO_UNREAD), PHOTO_2_UNREAD);
+  await scan.removePhoto(1);
+  await scan.seesOnlyPhoto(BACK_SIDE);
+  await scan.seesNoScanFailure();
+  await scan.seesNoReport();
+  await scan.seesNoPhotoNumber();
 });

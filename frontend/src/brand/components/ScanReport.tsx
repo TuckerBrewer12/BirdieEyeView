@@ -8,21 +8,23 @@ interface ScanReportProps {
   status: ScanReportStatus;
   error: string | null;
   onSend: () => void;
+  photos?: number;
   className?: string;
 }
 
-const DISCLAIMER =
-  "We'll get the photo and why it couldn't be read, so we can learn to read cards like it. Nothing about your account goes with it.";
+const disclaimerFor = (sent: string) =>
+  `We'll get ${sent} couldn't be read, so we can learn to read cards like it. Nothing about your account goes with it.`;
 
-function ScanReport({ status, error, onSend, className }: ScanReportProps) {
+function ScanReport({ status, error, onSend, photos = 1, className }: ScanReportProps) {
   const [open, setOpen] = useState(false);
   const sent = status === "sent";
   const sending = status === "sending";
+  const both = photos > 1;
 
   return (
     <>
       <Alert tone="info" role="note" data-slot="scan-report" className={className}>
-        <AlertDescription>Should this photo have worked?</AlertDescription>
+        <AlertDescription>Should {both ? "these photos" : "this photo"} have worked?</AlertDescription>
         <AlertRetry
           aria-disabled={sent || undefined}
           onClick={sent ? undefined : () => setOpen(true)}
@@ -37,7 +39,7 @@ function ScanReport({ status, error, onSend, className }: ScanReportProps) {
         onOpenChange={setOpen}
         tone="default"
         title="Report this scan?"
-        detail={DISCLAIMER}
+        detail={disclaimerFor(both ? "both photos and why they" : "the photo and why it")}
         confirmLabel={sending ? "Sending report…" : "Send report"}
         pending={sending}
         error={error}

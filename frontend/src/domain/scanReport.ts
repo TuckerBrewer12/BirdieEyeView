@@ -30,12 +30,22 @@ export type FailureCategory = (typeof FAILURE_CATEGORIES)[number];
 export type FailureStage = (typeof FAILURE_STAGES)[number];
 export type FailureReason = (typeof FAILURE_REASONS)[number];
 
+export type PhotoNumber = 1 | 2;
+
 export interface ScanFailure {
   category: FailureCategory;
   stage: FailureStage;
   http_status: number | null;
   reason?: FailureReason;
   holes?: readonly number[];
+  photos?: readonly PhotoNumber[];
+}
+
+export interface PhotoFailure {
+  readonly photo: PhotoNumber;
+  readonly message: string;
+  readonly about: "photo" | "pair" | "card";
+  readonly failure: ScanFailure;
 }
 
 export interface FailedScanAttempt {

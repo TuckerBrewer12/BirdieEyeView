@@ -1,4 +1,5 @@
 import type { ReviewNote } from "@/domain";
+import type { PhotoFailure } from "@/domain/scanReport";
 
 const sentenceCase = (text: string) => `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
 
@@ -33,9 +34,27 @@ export function reviewReasons(notes: readonly ReviewNote[]): ReviewReason[] {
 
 const SCAN_FAILED = "Couldn't read this card.";
 
-export function scanFailure(error: string): { title: string; detail: string } {
-  const detail = error.startsWith(SCAN_FAILED) ? error.slice(SCAN_FAILED.length).trim() : error;
-  return { title: SCAN_FAILED, detail };
+const TITLE_FOR_BOTH: Record<PhotoFailure["about"], string> = {
+  photo: "Couldn't read either photo.",
+  pair: "Couldn't read these photos together.",
+  card: SCAN_FAILED,
+};
+
+const withoutTitle = (message: string) =>
+  message.startsWith(SCAN_FAILED) ? message.slice(SCAN_FAILED.length).trim() : message;
+
+function failureTitle(photos: readonly PhotoFailure[]): string {
+  if (photos.length === 0) return SCAN_FAILED;
+  if (photos.length === 1) return `Couldn't read photo ${photos[0].photo}.`;
+  return TITLE_FOR_BOTH[photos[0].about];
+}
+
+export function scanFailure(error: string, photos: readonly PhotoFailure[]): { title: string; detail: string } {
+  const sameReason = photos.every(({ message }) => message === error);
+  const detail = sameReason
+    ? withoutTitle(error)
+    : photos.map(({ photo, message }) => `Photo ${photo}: ${withoutTitle(message)}`).join(" ");
+  return { title: failureTitle(photos), detail };
 }
 
 export const SLOW_READ_NOTE = "Taking longer than usual. You can keep waiting, or cancel and try another photo.";

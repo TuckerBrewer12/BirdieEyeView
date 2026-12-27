@@ -13,7 +13,7 @@ export interface FakeScanRepositorySeed {
   text?: string | null;
   texts?: Record<string, string>;
   earlyReads?: Record<string, EarlyReadFailure>;
-  unreadPhotos?: Record<string, string>;
+  unreadPhotos?: Record<string, string | ScanFailedError>;
   holdReads?: boolean;
   extractError?: string;
   unreadCard?: UnreadCard;
@@ -25,7 +25,7 @@ export class FakeScanRepository implements ScanRepository {
   readonly readPhotos: File[] = [];
   readonly extractRequests: ExtractRequest[] = [];
   readonly store: InMemoryRounds;
-  private readonly seed: FakeScanRepositorySeed;
+  private seed: FakeScanRepositorySeed;
   private release: (() => void) | null = null;
   private releaseReads: (() => void)[] = [];
 
@@ -50,6 +50,7 @@ export class FakeScanRepository implements ScanRepository {
     this.readPhotos.push(photo);
     await this.readFinished();
     const refusal = this.seed.unreadPhotos?.[photo.name];
+    if (refusal instanceof ScanFailedError) throw refusal;
     if (refusal) {
       throw new ScanFailedError(refusal, { category: "unreadable_scores", stage: "ocr", http_status: 422 });
     }
@@ -93,6 +94,10 @@ export class FakeScanRepository implements ScanRepository {
 
   async save(request: SaveScanRequestDto): Promise<string> {
     return this.store.saveScan(request);
+  }
+
+  cardReadsNextTime(): void {
+    this.seed = { ...this.seed, unreadCard: undefined };
   }
 
   finishExtract(): void {

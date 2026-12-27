@@ -62,7 +62,7 @@ export function useTryItYourselfViewModel(
   const latestPick = useRef(0);
   const extraction = useExtractScorecard(repository);
   const [failedScan, setFailedScan] = useState<FailedScanAttempt | null>(null);
-  const report = useFailedScanReport(failedScan, reports);
+  const report = useFailedScanReport(failedScan ? [failedScan] : [], reports);
 
   const cardText = useCardText(photo, repository);
 

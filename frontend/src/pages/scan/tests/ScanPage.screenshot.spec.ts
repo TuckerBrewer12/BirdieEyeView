@@ -12,7 +12,7 @@ import {
   unsureCard,
   unsureNineCard,
 } from "../../../testing/fixtures/scan";
-import { UNREAD_HOLE, unreadCardMessage } from "../../../testing/fakes/scanResponses";
+import { SECOND_PHOTO_UNREAD, TWO_FRONTS, UNREAD_HOLE, unreadCardMessage } from "../../../testing/fakes/scanResponses";
 
 test("upload, nothing picked, light and dark", async ({ scan }) => {
   await scan.open();
@@ -72,6 +72,28 @@ test("a failed scan that names the hole it couldn't read", async ({ scan }) => {
   await scan.tapExtract();
   await scan.seesWholeFailure(unreadCardMessage(UNREAD_HOLE));
   await scan.capture("scan-failed-hole.png");
+});
+
+test("a failed scan that names the photo to replace, light and dark", async ({ scan }) => {
+  await scan.open({ unreadCard: SECOND_PHOTO_UNREAD });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesPhotosToReplace(2);
+  await scan.capture("scan-failed-photo.png");
+  await scan.switchToDark();
+  await scan.capture("scan-failed-photo-dark.png");
+});
+
+test("two photos that don't go together", async ({ scan }) => {
+  await scan.open({ unreadCard: TWO_FRONTS });
+  await scan.chooseScorecard();
+  await scan.addOtherSide();
+  await scan.seesTwoPhotos(FRONT_SIDE, BACK_SIDE);
+  await scan.tapExtract();
+  await scan.seesPhotosToReplace(1, 2);
+  await scan.capture("scan-failed-pair.png");
 });
 
 test("choosing which player you are, light and dark", async ({ scan }) => {

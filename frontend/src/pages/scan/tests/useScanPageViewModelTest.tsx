@@ -21,7 +21,8 @@ import {
   nineOfEighteenCard, scannedCard,
   twoGolfersNine,
 } from "@/testing/fixtures/scan";
-import { UNREAD_HOLE, unreadCardMessage } from "@/testing/fakes/scanResponses";
+import { SECOND_PHOTO_UNREAD, TWO_FRONTS, UNREAD_HOLE, unreadCardMessage } from "@/testing/fakes/scanResponses";
+import { ScanFailedError } from "@/lib/scanReports";
 import { configurePhotoUpload } from "@/data/photoUpload";
 import { ScanSessionProvider } from "../ScanSessionProvider";
 import {
@@ -83,6 +84,17 @@ async function pickBoth(result: Current) {
   await pick(result, FRONT);
   await pickSecond(result);
 }
+
+const namedPhotos = (result: Current) => result.current.photoFailures.map((failure) => failure.photo);
+
+async function failToRead(result: Current) {
+  await pickBoth(result);
+  act(() => result.current.extract());
+  await waitFor(() => expect(result.current.error).not.toBeNull());
+}
+
+const refusedWith = (message: string, http_status: number) =>
+  new ScanFailedError(message, { category: "http_error", stage: "unknown", http_status });
 
 const timesRead = (scan: FakeScanRepository, file: File) => scan.readPhotos.filter((read) => read === file).length;
 
@@ -698,11 +710,14 @@ describe("two photos of one card", () => {
     expect(result.current.step).toBe("upload");
     expect(result.current.photo).toBe(FRONT);
     expect(result.current.secondPhoto).toBe(BACK);
-    expect(result.current.report.available).toBe(false);
+    expect(namedPhotos(result)).toEqual([1]);
+    expect(result.current.report.photos).toBe(1);
     expect(scan.extractRequests).toHaveLength(0);
 
     await pick(result, photo());
     expect(result.current.error).toBeNull();
+    expect(namedPhotos(result)).toEqual([]);
+    expect(result.current.report.available).toBe(false);
     act(() => result.current.extract());
     await waitFor(() => expect(scan.readPhotos).toHaveLength(4));
     expect(timesRead(scan, BACK)).toBe(1);
@@ -865,5 +880,102 @@ describe("two photos of one card", () => {
     await pickBoth(result);
     act(() => result.current.setMode("manual"));
     expect([result.current.photo, result.current.secondPhoto]).toEqual([null, null]);
+  });
+
+  it("replacing the photo the scan couldn't use reads only the new one", async () => {
+    const { result, scan, reports } = renderVm({ result: scannedCard, text: "HOLE 1 2 3", unreadCard: SECOND_PHOTO_UNREAD });
+    await failToRead(result);
+    expect(namedPhotos(result)).toEqual([2]);
+    await act(async () => result.current.report.submit());
+    expect(reports.attempts.map(({ image }) => image.size)).toEqual([BACK.size]);
+
+    const replacement = photo();
+    await pickSecond(result, replacement);
+
+    expect(result.current.error).toBeNull();
+    expect(namedPhotos(result)).toEqual([]);
+    expect(result.current.report).toMatchObject({ available: false, status: "idle" });
+    scan.cardReadsNextTime();
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(scan.readPhotos).toEqual([FRONT, BACK, replacement]);
+    expect(scan.extractRequests).toHaveLength(2);
+  });
+
+  it("reports two photos that failed on their own, each with its own reason", async () => {
+    const { result, reports } = renderVm({
+      result: scannedCard,
+      unreadPhotos: { [FRONT.name]: refusedWith("Too large.", 413), [BACK.name]: refusedWith("Too much text.", 422) },
+    });
+    await failToRead(result);
+
+    expect(result.current.photoFailures.map(({ photo: number, message }) => [number, message])).toEqual([
+      [1, "Too large."], [2, "Too much text."],
+    ]);
+    await act(async () => result.current.report.submit());
+    expect(reports.attempts.map(({ image, failure }) => [image.size, failure.http_status])).toEqual([
+      [FRONT.size, 413], [BACK.size, 422],
+    ]);
+  });
+
+  it("reports both photos of a pair that doesn't go together, under different keys", async () => {
+    const { result, reports } = renderVm({ texts: TEXTS, unreadCard: TWO_FRONTS });
+    await failToRead(result);
+
+    await act(async () => result.current.report.submit());
+
+    expect(reports.attempts.map(({ image }) => image.size)).toEqual([FRONT.size, BACK.size]);
+    expect(new Set(reports.attempts.map(({ retryKey }) => retryKey)).size).toBe(2);
+  });
+
+  it("names only the photo that failed when the other met the scan limit", async () => {
+    const { result } = renderVm({
+      result: scannedCard,
+      unreadPhotos: { [FRONT.name]: refusedWith("Scan limit reached.", 429), [BACK.name]: refusedWith("Too much text.", 422) },
+    });
+    await failToRead(result);
+
+    expect(result.current.error).toBe("Too much text.");
+    expect(namedPhotos(result)).toEqual([2]);
+    expect(result.current.report.photos).toBe(1);
+  });
+
+  it.each([
+    ["the scan limit", { unreadPhotos: { [BACK.name]: refusedWith("Scan limit reached.", 429) } }],
+    ["a failure the server pins on no photo", { texts: TEXTS, extractError: "We couldn't scan this scorecard." }],
+  ])("%s names no photo and offers no report", async (_what, seed) => {
+    const { result } = renderVm({ result: scannedCard, text: "HOLE 1 2 3", earlyReads: { [BACK.name]: "nothing" }, ...seed });
+    await failToRead(result);
+
+    expect(namedPhotos(result)).toEqual([]);
+    expect(result.current.report.available).toBe(false);
+  });
+
+  it("a report still being sent for a replaced photo says nothing about the next failure", async () => {
+    const { result, reports } = renderVm({ text: "HOLE 1 2 3", unreadCard: SECOND_PHOTO_UNREAD });
+    await failToRead(result);
+    await act(async () => result.current.report.submit());
+
+    await pickSecond(result, photo());
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.report.available).toBe(true));
+    await act(async () => reports.saveNext());
+
+    expect(result.current.report.status).toBe("idle");
+    await act(async () => result.current.report.submit());
+    expect(new Set(reports.attempts.map(({ retryKey }) => retryKey)).size).toBe(2);
+  });
+
+  it("removing either photo after a failure leaves no photo named and nothing to report", async () => {
+    for (const remove of ["removePhoto", "removeSecondPhoto"] as const) {
+      const { result } = renderVm({ texts: TEXTS, unreadCard: SECOND_PHOTO_UNREAD });
+      await failToRead(result);
+
+      act(() => result.current[remove]());
+
+      expect(result.current.error).toBeNull();
+      expect(namedPhotos(result)).toEqual([]);
+      expect(result.current.report.available).toBe(false);
+    }
   });
 });

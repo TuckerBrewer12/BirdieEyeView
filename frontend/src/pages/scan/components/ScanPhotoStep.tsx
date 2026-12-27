@@ -14,6 +14,7 @@ import {
   type PhotoSource,
 } from "@/brand";
 import { formatFileSize } from "@/domain";
+import type { PhotoNumber } from "@/domain/scanReport";
 import { scanFailure } from "../present";
 import type { ScanPageViewModel } from "../useScanPageViewModel";
 import { ScanCardForm } from "./ScanCardForm";
@@ -29,6 +30,7 @@ type PhotoStep = Pick<
   | "removeSecondPhoto"
   | "extract"
   | "error"
+  | "photoFailures"
   | "report"
   | "card"
   | "setCard"
@@ -55,10 +57,12 @@ const READ_AGAIN = "Read this photo again";
 const READ_BOTH_AGAIN = "Read these photos again";
 
 const readLabel = (step: PhotoStep) => (step.error ? READ_BOTH_AGAIN : READ_CARD);
+const readVariant = (step: PhotoStep) => (step.photoFailures.length > 0 ? "outline" : "default");
+const replaceVariant = ({ failed }: PairedPhoto) => (failed ? "default" : "secondary");
 
 function ScanFailed({ step }: { step: PhotoStep }) {
   if (!step.error) return null;
-  const { title, detail } = scanFailure(step.error);
+  const { title, detail } = scanFailure(step.error, step.photoFailures);
   const { report } = step;
   return (
     <div className="flex flex-col gap-2">
@@ -67,13 +71,16 @@ function ScanFailed({ step }: { step: PhotoStep }) {
           <strong className="block font-semibold md:inline">{title}</strong> {detail}
         </AlertDescription>
       </Alert>
-      {report.available && <ScanReport status={report.status} error={report.error} onSend={report.submit} />}
+      {report.available && (
+        <ScanReport photos={report.photos} status={report.status} error={report.error} onSend={report.submit} />
+      )}
     </div>
   );
 }
 
 interface PairedPhoto {
-  number: 1 | 2;
+  number: PhotoNumber;
+  failed: boolean;
   photo: File;
   previewUrl: string | null;
   onPick: (photo: File) => void;
@@ -83,10 +90,12 @@ interface PairedPhoto {
 function pairedPhotos({ step, previewUrl, secondPreviewUrl }: ScanPhotoStepProps): PairedPhoto[] {
   const { photo, secondPhoto } = step;
   if (!photo || !secondPhoto) return [];
+  const failed = (number: PhotoNumber) => step.photoFailures.some((failure) => failure.photo === number);
   return [
-    { number: 1, photo, previewUrl, onPick: step.pickPhoto, onRemove: step.removePhoto },
+    { number: 1, failed: failed(1), photo, previewUrl, onPick: step.pickPhoto, onRemove: step.removePhoto },
     {
       number: 2,
+      failed: failed(2),
       photo: secondPhoto,
       previewUrl: secondPreviewUrl,
       onPick: step.pickSecondPhoto,
@@ -128,7 +137,7 @@ function PairedPhotoWide({ paired }: { paired: PairedPhoto }) {
         paired={paired}
         replace={
           <FileButton
-            variant="secondary"
+            variant={replaceVariant(paired)}
             size="sm"
             accept={ACCEPT}
             aria-label={`Replace photo ${number}`}
@@ -159,7 +168,7 @@ function PairedPhotoPhone({ paired, pickNative }: { paired: PairedPhoto; pickNat
           replace={
             <PhotoSourceSheet
               title={`Replace photo ${number}`}
-              trigger={<Button variant="secondary" size="sm" aria-label={`Replace photo ${number}`} />}
+              trigger={<Button variant={replaceVariant(paired)} size="sm" aria-label={`Replace photo ${number}`} />}
               onFile={onPick}
               pickNative={pickNative}
               accept={ACCEPT}
@@ -303,7 +312,7 @@ export function ScanPhotoStepWide(props: ScanPhotoStepProps) {
                 </Button>
               </div>
             ) : (
-              <Button size="lg" onClick={step.extract}>
+              <Button size="lg" variant={readVariant(step)} onClick={step.extract}>
                 {readLabel(step)}
               </Button>
             )}
@@ -351,7 +360,7 @@ export function ScanPhotoStepPhone({ pickNative, ...props }: ScanPhotoStepProps 
       ) : (
         <ActionBar>
           {photo ? (
-            <Button size="lg" className="flex-1" onClick={step.extract}>
+            <Button size="lg" variant={readVariant(step)} className="flex-1" onClick={step.extract}>
               {readLabel(step)}
             </Button>
           ) : (

@@ -11,6 +11,9 @@ import {
   nineCardWithTee, nineOfEighteenCard, scannedCard, shotsCard, workedOutCard,
 } from "@/testing/fixtures/scan";
 import type { HoleEdits } from "@/domain";
+import type { PhotoFailure } from "@/domain/scanReport";
+import { photoFailuresOf, ScanFailedError } from "@/lib/scanReports";
+import { NEITHER_PHOTO_READ, PHOTOS_THAT_DONT_PAIR, SECOND_PHOTO_UNREAD, unreadCardReply } from "@/testing/fakes/scanResponses";
 import { holeList, holesToCheck, reviewReasons, ringedBelow, scanFailure } from "../present";
 import {
   asksCourseHoles, onNineHoleLayout, reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
@@ -424,14 +427,46 @@ describe("reviewReasons", () => {
 
 describe("scanFailure", () => {
   it("doesn't say the title twice when the message opens with it", () => {
-    expect(scanFailure("Couldn't read this card. Try a flatter, brighter photo.")).toEqual({
+    expect(scanFailure("Couldn't read this card. Try a flatter, brighter photo.", [])).toEqual({
       title: "Couldn't read this card.",
       detail: "Try a flatter, brighter photo.",
     });
   });
 
   it("keeps the server's own reason whole under the title", () => {
-    expect(scanFailure("No player row named Tucker.").detail).toBe("No player row named Tucker.");
+    expect(scanFailure("No player row named Tucker.", []).detail).toBe("No player row named Tucker.");
+  });
+
+  const refused = (card: Parameters<typeof unreadCardReply>[0]) => {
+    const { detail, failure } = unreadCardReply(card);
+    return scanFailure(detail, photoFailuresOf(new ScanFailedError(detail, { ...failure, http_status: 422 }))).title;
+  };
+
+  it("names the photo, says neither could be read, or says they couldn't be read together", () => {
+    expect(refused(SECOND_PHOTO_UNREAD)).toBe("Couldn't read photo 2.");
+    expect(refused(NEITHER_PHOTO_READ)).toBe("Couldn't read either photo.");
+    expect(refused({ reason: "HOLES_NOT_READ", holes: [3, 12], photos: [1, 2] })).toBe("Couldn't read either photo.");
+    for (const pair of PHOTOS_THAT_DONT_PAIR) expect(refused(pair)).toBe("Couldn't read these photos together.");
+  });
+
+  it("doesn't say the photos don't go together when only the golfer's name is wrong", () => {
+    for (const reason of ["PLAYER_NAME_NOT_FOUND", "DIFFERENT_NAME_ON_SCORES", "UNREADABLE_SCORE_ROWS"] as const) {
+      expect(refused({ reason, holes: [], photos: [1, 2] })).toBe("Couldn't read this card.");
+    }
+  });
+
+  const ownRead = (photo: 1 | 2, message: string): PhotoFailure => ({
+    photo, message, about: "photo", failure: { category: "http_error", stage: "unknown", http_status: 422 },
+  });
+
+  it("gives each photo its own reason, and a shared one once", () => {
+    const flat = "Couldn't read this card. Try a flatter, brighter photo.";
+    expect(scanFailure(flat, [ownRead(1, flat), ownRead(2, flat)])).toEqual({
+      title: "Couldn't read either photo.", detail: "Try a flatter, brighter photo.",
+    });
+    expect(scanFailure(flat, [ownRead(1, flat), ownRead(2, "Too large.")]).detail).toBe(
+      "Photo 1: Try a flatter, brighter photo. Photo 2: Too large.",
+    );
   });
 });
 

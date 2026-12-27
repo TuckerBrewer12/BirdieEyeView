@@ -23,6 +23,9 @@ export const BACK_SIDE = "back-side.jpg";
 
 type PhotoNumber = 1 | 2;
 
+const MAIN_BUTTON = /(^| )bg-primary( |$)/;
+const NOT_MAIN_BUTTON = /^(?!.*(?:^| )bg-primary(?: |$))/;
+
 export class ScanRobot {
   private readonly page: Page;
   private backend: FakeBackend | null = null;
@@ -192,8 +195,12 @@ export class ScanRobot {
   }
 
   async tapReadBothAgain(): Promise<this> {
-    await this.page.getByRole("button", { name: "Read these photos again", exact: true }).click();
+    await this.readBothAgainButton().click();
     return this;
+  }
+
+  private readBothAgainButton() {
+    return this.page.getByRole("button", { name: "Read these photos again", exact: true });
   }
 
   photosReadNextTime(): this {
@@ -513,9 +520,9 @@ export class ScanRobot {
     return this;
   }
 
-  async seesWholeFailure(message: string): Promise<this> {
+  async seesWholeFailure(message: string, title: string = "Couldn't read this card."): Promise<this> {
     const failure = this.page.locator("[data-slot=scan-failed]");
-    await expect(failure).toContainText(`Couldn't read this card. ${message}`);
+    await expect(failure).toHaveText(`${title} ${message}`);
     await seenInFull(failure, message);
     return this;
   }
@@ -535,6 +542,50 @@ export class ScanRobot {
     return this;
   }
 
+  async seesReportsSentFor(reason: string, count: number): Promise<this> {
+    await expect(this.reportBanner().getByRole("button", { name: "Report sent" })).toBeVisible();
+    const sent = this.reportsSent();
+    expect(sent).toHaveLength(count);
+    expect(new Set(sent.map(({ retry_key }) => retry_key)).size).toBe(count);
+    for (const report of sent) {
+      expect(report).toEqual({
+        retry_key: expect.any(String), schema_version: 1, category: "unreadable_scores", stage: "parse", http_status: 422, reason, holes: [],
+      });
+    }
+    return this;
+  }
+
+  async seesOnlyTheUnsavedReportSentAgain(): Promise<this> {
+    await expect(this.reportBanner().getByRole("button", { name: "Report sent" })).toBeVisible();
+    const [first, second, ...again] = this.reportsSent().map(({ retry_key }) => retry_key);
+    expect(second).not.toBe(first);
+    expect(again).toEqual([first]);
+    return this;
+  }
+
+  private reportsSent(): Record<string, unknown>[] {
+    return (this.backend?.reportRequests ?? []).map(({ metadata }) => JSON.parse(metadata) as Record<string, unknown>);
+  }
+
+  async seesPhotosToReplace(...numbers: PhotoNumber[]): Promise<this> {
+    for (const number of [1, 2] as const) {
+      const replace = this.page.getByRole("button", { name: `Replace photo ${number}`, exact: true });
+      await expect(replace).toHaveClass(numbers.includes(number) ? MAIN_BUTTON : NOT_MAIN_BUTTON);
+    }
+    await expect(this.readBothAgainButton()).toHaveClass(numbers.length > 0 ? NOT_MAIN_BUTTON : MAIN_BUTTON);
+    return this;
+  }
+
+  async seesNoPhotoNumber(): Promise<this> {
+    await expect(this.page.getByText(/photo \d/i)).toHaveCount(0);
+    return this;
+  }
+
+  cardReadsNextTime(): this {
+    if (this.backend) this.backend.unreadCard = undefined;
+    return this;
+  }
+
   scanWorksNextTime(): this {
     if (this.backend) this.backend.scan = scannedCard;
     return this;
@@ -545,7 +596,7 @@ export class ScanRobot {
   }
 
   private reportBanner() {
-    return this.page.getByRole("note").filter({ hasText: "Should this photo have worked?" });
+    return this.page.getByRole("note").filter({ hasText: /^Should (this photo|these photos) have worked\?/ });
   }
 
   async tapReadAgain(): Promise<this> {
@@ -558,8 +609,9 @@ export class ScanRobot {
     return this;
   }
 
-  async seesReportDisclaimer(): Promise<this> {
+  async seesReportDisclaimer(sent: "the photo" | "both photos" = "the photo"): Promise<this> {
     const dialog = this.page.getByRole("alertdialog", { name: "Report this scan?" });
+    await expect(dialog).toContainText(`We'll get ${sent} and why `);
     await expect(dialog).toContainText("Nothing about your account goes with it.");
     expect(this.backend?.reportRequests ?? []).toHaveLength(0);
     return this;

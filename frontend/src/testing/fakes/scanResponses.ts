@@ -33,9 +33,26 @@ export const REVIEW_REASONS = {
 export interface UnreadCard {
   reason: FailureReason;
   holes: readonly number[];
+  photos?: readonly (1 | 2)[];
 }
 
 export const UNREAD_HOLE: UnreadCard = { reason: "HOLE_NOT_READ", holes: [7] };
+
+export const SECOND_PHOTO_UNREAD: UnreadCard = { reason: "HOLE_NUMBERS_NOT_FOUND", holes: [], photos: [2] };
+
+export const NEITHER_PHOTO_READ: UnreadCard = { reason: "HOLE_NUMBERS_NOT_FOUND", holes: [], photos: [1, 2] };
+
+export const TWO_FRONTS: UnreadCard = { reason: "TWO_FRONT_NINES", holes: [], photos: [1, 2] };
+
+export const PHOTOS_THAT_DONT_PAIR: readonly UnreadCard[] = [
+  TWO_FRONTS,
+  { reason: "TWO_BACK_NINES", holes: [], photos: [1, 2] },
+  { reason: "TOO_MANY_HOLES", holes: [], photos: [1, 2] },
+  { reason: "UNEVEN_NINES", holes: [], photos: [1, 2] },
+  { reason: "GOLFERS_DONT_MATCH", holes: [], photos: [1, 2] },
+];
+
+export const SCAN_LIMIT_REACHED = "Scorecard scan limit reached. Please try again later.";
 
 export const UNREAD_CARDS: readonly UnreadCard[] = [
   { reason: "PLAYER_NAME_NOT_FOUND", holes: [] },

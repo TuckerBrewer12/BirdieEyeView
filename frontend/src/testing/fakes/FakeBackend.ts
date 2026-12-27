@@ -67,8 +67,9 @@ export interface FakeBackendSeed extends InMemoryRoundsSeed {
   unreadCard?: UnreadCard;
   holdScan?: boolean;
   holdPhotoReads?: boolean;
-  unreadPhotos?: Record<string, string>;
+  unreadPhotos?: Record<string, string | FakeReply>;
   reportStorage?: boolean;
+  failedReports?: number;
   profileError?: string | null;
   updateUserError?: string | null;
   friends?: Omit<InMemoryFriendshipsSeed, "userId">;
@@ -98,8 +99,9 @@ export class FakeBackend {
   scan: ScanDto | undefined;
   scanPlayers: readonly ScanDto[] | undefined;
   unreadCard: UnreadCard | undefined;
-  unreadPhotos: Record<string, string>;
+  unreadPhotos: Record<string, string | FakeReply>;
   reportStorage: boolean;
+  failedReports: number;
   profileError: string | null;
   updateUserError: string | null;
   signedOut: boolean;
@@ -140,6 +142,7 @@ export class FakeBackend {
       holdPhotoReads,
       unreadPhotos,
       reportStorage,
+      failedReports,
       profileError,
       updateUserError,
       friends,
@@ -174,6 +177,7 @@ export class FakeBackend {
     this.unreadCard = unreadCard;
     this.unreadPhotos = unreadPhotos ?? {};
     this.reportStorage = reportStorage ?? false;
+    this.failedReports = failedReports ?? 0;
     this.profileError = profileError ?? null;
     this.updateUserError = updateUserError ?? null;
     this.signedOut = signedOut ?? false;
@@ -286,9 +290,8 @@ export class FakeBackend {
   private readPhoto(name: string): FakeReply {
     this.photosRead = [...this.photosRead, name];
     const refusal = this.unreadPhotos[name];
-    return refusal
-      ? { status: 422, body: { detail: refusal } }
-      : { status: 200, body: { ocr_text: cardTextOf(name) } };
+    if (typeof refusal === "string") return { status: 422, body: { detail: refusal } };
+    return refusal ?? { status: 200, body: { ocr_text: cardTextOf(name) } };
   }
 
   private refusesTwoPhotos(fields: Record<string, string>): boolean {
@@ -370,6 +373,10 @@ export class FakeBackend {
           status: 503,
           body: { code: "report_storage_unavailable", detail: "Reporting is not available yet. Your report was not saved." },
         };
+      }
+      if (this.failedReports > 0) {
+        this.failedReports -= 1;
+        return { status: 503, body: { code: "report_not_saved", detail: "Your report was not saved." } };
       }
       return { status: 200, body: { status: "saved" } };
     }

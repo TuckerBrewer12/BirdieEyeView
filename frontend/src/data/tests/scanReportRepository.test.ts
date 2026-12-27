@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { scanReportRepository } from "../scanReportRepository";
-import { failedScanAttempt, readScanFailure } from "@/lib/scanReports";
+import { failedScanAttempt, photoFailuresOf, photoReadFailure, readScanFailure, ScanFailedError } from "@/lib/scanReports";
 import { USER_FACING_ERRORS } from "@/lib/userFacingErrors";
 
 const REPORT_NOT_SAVED = USER_FACING_ERRORS.reportNotSaved;
@@ -69,6 +69,15 @@ describe("anonymous report transport", () => {
     expect(JSON.parse(form.get("metadata") as string)).toEqual({ schema_version: 1, retry_key: failed.retryKey, ...failure });
   });
 
+  it("never sends which photos failed, because the report route refuses unknown fields", async () => {
+    const transport = new FakeReportTransport();
+    const failure = { category: "unreadable_scores", stage: "parse", http_status: 422, reason: "TWO_FRONT_NINES", holes: [] } as const;
+    const failed = failedScanAttempt(new File(["failed image"], "card.png", { type: "image/png" }), { ...failure, photos: [1, 2] });
+    await scanReportRepository.submit(failed);
+    const form = transport.requests[0].body as FormData;
+    expect(JSON.parse(form.get("metadata") as string)).toEqual({ schema_version: 1, retry_key: failed.retryKey, ...failure });
+  });
+
   it("does not claim success without a saved acknowledgement", async () => {
     const transport = new FakeReportTransport();
     transport.payload = { status: "queued" };
@@ -116,6 +125,16 @@ describe("failure diagnostics", () => {
     });
   });
 
+  it("keeps which photos failed, and drops numbers that aren't a photo's", async () => {
+    const reply = (photos: unknown) =>
+      Response.json({ failure: { category: "unreadable_scores", stage: "parse", photos } }, { status: 422 });
+    expect((await readScanFailure(reply([2]))).photos).toEqual([2]);
+    expect((await readScanFailure(reply([1, 2]))).photos).toEqual([1, 2]);
+    for (const none of [[], [3, "private name"], "2", null]) {
+      expect(await readScanFailure(reply(none))).not.toHaveProperty("photos");
+    }
+  });
+
   it("treats unknown or malformed diagnostics as a generic HTTP error", async () => {
     for (const response of [
       Response.json({ failure: { category: "secret-user" } }, { status: 500 }),
@@ -123,5 +142,31 @@ describe("failure diagnostics", () => {
     ]) {
       expect(await readScanFailure(response)).toEqual({ category: "http_error", stage: "unknown", http_status: 500 });
     }
+  });
+});
+
+describe("which photo failed", () => {
+  const failedWith = (failure: Partial<ScanFailedError["failure"]>) =>
+    new ScanFailedError("Why.", { category: "http_error", stage: "unknown", http_status: 422, ...failure });
+
+  it.each([400, 413, 422, 500])("a photo's own read refused with %i is that photo's failure", (http_status) => {
+    expect(photoReadFailure(2, failedWith({ http_status }))).toMatchObject([{ photo: 2, message: "Why.", about: "photo" }]);
+  });
+
+  it.each([
+    ["the scan limit", failedWith({ http_status: 429 })],
+    ["a signed-out golfer", failedWith({ http_status: 401 })],
+    ["the service being down", failedWith({ http_status: 503 })],
+    ["a lost connection", failedWith({ category: "network_error", http_status: null })],
+    ["a reply cut off", failedWith({ category: "invalid_response", http_status: 200 })],
+    ["anything else", new Error("Why.")],
+  ])("%s is no photo's failure", (_what, error) => {
+    expect(photoReadFailure(1, error)).toEqual([]);
+  });
+
+  it("the server's failure names the photos it lists, and none when it lists none", () => {
+    expect(photoFailuresOf(failedWith({ photos: [2] })).map(({ photo }) => photo)).toEqual([2]);
+    expect(photoFailuresOf(failedWith({}))).toEqual([]);
+    expect(photoFailuresOf(new Error("Why."))).toEqual([]);
   });
 });

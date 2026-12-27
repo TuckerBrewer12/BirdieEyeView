@@ -7,8 +7,7 @@ import { useExtractScorecard, useIsExtractingScorecard } from "@/data/useExtract
 import { useFailedScanReport, type FailedScanReport } from "@/data/useFailedScanReport";
 import type { RoundDetail } from "@/domain";
 import { useCourseSearch, type CourseSearch } from "@/data/useCourseSearch";
-import { failedScanAttempt, scanFailureOf } from "@/lib/scanReports";
-import { messageFrom, USER_FACING_ERRORS } from "@/lib/userFacingErrors";
+import type { PhotoFailure } from "@/domain/scanReport";
 import type { CourseSummary } from "@/domain/course";
 import {
   PlayerChoiceNeeded,
@@ -32,7 +31,9 @@ import {
   type ScanStep,
 } from "./scanModel";
 import {
+  NO_FAILURE,
   cardPhotographed,
+  failedRead,
   newScanSession,
   useScanSession,
   withoutPhoto,
@@ -62,6 +63,7 @@ export interface ScanPageViewModel {
   mode: ScanMode;
   setMode: (mode: ScanMode) => void;
   error: string | null;
+  photoFailures: readonly PhotoFailure[];
   report: FailedScanReport;
   startOver: () => void;
 
@@ -118,7 +120,7 @@ export function useScanPageViewModel(
   const { mutateAsync: extractCard } = useExtractScorecard(scan);
   const extracting = useIsExtractingScorecard();
   const savedRound = useSavedRound(session.savedRoundId, rounds);
-  const report = useFailedScanReport(session.failedScan, reports);
+  const report = useFailedScanReport(session.failedScans, reports);
 
   const step: ScanStep = session.savedRoundId
     ? "success"
@@ -225,7 +227,7 @@ export function useScanPageViewModel(
       current.photo?.id === photo.id && current.secondPhoto?.id === secondPhoto?.id;
     const read = new AbortController();
     readingRef.current = read;
-    setSession((current) => ({ ...current, error: null, failedScan: null }));
+    setSession((current) => ({ ...current, ...NO_FAILURE }));
     extractCard({
       ...(secondPhoto ? { photos: [photo, secondPhoto] } : { photo: photo.file, ocrText: cardText }),
       userContext: cardContext(card, player),
@@ -253,12 +255,7 @@ export function useScanPageViewModel(
         }
         setSession((current) =>
           stillPicked(current)
-            ? {
-                ...current,
-                playerChoice: null,
-                error: messageFrom(err, USER_FACING_ERRORS.scan),
-                failedScan: secondPhoto ? null : failedScanAttempt(photo.file, scanFailureOf(err)),
-              }
+            ? { ...current, playerChoice: null, ...failedRead(photo, secondPhoto, err) }
             : current,
         );
       })
@@ -308,6 +305,7 @@ export function useScanPageViewModel(
     mode: session.mode,
     setMode,
     error: session.error,
+    photoFailures: session.photoFailures,
     report,
     startOver,
 
