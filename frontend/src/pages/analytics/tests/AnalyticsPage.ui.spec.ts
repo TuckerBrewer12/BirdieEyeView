@@ -197,8 +197,8 @@ test.describe("on a phone", () => {
 
   test("picking a round count from the sheet loads it", async ({ analytics }) => {
     await analytics.open();
-    await analytics.pickRoundCount("Last 20 rounds");
-    await analytics.askedFor({ limit: 20, courseId: "all" });
+    await analytics.pickRoundCount("Last 10 rounds");
+    await analytics.askedFor({ limit: 10, courseId: "all" });
   });
 
   test("Profile saves a goal picked from the sheet", async ({ analytics }) => {
