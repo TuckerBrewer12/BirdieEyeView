@@ -4,6 +4,7 @@ import { queryKeys } from "@/data/queryKeys";
 import type { RoundSummary } from "@/domain";
 import { analyticsQuery } from "@/data/useAnalytics";
 import { friendshipsQuery } from "@/data/useFriendships";
+import { goalReportQuery } from "@/data/useGoalReport";
 import { userQuery } from "@/data/useUser";
 import { DEFAULT_FILTERS } from "@/pages/analytics/model";
 import { PROFILE_FILTERS } from "@/pages/analytics/profileModel";
@@ -25,8 +26,15 @@ async function prefetchProfile(client: QueryClient, userId: string): Promise<voi
   if (handicap != null) await client.prefetchQuery(benchmarkComparisonQuery(userId, { against: "handicap", handicap }));
 }
 
+async function prefetchUserAndGoal(client: QueryClient, userId: string): Promise<void> {
+  const golfer = userQuery(userId);
+  await client.prefetchQuery(golfer);
+  const goal = client.getQueryData(golfer.queryKey)?.scoring_goal;
+  if (goal != null) await client.prefetchQuery(goalReportQuery(userId, goal));
+}
+
 const PAGE_DATA: Array<[path: string, prefetch: Prefetch]> = [
-  ["/", (client, userId) => [client.prefetchQuery(dashboardQuery(userId)), client.prefetchQuery(userQuery(userId))]],
+  ["/", (client, userId) => [client.prefetchQuery(dashboardQuery(userId)), prefetchUserAndGoal(client, userId)]],
   ["/rounds", (client, userId) => [client.prefetchQuery(roundsQuery(userId))]],
   [
     "/rounds/:roundId",
