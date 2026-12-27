@@ -64,7 +64,7 @@ def test_a_failed_scan_is_reported_once_with_its_cause(sentry, monkeypatch):
         raise RuntimeError("Mistral OCR failed: 503")
 
     monkeypatch.setattr(scan, "read_scorecard", provider_down)
-    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace()
+    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace(rounds=None)
     client.app.dependency_overrides[get_optional_current_user] = lambda: None
     response = client.post(
         "/api/scan/extract", files={"file": ("card.png", image_bytes(), "image/png")}, headers=BROWSER,
@@ -222,7 +222,7 @@ def test_an_outage_seen_by_many_threads_at_once_is_reported_once(sentry, monkeyp
 
 def test_ordinary_refusals_send_no_events(sentry):
     client, transport = sentry
-    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace()
+    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace(rounds=None)
     client.app.dependency_overrides[get_optional_current_user] = lambda: None
 
     unreadable = client.post(
