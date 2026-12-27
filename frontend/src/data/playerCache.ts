@@ -1,4 +1,4 @@
-import { hashKey, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { hashKey, type Query, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { queryKeys } from "./queryKeys";
 
 function fromRounds(userId: string): QueryKey[] {
@@ -29,11 +29,9 @@ function fromUser(userId: string): QueryKey[] {
 
 async function markStale(queryClient: QueryClient, keys: QueryKey[], written: QueryKey[] = []): Promise<void> {
   const fresh = new Set(written.map(hashKey));
-  await Promise.all(
-    keys.map((queryKey) =>
-      queryClient.invalidateQueries({ queryKey, predicate: (query) => !fresh.has(query.queryHash) }),
-    ),
-  );
+  const predicate = (query: Query) => !fresh.has(query.queryHash);
+  await Promise.all(keys.map((queryKey) => queryClient.cancelQueries({ queryKey, predicate, type: "inactive" })));
+  await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey, predicate })));
 }
 
 export function roundsChanged(queryClient: QueryClient, userId: string, written: QueryKey[] = []): Promise<void> {

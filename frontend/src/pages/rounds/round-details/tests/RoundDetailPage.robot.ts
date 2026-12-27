@@ -41,6 +41,13 @@ export class RoundDetailRobot {
     return this;
   }
 
+  async seesDashboardFetched(times: number): Promise<this> {
+    const fetched = () =>
+      performance.getEntriesByType("resource").filter(({ name }) => name.includes("/api/stats/dashboard/")).length;
+    await expect.poll(() => this.page.evaluate(fetched)).toBe(times);
+    return this;
+  }
+
   async openFromRounds(round: RoundDto, seed: Omit<FakeBackendSeed, "detailRounds"> = {}): Promise<this> {
     await this.page.emulateMedia({ reducedMotion: "reduce" });
     await FakeSession.install(this.page, { detailRounds: [round], ...seed });

@@ -96,14 +96,23 @@ function fetchAhead(client: QueryClient, userId: string, what: FetchAhead): void
     .catch(() => undefined);
 }
 
-const PREFETCHED_WHEN_IDLE = ["/rounds", "/analytics", "/courses", "/career", "/settings"];
+const PREFETCHED_WHEN_IDLE = ["/", "/rounds", "/analytics", "/courses", "/career", "/settings"];
 
 let preloadedFor: string | null = null;
 
 function preloadAll(client: QueryClient, userId: string) {
   preloadedFor = userId;
   for (const { load } of loaders) void load().catch(() => undefined);
+  prefetchPages(client, userId);
+}
+
+function prefetchPages(client: QueryClient, userId: string) {
   for (const path of PREFETCHED_WHEN_IDLE) prefetchPage(client, userId, path);
+}
+
+function outdatedFigures(client: QueryClient, userId: string): number | undefined {
+  const dashboard = client.getQueryState(queryKeys.dashboard(userId));
+  return dashboard?.isInvalidated ? dashboard.dataUpdatedAt : undefined;
 }
 
 const SETTLE_MS = 1000;
@@ -135,6 +144,7 @@ export function PrefetchSignedInPages(): null {
   const { userId } = useAuth();
   const { pathname, key: visit } = useLocation();
   const fetchedAheadOn = useRef<string | null>(null);
+  const replacedFigures = useRef<number | undefined>(undefined);
   const client = useQueryClient();
   const fetching = useIsFetching();
 
@@ -159,7 +169,9 @@ export function PrefetchSignedInPages(): null {
     const preload = preloadedFor !== userId;
     const ahead = fetchedAheadOn.current === visit ? undefined : AHEAD_FROM[pathname];
     const roundsLoaded = client.getQueryData(queryKeys.rounds(userId)) !== undefined;
-    if (!preload && !(ahead && roundsLoaded)) return;
+    const outdated = outdatedFigures(client, userId);
+    const refresh = outdated !== undefined && outdated !== replacedFigures.current;
+    if (!preload && !refresh && !(ahead && roundsLoaded)) return;
     let cancelIdle = () => {};
     const settle = window.setTimeout(() => {
       cancelIdle = whenIdle(() => {
@@ -167,7 +179,9 @@ export function PrefetchSignedInPages(): null {
           fetchedAheadOn.current = visit;
           fetchAhead(client, userId, ahead);
         }
+        replacedFigures.current = outdated;
         if (preload) preloadAll(client, userId);
+        else if (refresh) prefetchPages(client, userId);
       });
     }, SETTLE_MS);
     return () => {
