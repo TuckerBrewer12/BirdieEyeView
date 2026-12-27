@@ -47,11 +47,11 @@ FOUR_BLANKS = [tuple(nine[index - n] for n in (0, 2, 4, 6)) for nine in (FRONT_N
     ("half_moon_bay_g", "decompose", ONE_HOLE, 324), ("half_moon_bay_t", "decompose", ONE_HOLE, 186),
     ("blue_rock_tucker", "decompose", ONE_HOLE, 162), ("eagle_vines_tucker", "decompose", ONE_HOLE, 162),
     ("half_moon_bay_g", "clear", ONE_HOLE, 307), ("half_moon_bay_t", "clear", ONE_HOLE, 297),
-    ("blue_rock_tucker", "clear", ONE_HOLE, 145), ("eagle_vines_tucker", "clear", ONE_HOLE, 298),
+    ("blue_rock_tucker", "clear", ONE_HOLE, 298), ("eagle_vines_tucker", "clear", ONE_HOLE, 298),
     ("half_moon_bay_g", "clear", TWO_BLANKS, 292), ("half_moon_bay_t", "clear", TWO_BLANKS, 272),
-    ("blue_rock_tucker", "clear", TWO_BLANKS, 130), ("eagle_vines_tucker", "clear", TWO_BLANKS, 274),
+    ("blue_rock_tucker", "clear", TWO_BLANKS, 274), ("eagle_vines_tucker", "clear", TWO_BLANKS, 274),
     ("half_moon_bay_g", "clear", FOUR_BLANKS, 268), ("half_moon_bay_t", "clear", FOUR_BLANKS, 246),
-    ("blue_rock_tucker", "clear", FOUR_BLANKS, 0), ("eagle_vines_tucker", "clear", FOUR_BLANKS, 232),
+    ("blue_rock_tucker", "clear", FOUR_BLANKS, 232), ("eagle_vines_tucker", "clear", FOUR_BLANKS, 232),
 ])
 def test_damaged_scores_never_move_another(case_id, damage, trials, kept):
     case = QUICK_CASES[case_id]

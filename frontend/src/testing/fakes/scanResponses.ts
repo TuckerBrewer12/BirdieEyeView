@@ -32,6 +32,7 @@ export const UNREAD_HOLE: UnreadCard = { reason: "HOLE_NOT_READ", holes: [7] };
 export const UNREAD_CARDS: readonly UnreadCard[] = [
   { reason: "PLAYER_NAME_NOT_FOUND", holes: [] },
   { reason: "DIFFERENT_NAME_ON_SCORES", holes: [] },
+  { reason: "UNEVEN_NINES", holes: [] },
   UNREAD_HOLE,
   { reason: "HOLES_NOT_READ", holes: [2, 7] },
   { reason: "UNREADABLE_SCORE_ROWS", holes: [] },
@@ -44,6 +45,8 @@ const FAILURE_MESSAGES: Record<FailureReason, string> = {
     "Your name wasn't found on the card. Enter it exactly as it's written there, or try a clearer photo.",
   DIFFERENT_NAME_ON_SCORES:
     "The score row has a different name than yours. Check your name and the row order, then try again.",
+  UNEVEN_NINES:
+    "The front and back nine have a different number of score rows. Make sure every row is in the photo, then try again.",
   HOLE_NOT_READ: "Hole {hole} couldn't be read. Check it's filled in, then try a closer, brighter photo.",
   HOLES_NOT_READ: "Several holes couldn't be read. Check they're filled in, then try a closer, brighter photo.",
   UNREADABLE_SCORE_ROWS:

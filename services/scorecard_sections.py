@@ -7,7 +7,7 @@ from models.hole import HOLES_PER_NINE
 from services.mistral_ocr_service import MistralOCRService, align_rows_to_header
 from services.scorecard_table import parse_int_cell, split_pipe_row
 
-Section = Tuple[List[str], Dict[int, int], int]
+Section = Tuple[List[str], Dict[int, int]]
 
 
 def find_hole_column_map(raw_lines: List[str], *, nine_holes_played: bool = False) -> Optional[Dict[int, int]]:
@@ -61,39 +61,8 @@ def split_sections(raw_lines: List[str]) -> Optional[Tuple[Section, Section]]:
     back_header = header_cells(back_blocks, back_map)
     front_blocks = [_align_block(block, front_header) for block in front_blocks]
     back_blocks = [_align_block(block, back_header) for block in back_blocks]
-
-    def _section(section_blocks: List[List[str]], col_map: Dict[int, int]) -> Section:
-        lines = [line for block in section_blocks for line in block]
-        header = next(i for i, line in enumerate(lines) if _find_col_map_in_lines([line], min_holes=9) == col_map)
-        return lines, col_map, header
-
-    return _section(front_blocks, front_map), _section(back_blocks, back_map)
-
-
-def find_unlabeled_section_col_map(
-    lines: List[str],
-    start_after_idx: int,
-    *,
-    start_hole: int = 10,
-) -> Optional[Tuple[Dict[int, int], int]]:
-    for i, line in enumerate(lines):
-        if i <= start_after_idx:
-            continue
-        cells = split_pipe_row(line)
-        if len(cells) < HOLES_PER_NINE:
-            continue
-        try:
-            int(cells[0].strip())
-        except ValueError:
-            continue
-        try:
-            par_vals = [int(cells[j].strip()) for j in range(HOLES_PER_NINE)]
-        except (ValueError, IndexError):
-            continue
-        if all(3 <= v <= 6 for v in par_vals) and 25 <= sum(par_vals) <= 45:
-            col_map = {start_hole + j: j for j in range(HOLES_PER_NINE)}
-            return col_map, i
-    return None
+    front_lines, back_lines = ([line for block in blocks for line in block] for blocks in (front_blocks, back_blocks))
+    return (front_lines, front_map), (back_lines, back_map)
 
 
 def _find_col_map_in_lines(lines: List[str], *, min_holes: int = 9) -> Optional[Dict[int, int]]:
@@ -159,11 +128,6 @@ def _subtotals_after_nine_holes(cells: List[str]) -> Optional[int]:
         elif value is not None:
             subtotals += 1
     return subtotals if run >= HOLES_PER_NINE else None
-
-
-def every_row_fits_its_header(lines: List[str], col_map: Dict[int, int]) -> bool:
-    header = header_cells([lines], col_map)
-    return header is not None and all(len(cells) in (0, len(header)) for cells in map(split_pipe_row, lines))
 
 
 def header_cells(blocks: List[List[str]], col_map: Dict[int, int]) -> Optional[List[str]]:

@@ -12,19 +12,18 @@ from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 from models.hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND
 from services.scorecard_player_rows import (
     STAT_ROW_LIMITS,
+    SplitNines,
     card_players,
     golfer_in_label,
     labels_another_golfer,
+    line_up_nines,
     name_matches_tokens,
-    paired_back_anchor,
     row_matches_name,
     unlabeled_player_anchor,
 )
-from services.scorecard_row_positions import Values, place_rows
+from services.scorecard_row_positions import MIN_HOLES_ADDING_UP, Values, breakdown_checks, place_rows
 from services.scorecard_sections import (
-    every_row_fits_its_header,
     find_hole_column_map,
-    find_unlabeled_section_col_map,
     header_cells,
     split_sections,
 )
@@ -86,6 +85,9 @@ class ParsedScorecardRows(BaseGolfModel):
     unread_holes: List[int] = Field(default_factory=list)
     name_not_found: bool = False
     score_row_names_another: bool = False
+    uneven_nines: bool = False
+    nines_unmatched: bool = False
+    rows_on_card: List[List[Optional[int]]] = Field(default_factory=list)
     markdown: str = ""
     extraction_mode: str = "positional"
 
@@ -157,10 +159,9 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
     sections = split_sections(raw_lines)
     nine_holes_played = bool(row_hints_2d.get("nine_holes_played"))
     single_map = None if sections else find_hole_column_map(raw_lines, nine_holes_played=nine_holes_played)
-    halves = [(lines, col_map) for lines, col_map, _ in sections] if sections else (
-        [(raw_lines, single_map)] if single_map else []
-    )
+    halves = list(sections or ([(raw_lines, single_map)] if single_map else []))
     minimums = [4, max(4, len(sections[1][1]) - 2)] if sections else [9]
+    nines = line_up_nines(*halves, row_hints_2d, diag) if sections else None
 
     def _no_player_read() -> ParsedScorecardRows:
         return _finish(ParsedScorecardRows(
@@ -186,7 +187,7 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
                 continue
             read, _ = _extract_2d_from_raw_lines(
                 lines, col_map, None, row_hints_2d, min_scores=min_scores,
-                forced_anchor_line_idx=anchor, exact_anchor=True, diagnostics=diag,
+                forced_anchor_line_idx=anchor, diagnostics=diag,
             )
             if read is None:
                 return None
@@ -200,7 +201,7 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
         return _with_what_went_wrong(result)
 
     def _with_what_went_wrong(result: ParsedScorecardRows) -> ParsedScorecardRows:
-        if player_choices or any(value is not None for value in result.score_row):
+        if result.uneven_nines or player_choices or any(value is not None for value in result.score_row):
             return result
         if player_name_2d and not name_on_card(halves or [(raw_lines, {})], player_name_2d):
             result.name_not_found = _golfers_on_card(text, halves, row_hints_2d)
@@ -215,33 +216,67 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
         return result
 
     def _extract_half(
-        lines: List[str],
-        col_map: Dict[int, int],
-        *,
-        min_scores: int,
-        anchor: Optional[int] = None,
-        blanks_allowed: bool = False,
+        lines: List[str], col_map: Dict[int, int], *, min_scores: int, nines: Optional[SplitNines] = None
     ) -> Tuple[Optional[ParsedScorecardRows], int]:
-        if anchor is not None:
-            return _extract_2d_from_raw_lines(
-                lines, col_map, player_name_2d, row_hints_2d, min_scores=min_scores,
-                forced_anchor_line_idx=anchor, exact_anchor=True, diagnostics=diag,
-            )
         result, anchor_idx = _extract_2d_from_raw_lines(
             lines, col_map, player_name_2d, row_hints_2d, min_scores=min_scores,
-            require_name_match=bool(player_name_2d), blanks_allowed=blanks_allowed, diagnostics=diag,
+            require_name_match=bool(player_name_2d), blanks_allowed=bool(player_name_2d or nines),
+            one_half=nines is not None, diagnostics=diag,
         )
-        if result is None and player_name_2d and not _name_on_table(lines, col_map, player_name_2d):
-            fallback = unlabeled_player_anchor(lines, col_map, row_hints_2d, diag)
-            if fallback is not None:
-                result, anchor_idx = _extract_2d_from_raw_lines(
-                    lines, col_map, player_name_2d, row_hints_2d, min_scores=min_scores,
-                    forced_anchor_line_idx=fallback, exact_anchor=True, diagnostics=diag,
-                )
-                if result is not None:
-                    result.player_row_found = False
+        if result is not None or not player_name_2d or _name_on_table(lines, col_map, player_name_2d):
+            return result, anchor_idx
+        fallback = unlabeled_player_anchor(lines, col_map, row_hints_2d, diag)
+        if fallback is None:
+            return None, -1
+        if nines and not nines.only_golfer_without_a_name(fallback, player_name_2d, on_front=min(col_map) == 1):
+            diag.append("missing-name fallback refused: the other nine's names don't agree")
+            return None, -1
+        result, anchor_idx = _extract_2d_from_raw_lines(
+            lines, col_map, player_name_2d, row_hints_2d, min_scores=min_scores, forced_anchor_line_idx=fallback,
+            blanks_allowed=True, one_half=nines is not None, diagnostics=diag,
+        )
+        if result is None or _rows_disagree(result, col_map):
+            diag.append("missing-name fallback refused: the row can't be used, or its rows do not add up")
+            return None, -1
+        result.player_row_found = False
         return result, anchor_idx
 
+    def _read_nines(nines: SplitNines) -> Optional[ParsedScorecardRows]:
+        (front_lines, front_map), (back_lines, back_map) = halves
+        front, front_anchor = _extract_half(front_lines, front_map, min_scores=4, nines=nines)
+        if front is None or (nine_holes_played and not front.score_row):
+            return _extract_half(back_lines, back_map, min_scores=4, nines=nines)[0] if nine_holes_played else None
+        found_by_elimination = bool(player_name_2d) and not front.player_row_found
+        back: Optional[ParsedScorecardRows] = None
+        partner = nines.across(front_anchor, player_name_2d)
+        if partner is not None and not (found_by_elimination and _has_blanks(front, front_map, row_hints_2d)):
+            back, _ = _extract_2d_from_raw_lines(
+                back_lines, back_map, player_name_2d, row_hints_2d, min_scores=4, forced_anchor_line_idx=partner,
+                blanks_allowed=True, one_half=True, diagnostics=diag,
+            )
+            if back is not None and (
+                (found_by_elimination and _has_blanks(back, back_map, row_hints_2d))
+                or (partner not in named_rows_with_values(back_lines, back_map, player_name_2d or "") and _rows_disagree(back, back_map))
+            ):
+                back = None
+        elif nine_holes_played and player_name_2d and _name_on_table(back_lines, back_map, player_name_2d):
+            back, _ = _extract_half(back_lines, back_map, min_scores=4, nines=nines)
+        printed, _ = _printed_rows(back_lines, back_map, player_name_2d, row_hints_2d, diag) if back is None else (back, None)
+        merged = _merge_parsed_halves(front, printed)
+        merged.player_row_found = front.player_row_found
+        merged.nines_unmatched = back is None and not nine_holes_played
+        if back is None:
+            diag.append("the back nine is left blank: no row there is surely the golfer's")
+        to_par = merged.score_to_par_hint is True
+        merged.rows_on_card = [
+            _col_map_to_18_list(row) for nine in (nines.front, nines.back) for row in nine.scores(to_par=to_par)
+        ]
+        return merged
+
+    if nines and nines.uneven and not nine_holes_played:
+        return _finish(ParsedScorecardRows(
+            player_name=player_name_2d, uneven_nines=True, warnings=["The nines have a different number of score rows"],
+        ))
     if chosen_player:
         chosen = _read_chosen()
         return _finish(chosen) if chosen is not None else _no_player_read()
@@ -251,81 +286,26 @@ def _parse_rows(markdown_text: str, *, user_context: Optional[str]) -> ParsedSco
             diag.append(f"no name and several players ({player_choices or 'not numbered'}): the golfer chooses")
             return _no_player_read()
 
-    if sections is not None:
-        (front_lines, front_map, front_hdr_idx), (back_lines, back_map, back_hdr_idx) = sections
-        diag.append(
-            f"split tables: front {len(front_lines)} lines (holes {min(front_map)}-{max(front_map)}), "
-            f"back {len(back_lines)} lines (holes {min(back_map)}-{max(back_map)})"
-        )
-        front_result, front_anchor_idx = _extract_half(front_lines, front_map, min_scores=4)
-        if front_result is not None and front_anchor_idx >= 0:
-            back_min = max(4, len(back_map) - 2)
-            back_result: Optional[ParsedScorecardRows] = None
-            paired = paired_back_anchor(
-                front_lines, front_map, front_anchor_idx, back_lines, back_map, row_hints_2d, diag
-            )
-            if paired is not None:
-                back_result, _ = _extract_half(back_lines, back_map, min_scores=back_min, anchor=paired)
-            if back_result is None and every_row_fits_its_header(front_lines, front_map) and every_row_fits_its_header(
-                back_lines, back_map
-            ):
-                header_offset = front_anchor_idx - front_hdr_idx
-                diag.append(f"back nine: trying the front row offset {header_offset} from the back header")
-                back_result, _ = _extract_2d_from_raw_lines(
-                    back_lines, back_map, player_name_2d, row_hints_2d,
-                    min_scores=back_min, forced_anchor_line_idx=back_hdr_idx + header_offset, diagnostics=diag,
-                )
-            if back_result is not None:
-                merged = _merge_parsed_halves(front_result, back_result)
-                merged.player_row_found = front_result.player_row_found
-                return _finish(merged)
-            if row_hints_2d.get("nine_holes_played"):
-                diag.append("nine holes played: keeping the front nine alone")
-                return _finish(front_result)
-            diag.append("back nine could not be paired with the front nine")
-
-        if front_result is None and row_hints_2d.get("nine_holes_played"):
-            back_only, _ = _extract_half(back_lines, back_map, min_scores=4)
-            if back_only is not None:
-                diag.append("nine holes played: the back nine alone")
-                return _finish(back_only)
-
-        if player_name_2d and front_result is None:
-            front_in_back, back_front_anchor = _extract_2d_from_raw_lines(
-                back_lines, front_map, player_name_2d, row_hints_2d, min_scores=4,
-                require_name_match=True, diagnostics=diag,
-            )
-            if front_in_back is not None and back_front_anchor >= 0:
-                unlabeled = find_unlabeled_section_col_map(
-                    back_lines, start_after_idx=back_front_anchor + 2, start_hole=10
-                )
-                if unlabeled is not None:
-                    back_nine_col_map, par_row_idx = unlabeled
-                    back_in_back, _ = _extract_2d_from_raw_lines(
-                        back_lines, back_nine_col_map, player_name_2d, row_hints_2d,
-                        min_scores=len(back_nine_col_map),
-                        forced_anchor_line_idx=par_row_idx + 2, diagnostics=diag,
-                    )
-                    if back_in_back is not None:
-                        merged = _merge_parsed_halves(front_in_back, back_in_back)
-                        merged.player_row_found = front_in_back.player_row_found
-                        return _finish(merged)
-
-        if player_name_2d:
-            name_found = front_result is not None and front_result.player_row_found
-            if not name_found:
-                _count_players()
-            return _finish(ParsedScorecardRows(
-                player_name=player_name_2d,
-                player_row_found=name_found,
-                player_choices=player_choices,
-                several_players=several_players,
-                warnings=["Player score row is incomplete across split tables"],
-            ))
+    if nines:
+        read = _read_nines(nines)
+        if read is not None:
+            return _finish(read)
+        name_found = player_name_2d is not None and name_on_card(halves, player_name_2d)
+        if player_name_2d and not name_found:
+            _count_players()
+        named_on_front = player_name_2d is None or _name_on_table(*halves[0], player_name_2d)
+        return _finish(ParsedScorecardRows(
+            nines_unmatched=not nine_holes_played and not (nines.in_order and named_on_front),
+            player_name=player_name_2d,
+            player_row_found=name_found,
+            player_choices=player_choices,
+            several_players=several_players,
+            warnings=["Player score row is incomplete across split tables"],
+        ))
 
     col_map = single_map or find_hole_column_map(raw_lines, nine_holes_played=nine_holes_played)
     if col_map is not None:
-        result_2d, _ = _extract_half(raw_lines, col_map, min_scores=9, blanks_allowed=True)
+        result_2d, _ = _extract_half(raw_lines, col_map, min_scores=9)
         if result_2d is not None:
             return _finish(result_2d)
         if player_name_2d:
@@ -609,32 +589,20 @@ def _named_row_minimum(min_scores: int) -> int:
     return max(2, min_scores // 2)
 
 
-def _extract_2d_from_raw_lines(
-    raw_lines: List[str],
-    col_map: Dict[int, int],
-    player_name: Optional[str],
-    row_hints: dict,
-    *,
-    min_scores: int = 9,
-    forced_anchor_line_idx: Optional[int] = None,
-    require_name_match: bool = False,
-    exact_anchor: bool = False,
-    blanks_allowed: bool = False,
-    diagnostics: Optional[List[str]] = None,
-) -> Tuple[Optional[ParsedScorecardRows], int]:
+def _classified_rows(raw_lines: List[str], col_map: Dict[int, int]) -> List[Tuple[str, List[str], int]]:
+    rows = ((i, split_pipe_row(line)) for i, line in enumerate(raw_lines))
+    first_data_col = first_data_column(col_map)
+    return [(identify_row_label(cells, first_data_col), cells, i) for i, cells in rows if len(cells) >= 2]
+
+
+def _printed_rows(
+    raw_lines: List[str], col_map: Dict[int, int], player_name: Optional[str], row_hints: dict, diag: List[str],
+    *, min_scores: int = 4,
+) -> Tuple[ParsedScorecardRows, Optional[int]]:
     parsed = ParsedScorecardRows(extraction_mode="2d_column", player_name=player_name)
-    diag = diagnostics if diagnostics is not None else parsed.diagnostics
     preferred_name = (player_name or "").lower().strip()
     first_data_col = first_data_column(col_map)
-
-    classified: List[Tuple[str, List[str], int]] = []
-    for i, line in enumerate(raw_lines):
-        cells = split_pipe_row(line)
-        if len(cells) < 2:
-            continue
-        label = identify_row_label(cells, first_data_col)
-        classified.append((label, cells, i))
-
+    classified = _classified_rows(raw_lines, col_map)
     header = header_cells([raw_lines], col_map)
     width = len(header) if header else None
     par_row_moved = False
@@ -688,44 +656,44 @@ def _extract_2d_from_raw_lines(
         if len(large) >= max(4, len(vals) // 2):
             if not any(tr.label == tee_label for tr in parsed.tee_rows):
                 parsed.tee_rows.append(ParsedTeeRow(label=tee_label, yardages=yardages))
+    return parsed, width
+
+
+def _extract_2d_from_raw_lines(
+    raw_lines: List[str],
+    col_map: Dict[int, int],
+    player_name: Optional[str],
+    row_hints: dict,
+    *,
+    min_scores: int = 9,
+    forced_anchor_line_idx: Optional[int] = None,
+    require_name_match: bool = False,
+    blanks_allowed: bool = False,
+    one_half: bool = False,
+    diagnostics: List[str],
+) -> Tuple[Optional[ParsedScorecardRows], int]:
+    diag = diagnostics
+    parsed, width = _printed_rows(raw_lines, col_map, player_name, row_hints, diag, min_scores=min_scores)
+    preferred_name = (player_name or "").lower().strip()
+    classified = _classified_rows(raw_lines, col_map)
+    header = header_cells([raw_lines], col_map)
 
     anchor_classified_idx: Optional[int] = None
     anchor_cells: Optional[List[str]] = None
     anchor_raw_line_idx: int = -1
-    row_minimum = _named_row_minimum(min_scores) if exact_anchor else min_scores
+    row_minimum = min_scores
 
-    # OCR multi-line cells and differing row counts between front/back can shift rows by up to ±4.
-    if forced_anchor_line_idx is not None and forced_anchor_line_idx >= 0:
-        best_cls_i: Optional[int] = None
-        best_count: int = 0
-        window = (
-            range(forced_anchor_line_idx, forced_anchor_line_idx + 1)
-            if exact_anchor
-            else range(max(0, forced_anchor_line_idx - 4), forced_anchor_line_idx + 5)
-        )
+    if forced_anchor_line_idx is not None:
+        row_minimum = 0 if one_half else _named_row_minimum(min_scores)
         for cls_i, (label, cells, raw_idx) in enumerate(classified):
-            if raw_idx not in window:
+            if raw_idx != forced_anchor_line_idx or label in ("separator", "hole", "par", "handicap", "tee"):
                 continue
-            if label in ("separator", "hole", "par", "handicap", "tee"):
-                continue
-            if "/" in cells[0]:
-                continue
-            d = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
-            cnt = sum(1 for v in d.values() if v is not None)
-            if cnt > best_count:
-                best_count = cnt
-                best_cls_i = cls_i
-        if best_cls_i is not None and best_count >= row_minimum:
-            anchor_classified_idx = best_cls_i
-            anchor_cells = classified[best_cls_i][1]
-            anchor_raw_line_idx = classified[best_cls_i][2]
-        else:
-            diag.append(
-                f"no usable row at forced anchor line {forced_anchor_line_idx} "
-                f"(best had {best_count} values, needed {row_minimum})"
-            )
-            if exact_anchor:
-                return None, -1
+            numbers = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
+            if "/" not in cells[0] and sum(v is not None for v in numbers.values()) >= row_minimum:
+                anchor_classified_idx, anchor_cells, anchor_raw_line_idx = cls_i, cells, raw_idx
+        if anchor_cells is None:
+            diag.append(f"no usable row at line {forced_anchor_line_idx}, which needs {row_minimum} hole values")
+            return None, -1
 
     if anchor_cells is None:
         handicap_classified_idx = next(
@@ -828,14 +796,16 @@ def _extract_2d_from_raw_lines(
         _place_golfer_rows(parsed, own_rows, col_map, width, pars, diag)
 
     score_count = sum(1 for v in parsed.score_row if v is not None)
-    named_row_scores = min(len(col_map), HOLES_PER_NINE) if row_hints.get("nine_holes_played") else len(col_map)
-    required_scores = named_row_scores if require_name_match and player_name else row_minimum
-    required_scores -= len(parsed.unplaced_holes)
+    if one_half and score_count == 0:
+        parsed.score_row = parsed.putts_row = parsed.shots_to_green_row = []
+        return parsed, anchor_raw_line_idx
+    every_hole = min(len(col_map), HOLES_PER_NINE) if row_hints.get("nine_holes_played") else len(col_map)
+    required_scores = (every_hole if blanks_allowed else row_minimum) - len(parsed.unplaced_holes)
     header_fits = header is not None and len(header) == width
     if score_count < required_scores and not (blanks_allowed and header_fits and _blanks_can_stay(
         parsed, own_rows, col_map, pars,
-        named_once=len(named_rows_with_values(raw_lines, col_map, player_name or "")) == 1,
-        named_on_score=row_hints["name_on_row"] in (None, "score"), diag=diag,
+        named_once=len(named_rows_with_values(raw_lines, col_map, player_name or "")) <= 1,
+        named_on_score=row_hints["name_on_row"] in (None, "score"), one_half=one_half, diag=diag,
     )):
         diag.append(
             f"score row at line {anchor_raw_line_idx} has {score_count} of {required_scores} required hole values"
@@ -879,10 +849,10 @@ def _place_golfer_rows(
 
 def _blanks_can_stay(
     parsed: ParsedScorecardRows, own_rows: Dict[str, List[str]], col_map: Dict[int, int], pars: Values, *,
-    named_once: bool, named_on_score: bool, diag: List[str],
+    named_once: bool, named_on_score: bool, one_half: bool, diag: List[str],
 ) -> bool:
     to_par = parsed.score_to_par_hint is True
-    stored = {"score": parsed.score_row, "putts": parsed.putts_row, "shots": parsed.shots_to_green_row}
+    stored = _golfer_values(parsed)
     values = {kind: {hole: stored[kind][hole - 1] for hole in col_map} for kind in own_rows}
     if not named_once or not row_is_surely_the_golfers(values, pars, to_par=to_par, named_on_score=named_on_score):
         diag.append("a score row with blank holes refused: nothing shows it is the golfer's")
@@ -894,7 +864,26 @@ def _blanks_can_stay(
             for hole in slid:
                 stored[kind][hole - 1] = None
         parsed.unplaced_holes = sorted(slid.union(parsed.unplaced_holes))
-    return any(score is not None for score in parsed.score_row)
+    return one_half or any(score is not None for score in parsed.score_row)
+
+
+def _golfer_values(parsed: ParsedScorecardRows) -> Dict[str, List[Optional[int]]]:
+    return {"score": parsed.score_row, "putts": parsed.putts_row, "shots": parsed.shots_to_green_row}
+
+
+def _rows_disagree(parsed: ParsedScorecardRows, col_map: Dict[int, int]) -> bool:
+    rows = {**_golfer_values(parsed), "par": parsed.par_row if parsed.score_to_par_hint else [0] * HOLES_PER_ROUND}
+    if not all(rows.values()):
+        return False
+    values = {kind: {hole: row[hole - 1] for hole in col_map} for kind, row in rows.items()}
+    checks = breakdown_checks(values, list(col_map), values["par"], birdies_may_lack_a_minus=bool(parsed.score_to_par_hint))
+    return len(checks) >= MIN_HOLES_ADDING_UP and 2 * sum(checks) <= len(checks)
+
+
+def _has_blanks(parsed: ParsedScorecardRows, col_map: Dict[int, int], row_hints: dict) -> bool:
+    rows = _golfer_values(parsed)
+    own = [rows[kind] for kind in {"score", *row_hints["row_order"]}]
+    return any(not row or None in (row[hole - 1] for hole in col_map) for row in own)
 
 
 def _extract_player_name_hint(user_context: Optional[str]) -> Optional[str]:

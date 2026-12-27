@@ -228,8 +228,7 @@ def test_misaligned_split_does_not_treat_hole_numbers_as_scores() -> None:
         user_context="my name is Tucker. no putts recorded",
     )
 
-    assert parsed.score_row == []
-    assert "Player score row is incomplete across split tables" in parsed.warnings
+    assert (parsed.score_row, parsed.uneven_nines) == ([], True)
 
 
 def test_layout_hints_map_rows_from_each_supported_name_position() -> None:
@@ -322,7 +321,7 @@ SPLIT_WITH_UNLABELED_BACK_PAR = """
 | INITIAL | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 | 18 | IN | TOT |
 |  | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 4 | 36 | 72 |
 |  | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 | 3 |  |  |
-|  | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 | 1 |  |  |
+|  | 2 | 1 | 2 | 1 | 2 | 1 | 2 | 1 | 2 |  |  |
 |  | 1 | 0 | 1 | 0 | 1 | 0 | 1 | 0 | 1 | 5 | 9 |
 """.strip()
 
@@ -335,7 +334,7 @@ def test_to_par_card_takes_par_rows_from_their_values_when_the_label_is_wrong_or
 
     assert parsed.par_row == [4] * 18
     assert parsed.score_row == [0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1]
-    assert any("paired by ordinal" in line for line in parsed.diagnostics)
+    assert any("3 score rows each, in the same places" in line for line in parsed.diagnostics)
     assert sum("par row taken" in line for line in parsed.diagnostics) == 2
 
 
@@ -382,14 +381,15 @@ def test_a_short_row_is_not_read_as_putts_when_no_row_order_is_given() -> None:
     assert parse_mistral_scorecard_rows(without_cell(card, 3, 4), user_context=context).putts_row == []
 
 
-def test_split_halves_with_different_player_row_counts_refuse_ordinal_pairing() -> None:
+def test_split_halves_with_a_different_number_of_score_rows_are_refused() -> None:
     uneven = SPLIT_WITH_UNLABELED_BACK_PAR + "\n|  | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |  |  |"
     parsed = parse_mistral_scorecard_rows(
         uneven,
         user_context="my name is G. scores written to par. name on shots to green row. row order: shots to green, putts, score.",
     )
 
-    assert any("3 vs 4 player rows; ordinal pairing refused" in line for line in parsed.diagnostics)
+    assert (parsed.score_row, parsed.uneven_nines) == ([], True)
+    assert any("3 vs 4 score rows" in line for line in parsed.diagnostics)
 
 
 def test_a_short_row_does_not_move_its_table_to_the_other_nine() -> None:
@@ -399,15 +399,7 @@ def test_a_short_row_does_not_move_its_table_to_the_other_nine() -> None:
     sections = split_sections(f"{front}\n\n{header}\n\n{without_cell(rows, 3, 4)}".splitlines())
 
     assert sections is not None
-    assert [len(lines) for lines, _, _ in sections] == [5, 5]
-
-
-def test_the_back_nine_is_not_found_by_its_distance_from_the_header_when_a_row_is_short() -> None:
-    uneven = SPLIT_WITH_UNLABELED_BACK_PAR + "\n|  | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 |  |  |"
-    context = "my name is G. scores written to par. name on shots to green row. row order: shots to green, putts, score."
-
-    assert parse_mistral_scorecard_rows(uneven, user_context=context).score_row != []
-    assert parse_mistral_scorecard_rows(without_cell(uneven, 7, 4), user_context=context).score_row == []
+    assert [len(lines) for lines, _ in sections] == [5, 5]
 
 
 TWO_GOLFERS = """
@@ -441,7 +433,8 @@ ONE_UNLABELED_BLOCK = """
 
 
 def test_missing_name_uses_the_only_unlabeled_player_block_and_says_so() -> None:
-    parsed = parse_mistral_scorecard_rows(ONE_UNLABELED_BLOCK, user_context=TO_PAR_CONTEXT)
+    adding_up = ONE_UNLABELED_BLOCK.replace("|  " + "| 1 " * 9, "|  " + "| 2 " * 9, 1)
+    parsed = parse_mistral_scorecard_rows(adding_up, user_context=TO_PAR_CONTEXT)
 
     assert parsed.player_row_found is False
     assert parsed.score_row[:9] == [1] * 9
@@ -771,8 +764,8 @@ def test_a_chosen_player_is_refused_when_the_back_table_has_other_players() -> N
     nameless = parse_mistral_scorecard_rows(card, user_context="no putts recorded")
     first = parse_mistral_scorecard_rows(card, user_context=as_chosen_player("no putts recorded", 1))
 
-    assert (nameless.player_choices, nameless.several_players) == (0, True)
-    assert first.score_row == []
+    assert (nameless.score_row, nameless.uneven_nines) == ([], True)
+    assert (first.score_row, first.uneven_nines) == ([], True)
 
 
 def test_single_letter_name_matches_a_border_stroke_misread() -> None:

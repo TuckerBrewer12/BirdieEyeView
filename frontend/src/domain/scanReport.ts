@@ -13,6 +13,7 @@ export const FAILURE_STAGES = ["upload", "ocr", "parse", "assembly", "unknown"] 
 export const FAILURE_REASONS = [
   "PLAYER_NAME_NOT_FOUND",
   "DIFFERENT_NAME_ON_SCORES",
+  "UNEVEN_NINES",
   "HOLE_NOT_READ",
   "HOLES_NOT_READ",
   "UNREADABLE_SCORE_ROWS",

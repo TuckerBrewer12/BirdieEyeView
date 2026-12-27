@@ -50,7 +50,7 @@ from api.messages import (
     FRIEND_UNBLOCK_FIRST, USER_TEE_OUTSIDE_COURSE,
     COURSE_NAME_TAKEN, COURSE_PAR_FROM_HOLES, COURSE_PROVIDER_ID_TAKEN, HOLE_NOT_READ, HOLES_NOT_READ,
     DIFFERENT_NAME_ON_SCORES, PLAYER_NAME_NOT_FOUND, PLAYER_NAME_NOT_READ, REPORT_METADATA_INVALID, SCAN_REVIEW_NOTES, SCAN_REVIEW_REASONS,
-    SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME, UNREADABLE_SCORE_ROWS,
+    SEVERAL_PLAYERS_ENTER_NAME, SEVERAL_PLAYERS_NO_NAME, UNEVEN_NINES, UNREADABLE_SCORE_ROWS,
 )
 from scripts.quick_scan_eval import SUITE_MANIFEST_PATHS, grade_case, load_cases
 from tests.scan_report_fixtures import pdf_card
@@ -1261,17 +1261,18 @@ def test_mistral_captures_extract_the_expected_scores(api, mistral_capture, case
 
 
 @pytest.mark.parametrize("prefetched", [True, False])
-@pytest.mark.parametrize(("case_id", "answer", "calls", "cells", "unread_putts"), [
+@pytest.mark.parametrize(("case_id", "answer", "calls", "cells", "unread"), [
     ("half_moon_bay_g", "rancho_solano", 0, 54, []),
     ("yocha_dehe_g", "rancho_solano", 0, 49, []),
     ("rancho_solano_d", "rancho_solano", 0, 52, []),
-    ("rancho_solano_d", "rancho_solano", 1, 52, [(3, 2, 5), (3, 2, 6)]),
+    ("rancho_solano_d", "rancho_solano", 0, 26, [(3, 2, 5), (3, 2, 6)]),
+    ("rancho_solano_g", "rancho_solano", 1, 54, [(1, 7, 5), (1, 7, 6), (1, 8, 5), (1, 8, 6)]),
     ("lake_chabot_g", "lake_chabot", 1, 33, []),
 ])
 def test_gemini_is_called_only_for_a_broken_table_and_kept_only_when_better(
-    api, mistral_capture, gemini, case_id, answer, calls, cells, unread_putts, prefetched
+    api, mistral_capture, gemini, case_id, answer, calls, cells, unread, prefetched
 ):
-    mistral_capture["damage"] = with_blank_cells(*unread_putts)
+    mistral_capture["damage"] = with_blank_cells(*unread)
     gemini["answer"] = (GEMINI_FIXTURES / f"{answer}.md").read_text()
     case, extract = extract_case(api, mistral_capture, case_id, prefetched=prefetched)
 
@@ -2170,13 +2171,6 @@ def friends_scan(api, card: str, name: str = "G"):
     return scan_ocr_text(api, api.user(f"{uuid.uuid4()}@example.com"), f"my name is {name}. {context}", card=card)
 
 
-def one_golfer_split_card(front: list, back: list) -> str:
-    return "\n".join([
-        card_row("HOLE", [*FRONT_NINE, "OUT"]), card_row("PAR", [4] * 9 + [36]), card_row("Tucker", [*front, 45]), "",
-        card_row("HOLE", [*BACK_NINE, "IN"]), card_row("PAR", [4] * 9 + [36]), card_row("Tucker", [*back, 45]),
-    ])
-
-
 @pytest.mark.parametrize(("golfer", "first_hole", "hole"), [("G", 1, 7), ("T", 1, 3), ("G", 1, 9), ("G", 10, 16)])
 def test_one_unread_hole_in_the_golfers_row_opens_the_review_with_that_hole_blank(api, golfer, first_hole, hole):
     row = {golfer: [hole - first_hole + 1]}
@@ -2328,21 +2322,353 @@ def test_a_card_with_no_scores_to_read_says_so_whether_or_not_a_name_was_typed(a
         assert failed.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
 
 
-def test_an_unread_hole_on_a_split_card_is_named_not_blamed_on_the_name(api):
-    alice = api.user("alice@example.com")
-    unread = lambda *holes: [None if n in holes else 5 for n in range(1, 10)]
-    scan_split = lambda front, back: scan_ocr_text(
-        api, alice, "my name is Tucker. no putts recorded", card=one_golfer_split_card(front, back)
+STITCH_CONTEXT = "my name is Golfer. scores written as raw strokes. name on score row. row order: score, shots to green, putts"
+STITCH_SHOTS = [3, 2, 3, 4, 1, 3, 2, 3, 5, 2, 3, 1, 4, 3, 2, 3, 4, 2]
+STITCH_PUTTS = [2, 1, 2, 2, 2, 3, 2, 1, 2, 2, 2, 1, 2, 3, 2, 2, 1, 2]
+STITCH_SCORES = [shots + putts for shots, putts in zip(STITCH_SHOTS, STITCH_PUTTS)]
+
+
+def stitch_card(scores=STITCH_SCORES, shots=STITCH_SHOTS, putts=STITCH_PUTTS, name="Golfer") -> str:
+    def row(label, values):
+        cells = ["" if value is None else value for value in values]
+        front, back = cells[:9], cells[9:]
+        return card_row(label, [*front, "", *back, "", ""])
+
+    header = card_row("HOLE", [*FRONT_NINE, "OUT", *BACK_NINE, "IN", "TOT"])
+    return "\n".join([header, row("PAR", [4] * 18), row(name, scores), row("", shots), row("", putts)])
+
+
+SPLIT_SCORES = "my name is Tucker. no putts recorded"
+SPLIT_ROWS = "my name is Tucker. name on shots to green row. row order: shots to green, putts, score"
+SAM_FRONT, SAM_BACK = [6, 5, 6, 7, 5, 6, 5, 6, 7], [7, 6, 5, 6, 7, 5, 6, 5, 6]
+TUCKER_FRONT, TUCKER_BACK = [4, 5, 3, 5, 4, 5, 3, 6, 4], [5, 3, 4, 4, 5, 6, 4, 3, 5]
+NO_SCORES = [None] * 9
+
+
+def split_card(front: list, back: list) -> str:
+    def nine(holes, total, rows):
+        return [card_row("HOLE", [*holes, total]), card_row("PAR", [4] * 9 + [36]), *(card_row(name, [*row, None][:10]) for name, row in rows)]
+    return "\n".join([*nine(FRONT_NINE, "OUT", front), "", *nine(BACK_NINE, "IN", back)])
+
+
+def three_rows(name: str, scores: list) -> list:
+    return [
+        (name, [None if score is None else score - 2 for score in scores]),
+        ("", [None if score is None else 2 for score in scores]),
+        ("", scores),
+    ]
+
+
+def scan_split(api, front: list, back: list, context: str = SPLIT_SCORES):
+    return scan_ocr_text(api, api.user(f"{uuid.uuid4()}@example.com"), context, card=split_card(front, back))
+
+
+def scanned_strokes(response) -> list:
+    assert response.status_code == 200, response.text
+    return [hole["strokes"] for hole in response.json()["round"]["hole_scores"]]
+
+
+@pytest.mark.parametrize("missing", [(7,), (12,), (7, 12), (2, 3, 7), (10, 13, 17), (2, 4, 6, 11, 13, 15)])
+@pytest.mark.parametrize("back_name", ["Tucker", ""])
+def test_a_split_card_with_unread_holes_opens_the_review_with_only_those_holes_blank(api, back_name, missing):
+    read = [None if hole in missing else score for hole, score in zip(FULL_ROUND, TUCKER_FRONT + TUCKER_BACK)]
+
+    opened = scan_split(
+        api, [("Sam", SAM_FRONT), ("Tucker", read[:9])], [("Sam" if back_name else "", SAM_BACK), (back_name, read[9:])]
     )
 
-    front, both = scan_split(unread(7), unread()), scan_split(unread(7), unread(3))
-    back, blank_back = scan_split(unread(), unread(3, 4, 5)), scan_split(unread(), unread(*range(1, 10)))
+    assert scanned_strokes(opened) == read
+    assert {hole for (hole, _), message in review_messages(opened).items() if message == NO_SCORE} == set(missing)
 
-    assert front.status_code == 422, front.text
-    assert front.json() == scan_failure("HOLE_NOT_READ", HOLE_NOT_READ.format(hole=7), [7])
-    assert both.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, [7, 12])
-    assert back.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, [12, 13, 14])
-    assert blank_back.json() == scan_failure("HOLES_NOT_READ", HOLES_NOT_READ, list(range(10, 19)))
+
+@pytest.mark.parametrize("context", [SPLIT_SCORES, "no putts recorded", "no putts recorded. I am player 2"])
+@pytest.mark.parametrize(("front", "back"), [
+    ([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("", SAM_BACK)]),
+    ([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("", SAM_BACK), ("", TUCKER_BACK), ("", SAM_BACK)]),
+    ([("Tucker", TUCKER_FRONT)], [("Tucker", TUCKER_BACK), ("Sam", SAM_BACK)]),
+    ([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("Sam", SAM_BACK), ("Tucker", NO_SCORES)]),
+], ids=["a row is missing", "a row too many", "names do not excuse it", "the golfer's own row is empty"])
+def test_a_split_card_whose_nines_have_a_different_number_of_score_rows_is_refused(api, gemini, front, back, context):
+    gemini["answer"] = stitch_card(scores=TUCKER_FRONT + SAM_BACK, name="Tucker")
+
+    refused = scan_split(api, front, back, context)
+
+    assert refused.status_code == 422, refused.text
+    assert refused.json() == scan_failure("UNEVEN_NINES", UNEVEN_NINES)
+    assert gemini["calls"] == []
+
+
+@pytest.mark.parametrize("rows_on_the_back", [4, 5])
+def test_two_golfers_with_three_rows_each_need_all_six_on_the_back(api, rows_on_the_back):
+    front = three_rows("Sam", SAM_FRONT) + three_rows("Tucker", TUCKER_FRONT)
+    back = three_rows("", SAM_BACK) + three_rows("", TUCKER_BACK)
+
+    refused = scan_split(api, front, back[:rows_on_the_back], SPLIT_ROWS)
+
+    assert refused.json() == scan_failure("UNEVEN_NINES", UNEVEN_NINES)
+    assert scanned_strokes(scan_split(api, front, back, SPLIT_ROWS)) == TUCKER_FRONT + TUCKER_BACK
+
+
+def test_empty_golfer_rows_do_not_count_as_score_rows(api):
+    front = [("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT), ("Lee", NO_SCORES), ("", ["-"] * 9)]
+
+    scanned = scan_split(api, front, [("", SAM_BACK), ("", TUCKER_BACK)])
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
+
+
+@pytest.mark.parametrize(("front", "back", "read"), [
+    ([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("", SAM_BACK)], TUCKER_FRONT),
+    ([("Tucker", TUCKER_FRONT)], [("Tucker", NO_SCORES)], TUCKER_FRONT),
+    ([("Sam", SAM_FRONT), ("Tucker", [None] * 8 + [4])], [("Sam", NO_SCORES), ("Tucker", TUCKER_BACK)], TUCKER_BACK),
+    ([("Tucker", NO_SCORES)], [("", TUCKER_BACK)], TUCKER_BACK),
+], ids=["front with a row less on the back", "front alone", "back by name", "back of the only golfer on the card"])
+def test_a_nine_hole_round_is_never_refused_for_its_other_nine(api, front, back, read):
+    assert scanned_strokes(scan_split(api, front, back, f"{SPLIT_SCORES}. 9 holes played")) == read
+
+
+@pytest.mark.parametrize("front", [[("Sam", NO_SCORES), ("Tucker", NO_SCORES)], [("Sam", SAM_FRONT), ("Tucker", NO_SCORES)]])
+def test_a_nine_hole_round_never_takes_the_only_scores_on_the_back_when_the_front_names_two_golfers(api, front):
+    refused = scan_split(api, front, [("", SAM_BACK)], f"{SPLIT_SCORES}. 9 holes played")
+
+    assert refused.status_code == 422, refused.text
+
+
+@pytest.mark.parametrize("par_label", ["PAR", ""])
+@pytest.mark.parametrize("context", [SPLIT_SCORES, "no putts recorded. I am player 2"])
+def test_the_back_nine_of_a_two_golfer_split_card_belongs_to_the_golfer_not_the_row_at_the_same_height(api, context, par_label):
+    yardages = [380, 410, 165, 390, 505, 420, 150, 370, 540]
+    card = "\n".join([
+        card_row("HOLE", [*FRONT_NINE, "OUT", ""]), card_row("Blue", [*yardages, 3330, ""]),
+        card_row("White", [*yardages, 3330, ""]), card_row("PAR", [4] * 9 + [36, ""]),
+        card_row("Sam", [*SAM_FRONT, 53, ""]), card_row("Tucker", [*TUCKER_FRONT, 39, ""]), "",
+        card_row("HOLE", [*BACK_NINE, "IN", "TOT"]), card_row("Blue", [*yardages, 3330, 6660]),
+        card_row("", [*SAM_BACK, 53, 106]), card_row("", [*TUCKER_BACK, 39, 78]),
+        card_row(par_label, [4] * 9 + [36, 72]),
+    ])
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), context, card=card)
+
+    if par_label or "player" not in context:
+        assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
+    else:
+        assert scanned.status_code == 422, scanned.text
+
+
+@pytest.mark.parametrize("unread", [["NR"], ["NR", "XX", "NR"], ["illegible"], ["NR"] * 9, ["illegible"] * 9],
+                         ids=["one", "three", "a long word", "every hole", "long words in every hole"])
+@pytest.mark.parametrize("golfer", ["Sam", "Tucker"])
+def test_text_in_different_golfers_rows_never_gives_a_golfer_the_others_back_nine(api, golfer, unread):
+    count = len(unread)
+    front = [("Sam", [*unread, *SAM_FRONT[count:]]), ("Tucker", TUCKER_FRONT)]
+    back = [("", SAM_BACK), ("", [TUCKER_BACK[0], *unread, *TUCKER_BACK[count + 1:]][:9])]
+    others = SAM_BACK if golfer == "Tucker" else TUCKER_BACK
+
+    scanned = scan_split(api, front, back, f"my name is {golfer}. no putts recorded")
+
+    assert scanned.status_code in (200, 422), scanned.text
+    if scanned.status_code == 200:
+        own = TUCKER_BACK if golfer == "Tucker" else SAM_BACK
+        read = scanned_strokes(scanned)[9:]
+        assert all(strokes in (None, mine) for strokes, mine in zip(read, own)), (read, others)
+
+
+@pytest.mark.parametrize("golfer", ["Sam", "Tucker"])
+@pytest.mark.parametrize("lost", [
+    ["illegible", *[None] * 8], [*[None] * 4, "illegible", *[None] * 4], [*[None] * 4, "NR", *[None] * 4],
+    [*[None] * 4, 66, *[None] * 4], [44, 55, 66, 55, 44, 77, 55, 66, 44], [17, 12, 3, 5, 11, *[None] * 4],
+], ids=["a word first", "a word", "NR", "one big number", "doubled scores", "handicap-like"])
+@pytest.mark.parametrize("sam_fails_on_the_front", [True, False])
+def test_a_row_misread_as_print_never_gives_a_golfer_the_others_back_nine(api, golfer, lost, sam_fails_on_the_front):
+    front = [("Sam", lost if sam_fails_on_the_front else SAM_FRONT), ("Tucker", TUCKER_FRONT if sam_fails_on_the_front else lost)]
+    back = [("", SAM_BACK if sam_fails_on_the_front else lost), ("", lost if sam_fails_on_the_front else TUCKER_BACK)]
+
+    scanned = scan_split(api, front, back, f"my name is {golfer}. no putts recorded")
+
+    if scanned.status_code != 422:
+        own = TUCKER_BACK if golfer == "Tucker" else SAM_BACK
+        assert all(strokes in (None, mine) for strokes, mine in zip(scanned_strokes(scanned)[9:], own))
+
+
+def test_text_in_one_hole_of_each_golfers_split_rows_leaves_only_that_hole_blank(api):
+    front = [("Sam", ["NR", *SAM_FRONT[1:]]), ("Tucker", TUCKER_FRONT)]
+    back = [("", SAM_BACK), ("", [TUCKER_BACK[0], "NR", *TUCKER_BACK[2:]])]
+
+    scanned = scan_split(api, front, back, "my name is Tucker. no putts recorded")
+
+    assert scanned_strokes(scanned) == [*TUCKER_FRONT, TUCKER_BACK[0], None, *TUCKER_BACK[2:]]
+
+
+def test_a_printed_line_of_words_on_one_half_is_not_a_score_row(api):
+    front = [("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT), ("COURSE RULES", ["ETIQUETTE", *[""] * 8])]
+    back = [("", SAM_BACK), ("", TUCKER_BACK)]
+
+    scanned = scan_split(api, front, back, "my name is Tucker. no putts recorded")
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
+
+
+def test_hole_names_printed_on_both_halves_leave_the_golfers_matched(api):
+    names = ["Ocean", "Cliff", "Dunes", "Cypress", "Lagoon", "Harbor", "Ridge", "Meadow", "Beach"]
+    front = [("", names), ("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)]
+    back = [("", names[::-1]), ("", SAM_BACK), ("", TUCKER_BACK)]
+
+    scanned = scan_split(api, front, back, "my name is Tucker. no putts recorded")
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
+
+
+GOLFERS_OUT_OF_ORDER = [
+    ([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("Tucker", TUCKER_BACK), ("Sam", SAM_BACK)]),
+    ([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("", TUCKER_BACK), ("Sam", SAM_BACK)]),
+    ([("", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("Tucker", TUCKER_BACK), ("", SAM_BACK)]),
+    ([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("Lee", TUCKER_BACK), ("", SAM_BACK)]),
+    ([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT), ("Lee", NO_SCORES)],
+     [("", NO_SCORES), ("", TUCKER_BACK), ("", SAM_BACK)]),
+]
+OUT_OF_ORDER_IDS = [
+    "the golfers changed places", "the row has another name", "the name is on another row", "another golfer changed",
+    "other rows are empty",
+]
+
+
+@pytest.mark.parametrize("player", [1, 2])
+@pytest.mark.parametrize(("front", "back"), GOLFERS_OUT_OF_ORDER, ids=OUT_OF_ORDER_IDS)
+def test_a_player_chosen_by_number_never_gets_another_golfers_back_nine(api, front, back, player):
+    refused = scan_split(api, front, back, f"no putts recorded. I am player {player}")
+
+    assert refused.status_code == 422, refused.text
+
+
+@pytest.mark.parametrize(("front", "back", "read"), [
+    ([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("", NO_SCORES)] * 2, TUCKER_FRONT),
+    ([("Sam", NO_SCORES), ("Tucker", NO_SCORES)], [("", SAM_BACK), ("", TUCKER_BACK)], TUCKER_BACK),
+], ids=["front", "back"])
+def test_a_player_chosen_by_number_for_nine_holes_needs_only_the_nine_that_was_played(api, front, back, read):
+    scanned = scan_split(api, front, back, "no putts recorded. I am player 2. 9 holes played")
+
+    assert scanned_strokes(scanned) == read
+
+
+def test_a_front_nine_that_may_have_slid_is_left_blank_and_the_back_nine_is_kept(api):
+    front = [("Sam", SAM_FRONT), ("Tucker", [*TUCKER_FRONT[:6], None, 6, None])]
+
+    scanned = scan_split(api, front, [("", SAM_BACK), ("", TUCKER_BACK)])
+
+    assert scanned_strokes(scanned) == NO_SCORES + TUCKER_BACK
+
+
+def test_a_back_nine_whose_par_row_cannot_be_told_from_a_golfers_is_left_blank(api):
+    card = split_card([("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("", SAM_BACK), ("", TUCKER_BACK)])
+    front, back = card.split("\n\n")
+
+    scanned = scan_ocr_text(
+        api, api.user("alice@example.com"), SPLIT_SCORES, card="\n\n".join([front, back.replace("PAR", "")])
+    )
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + NO_SCORES
+
+
+@pytest.mark.parametrize(("front", "back"), GOLFERS_OUT_OF_ORDER, ids=OUT_OF_ORDER_IDS)
+def test_a_back_nine_that_may_be_another_golfers_is_left_blank_and_never_sent_to_gemini(api, gemini, front, back):
+    gemini["answer"] = stitch_card(scores=TUCKER_FRONT + SAM_BACK, name="Tucker")
+
+    scanned = scan_split(api, front, back)
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + NO_SCORES
+    assert {hole for (hole, _), message in review_messages(scanned).items() if message == NO_SCORE} == set(BACK_NINE)
+    assert [hole["par"] for hole in scanned.json()["round"]["course"]["holes"]] == [4] * 18
+    assert gemini["calls"] == []
+
+
+@pytest.mark.parametrize(("name", "read"), [("", NO_SCORES), ("Tucker", SAM_BACK)])
+def test_back_nine_rows_that_do_not_add_up_are_used_only_when_they_have_the_golfers_name(api, gemini, name, read):
+    front = [*three_rows("Sam", SAM_FRONT), *three_rows("Tucker", TUCKER_FRONT)]
+    back = [*three_rows("", TUCKER_FRONT), *three_rows(name, TUCKER_BACK)[:2], ("", SAM_BACK)]
+
+    scanned = scan_split(api, front, back, SPLIT_ROWS)
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + read
+    assert len(gemini["calls"]) == bool(name)
+
+
+@pytest.mark.parametrize(("front_blank", "back_blank", "back_kept"), [
+    (None, None, True), (3, None, False), (None, 3, False),
+], ids=["complete", "a blank on the front", "a blank on the back"])
+def test_a_golfer_found_without_a_name_keeps_the_front_but_a_blank_costs_the_back(
+    api, gemini, front_blank, back_blank, back_kept
+):
+    front = [None if n == front_blank else score for n, score in enumerate(TUCKER_FRONT)]
+    back = [None if n == back_blank else score for n, score in enumerate(TUCKER_BACK)]
+
+    scanned = scan_split(
+        api, [*three_rows("Sam", SAM_FRONT), *three_rows("", TUCKER_FRONT)[:2], ("", front)],
+        [*three_rows("", SAM_BACK), *three_rows("", TUCKER_BACK)[:2], ("", back)], SPLIT_ROWS,
+    )
+
+    assert scanned_strokes(scanned) == front + (back if back_kept else NO_SCORES)
+    assert PLAYER_NAME_NOT_READ in scanned.json()["fields_needing_review"]
+    assert gemini["calls"] == []
+
+
+@pytest.mark.parametrize(("front", "back"), [
+    ([("Sam", SAM_FRONT), ("", TUCKER_FRONT)], [("Sam", SAM_BACK), ("Lee", TUCKER_BACK)]),
+    ([("Sam", SAM_FRONT), ("", TUCKER_FRONT)], [("Tucker", TUCKER_BACK), ("Sam", SAM_BACK)]),
+    ([("Sam", [6, 5, *[None] * 7]), ("", TUCKER_FRONT), ("Lee", SAM_FRONT)], [("", SAM_BACK), ("", TUCKER_BACK), ("", SAM_BACK)]),
+], ids=["the row is Lee's on the back", "the name is on another row on the back", "another golfer's row is sparse"])
+def test_the_only_row_without_a_name_is_refused_when_the_card_does_not_agree(api, gemini, front, back):
+    gemini["answer"] = stitch_card(scores=TUCKER_FRONT + TUCKER_BACK, name="Tucker")
+
+    refused = scan_split(api, front, back)
+
+    assert refused.status_code == 422, refused.text
+    assert gemini["calls"] == []
+
+
+def test_a_friends_misread_name_does_not_cost_a_back_nine_with_the_golfers_own_name(api):
+    scanned = scan_split(api, [("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("Sann", SAM_BACK), ("Tucker", TUCKER_BACK)])
+
+    assert scanned_strokes(scanned) == TUCKER_FRONT + TUCKER_BACK
+
+
+@pytest.mark.parametrize("rows", [
+    [*three_rows("Sam", SAM_FRONT)[:2], *three_rows("", TUCKER_FRONT)],
+    [*three_rows("Sam", SAM_FRONT)[:2], *three_rows("", TUCKER_FRONT), ("", SAM_BACK)],
+    [*three_rows("Sam", SAM_FRONT)[:2], *three_rows("", TUCKER_FRONT), ("", TUCKER_FRONT), ("", [2] * 9)],
+    [*three_rows("", TUCKER_FRONT), *three_rows("Sam", SAM_FRONT)[:2]],
+])
+def test_the_only_golfer_without_a_name_is_not_guessed_when_another_golfer_lacks_a_row(api, rows):
+    card = nine_hole_card(*rows)
+
+    refused = scan_ocr_text(api, api.user("alice@example.com"), f"{SPLIT_ROWS}. 9 holes played", card=card)
+
+    assert refused.status_code == 422, refused.text
+
+
+def test_one_blank_hole_is_kept_for_the_only_golfer_without_a_name_on_a_single_table(api):
+    read = [*TUCKER_FRONT[:6], None, *TUCKER_FRONT[7:]]
+    card = nine_hole_card(("Sam", SAM_FRONT), ("", read))
+
+    scanned = scan_ocr_text(api, api.user("alice@example.com"), f"{SPLIT_SCORES}. 9 holes played", card=card)
+
+    assert scanned_strokes(scanned) == read
+    assert PLAYER_NAME_NOT_READ in scanned.json()["fields_needing_review"]
+
+
+@pytest.mark.parametrize(("answer", "back"), [
+    (stitch_card(scores=TUCKER_FRONT + TUCKER_BACK, name="Tucker"), TUCKER_BACK),
+    (stitch_card(scores=TUCKER_FRONT + SAM_BACK, name="Tucker"), NO_SCORES),
+    (stitch_card(scores=[9, *TUCKER_FRONT[1:], *TUCKER_BACK], name="Tucker"), NO_SCORES),
+], ids=["it is filled in", "another golfer's row is refused", "a score that was read is never changed"])
+def test_a_back_nine_with_only_its_total_read_is_sent_to_gemini_once(api, gemini, answer, back):
+    gemini["answer"] = "\n".join(answer.splitlines()[:3])
+
+    scanned = scan_split(
+        api, [("Sam", SAM_FRONT), ("Tucker", TUCKER_FRONT)], [("Sam", SAM_BACK), ("Tucker", [*NO_SCORES, 39])]
+    )
+
+    assert len(gemini["calls"]) == 1
+    assert scanned_strokes(scanned) == TUCKER_FRONT + back
 
 
 def test_the_only_golfer_on_a_card_hears_which_hole_without_typing_a_name(api):
@@ -2427,7 +2753,7 @@ def test_blank_holes_need_three_holes_that_add_up_to_the_golfers_shots_and_putts
 
 def test_a_golfer_named_on_the_card_is_not_told_to_enter_their_name(api):
     front = nine_hole_card(("Tucker", [5] * 5), ("Sam", [6] * 9))
-    back = "\n".join([card_row("HOLE", BACK_NINE), card_row("PAR", [4] * 9), card_row("Tucker", [5] * 5)])
+    back = "\n".join([card_row("HOLE", BACK_NINE), card_row("PAR", [4] * 9), card_row("Tucker", [5] * 5), card_row("Sam", [6] * 9)])
     failed = scan_ocr_text(
         api, api.user("alice@example.com"), "my name is Tucker. no putts recorded", card=f"{front}\n\n{back}"
     )
@@ -2661,7 +2987,7 @@ def test_a_named_golfers_nine_on_a_split_out_in_card_is_read(api, scan_providers
     assert [(h["hole_number"], h["strokes"]) for h in back.json()["round"]["hole_scores"]] == list(zip(range(10, 19), strokes))
 
     eighteen = extract(split_card(nine, [""] * 10), "my name is Tucker. no putts recorded")
-    assert eighteen.status_code == 422, eighteen.text
+    assert eighteen.json() == scan_failure("UNEVEN_NINES", UNEVEN_NINES)
 
 
 def test_scan_error_message_matches_what_was_detected(api, scan_providers):
@@ -2680,22 +3006,6 @@ def test_scan_error_message_matches_what_was_detected(api, scan_providers):
     unreadable = extract(INCOMPLETE_FULL_ROW, "Tucker")
     assert unreadable.status_code == 422, unreadable.text
     assert unreadable.json() == scan_failure("UNREADABLE_SCORE_ROWS", UNREADABLE_SCORE_ROWS)
-
-
-STITCH_CONTEXT = "my name is Golfer. scores written as raw strokes. name on score row. row order: score, shots to green, putts"
-STITCH_SHOTS = [3, 2, 3, 4, 1, 3, 2, 3, 5, 2, 3, 1, 4, 3, 2, 3, 4, 2]
-STITCH_PUTTS = [2, 1, 2, 2, 2, 3, 2, 1, 2, 2, 2, 1, 2, 3, 2, 2, 1, 2]
-STITCH_SCORES = [shots + putts for shots, putts in zip(STITCH_SHOTS, STITCH_PUTTS)]
-
-
-def stitch_card(scores=STITCH_SCORES, shots=STITCH_SHOTS, putts=STITCH_PUTTS, name="Golfer") -> str:
-    def row(label, values):
-        cells = ["" if value is None else value for value in values]
-        front, back = cells[:9], cells[9:]
-        return card_row(label, [*front, "", *back, "", ""])
-
-    header = card_row("HOLE", [*FRONT_NINE, "OUT", *BACK_NINE, "IN", "TOT"])
-    return "\n".join([header, row("PAR", [4] * 18), row(name, scores), row("", shots), row("", putts)])
 
 
 def scores_only_card(scores=STITCH_SCORES) -> str:
@@ -3962,8 +4272,9 @@ def test_failed_scan_reports_are_anonymous_and_validated(api):
 
 
 @pytest.mark.parametrize(("card", "name", "reason"), [
-    (lambda: one_golfer_split_card(replaced([5] * 9, 6, None), [5] * 9), "Tucker", "HOLE_NOT_READ"),
-    (lambda: one_golfer_split_card([None, *[5] * 3, None, *[5] * 4], [5] * 9), "Tucker", "HOLES_NOT_READ"),
+    (lambda: nine_hole_card(("Sam", replaced([5] * 9, 6, None))), "", "HOLE_NOT_READ"),
+    (lambda: nine_hole_card(("Sam", [None, *[5] * 3, None, *[5] * 4])), "", "HOLES_NOT_READ"),
+    (lambda: split_card([("Tucker", [5] * 9)], [("Tucker", [5] * 9), ("Sam", [5] * 9)]), "Tucker", "UNEVEN_NINES"),
     (lambda: nine_hole_card(("Sam", [5] * 9)), "Zed", "PLAYER_NAME_NOT_FOUND"),
     (lambda: nine_hole_card(("", [None] * 9)), "G", "UNREADABLE_SCORE_ROWS"),
 ])
@@ -4000,6 +4311,7 @@ def test_a_failed_scans_report_keeps_its_reason_and_the_message_the_golfer_saw(a
     {"reason": "HOLES_NOT_READ", "holes": [7, 4]},
     {"reason": "PLAYER_NAME_NOT_FOUND", "holes": [7]},
     {"reason": "DIFFERENT_NAME_ON_SCORES", "holes": [7]},
+    {"reason": "UNEVEN_NINES", "holes": [7]},
     {"holes": [7]},
     {"reason": "HOLE_NOT_READ", "holes": [7], "category": "network_error"},
     {"message": "Tuckers private note"},

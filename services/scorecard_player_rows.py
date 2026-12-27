@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 from itertools import pairwise
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -11,6 +12,7 @@ from services.scorecard_table import (
     identify_row_label,
     par_row_evidence,
     parse_int_cell,
+    parse_to_par_cell,
     split_pipe_row,
 )
 
@@ -27,7 +29,13 @@ _ROW_LABEL_WORDS = {
     *_STAT_ROW_WORDS, "score", "scores", "strokes", "gross", "total", "to", "par", "green", "greens", "in", "regulation", "hit",
 }
 
+_PRINTED_LABELS = {"separator", "hole", "par", "handicap", "tee"}
+_EMPTY_MARKS = " -–—._:"
+_SHORTEST_YARDAGE = 100
+_PRINTED_WORD = re.compile(r"[^\W\d_]{4,}")
+
 PlayerLayout = Tuple[int, int]
+Half = Tuple[List[str], Dict[int, int]]
 
 
 def _tokenize_nameish(value: str) -> List[str]:
@@ -91,50 +99,29 @@ def labels_another_golfer(cells: List[str], anchor: List[str], col_map: Dict[int
     return golfer_in_label(cells, col_map) not in (set(), golfer_in_label(anchor, col_map))
 
 
-def _looks_like_handicap_values(
-    cells: List[str], col_map: Dict[int, int], *, complete: bool = True, needs_high_index: bool = False
-) -> bool:
+def _looks_like_handicap_values(cells: List[str], col_map: Dict[int, int]) -> bool:
     values = extract_values_by_col_map(cells, col_map, parse_fn=parse_int_cell)
     nums = [value for value in values.values() if value is not None]
     return (
-        bool(nums)
-        and (len(nums) == len(col_map) or not complete)
-        and len(set(nums)) == len(nums)
+        len(set(nums)) == len(nums)
         and all(1 <= value <= 18 for value in nums)
-        and any(value > (15 if needs_high_index else 9) for value in nums)
-        and (not needs_high_index or sum(value > 10 for value in nums) > 1)
+        and any(value > 15 for value in nums)
+        and sum(value > 10 for value in nums) > 1
     )
 
 
-def _is_candidate_row(
-    cells: List[str], col_map: Dict[int, int], *, to_par: bool, missing_allowed: int = 2, needs_high_index: bool = False
-) -> bool:
+def _is_candidate_row(cells: List[str], col_map: Dict[int, int], *, to_par: bool) -> bool:
     if max(col_map.values()) >= len(cells) + MAX_MOVED_CELLS:
         return False
-    if identify_row_label(cells, first_data_column(col_map)) in {"separator", "hole", "par", "handicap", "tee"}:
+    if identify_row_label(cells, first_data_column(col_map)) in _PRINTED_LABELS:
         return False
-    if _looks_like_handicap_values(cells, col_map, needs_high_index=needs_high_index) or (
-        to_par and par_row_evidence(cells, col_map)
-    ):
+    if _looks_like_handicap_values(cells, col_map) or (to_par and par_row_evidence(cells, col_map)):
         return False
     values = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=18))
     if all(values[hole] == hole for hole in col_map):
         return False
     values = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
-    return sum(v is not None for v in values.values()) >= len(col_map) - missing_allowed
-
-
-def _candidate_rows(
-    raw_lines: List[str], col_map: Dict[int, int], row_hints: dict
-) -> List[Tuple[int, List[str]]]:
-    to_par = bool(row_hints.get("score_to_par"))
-    unplayed = len(col_map) - min(len(col_map), HOLES_PER_NINE) if row_hints.get("nine_holes_played") else 0
-    out: List[Tuple[int, List[str]]] = []
-    for idx, line in enumerate(raw_lines):
-        cells = split_pipe_row(line)
-        if cells and _is_candidate_row(cells, col_map, to_par=to_par, missing_allowed=2 + unplayed):
-            out.append((idx, cells))
-    return out
+    return any(v is not None for v in values.values())
 
 
 def _player_blocks(
@@ -180,7 +167,14 @@ def unlabeled_player_anchor(
     row_hints: dict,
     diagnostics: List[str],
 ) -> Optional[int]:
-    blocks = _player_blocks(_candidate_rows(raw_lines, col_map, row_hints), raw_lines, row_hints)
+    rows = _player_rows(raw_lines, col_map, row_hints, diagnostics)
+    if rows is None:
+        return None
+    blocks = _player_blocks(rows, raw_lines, row_hints)
+    size = len(row_hints.get("row_order") or []) or 1
+    if any(len(block) != size for block in blocks):
+        diagnostics.append(f"missing-name fallback refused: a player does not have {size} row(s)")
+        return None
     unlabeled = [b for b in blocks if not any(_label_has_name_text(cells, col_map) for _, cells in b)]
     if len(unlabeled) != 1:
         diagnostics.append(
@@ -192,28 +186,145 @@ def unlabeled_player_anchor(
     )
 
 
-def paired_back_anchor(
-    front_lines: List[str],
-    front_map: Dict[int, int],
-    front_anchor: int,
-    back_lines: List[str],
-    back_map: Dict[int, int],
-    row_hints: dict,
-    diagnostics: List[str],
-) -> Optional[int]:
-    front_rows = _candidate_rows(front_lines, front_map, row_hints)
-    back_rows = _candidate_rows(back_lines, back_map, row_hints)
-    ordinal = next((n for n, (idx, _) in enumerate(front_rows) if idx == front_anchor), None)
-    if ordinal is None:
-        diagnostics.append("front score row is not a complete player row; ordinal pairing skipped")
-        return None
-    if len(front_rows) != len(back_rows):
-        diagnostics.append(
-            f"split halves have {len(front_rows)} vs {len(back_rows)} player rows; ordinal pairing refused"
-        )
-        return None
-    diagnostics.append(f"back nine row paired by ordinal {ordinal + 1} of {len(front_rows)}")
-    return back_rows[ordinal][0]
+@dataclass(frozen=True)
+class _GolferLine:
+    at: int
+    cells: List[str]
+    names: Set[str]
+    written: bool
+
+
+@dataclass(frozen=True)
+class _Nine:
+    lines: List[_GolferLine]
+    labeled: List[_GolferLine]
+    col_map: Dict[int, int]
+
+    @property
+    def written(self) -> List[_GolferLine]:
+        return [line for line in self.lines if line.written]
+
+    @property
+    def places(self) -> List[bool]:
+        filled = [line.written for line in self.lines]
+        return filled[:len(filled) - filled[::-1].index(True)] if True in filled else []
+
+    def scores(self, *, to_par: bool) -> List[Dict[int, Optional[int]]]:
+        parse = parse_to_par_cell if to_par else parse_int_cell
+        return [extract_values_by_col_map(line.cells, self.col_map, parse_fn=parse) for line in self.written]
+
+
+@dataclass(frozen=True)
+class SplitNines:
+    front: _Nine
+    back: _Nine
+    uneven: bool = False
+    in_order: bool = False
+
+    @property
+    def names_agree(self) -> bool:
+        front, back = ([line.names for line in nine.written] for nine in (self.front, self.back))
+        same_row = all(a <= b or b <= a for a, b in zip(front, back))
+        return same_row and not any(a and a != b and a in back for a, b in zip(front, back))
+
+    def across(self, at: int, name: Optional[str], *, to_front: bool = False) -> Optional[int]:
+        here, there = (self.back, self.front) if to_front else (self.front, self.back)
+        place = next((n for n, line in enumerate(here.written) if line.at == at), None)
+        if not self.in_order or place is None:
+            return None
+        partner = there.written[place]
+        named = [n for n, line in enumerate(there.written) if name and row_matches_name(line.cells, there.col_map, name)]
+        if named:
+            return partner.at if place in named else None
+        if partner.names not in (set(), here.written[place].names):
+            return None
+        return partner.at if self.names_agree else None
+
+    def only_golfer_without_a_name(self, at: int, name: str, *, on_front: bool) -> bool:
+        there = self.back if on_front else self.front
+        if not there.labeled or self.across(at, name, to_front=not on_front) is not None:
+            return True
+        return not there.written and all(row_matches_name(line.cells, there.col_map, name) for line in there.labeled)
+
+
+def _is_printed_row(cells: List[str], col_map: Dict[int, int]) -> bool:
+    if identify_row_label(cells, first_data_column(col_map)) in _PRINTED_LABELS:
+        return True
+    values = extract_values_by_col_map(cells, col_map, parse_fn=parse_int_cell)
+    numbers = [value for value in values.values() if value is not None]
+    return (
+        2 * sum(value >= _SHORTEST_YARDAGE for value in numbers) > len(numbers)
+        or all(values[hole] == hole for hole in col_map)
+        or (len(numbers) >= len(col_map) - 2 and _looks_like_handicap_values(cells, col_map))
+    )
+
+
+def _is_written(cells: List[str], col_map: Dict[int, int]) -> bool:
+    total = max(col_map.values()) + 1
+    filled = [cells[col] for col in col_map.values() if col < len(cells) and cells[col].strip(_EMPTY_MARKS)]
+    one_printed_word = len(filled) == 1 and _PRINTED_WORD.search(filled[0]) is not None
+    values = extract_values_by_col_map(cells, col_map, parse_fn=parse_int_cell)
+    numbers = [value for value in values.values() if value is not None]
+    not_scores = 2 * sum(abs(value) > 15 for value in numbers) > len(numbers) or _looks_like_handicap_values(cells, col_map)
+    return (bool(filled) and not one_printed_word and not not_scores) or (total < len(cells) and parse_int_cell(cells[total]) is not None)
+
+
+def _printed_par_total(half: Half) -> Optional[int]:
+    lines, col_map = half
+    for cells in map(split_pipe_row, lines):
+        if cells and identify_row_label(cells, first_data_column(col_map)) == "par":
+            pars = extract_values_by_col_map(cells, col_map, parse_fn=parse_int_cell).values()
+            return sum(par or 0 for par in pars)
+    return None
+
+
+def _par_row_without_a_label(half: Half, other: Half, *, to_par: bool) -> Tuple[Optional[int], bool]:
+    lines, col_map = half
+    other_total = _printed_par_total(other)
+    if _printed_par_total(half) is not None or (other_total is None and not to_par):
+        return None, True
+    total_at = max(col_map.values()) + 1
+    alike = [
+        (idx, [*cells, ""]) for idx, cells in enumerate(map(split_pipe_row, lines))
+        if cells and not _is_printed_row(cells, col_map) and par_row_evidence(cells, col_map)
+    ]
+    pars = alike if to_par else [
+        (idx, cells) for idx, cells in alike
+        if parse_int_cell(cells[total_at + 1]) == (parse_int_cell(cells[total_at]) or 0) + (other_total or 0)
+    ]
+    return pars[0][0] if len(pars) == 1 else None, len(pars) == 1 or not alike
+
+
+def _golfers_nine(half: Half, par_row: Optional[int]) -> _Nine:
+    lines, col_map = half
+    found: List[_GolferLine] = []
+    labeled: List[_GolferLine] = []
+    for idx, line in enumerate(lines):
+        cells = split_pipe_row(line)
+        if not cells or idx == par_row or identify_row_label(cells, first_data_column(col_map)) == "par":
+            continue
+        if not _is_printed_row(cells, col_map):
+            found.append(_GolferLine(idx, cells, golfer_in_label(cells, col_map), _is_written(cells, col_map)))
+            labeled += [found[-1]] if found[-1].names else []
+        elif not any(row.written for row in found):
+            found = []
+    return _Nine(found, labeled, col_map)
+
+
+def line_up_nines(front: Half, back: Half, row_hints: dict, diagnostics: List[str]) -> SplitNines:
+    to_par = bool(row_hints.get("score_to_par"))
+    pars = [_par_row_without_a_label(*halves, to_par=to_par) for halves in ((front, back), (back, front))]
+    nines = [_golfers_nine(half, par_row) for half, (par_row, _) in zip((front, back), pars)]
+    if not all(clear for _, clear in pars):
+        diagnostics.append("split halves not matched: a row without a label may be the par row or a golfer's")
+        return SplitNines(*nines)
+    counts = [len(nine.written) for nine in nines]
+    if counts[0] != counts[1]:
+        diagnostics.append(f"split halves have {counts[0]} vs {counts[1]} score rows")
+        return SplitNines(*nines, uneven=True)
+    in_order = nines[0].places == nines[1].places
+    diagnostics.append(f"split halves have {counts[0]} score rows each, {'in' if in_order else 'not in'} the same places")
+    return SplitNines(*nines, in_order=in_order)
 
 
 def _player_rows(
@@ -232,16 +343,12 @@ def _player_rows(
             continue
         if identify_row_label(cells, first_data_column(col_map)) == "hole":
             hole_rows.append(idx)
-        if not _is_candidate_row(
-            cells, col_map, to_par=to_par, missing_allowed=len(col_map) - 1, needs_high_index=True
-        ):
+        if not _is_candidate_row(cells, col_map, to_par=to_par):
             if _is_blank_golfer_row(cells, col_map):
                 too_sparse.append(idx)
             continue
         stat = _stat_of_row(cells, col_map)
-        if _looks_like_handicap_values(cells, col_map, complete=False, needs_high_index=True) or (
-            stat and stat not in row_order
-        ):
+        if stat and stat not in row_order:
             continue
         values = extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=15))
         if 2 * sum(v is not None for v in values.values()) >= played:
@@ -349,6 +456,12 @@ def _player_layout(
 def card_players(
     halves: List[Tuple[List[str], Dict[int, int]]], row_hints: dict, diagnostics: List[str]
 ) -> Optional[List[List[Optional[int]]]]:
+    if len(halves) == 2:
+        nines = line_up_nines(*halves, row_hints, [])
+        one_nine_is_enough = row_hints.get("nine_holes_played") and not (nines.front.written and nines.back.written)
+        if not (nines.in_order and nines.names_agree) and not one_nine_is_enough:
+            diagnostics.append("players not numbered: the nines do not line up")
+            return None
     layout: Optional[PlayerLayout] = None
     anchors_by_half: List[List[int]] = []
     for lines, col_map in halves:

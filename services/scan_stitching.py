@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Dict, List, Literal, Optional, Set
 
+from models.hole_layout import BACK_NINE, FRONT_NINE
 from services.gemini_table_merger import merge_split_tables
 from services.mistral_scorecard_parser import ParsedScorecardRows
 from services.scan_assembly import ScanAssembly, ScanNoteKind
@@ -58,6 +59,15 @@ class ScanRead:
         conflicts = set(self.conflicting_holes)
         return any(conflicts.issuperset(range(hole, hole + _SHIFTED_ROW_HOLES)) for hole in conflicts)
 
+    def repeats_a_row_of(self, first: ScanRead) -> bool:
+        for nine in (FRONT_NINE, BACK_NINE):
+            new = self.scored_holes.keys() & set(nine)
+            if new and not first.scored_holes.keys() & set(nine) and any(
+                all(row[hole - 1] == self.parsed.score_row[hole - 1] for hole in new) for row in first.parsed.rows_on_card
+            ):
+                return True
+        return False
+
     def adds_up(self, number: int) -> Optional[bool]:
         hole = self.scored_holes.get(number)
         if hole is None or number in self.assembly.calculated or None in (hole["putts"], hole["shots_to_green"]):
@@ -67,7 +77,7 @@ class ScanRead:
 
 def stitch_reason(read: ScanRead) -> Optional[StitchReason]:
     parsed = read.parsed
-    if parsed.chosen_by_number:
+    if parsed.chosen_by_number or parsed.uneven_nines or parsed.nines_unmatched:
         return None
     if not read.scored_holes:
         golfer_unclear = parsed.several_players or parsed.name_not_found
@@ -94,7 +104,7 @@ def _keeps_hole(first: ScanRead, stitched: ScanRead, number: int, *, score_may_c
 
 
 def is_better_read(first: ScanRead, stitched: ScanRead) -> bool:
-    if not stitched.scored_holes or stitched.row_looks_shifted:
+    if not stitched.scored_holes or stitched.row_looks_shifted or stitched.repeats_a_row_of(first):
         return False
     if any(number in stitched.scored_holes and not stitched.adds_up(number) for number in first.unplaced_holes):
         return False

@@ -32,6 +32,8 @@ class ScanExtractionError(HTTPException):
 
 
 def _unread_reason(parsed: ParsedScorecardRows) -> FailureReason:
+    if parsed.uneven_nines:
+        return "UNEVEN_NINES"
     if parsed.unread_holes:
         return "HOLE_NOT_READ" if len(parsed.unread_holes) == 1 else "HOLES_NOT_READ"
     if parsed.name_not_found:
