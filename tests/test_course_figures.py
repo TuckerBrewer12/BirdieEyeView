@@ -1,3 +1,5 @@
+import pytest
+
 from api.course_responses import course_detail
 from api.round_responses import round_detail
 from models import Course, Hole, HoleScore, Round, Tee
@@ -64,3 +66,17 @@ def test_round_detail_sends_the_course_response():
     response = round_detail(Round(course=course, hole_scores=[HoleScore(hole_number=1, strokes=4)]))
     assert response.course.par == 72
     assert response.course.tees[0].front_nine_yardage == 3600
+
+
+@pytest.mark.parametrize("total_holes, known, half_known", [
+    (18, range(1, 10), True),
+    (18, range(10, 19), True),
+    (18, range(1, 14), True),
+    (18, range(1, 19), False),
+    (18, range(2, 10), False),
+    (9, range(1, 10), False),
+    (None, range(1, 10), False),
+])
+def test_a_course_is_half_known_when_only_one_nine_of_an_eighteen_has_every_par(total_holes, known, half_known):
+    course = Course(total_holes=total_holes, holes=[Hole(number=n, par=4) for n in known])
+    assert course.is_half_known() is half_known

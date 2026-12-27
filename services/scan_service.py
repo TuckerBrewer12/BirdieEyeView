@@ -90,38 +90,57 @@ class ScanService:
             )
 
     def _reviewed_round(self, plan: _CoursePlan, scan: ReviewedScan, course: Optional[Course]) -> Round:
-        tee_box = self._canonicalize_played_tee_box(course, scan.tee_box, scan.tees) if course else None
+        tee_box = self._played_tee_box(plan, scan, course) if course else None
         par_by_hole, handicap_by_hole = self._build_par_lookup(scan, plan.verified_update or course)
         return self._make_round(scan, course, tee_box, self._build_hole_scores(scan, par_by_hole, handicap_by_hole))
+
+    def _played_tee_box(self, plan: _CoursePlan, scan: ReviewedScan, course: Course) -> Optional[str]:
+        if plan.create_owner_id is not None:
+            tee = course.get_tee(scan.tee_box)
+            return tee.color if tee else scan.tee_box
+        return self._canonicalize_played_tee_box(course, scan.tee_box, scan.tees)
 
     async def _plan_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
         if scan.course is not None:
             return await self._plan_existing(scan.course, scan, scanned)
 
+        own = None
+        if scanned.name:
+            own = await self._db.courses.find_owned_course_by_exact_name(scanned.name, scan.user_id)
         if scan.external_course_id:
+            another_course = own is not None and self._pars_differ(own, scan)
+            if own and own.is_half_known() and not another_course:
+                return await self._plan_user_course(scan, scanned, own)
             existing = await self._db.courses.find_course_by_external_id(
                 scan.external_course_id, user_id=scan.user_id
             )
             if existing:
                 return await self._plan_existing(existing, scan, scanned)
             if scan.intended_holes == BACK_NINE:
-                return self._plan_unlinked(scanned)
+                if another_course:
+                    return _CoursePlan(course=None)
+                return await self._plan_user_course(scan, scanned, own)
             self._require_complete(scanned, scan.tee_box)
             verified = await self._verify_with_provider(scan.external_course_id, scanned)
             if verified is not None:
                 master = verified.model_copy(update={"external_course_id": scan.external_course_id})
                 return _CoursePlan(course=master, create=True, create_owner_id=None)
-            return await self._plan_user_course(scan, scanned)
+            return await self._plan_user_course(scan, scanned, own)
 
         if scan.course_name:
-            return await self._plan_user_course(scan, scanned)
+            return await self._plan_user_course(scan, scanned, own)
 
         raise ScanSaveRejected(["Link a course or type the course name to save this round."])
 
-    async def _plan_user_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
+    async def _plan_user_course(self, scan: ReviewedScan, scanned: Course, own: Optional[Course]) -> _CoursePlan:
         if not scanned.name:
             raise ScanSaveRejected(["Enter the course name."])
-        own = await self._db.courses.find_owned_course_by_exact_name(scanned.name, scan.user_id)
+        if scan.intended_holes == BACK_NINE and (own is None or own.total_holes == HOLES_PER_NINE):
+            half_known = self._with_only_the_back_nine(scanned)
+            if not half_known.is_half_known():
+                return _CoursePlan(course=None)
+            if own is None:
+                return _CoursePlan(course=half_known, create=True, create_owner_id=scan.user_id)
         if own:
             plan = await self._plan_existing(own, scan, scanned)
             known = {hole.number for hole in own.holes if hole.par is not None}
@@ -129,16 +148,20 @@ class ScanService:
                 return plan
             self._refuse_another_course(own, scan)
             return replace(plan, pars_must_match=True)
-        if scan.intended_holes == BACK_NINE:
-            return self._plan_unlinked(scanned)
         self._require_complete(scanned, scan.tee_box)
         return _CoursePlan(course=scanned, create=True, create_owner_id=scan.user_id)
 
     @staticmethod
-    def _plan_unlinked(scanned: Course) -> _CoursePlan:
-        if not scanned.name:
-            raise ScanSaveRejected(["Enter the course name."])
-        return _CoursePlan(course=None)
+    def _with_only_the_back_nine(scanned: Course) -> Course:
+        back = set(BACK_NINE)
+        return scanned.model_copy(update={
+            "total_holes": HOLES_PER_ROUND,
+            "holes": [hole for hole in scanned.holes if hole.number in back],
+            "tees": [
+                tee.model_copy(update={"hole_yardages": {n: tee.hole_yardages[n] for n in BACK_NINE}})
+                for tee in scanned.tees if back <= tee.hole_yardages.keys()
+            ],
+        })
 
     async def _plan_existing(self, course: Course, scan: ReviewedScan, scanned: Course) -> _CoursePlan:
         if course.user_id is not None:

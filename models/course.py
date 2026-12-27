@@ -100,6 +100,9 @@ class Course(BaseGolfModel):
     def back_nine_par(self) -> Optional[int]:
         return self._par_for(BACK_NINE)
 
+    def is_half_known(self) -> bool:
+        return self.total_holes == HOLES_PER_ROUND and (self.front_nine_par is None) != (self.back_nine_par is None)
+
     def has_required_course_data(self, selected_tee: Optional[str] = None) -> bool:
         expected = self.get_expected_holes()
         if not self.name or not self.name.strip() or expected is None or self.calculated_par is None:

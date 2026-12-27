@@ -51,7 +51,8 @@ async def count(database_manager, sql: str, *args) -> int:
         return await conn.fetchval(sql, *args)
 
 
-async def test_failed_round_write_rolls_back_the_new_course(database_manager):
+@pytest.mark.parametrize("nine", ["front", "back"])
+async def test_failed_round_write_rolls_back_the_new_course(database_manager, nine):
     user = await create_user(database_manager, email="rollback@example.com")
     service, _ = make_service(database_manager)
     real_create_round = database_manager.rounds.create_round
@@ -61,10 +62,14 @@ async def test_failed_round_write_rolls_back_the_new_course(database_manager):
         raise RuntimeError("simulated failure after the round insert")
 
     database_manager.rounds.create_round = create_round_then_fail
+    new_course = await (
+        back_nine_scan(database_manager, user.id, PARS) if nine == "back" else make_scan(database_manager, user.id)
+    )
 
     with pytest.raises(RuntimeError, match="simulated failure"):
-        await service.save_reviewed_scan(await make_scan(database_manager, user.id))
+        await service.save_reviewed_scan(new_course)
 
+    database_manager.rounds.create_round = real_create_round
     assert await count(database_manager, "SELECT COUNT(*) FROM courses.courses") == 0
     assert await count(database_manager, "SELECT COUNT(*) FROM courses.tees") == 0
     assert await count(database_manager, "SELECT COUNT(*) FROM users.rounds") == 0
@@ -177,3 +182,20 @@ async def test_a_tee_added_by_another_save_a_moment_ago_is_joined_not_repeated(d
     [blue] = (await database_manager.courses.get_course(course.id)).tees
     assert (blue.color, blue.hole_yardages) == ("Blue", dict(enumerate(BLUE + BLUE, start=1)))
     assert saved.tee_box == "Blue"
+
+
+@pytest.mark.parametrize("picked_online", [{}, {"external_course_id": "ext-oak"}], ids=["typed", "online search"])
+async def test_saving_the_same_first_back_nine_twice_makes_one_course(database_manager, picked_online):
+    user = await create_user(database_manager, email="twice@example.com")
+    service, provider = make_service(database_manager)
+    scan = await back_nine_scan(database_manager, user.id, PARS, **picked_online)
+    save_first(database_manager, service, scan)
+
+    with pytest.raises(ScanSaveRejected, match="already exists"):
+        await service.save_reviewed_scan(scan)
+    again = await service.save_reviewed_scan(scan)
+
+    assert await count(database_manager, "SELECT COUNT(*) FROM courses.courses") == 1
+    assert await count(database_manager, "SELECT COUNT(*) FROM users.rounds WHERE course_id=$1", again.course.id) == 2
+    assert again.course.is_half_known()
+    provider.get_course_details.assert_not_awaited()
