@@ -1,7 +1,8 @@
-import { lazy, useEffect, type ComponentType } from "react";
+import { lazy, useEffect, useRef, type ComponentType } from "react";
 import { useIsFetching, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { matchPath, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/auth";
+import { forgetOtherGolfers } from "@/data/playerCache";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { reloadOnceForNewDeploy } from "@/lib/reloadOnceForNewDeploy";
 import { hasSessionToken } from "@/lib/sessionToken";
@@ -127,6 +128,15 @@ export function PrefetchSignedInPages(): null {
   const { pathname } = useLocation();
   const client = useQueryClient();
   const fetching = useIsFetching();
+  const lastUserId = useRef(userId);
+
+  useEffect(() => {
+    if (lastUserId.current && lastUserId.current !== userId) {
+      forgetOtherGolfers(client, userId);
+      preloadedFor = null;
+    }
+    lastUserId.current = userId;
+  }, [client, userId]);
 
   useEffect(() => {
     if (userId) prefetchPage(client, userId, pathname);
