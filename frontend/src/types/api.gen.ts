@@ -1982,6 +1982,8 @@ export interface components {
             hole_scores: components["schemas"]["HoleSummaryResponse"][];
             /** Holes */
             holes: number | null;
+            /** Holes Played */
+            holes_played: number | null;
             /** Id */
             id: string;
             score_counts: components["schemas"]["ScoreCounts"];
@@ -2008,6 +2010,11 @@ export interface components {
             course_location?: string | null;
             /** Course Name */
             course_name?: string | null;
+            /**
+             * Course Total Holes
+             * @description How many holes a new course has, sent with its front nine.
+             */
+            course_total_holes?: (9 | 18) | null;
             /** Date */
             date?: string | null;
             /** External Course Id */
@@ -2153,6 +2160,8 @@ export interface components {
             par: number | null;
             /** Tees */
             tees: components["schemas"]["ScannedTee"][];
+            /** Total Holes */
+            total_holes: (9 | 18) | null;
         };
         /** ScannedHole */
         ScannedHole: {

@@ -9,12 +9,38 @@ import {
   roundComparison,
   firstRoundComparison,
   scannedRound,
+  unfinishedRound,
 } from "../../../../testing/fixtures/roundDetails";
 import { storedRounds } from "../../../../testing/fixtures/rounds";
 
 test("shows the course name and score", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.seesCourse("Half Moon Bay");
+});
+
+test("a round with holes still to play says how many it has beside its total so far", async ({ roundDetail }) => {
+  await roundDetail.open(unfinishedRound, { fullCourses: [halfMoonBayCourse] });
+  await roundDetail.seesProgress("14/18");
+  await roundDetail.seesScore(62);
+});
+
+test("typing the missing scores counts the holes up, and the tag is gone once every hole has one", async ({ roundDetail }) => {
+  await roundDetail.open(unfinishedRound, { fullCourses: [halfMoonBayCourse] });
+  await roundDetail.tapEdit();
+  await roundDetail.typeStrokes(15, 4);
+  await roundDetail.seesProgress("15/18");
+  await roundDetail.typeStrokes(16, 4);
+  await roundDetail.typeStrokes(17, 3);
+  await roundDetail.typeStrokes(18, 5);
+  await roundDetail.seesNoProgress();
+  await roundDetail.tapSave();
+  await roundDetail.seesNoProgress();
+  await roundDetail.seesScore(78);
+});
+
+test("a finished round has no tag", async ({ roundDetail }) => {
+  await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+  await roundDetail.seesNoProgress();
 });
 
 test("shows the net score the server works out off the golfer's index", async ({ roundDetail }) => {

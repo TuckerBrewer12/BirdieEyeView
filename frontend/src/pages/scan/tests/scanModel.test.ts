@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { BACK_HOLES, FRONT_HOLES } from "@/domain/course";
+import { BACK_HOLES, FRONT_HOLES, courseSummaryFrom } from "@/domain/course";
+import type { CourseDto, SaveScanRequestDto } from "@/types/api";
 import { courseResponse } from "@/testing/fakes/courseResponses";
 import { pebbleBeachSummary } from "@/testing/fixtures/courses";
-import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import {
-  BACK_NINE_SCORE, GAP_HOLE, NINE_SCORE, SCANNED_COURSE_NAME, SCORE_ONLY_HOLE, backNineCard, gappedCard, nineCard, scannedCard,
-  shotsCard, workedOutCard,
+  backNineOnlyCourse, frontNineOnlyCourse, muniNineCourse, pebbleBeachCourse, toCourseSummary,
+} from "@/testing/fixtures/roundDetails";
+import {
+  BACK_NINE_SCORE, GAP_HOLE, NINE_SCORE, NINE_YARDS, SCANNED_COURSE_NAME, SCORE_ONLY_HOLE, backNineCard, gappedCard, nineCard,
+  nineCardWithTee, nineOfEighteenCard, scannedCard, shotsCard, workedOutCard,
 } from "@/testing/fixtures/scan";
 import type { HoleEdits } from "@/domain";
 import { holeList, holesToCheck, reviewReasons, ringedBelow, scanFailure } from "../present";
 import {
-  reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
-  withHoleEdit, withNine,
+  asksCourseHoles, onNineHoleLayout, reviewCourseFrom, reviewFromScan, reviewFromSetup, reviewedRound, saveRequestFrom, todayIso,
+  withCourseHoles, withHoleEdit, withNine, type ScanReviewDraft,
 } from "../scanModel";
 
 const draft = reviewFromScan(scannedCard, "2026-10-15");
@@ -212,7 +215,7 @@ describe("front nine or back nine", () => {
   });
 
   it("uses a linked eighteen-hole course's pars for the nine chosen", () => {
-    const front = { ...reviewFromScan(nineCard, "2026-10-15", 9), course: { status: "linked" as const, id: pebbleBeachCourse.id, externalId: null, name: "Pebble Beach" } };
+    const front = { ...reviewFromScan(nineCard, "2026-10-15", 9), course: { status: "linked" as const, id: pebbleBeachCourse.id, externalId: null, name: "Pebble Beach", holeCount: 18 } };
     const back = reviewedRound(withNine(front, "back"), pebbleBeachCourse);
     expect(back.holes.map((hole) => hole.par)).toEqual(pebbleBeachCourse.holes.slice(9).map((hole) => hole.par));
     expect(back.par).toBe(pebbleBeachCourse.back_nine_par);
@@ -223,6 +226,141 @@ describe("front nine or back nine", () => {
     const back = withNine(front, "back");
     expect(reviewedRound(back, null).score).toBe(BACK_NINE_SCORE);
     expect(back.holes).toEqual(front.holes);
+  });
+});
+
+function factsOn(sent: SaveScanRequestDto, holes: readonly number[]): string[] {
+  const named = (hole: number | string) => holes.includes(Number(hole));
+  return [
+    ...(sent.course_holes ?? []).flatMap(({ hole_number, par, handicap }) =>
+      named(hole_number) ? [par != null && `par ${hole_number}`, handicap != null && `index ${hole_number}`] : [],
+    ),
+    ...Object.keys(sent.tee_yardages ?? {}).filter(named).map((hole) => `yards ${hole}`),
+    ...(sent.all_tees ?? []).flatMap((tee) => Object.keys(tee.hole_yardages ?? {}).filter(named).map((hole) => `tee yards ${hole}`)),
+  ].filter((fact): fact is string => typeof fact === "string");
+}
+
+const NINE_FACTS = 4 * 9;
+
+function linkedTo(draft: ScanReviewDraft, course: CourseDto): ScanReviewDraft {
+  const picked = reviewCourseFrom(courseSummaryFrom(toCourseSummary(course)));
+  if ("error" in picked) throw new Error(picked.error);
+  return { ...draft, course: picked.course };
+}
+
+describe("a nine moved to the other nine", () => {
+  const front = (card: typeof nineCard) => reviewFromScan(card, "2026-10-15", 9);
+  const sentOn = (draft: ScanReviewDraft) => saveRequestFrom("user-1", draft);
+
+  it("carries the scores but not the pars, stroke indexes or yards when the card printed 18 holes", () => {
+    const back = withNine(front(nineOfEighteenCard), "back");
+    const sent = sentOn(back);
+    expect(sent.hole_scores.map((score) => score.hole_number)).toEqual(BACK_HOLES);
+    expect(sent.hole_scores.map((score) => score.strokes)).toEqual(nineCard.round.hole_scores.map((score) => score.strokes));
+    expect(factsOn(sent, BACK_HOLES)).toEqual([]);
+    const shown = reviewedRound(back, null);
+    expect(shown.holes.map((hole) => [hole.par, hole.handicap, hole.yardage])).toEqual(BACK_HOLES.map(() => [null, null, null]));
+    expect(shown.par).toBeNull();
+  });
+
+  it("still sends the nine that was played its own pars, stroke indexes and yards", () => {
+    expect(factsOn(sentOn(front(nineOfEighteenCard)), FRONT_HOLES)).toHaveLength(NINE_FACTS);
+  });
+
+  it("keeps the card's pars, stroke indexes and yards as the played nine's when the card printed one nine", () => {
+    const sent = sentOn(withNine(front(nineCardWithTee), "back"));
+    expect(factsOn(sent, BACK_HOLES)).toHaveLength(NINE_FACTS);
+    expect(sent.course_holes?.map((hole) => hole.par)).toEqual(nineCard.round.course!.holes.map((hole) => hole.par));
+    expect(sent.tee_yardages).toEqual(Object.fromEntries(Object.entries(NINE_YARDS).map(([hole, yards]) => [Number(hole) + 9, yards])));
+  });
+
+  it("follows the picked course's hole count over the card's", () => {
+    const eighteenOnNineHoleCourse = withNine(linkedTo(front(nineOfEighteenCard), muniNineCourse), "back");
+    expect(factsOn(sentOn(eighteenOnNineHoleCourse), BACK_HOLES)).toHaveLength(NINE_FACTS);
+    const nineOnEighteenHoleCourse = withNine(linkedTo(front(nineCardWithTee), frontNineOnlyCourse), "back");
+    expect(factsOn(sentOn(nineOnEighteenHoleCourse), BACK_HOLES)).toEqual([]);
+  });
+
+  it("is the same whether the nine is switched before the course is picked or after", () => {
+    for (const course of [frontNineOnlyCourse, backNineOnlyCourse]) {
+      const switchedFirst = linkedTo(withNine(front(nineCardWithTee), "back"), course);
+      const pickedFirst = withNine(linkedTo(front(nineCardWithTee), course), "back");
+      expect(sentOn(switchedFirst)).toEqual(sentOn(pickedFirst));
+      expect(factsOn(sentOn(switchedFirst), BACK_HOLES)).toEqual([]);
+      expect(reviewedRound(switchedFirst, course)).toEqual(reviewedRound(pickedFirst, course));
+    }
+  });
+
+  it("shows the same pars and yards in the preview as it sends", () => {
+    const back = withNine(linkedTo(front(nineCardWithTee), frontNineOnlyCourse), "back");
+    const shown = reviewedRound(back, frontNineOnlyCourse);
+    expect(shown.holes.map((hole) => [hole.par, hole.handicap, hole.yardage])).toEqual(BACK_HOLES.map(() => [null, null, null]));
+    expect(factsOn(sentOn(back), BACK_HOLES)).toEqual([]);
+  });
+
+  it("gives the facts back when the course is changed or removed, and never copies them to the other nine", () => {
+    const picked = withNine(linkedTo(front(nineCardWithTee), frontNineOnlyCourse), "back");
+    const removed = { ...picked, course: { status: "picking" as const, name: null } };
+    expect(factsOn(sentOn(removed), BACK_HOLES)).toHaveLength(NINE_FACTS);
+    expect(factsOn(sentOn(linkedTo(removed, pebbleBeachCourse)), BACK_HOLES)).toEqual([]);
+    expect(factsOn(sentOn(linkedTo(removed, muniNineCourse)), BACK_HOLES)).toHaveLength(NINE_FACTS);
+  });
+
+  it("returns to the front nine with nothing lost and nothing copied, whichever way it went", () => {
+    const original = sentOn(front(nineOfEighteenCard));
+    const there = withNine(front(nineOfEighteenCard), "back");
+    expect(sentOn(withNine(there, "front"))).toEqual(original);
+    const linked = linkedTo(front(nineCardWithTee), frontNineOnlyCourse);
+    const roundTrip = withNine(withNine(linked, "back"), "front");
+    expect(sentOn(roundTrip)).toEqual(sentOn(linked));
+    expect(factsOn(sentOn(roundTrip), BACK_HOLES)).toEqual([]);
+  });
+
+  it("is judged by the picked course on a provider's course too", () => {
+    const external = reviewCourseFrom({ ...pebbleBeachSummary, id: "external:9", source: "external", externalId: "ext-9", holeCount: 18 });
+    if ("error" in external) throw new Error(external.error);
+    const back = withNine({ ...front(nineCardWithTee), course: external.course }, "back");
+    expect(factsOn(sentOn(back), BACK_HOLES)).toEqual([]);
+  });
+
+  it("turns a back nine on a nine-hole course into its front nine, still carrying the card's facts", () => {
+    const linked = linkedTo(withNine(front(nineCardWithTee), "back"), muniNineCourse);
+    const asNine = onNineHoleLayout(linked);
+    expect(asNine.nine).toBe("front");
+    expect(factsOn(sentOn(asNine), FRONT_HOLES)).toHaveLength(NINE_FACTS);
+  });
+});
+
+describe("a card read by hand at a course with one nine known", () => {
+  const byHand = (course: CourseDto, holes: 9 | 18) =>
+    reviewFromSetup({ course: { id: course.id, name: course.name! }, teeBox: "", date: "2026-10-01", holes }, course);
+  const numbers = (draft: ScanReviewDraft) => draft.scan.round.hole_scores.map((score) => score.hole_number);
+
+  it("has 18 rows for 18 holes, with pars only where the course has them", () => {
+    for (const [course, known] of [[frontNineOnlyCourse, FRONT_HOLES], [backNineOnlyCourse, BACK_HOLES]] as const) {
+      const draft = byHand(course, 18);
+      expect(numbers(draft)).toEqual([...FRONT_HOLES, ...BACK_HOLES]);
+      expect(draft.scan.round.course?.holes.filter((hole) => hole.par != null).map((hole) => hole.number)).toEqual(known);
+      expect(draft.nine).toBeNull();
+    }
+  });
+
+  it("has nine rows for a nine, even where the other nine is the known one", () => {
+    expect(numbers(byHand(backNineOnlyCourse, 9))).toEqual(FRONT_HOLES);
+    expect(numbers(byHand(frontNineOnlyCourse, 9))).toEqual(FRONT_HOLES);
+  });
+
+  it("has nine rows for a nine-hole course", () => {
+    expect(numbers(byHand(muniNineCourse, 18))).toEqual(FRONT_HOLES);
+  });
+
+  it("never sends the front nine's pars or yards as the back nine's", () => {
+    const course = frontNineOnlyCourse;
+    const back = withNine(byHand(course, 9), "back");
+    const sent = saveRequestFrom("user-1", back);
+    expect(sent.hole_scores.map((score) => score.hole_number)).toEqual(BACK_HOLES);
+    expect(factsOn(sent, BACK_HOLES)).toEqual([]);
+    expect(reviewedRound(back, course).holes.map((hole) => hole.par)).toEqual(BACK_HOLES.map(() => null));
   });
 });
 
@@ -294,5 +432,91 @@ describe("scanFailure", () => {
 
   it("keeps the server's own reason whole under the title", () => {
     expect(scanFailure("No player row named Tucker.").detail).toBe("No player row named Tucker.");
+  });
+});
+
+describe("the course's holes", () => {
+  const today = "2026-10-15";
+  const front = reviewFromScan(nineCard, today, 9);
+  const eighteenOnCard = reviewFromScan(nineOfEighteenCard, today, 9);
+  const external = (holeCount: number) => {
+    const picked = reviewCourseFrom({ ...pebbleBeachSummary, id: "external:9", source: "external", externalId: "ext-9", holeCount });
+    if ("error" in picked) throw new Error(picked.error);
+    return { ...front, course: picked.course };
+  };
+  const sentFor = (current: ScanReviewDraft) => saveRequestFrom("user-1", current).course_total_holes;
+
+  it("is asked for a front nine at a course that isn't saved, with 18 chosen and nothing sent", () => {
+    expect(front.courseHoles).toBe(18);
+    expect(asksCourseHoles(front)).toBe(true);
+    expect(saveRequestFrom("user-1", front)).not.toHaveProperty("course_total_holes");
+  });
+
+  it("is asked by hand after changing from a saved 18-hole course to a new one", () => {
+    const setup = { course: { id: pebbleBeachCourse.id, name: "Pebble Beach" }, teeBox: "", date: today, holes: 9 as const };
+    const saved = reviewFromSetup(setup, pebbleBeachCourse);
+    expect(asksCourseHoles(saved)).toBe(false);
+    const changed: ScanReviewDraft = { ...saved, course: { status: "named", name: "Muni Nine" } };
+    expect(asksCourseHoles(changed)).toBe(true);
+    expect(saveRequestFrom("user-1", changed)).not.toHaveProperty("course_total_holes");
+    expect(sentFor(withCourseHoles(changed, 9))).toBe(9);
+  });
+
+  it("is asked under a typed name, and by hand", () => {
+    expect(asksCourseHoles({ ...front, course: { status: "named", name: "Muni Nine" } })).toBe(true);
+    const byHand = reviewFromSetup({ course: { id: null, name: "Muni Nine" }, teeBox: "", date: today, holes: 9 }, null);
+    expect(asksCourseHoles(byHand)).toBe(true);
+    expect(sentFor(withCourseHoles(byHand, 9))).toBe(9);
+  });
+
+  it("sends 9 only once the golfer changed it to 9, and nothing when they change it back", () => {
+    const nine = withCourseHoles(front, 9);
+    expect(sentFor(nine)).toBe(9);
+    expect(saveRequestFrom("user-1", withCourseHoles(nine, 18))).not.toHaveProperty("course_total_holes");
+  });
+
+  it("is not asked for a card that shows 18 holes, and sends 18", () => {
+    expect(asksCourseHoles(eighteenOnCard)).toBe(false);
+    expect(sentFor(eighteenOnCard)).toBe(18);
+    expect(sentFor(withCourseHoles(eighteenOnCard, 9))).toBe(18);
+  });
+
+  it("is not asked for a back nine or an 18-hole round, and is not sent", () => {
+    const back = withNine(withCourseHoles(front, 9), "back");
+    expect(asksCourseHoles(back)).toBe(false);
+    expect(saveRequestFrom("user-1", back)).not.toHaveProperty("course_total_holes");
+    expect(asksCourseHoles(draft)).toBe(false);
+    expect(saveRequestFrom("user-1", withCourseHoles(draft, 9))).not.toHaveProperty("course_total_holes");
+    expect(saveRequestFrom("user-1", withNine(eighteenOnCard, "back"))).not.toHaveProperty("course_total_holes");
+  });
+
+  it("is asked again when the front nine comes back", () => {
+    const back = withNine(withCourseHoles(front, 9), "back");
+    expect(sentFor(withNine(back, "front"))).toBe(9);
+    expect(asksCourseHoles(withNine(back, "front"))).toBe(true);
+  });
+
+  it("is not asked, and not sent, for a saved course", () => {
+    const saved = reviewCourseFrom(pebbleBeachSummary);
+    if ("error" in saved) throw new Error(saved.error);
+    const linked = withCourseHoles({ ...front, course: saved.course }, 9);
+    expect(asksCourseHoles(linked)).toBe(false);
+    expect(saveRequestFrom("user-1", linked)).not.toHaveProperty("course_total_holes");
+    expect(saveRequestFrom("user-1", { ...withCourseHoles(eighteenOnCard, 9), course: saved.course })).not.toHaveProperty(
+      "course_total_holes",
+    );
+  });
+
+  it("is asked for a provider's course that comes with no hole count, and sent like any new course", () => {
+    expect(asksCourseHoles(external(0))).toBe(true);
+    expect(sentFor(withCourseHoles(external(0), 9))).toBe(9);
+  });
+
+  it("is not asked, and not sent, for a provider's course that comes with a hole count", () => {
+    for (const count of [9, 18]) {
+      const known = withCourseHoles(external(count), 9);
+      expect(asksCourseHoles(known)).toBe(false);
+      expect(saveRequestFrom("user-1", known)).not.toHaveProperty("course_total_holes");
+    }
   });
 });

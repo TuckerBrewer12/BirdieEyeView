@@ -9,9 +9,10 @@ import {
   ratedHalfMoonBayRound,
   scannedRound,
 } from "@/testing/fixtures/roundDetails";
-import { populatedRounds, storedRounds } from "@/testing/fixtures/rounds";
+import { populatedNines, populatedRounds, populatedUnfinished, storedRounds, storedUnfinished } from "@/testing/fixtures/rounds";
 import { NINE_SCORE, nineCard, scannedTeeCard } from "@/testing/fixtures/scan";
-import { Round } from "../round";
+import type { RoundSummaryDto } from "@/types/api";
+import { Round, holesProgress } from "../round";
 
 describe("Round.fromSummary", () => {
   it("reads the figures the server sent", () => {
@@ -28,6 +29,85 @@ describe("Round.fromSummary", () => {
     const round = Round.fromSummary(populatedRounds[0]);
     expect(round.frontNine.holes.map((h) => h.hole)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
     expect(round.backNine.holes.map((h) => h.hole)).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18]);
+  });
+});
+
+describe("holesProgress", () => {
+  const progress = (holesPlayed: number | null, format: 9 | 18 | null) => holesProgress({ holesPlayed, format });
+
+  it("is how many holes have a score out of the round's holes", () => {
+    expect(progress(14, 18)).toEqual({ played: 14, total: 18 });
+    expect(progress(4, 9)).toEqual({ played: 4, total: 9 });
+  });
+
+  it("keeps an eighteen an eighteen when only nine of its holes were played", () => {
+    expect(progress(9, 18)).toEqual({ played: 9, total: 18 });
+  });
+
+  it("is nothing once every hole has a score", () => {
+    expect(progress(18, 18)).toBeNull();
+    expect(progress(9, 9)).toBeNull();
+  });
+
+  it("tells no holes played from a count that is missing", () => {
+    expect(progress(0, 18)).toEqual({ played: 0, total: 18 });
+    expect(progress(null, 18)).toBeNull();
+    expect(progress(null, 9)).toBeNull();
+  });
+
+  it("is nothing when the round's format isn't known", () => {
+    expect(progress(14, null)).toBeNull();
+  });
+});
+
+describe("holes played on a round list", () => {
+  it("reads the count the server sent, and the round's format", () => {
+    const [fourteen, nineOfEighteen, fourOfNine] = populatedUnfinished.map(Round.fromSummary);
+    expect([fourteen, nineOfEighteen, fourOfNine].map(holesProgress)).toEqual([
+      { played: 14, total: 18 },
+      { played: 9, total: 18 },
+      { played: 4, total: 9 },
+    ]);
+  });
+
+  it("leaves complete rounds without progress", () => {
+    for (const dto of [...populatedRounds, ...populatedNines]) expect(holesProgress(Round.fromSummary(dto))).toBeNull();
+  });
+
+  it("doesn't count the holes again when an older reply has no count", () => {
+    const older = { ...populatedUnfinished[0], holes_played: undefined } as unknown as RoundSummaryDto;
+    const round = Round.fromSummary(older);
+    expect(round.holesPlayed).toBeNull();
+    expect(holesProgress(round)).toBeNull();
+  });
+
+  it("keeps a count of zero as zero", () => {
+    expect(Round.fromSummary({ ...populatedUnfinished[0], holes_played: 0 }).holesPlayed).toBe(0);
+  });
+});
+
+describe("holes played on a round", () => {
+  it("is out of 18 for a round and out of 9 for a nine, from the holes the round was meant to have", () => {
+    const [fourteen, nineOfEighteen, fourOfNine] = storedUnfinished.map((stored) => Round.fromDto(roundResponse(stored)));
+    expect([fourteen, nineOfEighteen, fourOfNine].map(holesProgress)).toEqual([
+      { played: 14, total: 18 },
+      { played: 9, total: 18 },
+      { played: 4, total: 9 },
+    ]);
+  });
+
+  it("follows the holes typed while editing", () => {
+    const round = Round.fromDto(roundResponse(storedUnfinished[0]));
+    const filled = Round.previewEdits(round, { 15: { strokes: 4 }, 16: { strokes: 4 }, 17: { strokes: 3 }, 18: { strokes: 5 } });
+    expect(holesProgress(Round.previewEdits(round, { 15: { strokes: 4 } }))).toEqual({ played: 15, total: 18 });
+    expect(holesProgress(filled)).toBeNull();
+  });
+
+  it("is out of 9 in a scan checked as a nine, and out of 18 otherwise", () => {
+    expect(holesProgress(Round.fromScan(nineCard.round, "front"))).toBeNull();
+    const blankNine = { ...nineCard.round, hole_scores: nineCard.round.hole_scores.map((s, i) => (i === 2 ? { ...s, strokes: null } : s)) };
+    expect(holesProgress(Round.fromScan(blankNine, "front"))).toEqual({ played: 8, total: 9 });
+    expect(holesProgress(Round.fromScan(blankNine))).toEqual({ played: 8, total: 18 });
   });
 });
 
@@ -126,6 +206,18 @@ describe("Round.previewEdits", () => {
     const preview = Round.previewEdits(round, {}, pebbleBeachCourse, "");
     expect(preview.holes[0].yardage).toBeNull();
     expect(preview.frontNine.yards).toBeNull();
+    expect(preview.yards).toBeNull();
+  });
+
+  it("has no total yards while a hole of the round has no yardage", () => {
+    const front = Object.fromEntries(Array.from({ length: 9 }, (_, i) => [i + 1, 380]));
+    const halfKnown = courseResponse({
+      ...halfMoonBayCourse,
+      tees: [{ ...halfMoonBayCourse.tees[0], total_yardage: null, hole_yardages: front }],
+    });
+    const preview = Round.previewEdits(Round.fromDto(measuredRound), {}, halfKnown, "Blue");
+    expect(preview.frontNine.yards).toBe(3420);
+    expect(preview.backNine.yards).toBeNull();
     expect(preview.yards).toBeNull();
   });
 

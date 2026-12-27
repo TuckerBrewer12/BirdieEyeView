@@ -6,6 +6,7 @@ import { HoleScoreShapes } from "@/brand/charts/HoleScoreShapes";
 import { Button, RowButton } from "@/brand/components/Button";
 import { RecordBadges } from "@/brand/components/RecordBadges";
 import { RoundFormatTag } from "@/brand/components/RoundFormatTag";
+import { RoundProgressTag } from "@/brand/components/RoundProgressTag";
 import { StatValue } from "@/brand/components/Stat";
 import { ToParPill } from "@/brand/components/ToParPill";
 import { toParLabel, toParTextClass } from "@/brand/theme";
@@ -144,6 +145,7 @@ function RoundListRow({ round, records = [], onClick, onLinkClick }: Omit<RoundL
       <div className="flex shrink-0 flex-col items-end gap-1.5 md:row-span-2 md:flex-row md:items-center md:gap-4">
         <span className="text-heading leading-none font-bold text-foreground md:text-figure-lg">{round.score ?? MISSING}</span>
         <ToParPill toPar={round.toPar} size="row-lg" ground="muted" />
+        <RoundProgressTag round={round} />
       </div>
       <ChevronRight aria-hidden className="hidden size-4 shrink-0 text-muted-foreground md:row-span-2 md:block" />
 
@@ -179,6 +181,7 @@ function RoundHistoryRow({ round, onClick }: Omit<RoundHistoryProps, "variant">)
       <span className="flex shrink-0 flex-col items-end gap-1 md:flex-row md:items-center md:gap-4">
         <span className="text-xl leading-none font-bold text-foreground md:text-title">{round.score ?? MISSING}</span>
         <ToParPill toPar={round.toPar} size="row" ground="muted" />
+        <RoundProgressTag round={round} />
       </span>
     </RowButton>
   );
@@ -259,18 +262,20 @@ function RoundCompact({ round, layout = "inline", onClick }: Omit<RoundCompactPr
     >
       {stacked ? (
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 items-center gap-2 overflow-hidden">
             <span className="truncate text-subhead text-foreground">{courseName}</span>
             <RoundFormatTag format={round.format} />
+            <RoundProgressTag round={round} />
           </span>
           <span className="text-body text-muted-foreground">{date}</span>
         </span>
       ) : (
         <>
           <span className="text-body-lg text-muted-foreground">{date}</span>
-          <span className="flex min-w-0 items-center gap-2">
+          <span className="flex min-w-0 items-center gap-2 overflow-hidden">
             <span className="truncate text-subhead text-foreground">{courseName}</span>
             <RoundFormatTag format={round.format} />
+            <RoundProgressTag round={round} />
           </span>
           <span>{round.holes.length > 0 && <HoleScoreBars holes={round.holes} variant="strip" size="sm" />}</span>
         </>
@@ -299,6 +304,7 @@ function RoundSummaryBox({ round, holes = "nines", frame = "outline" }: Omit<Rou
         <div className="flex items-baseline gap-1.5">
           <StatValue size="lg">{round.score ?? MISSING}</StatValue>
           <ToParPill toPar={round.toPar} ground="muted" />
+          <RoundProgressTag round={round} />
         </div>
       </div>
       {holes === "strip" ? (

@@ -68,6 +68,7 @@ export interface RoundSummary {
   id: string;
   date: string | null;
   format: RoundFormat | null;
+  holesPlayed: number | null;
   course: Pick<RoundCourse, "id" | "name"> | null;
   teeBox: string | null;
   holes: HoleSummary[];
@@ -169,12 +170,18 @@ function formatOf(holes: number | null): RoundFormat | null {
   return holes === 9 || holes === 18 ? holes : null;
 }
 
+function formatOfIntended(intended: readonly number[] | null | undefined): RoundFormat | null {
+  if (!intended) return null;
+  return intended.length === 9 ? 9 : 18;
+}
+
 function fromSummary(dto: RoundSummaryDto): RoundSummary {
   const holes = dto.hole_scores.map(holeSummary);
   return {
     id: dto.id,
     date: dto.date,
     format: formatOf(dto.holes),
+    holesPlayed: dto.holes_played ?? null,
     course: { id: dto.course_id, name: dto.course_name },
     teeBox: dto.tee_box,
     holes,
@@ -214,7 +221,7 @@ function fromDto(dto: RoundDto): Round {
     holesPlayed: dto.holes_played,
     courseHandicap: dto.course_handicap,
     netScore: dto.net_score,
-    format: null,
+    format: formatOfIntended(dto.intended_holes),
     bestRank: null,
     worstRank: null,
     worstStretch: dto.worst_stretch && {
@@ -319,7 +326,7 @@ function previewEdits(round: Round, edits: HoleEdits, course?: CourseDto | null,
       : yardsCleared
         ? null
         : round.courseHandicap;
-  const roundYards = tee ? tee.total_yardage ?? sumIfAll(Object.values(tee.hole_yardages)) : yardsCleared ? null : round.yards;
+  const roundYards = tee ? tee.total_yardage ?? sumIfAll(holes.map((hole) => hole.yardage)) : yardsCleared ? null : round.yards;
   const scoreCounts = Object.fromEntries(SCORE_KINDS.map((kind) => [kind, 0])) as ScoreCounts;
   for (const hole of holes) if (hole.kind) scoreCounts[hole.kind] += 1;
   return {
@@ -397,7 +404,7 @@ function fromScan(scan: ScannedRoundDto, playedNine: PlayedNine | null = null): 
     gir: null,
     yards: null,
     scoreCounts: Object.fromEntries(SCORE_KINDS.map((kind) => [kind, 0])) as ScoreCounts,
-    format: null,
+    format: playedNine ? 9 : 18,
     bestRank: null,
     worstRank: null,
     holesPlayed: 0,
@@ -407,6 +414,11 @@ function fromScan(scan: ScannedRoundDto, playedNine: PlayedNine | null = null): 
     playedNine,
   };
   return previewEdits(unread, {}, course, scan.tee_box);
+}
+
+export function holesProgress(round: Pick<RoundSummary, "holesPlayed" | "format">) {
+  const { holesPlayed: played, format: total } = round;
+  return played == null || total == null || played >= total ? null : { played, total };
 }
 
 export const Round = { fromSummary, fromDto, detailFromDto, fromScan, previewEdits };

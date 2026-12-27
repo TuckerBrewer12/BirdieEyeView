@@ -11,6 +11,7 @@ export const SAMPLE_ROUND: RoundSummary = Round.fromSummary({
   course_name: "Half Moon Bay Golf Links",
   tee_box: "blue",
   holes: 18,
+  holes_played: 18,
   total_score: 79,
   to_par: 8,
   front_nine: 39,

@@ -5657,6 +5657,17 @@
             ],
             "title": "Holes"
           },
+          "holes_played": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Holes Played"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -5727,6 +5738,7 @@
           "tee_box",
           "date",
           "holes",
+          "holes_played",
           "total_score",
           "to_par",
           "front_nine",
@@ -5803,6 +5815,22 @@
               }
             ],
             "title": "Course Name"
+          },
+          "course_total_holes": {
+            "anyOf": [
+              {
+                "enum": [
+                  9,
+                  18
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many holes a new course has, sent with its front nine.",
+            "title": "Course Total Holes"
           },
           "date": {
             "anyOf": [
@@ -6310,12 +6338,28 @@
             },
             "title": "Tees",
             "type": "array"
+          },
+          "total_holes": {
+            "anyOf": [
+              {
+                "enum": [
+                  9,
+                  18
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Holes"
           }
         },
         "required": [
           "name",
           "location",
           "par",
+          "total_holes",
           "holes",
           "tees"
         ],

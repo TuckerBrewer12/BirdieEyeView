@@ -98,6 +98,18 @@ export class RoundsRobot {
     return this;
   }
 
+  async seesProgressTags(labels: string[]): Promise<this> {
+    await expect(this.page.locator("[data-slot=round-progress-tag]")).toHaveText(labels);
+    return this;
+  }
+
+  async seesRoundWithoutProgressTag(courseName: string): Promise<this> {
+    const row = this.page.locator('[data-slot="round-preview"]').filter({ hasText: courseName });
+    await expect(row.first()).toBeVisible();
+    await expect(row.locator("[data-slot=round-progress-tag]")).toHaveCount(0);
+    return this;
+  }
+
   async filterByCourse(name: string): Promise<this> {
     await this.page.getByRole("button", { name: "Course", exact: true }).click();
     await this.page

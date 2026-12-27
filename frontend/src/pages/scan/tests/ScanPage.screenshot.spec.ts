@@ -4,6 +4,7 @@ import {
   SCANNED_COURSE_NAME,
   backNineCard,
   nineCard,
+  nineOfEighteenCard,
   scannedCard,
   scannedTeeCard,
   twoGolfersNine,
@@ -219,4 +220,25 @@ test("manual entry with a course picked", async ({ scan }) => {
   await scan.chooseTee("Blue");
   await scan.seesTee("Blue");
   await scan.capture("scan-manual-course-picked.png");
+});
+
+test("a front nine at a new course, with 9 holes chosen for the course", async ({ scan }) => {
+  await scan.open({ scan: nineCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.chooseCourseHoles(9);
+  await scan.seesCourseHoles(9);
+  await scan.capture("scan-review-course-holes.png");
+});
+
+test("a front nine from a card showing 18 holes", async ({ scan }) => {
+  await scan.open({ scan: nineOfEighteenCard });
+  await scan.chooseScorecard();
+  await scan.chooseHoles(9);
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.seesNoCourseHolesField();
+  await scan.capture("scan-review-nine-of-eighteen.png");
 });

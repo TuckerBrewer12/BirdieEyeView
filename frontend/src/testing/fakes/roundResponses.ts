@@ -282,6 +282,7 @@ export function summaryResponse(
     tee_box: round.tee_box,
     date: round.date,
     holes: roundFormat(round),
+    holes_played: holesPlayed(round),
     total_score,
     to_par,
     front_nine,

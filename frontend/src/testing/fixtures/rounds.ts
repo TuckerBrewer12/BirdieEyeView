@@ -98,10 +98,52 @@ export const storedNines: StoredRound[] = [
   ),
 ];
 
+function withBlanks(round: StoredRound, holes: number): StoredRound {
+  const played = round.hole_scores.length;
+  const blanks = Array.from({ length: holes - played }, (_, i) => ({
+    hole_number: played + i + 1,
+    strokes: null,
+    putts: null,
+    fairway_hit: null,
+    green_in_regulation: null,
+    par_played: STANDARD_PAR[played + i] ?? 4,
+    handicap_played: null,
+  }));
+  return { ...round, hole_scores: [...round.hole_scores, ...blanks] };
+}
+
+export const storedUnfinished: StoredRound[] = [
+  withBlanks(
+    played(
+      { id: "round-fourteen", course: halfMoonBay, tee_box: "Blue", date: "2026-07-04T18:00:00.000Z", notes: null },
+      [5, 4, 3, 4, 6, 4, 8, 3, 5, 4, 3, 3, 6, 4],
+      { putts: 24, gir: 4, fairways: 5 },
+    ),
+    18,
+  ),
+  withBlanks(
+    played(
+      { id: "round-nine-of-eighteen", course: halfMoonBay, tee_box: "White", date: "2026-07-03T18:00:00.000Z", notes: null },
+      [4, 4, 3, 5, 4, 4, 5, 3, 5],
+      { putts: 16, gir: 3, fairways: 4 },
+    ),
+    18,
+  ),
+  withBlanks(
+    played(
+      { id: "round-four-of-nine", course: twilightNine, tee_box: "White", date: "2026-07-02T18:00:00.000Z", notes: null },
+      [5, 5, 4, 6],
+      { putts: 8, gir: 1, fairways: 2 },
+    ),
+    9,
+  ),
+];
+
 const storedRanks = listRanks(storedRounds);
 export const populatedRounds: RoundSummaryDto[] = storedRounds.map((round, i) => summaryResponse(round, storedRanks[i]));
 const nineRanks = listRanks(storedNines);
 export const populatedNines: RoundSummaryDto[] = storedNines.map((round, i) => summaryResponse(round, nineRanks[i]));
+export const populatedUnfinished: RoundSummaryDto[] = storedUnfinished.map((round) => summaryResponse(round));
 
 export function nRounds(count: number): StoredRound[] {
   return Array.from({ length: count }, (_, i) => {

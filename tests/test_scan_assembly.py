@@ -499,12 +499,6 @@ def test_a_positional_read_of_a_printed_back_nine_is_aligned_to_holes_10_to_18_b
     assert result["course"]["tees"][0]["hole_yardages"] == {str(n): 400 for n in range(10, 19)}
 
 
-def test_a_printed_back_nine_read_for_eighteen_holes_keeps_todays_positions():
-    parsed = ParsedScorecardRows(hole_numbers=list(range(10, 19)), score_row=BACK_STROKES + [None] * 9)
-
-    assert played_holes(parsed) == dict(zip(range(1, 19), BACK_STROKES + [None] * 9))
-
-
 def test_a_back_nine_card_read_from_plain_text_returns_holes_10_to_18():
     text = "\n".join([
         "Hole 10 11 12 13 14 15 16 17 18 In",
@@ -570,3 +564,33 @@ def test_a_score_filled_from_shots_and_putts_is_not_one_of_the_nine_holes_that_e
 
     assert assembly.round["hole_scores"][9]["putts"] == recovered_putts
     assert assembly.calculated == filled
+
+
+READ_YARDS = [300 + n for n in range(1, 19)]
+
+
+@pytest.mark.parametrize(
+    ("total_holes", "read", "yards", "indexes"),
+    [
+        (18, {}, {n: 300 + n for n in range(1, 19)}, {n: n for n in range(1, 19)}),
+        (18, {"extraction_mode": "positional"}, {}, {}),
+        (18, {"tee_rows": [{"label": "BLUE", "yardages": [3010, *READ_YARDS[1:]]}]},
+         {n: 300 + n for n in range(2, 19)}, {n: n for n in range(1, 19)}),
+        (18, {"handicap_row": [18, *range(2, 19)]}, {n: 300 + n for n in range(1, 19)}, {n: n for n in range(2, 18)}),
+        (9, {"nine_holes_played": True, "score_row": [None] * 9 + [4] * 9}, {}, {}),
+    ],
+    ids=["read by column", "read by position", "yardage too long", "index printed twice", "not a hole of the course"],
+)
+def test_an_owned_course_takes_only_the_facts_the_card_is_sure_of(total_holes, read, yards, indexes):
+    course = Course(name="Oak Links", user_id="user-1", total_holes=total_holes, tees=[Tee(color="Blue")])
+    parsed = ParsedScorecardRows(**{
+        "extraction_mode": "2d_column", "par_row": [4] * 18, "score_row": [4] * 18, "handicap_row": list(range(1, 19)),
+        "tee_rows": [{"label": "BLUE", "yardages": READ_YARDS}],
+    } | read)
+
+    scanned = assemble_scan(parsed, course=course, to_par_scoring=False).round["course"]
+
+    assert [(tee["color"], tee["hole_yardages"]) for tee in scanned["tees"]] == [
+        ("Blue", {str(n): y for n, y in yards.items()})
+    ]
+    assert {hole["number"]: hole["handicap"] for hole in scanned["holes"] if "handicap" in hole} == indexes

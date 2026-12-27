@@ -4,12 +4,15 @@ import {
   holeFiguresAfter,
   isoDay,
   playedNineOf,
+  courseHoleCount,
   renumberedScan,
   rowsRecordedIn,
+  scanHoleCount,
   scanOnNine,
   scansOneNine,
   shiftedHoles,
   type CardRow,
+  type CourseHoleCount,
   type HoleEdits,
   type PlayedNine,
   type RoundFormat,
@@ -41,7 +44,7 @@ export interface ManualSetup {
 }
 
 export type ReviewCourse =
-  | { status: "linked"; id: string | null; externalId: string | null; name: string }
+  | { status: "linked"; id: string | null; externalId: string | null; name: string; holeCount: number | null }
   | { status: "named"; name: string }
   | { status: "picking"; name: string | null };
 
@@ -53,6 +56,8 @@ export interface ScanReviewDraft {
   course: ReviewCourse;
   nine: PlayedNine | null;
   recorded: readonly CardRow[] | null;
+  courseHoles: CourseHoleCount;
+  cardHoles: CourseHoleCount | null;
 }
 
 export function todayIso(now: Date = new Date()): string {
@@ -76,6 +81,7 @@ export function reviewFromScan(
   today: string,
   format: RoundFormat = 18,
   recorded: readonly CardRow[] = rowsRecordedIn(result),
+  coursePickedFirst = false,
 ): ScanReviewDraft {
   const { round } = result;
   const nine = playedNineOf(format, round.hole_scores.map((score) => score.hole_number));
@@ -88,14 +94,25 @@ export function reviewFromScan(
     course: { status: "picking", name: round.course?.name ?? null },
     nine,
     recorded,
+    courseHoles: 18,
+    cardHoles: coursePickedFirst ? null : courseHoleCount(round.course?.total_holes),
   };
 }
 
 export function reviewFromSetup(setup: ManualSetup, course: CourseDto | null): ScanReviewDraft {
   const nine = playedNineOf(setup.holes);
-  const layout = course != null && course.holes.length > 0
-    ? course.holes.map((hole, i) => ({ number: hole.number ?? i + 1, par: hole.par, handicap: hole.handicap }))
-    : Array.from({ length: 18 }, (_, i) => ({ number: i + 1, par: null, handicap: null }));
+  const holeCount = courseHoleCount(course?.total_holes);
+  const known = new Map((course?.holes ?? []).map((hole, i) => [hole.number ?? i + 1, hole]));
+  const numbers = holeCount
+    ? Array.from({ length: holeCount }, (_, i) => i + 1)
+    : known.size > 0
+      ? [...known.keys()]
+      : Array.from({ length: 18 }, (_, i) => i + 1);
+  const layout = numbers.map((number) => ({
+    number,
+    par: known.get(number)?.par ?? null,
+    handicap: known.get(number)?.handicap ?? null,
+  }));
   const holes = nine ? layout.filter((hole) => FRONT_HOLES.some((front) => front === hole.number)) : layout;
   const tees: ScannedTeeDto[] = (course?.tees ?? []).map((tee) => ({
     color: tee.color,
@@ -117,7 +134,14 @@ export function reviewFromSetup(setup: ManualSetup, course: CourseDto | null): S
   const scan: ScanDto = {
     round: {
       course: setup.course
-        ? { name: setup.course.name, location: course?.location ?? null, par: course?.par ?? null, holes, tees }
+        ? {
+            name: setup.course.name,
+            location: course?.location ?? null,
+            par: course?.par ?? null,
+            total_holes: holeCount,
+            holes,
+            tees,
+          }
         : null,
       tee_box: setup.teeBox || null,
       date: setup.date,
@@ -136,12 +160,14 @@ export function reviewFromSetup(setup: ManualSetup, course: CourseDto | null): S
     date: setup.date,
     teeBox: setup.teeBox || null,
     course: picked?.id
-      ? { status: "linked", id: picked.id, externalId: null, name: picked.name }
+      ? { status: "linked", id: picked.id, externalId: null, name: picked.name, holeCount }
       : picked
         ? { status: "named", name: picked.name }
         : { status: "picking", name: null },
     nine,
     recorded: null,
+    courseHoles: 18,
+    cardHoles: null,
   };
 }
 
@@ -151,12 +177,37 @@ export function withNine(draft: ScanReviewDraft, nine: PlayedNine): ScanReviewDr
   return { ...draft, nine, holes };
 }
 
+function atNewCourse(draft: ScanReviewDraft): boolean {
+  const { course } = draft;
+  const saved = course.status === "linked" && (course.id !== null || courseHoleCount(course.holeCount) !== null);
+  return draft.nine === "front" && !saved;
+}
+
+export function asksCourseHoles(draft: ScanReviewDraft): boolean {
+  return atNewCourse(draft) && draft.cardHoles !== 18;
+}
+
+export function withCourseHoles(draft: ScanReviewDraft, courseHoles: CourseHoleCount): ScanReviewDraft {
+  return { ...draft, courseHoles };
+}
+
+function courseTotalHoles(draft: ScanReviewDraft): Partial<Pick<SaveScanRequestDto, "course_total_holes">> {
+  if (!atNewCourse(draft)) return {};
+  if (draft.cardHoles === 18) return { course_total_holes: 18 };
+  return draft.courseHoles === 9 ? { course_total_holes: 9 } : {};
+}
+
+export function reviewedScan(draft: ScanReviewDraft): ScanDto {
+  const picked = draft.course.status === "linked" ? draft.course.holeCount : null;
+  return scanOnNine(draft.scan, draft.nine, scanHoleCount(draft.scan, picked));
+}
+
 export function onNineHoleLayout(draft: ScanReviewDraft): ScanReviewDraft {
   if (draft.nine !== "back") return draft;
   const holes = Object.entries(draft.holes)
     .filter(([hole]) => Number(hole) >= 10)
     .map(([hole, edit]) => [Number(hole) - 9, edit]);
-  return { ...draft, scan: renumberedScan(scanOnNine(draft.scan, "back"), -9), holes: Object.fromEntries(holes), nine: "front" };
+  return { ...draft, scan: renumberedScan(reviewedScan(draft), -9), holes: Object.fromEntries(holes), nine: "front" };
 }
 
 export function withHoleEdit(draft: ScanReviewDraft, hole: number, edit: HoleEdits[number]): ScanReviewDraft {
@@ -176,6 +227,7 @@ export function reviewCourseFrom(course: CourseSummary): { course: ReviewCourse 
       id: external ? null : course.id,
       externalId: course.externalId,
       name: course.name ?? course.id,
+      holeCount: course.holeCount,
     },
   };
 }
@@ -192,7 +244,7 @@ function withFiguresWorkedOutAgain(scan: ScanDto, draft: ScanReviewDraft): ScanD
 
 export function reviewedRound(draft: ScanReviewDraft, linkedCourse: CourseDto | null): Round {
   const { holes, teeBox, course } = draft;
-  const scan = withFiguresWorkedOutAgain(scanOnNine(draft.scan, draft.nine), draft);
+  const scan = withFiguresWorkedOutAgain(reviewedScan(draft), draft);
   const asRead = Round.fromScan({ ...scan.round, tee_box: teeBox }, draft.nine ?? nineOfCourse(linkedCourse));
   const played = Round.previewEdits(asRead, holes, linkedCourse, teeBox);
   return {
@@ -214,7 +266,7 @@ function nineOfCourse(course: CourseDto | null): PlayedNine | null {
 
 export function saveRequestFrom(userId: string, draft: ScanReviewDraft): SaveScanRequestDto {
   const { course: picked, teeBox, holes } = draft;
-  const scan = scanOnNine(draft.scan, draft.nine);
+  const scan = reviewedScan(draft);
   const course = scan.round.course;
   const courseName = picked.name ?? course?.name ?? null;
 
@@ -242,6 +294,7 @@ export function saveRequestFrom(userId: string, draft: ScanReviewDraft): SaveSca
     tee_box: teeBox,
     ...teeRatings,
     ...(draft.nine ? { nine: draft.nine } : {}),
+    ...courseTotalHoles(draft),
     date: draft.date,
     hole_scores: scan.round.hole_scores.map((score) => {
       const hole = score.hole_number;

@@ -67,7 +67,7 @@ async def test_fill_hole_gaps_gives_a_repeated_handicap_to_the_first_hole_that_c
 
     await fill_hole_gaps(conn, COURSE_ID, 18, [Hole(number=number, handicap=5) for number in (1, 2, 3)])
 
-    assert conn.executed == [(COURSE_ID, 1, None, 5), (COURSE_ID, 2, None, 5), (COURSE_ID, 3, None, None)]
+    assert conn.executed == [(COURSE_ID, 1, None, 5), (COURSE_ID, 2, None, 5)]
 
 
 @pytest.mark.asyncio

@@ -17,6 +17,7 @@ import {
   cardContext,
   cardRows,
   playedNineOf,
+  scanHoleCount,
   scanOnNine,
   scanStepAt,
   type CardFacts,
@@ -142,7 +143,7 @@ export function useTryItYourselfViewModel(
   const round = useMemo(() => {
     if (!result) return null;
     const nine = playedNineOf(card.holes, result.round.hole_scores.map((score) => score.hole_number));
-    return Round.fromScan(scanOnNine(result, nine).round, nine);
+    return Round.fromScan(scanOnNine(result, nine, scanHoleCount(result)).round, nine);
   }, [result, card.holes]);
 
   return {

@@ -86,6 +86,12 @@ export function CourseDetailPage({ userId }: { userId: string }) {
 
           <CourseScorecard teeLine={viewModel.teeLine} nines={viewModel.nines} played={viewModel.played} />
 
+          {viewModel.missingNine && (
+            <Alert tone="info" variant="outline" data-slot="missing-nine">
+              <AlertDescription>{viewModel.missingNine}</AlertDescription>
+            </Alert>
+          )}
+
           {viewModel.played ? (
             <div className="grid grid-cols-1 gap-3.5 md:grid-cols-course-record md:gap-4">
               <CourseRecordCard figures={viewModel.record} onOpenRound={(id) => void navigate(`/rounds/${id}`)} />

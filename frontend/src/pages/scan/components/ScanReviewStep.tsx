@@ -17,6 +17,8 @@ import {
   Input,
   PageTitle,
   PlayedNinePicker,
+  RoundFormatPicker,
+  RoundProgressTag,
   RoundScorecard,
 } from "@/brand";
 import { formatCourseName } from "@/domain/course";
@@ -92,6 +94,13 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
               </Field>
             </div>
             {review.nine && <PlayedNinePicker nine={review.nine} onChange={review.setNine} />}
+            {review.asksCourseHoles && (
+              <RoundFormatPicker
+                label="Course holes"
+                format={review.courseHoles}
+                onChange={review.setCourseHoles}
+              />
+            )}
           </CardContent>
         </Card>
       </div>
@@ -100,7 +109,12 @@ export function ScanReviewStep({ review, title, manual, photoUrl, onStartOver }:
         round={round}
         teeBox={review.teeBox || null}
         toCheck={toCheck}
-        action={<span className="text-body-sm">Tap any score to edit</span>}
+        action={
+          <>
+            <RoundProgressTag round={round} />
+            <span className="text-body-sm">Tap any score to edit</span>
+          </>
+        }
         edits={{
           onStrokesChange: review.setStrokes,
           onPuttsChange: review.setPutts,

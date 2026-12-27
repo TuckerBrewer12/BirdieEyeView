@@ -1,4 +1,4 @@
-import { Card, ScoreMixBar, Stat, StatLabel, StatUnit, StatValue, ToParPill } from "@/brand";
+import { Card, RoundProgressTag, ScoreMixBar, Stat, StatLabel, StatUnit, StatValue, ToParPill } from "@/brand";
 import type { Round } from "@/domain";
 import { summaryFigures } from "../roundDetailModel";
 
@@ -13,6 +13,7 @@ export function RoundSummaryCard({ round }: { round: Round }) {
         <div className="flex items-baseline gap-2">
           <StatValue size="card">{round.score ?? "—"}</StatValue>
           <ToParPill toPar={round.toPar} ground="muted" />
+          <RoundProgressTag round={round} />
         </div>
       </Stat>
       {summaryFigures(round).map((figure) => (

@@ -24,6 +24,7 @@ class ScannedCourse(ResponseModel):
     name: Optional[str] = None
     location: Optional[str] = None
     par: Optional[int] = None
+    total_holes: Optional[Literal[9, 18]] = None
     holes: List[ScannedHole] = Field(default_factory=list)
     tees: List[ScannedTee] = Field(default_factory=list)
 

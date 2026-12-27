@@ -39,6 +39,7 @@ def make_scan_database():
                 update={"id": str(uuid4()), "user_id": user_id}
             )
         ),
+        lock_course=AsyncMock(side_effect=lambda *_args: courses.get_course.return_value),
         fill_course_gaps=AsyncMock(),
         apply_verified_scan=AsyncMock(),
     )
@@ -89,9 +90,9 @@ def make_course(*, owner: str | None = None, external_id: str | None = None, blu
 def provider_tees(*, blue=BLUE, pars=PARS, blue_rating=(71.2, 125)):
     return [
         ProviderTee(
-            "male", "Championship", dict(enumerate(pars, start=1)), dict(enumerate(blue, start=1)), *blue_rating
+            "male", "Championship", dict(enumerate(pars, start=1)), dict(enumerate(blue, start=1)), len(pars), *blue_rating
         ),
-        ProviderTee("male", "White", dict(enumerate(PARS, start=1)), dict(enumerate(WHITE, start=1))),
+        ProviderTee("male", "White", dict(enumerate(PARS, start=1)), dict(enumerate(WHITE, start=1)), len(PARS)),
     ]
 
 
@@ -435,7 +436,7 @@ async def test_typed_name_creates_user_course_without_location_or_provider_call(
 async def test_typed_name_reuses_users_exact_name_course():
     service, db, _ = make_service()
     own = make_course(owner="user-1")
-    db.courses.find_owned_course_by_exact_name.return_value = own
+    db.courses.find_owned_course_by_exact_name.return_value = db.courses.get_course.return_value = own
 
     saved = await save(service, make_save_request())
 
@@ -508,8 +509,8 @@ async def test_no_tee_selection_stays_unselected():
 
 def test_scan_matches_provider_by_yardage_across_groups_and_names():
     scanned = make_course()
-    female = ProviderTee("female", "Red", dict(enumerate([5, *PARS[1:]], start=1)), dict(enumerate(WHITE, start=1)))
-    male = ProviderTee("male", "Forward", dict(enumerate(PARS, start=1)), dict(enumerate(WHITE, start=1)))
+    female = ProviderTee("female", "Red", dict(enumerate([5, *PARS[1:]], start=1)), dict(enumerate(WHITE, start=1)), len(PARS))
+    male = ProviderTee("male", "Forward", dict(enumerate(PARS, start=1)), dict(enumerate(WHITE, start=1)), len(PARS))
     blue = provider_tees()[0]
 
     assert ScanService._scan_matches_provider(scanned, [female, male, blue])

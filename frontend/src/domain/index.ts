@@ -67,7 +67,7 @@ export type { ShareMessage } from "./share";
 
 export { formatHandicapIndex, formatCourseHandicap } from "./handicap";
 
-export { Round, roundDayAndTee, roundLine } from "./round";
+export { Round, holesProgress, roundDayAndTee, roundLine } from "./round";
 export type {
   CourseEdit,
   HoleEdits,
@@ -97,6 +97,7 @@ export {
   cardRows,
   holeFiguresAfter,
   holesToFill,
+  courseHoleCount,
   nameRowOf,
   notesToCheck,
   notesWithGaps,
@@ -104,9 +105,10 @@ export {
   recordedRowsFrom,
   renumberedScan,
   rowsRecordedIn,
+  scanHoleCount,
   scanOnNine,
   scansOneNine,
   shiftedHoles,
   strokesToCheck,
 } from "./scan";
-export type { CardFacts, CardRow, ReviewNote, ScoresWrittenAs } from "./scan";
+export type { CardFacts, CardRow, CourseHoleCount, ReviewNote, ScoresWrittenAs } from "./scan";

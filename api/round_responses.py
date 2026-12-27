@@ -73,6 +73,7 @@ def round_summary(
         tee_box=round_.tee_box,
         date=round_.date,
         holes=el.round_format(round_),
+        holes_played=round_.holes_played(),
         total_score=round_.calculate_total_score(),
         to_par=round_.total_to_par(),
         front_nine=round_.calculate_front_nine(),
