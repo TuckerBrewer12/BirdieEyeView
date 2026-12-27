@@ -140,6 +140,23 @@ export class CourseDetailRobot {
     return this;
   }
 
+  async seesCourseLine(line: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=course-title]")).toContainText(line);
+    await expect(this.page.locator("[data-slot=course-title]")).not.toContainText("Par");
+    return this;
+  }
+
+  async seesMissingNineNote(note: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=missing-nine]")).toHaveText(note);
+    return this;
+  }
+
+  async seesNoMissingNineNote(): Promise<this> {
+    await expect(this.page.locator("[data-slot=course-scorecard]")).toBeVisible();
+    await expect(this.page.locator("[data-slot=missing-nine]")).toHaveCount(0);
+    return this;
+  }
+
   async seesTeeLine(line: string): Promise<this> {
     await expect(this.page.locator("[data-slot=course-scorecard]").getByText(line, { exact: true })).toBeVisible();
     return this;

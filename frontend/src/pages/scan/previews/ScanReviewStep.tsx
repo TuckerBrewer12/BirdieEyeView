@@ -1,12 +1,13 @@
 import { notesToCheck, strokesToCheck } from "@/domain";
-import { backNineCard, unsureCard, unsureNineCard } from "@/testing/fixtures/scan";
+import { backNineCard, nineCard, unsureCard, unsureNineCard } from "@/testing/fixtures/scan";
 import { ScanReviewStep } from "../components/ScanReviewStep";
-import { reviewedRound, reviewFromScan } from "../scanModel";
+import { asksCourseHoles, reviewedRound, reviewFromScan } from "../scanModel";
 import type { ScanReviewViewModel } from "../useScanReviewViewModel";
 
 const noop = () => {};
 const draft = reviewFromScan(unsureCard, "2026-10-15");
 const backNine = reviewFromScan(backNineCard, "2026-10-15", 9);
+const frontNine = reviewFromScan(nineCard, "2026-10-15", 9);
 
 const review: ScanReviewViewModel = {
   round: reviewedRound(draft, null),
@@ -28,6 +29,9 @@ const review: ScanReviewViewModel = {
   changeCourse: noop,
   nine: draft.nine,
   setNine: noop,
+  asksCourseHoles: false,
+  courseHoles: 18,
+  setCourseHoles: noop,
   tees: [],
   teeBox: draft.teeBox ?? "",
   setTeeBox: noop,
@@ -49,11 +53,21 @@ const nineReview: ScanReviewViewModel = {
   nine: backNine.nine,
 };
 
+const newCourseReview: ScanReviewViewModel = {
+  ...nineReview,
+  round: reviewedRound(frontNine, null),
+  notes: [],
+  nine: frontNine.nine,
+  asksCourseHoles: asksCourseHoles(frontNine),
+  courseHoles: 9,
+};
+
 export default function ScanReviewStepPreview() {
   return (
     <div className="flex flex-col gap-10">
       <ScanReviewStep review={review} title="Check your card" manual={false} photoUrl="/hero/physical-card.jpg" onStartOver={noop} />
       <ScanReviewStep review={nineReview} title="Check your card" manual={false} photoUrl={null} onStartOver={noop} />
+      <ScanReviewStep review={newCourseReview} title="Check your card" manual={false} photoUrl={null} onStartOver={noop} />
     </div>
   );
 }

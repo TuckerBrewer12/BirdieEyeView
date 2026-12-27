@@ -1,4 +1,7 @@
+import pytest
+
 from models import Course, Tee
+from models.tee import match_tees
 from services.scan_service import ScannedTee, ScanService
 
 
@@ -46,3 +49,30 @@ def test_canonicalize_played_tee_box_never_invents_a_selection() -> None:
 
     assert service._canonicalize_played_tee_box(course, None, []) is None
     assert service._canonicalize_played_tee_box(course, None, scan_tees) is None
+
+
+FRONT = {n: 300 + 5 * n for n in range(1, 10)}
+BACK = {n: 300 + 5 * n for n in range(10, 19)}
+
+
+def shorter(yardages: dict, by: int) -> dict:
+    return {n: yards - by for n, yards in yardages.items()}
+
+
+@pytest.mark.parametrize(
+    ("card", "course", "expected"),
+    [
+        ({"BLUE TEES": BACK}, {"Blue": FRONT}, {"BLUE TEES": "Blue"}),
+        ({"Blue/White Combo": BACK}, {"Blue": FRONT}, {}),
+        ({"Blue": BACK}, {"Blue/White Combo": FRONT}, {}),
+        ({"Blue Tees": BACK}, {"Blue": FRONT, "Blue Senior": shorter(FRONT, 60)}, {}),
+        ({"Blue Tees": BACK, "Blue Senior": shorter(BACK, 60)}, {"Blue": FRONT}, {}),
+        ({"Championship": BACK}, {"Back": FRONT}, {}),
+        ({"Blue Tees": BACK | {9: 500}}, {"Blue": FRONT}, {}),
+        ({"White": shorter(FRONT, 10) | BACK}, {"Blue": FRONT}, {}),
+        ({"Championship": FRONT | BACK}, {"Blue": FRONT}, {"Championship": "Blue"}),
+        ({"Blue Tees": FRONT | BACK, "blue": BACK}, {"Blue": FRONT}, {"blue": "Blue"}),
+    ],
+)
+def test_a_card_tee_is_a_course_tee_only_when_nothing_else_could_be(card, course, expected):
+    assert match_tees(card, course) == expected

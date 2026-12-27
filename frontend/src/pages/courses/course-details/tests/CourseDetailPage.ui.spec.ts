@@ -1,7 +1,12 @@
 import { test } from "./CourseDetailPage.robot";
 import { populatedCourses } from "../../../../testing/fixtures/courses";
 import { halfMoonBayAnalytics } from "../../../../testing/fixtures/courseAnalytics";
-import { halfMoonBayCourse } from "../../../../testing/fixtures/roundDetails";
+import {
+  backNineOnlyCourse,
+  frontNineOnlyCourse,
+  halfMoonBayCourse,
+  muniNineCourse,
+} from "../../../../testing/fixtures/roundDetails";
 import { storedRounds } from "../../../../testing/fixtures/rounds";
 
 test("opening a course URL and back returns to the list", async ({ courseDetail }) => {
@@ -76,4 +81,27 @@ test("hovering a hole in greens and putts shows its GIR and putts", async ({ cou
   await courseDetail.seesPerformance();
   await courseDetail.hoverGreensAndPuttsHole(3);
   await courseDetail.seesGreensAndPuttsHoverCard(["Hole 3", "GIR 50%", "Putts 2.0"]);
+});
+
+test("a course with only the front nine known says the back nine is missing, with no course par or total yards", async ({
+  courseDetail,
+}) => {
+  await courseDetail.open(frontNineOnlyCourse);
+  await courseDetail.seesMissingNineNote("Back nine not added yet. Scan it to fill it in.");
+  await courseDetail.seesCourseLine("Napa, CA");
+  await courseDetail.seesTeeLine("Blue tees");
+});
+
+test("a course with only the back nine known says the front nine is missing", async ({ courseDetail }) => {
+  await courseDetail.open(backNineOnlyCourse);
+  await courseDetail.seesMissingNineNote("Front nine not added yet. Scan it to fill it in.");
+  await courseDetail.seesCourseLine("Napa, CA");
+  await courseDetail.seesTeeLine("Blue tees");
+});
+
+test("a complete course and a nine-hole course have no missing-nine note", async ({ courseDetail }) => {
+  await courseDetail.open(halfMoonBayCourse);
+  await courseDetail.seesNoMissingNineNote();
+  await courseDetail.open(muniNineCourse);
+  await courseDetail.seesNoMissingNineNote();
 });

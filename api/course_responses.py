@@ -57,7 +57,7 @@ def course_summary(course: Course) -> CourseSummaryResponse:
         source="local",
         location=course.location,
         par=course.get_par(),
-        total_holes=len(course.holes),
+        total_holes=course.total_holes or len(course.holes),
         tee_count=len(course.tees),
         tees=[t.color for t in course.tees_by_length() if t.color],
     )

@@ -8,8 +8,8 @@ import { FakeScanRepository } from "@/testing/fakes/FakeScanRepository";
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { muniNineCourse, pebbleBeachCourse, ratedPebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import {
-  GAP_HOLE, SCANNED_COURSE_NAME, SCORE_ONLY_HOLE, backNineCard, gappedCard, nineCard, scannedCard, scannedTeeCard, UNSURE_HOLES,
-  unsureCard, unsureNineCard,
+  GAP_HOLE, SCANNED_COURSE_NAME, SCORE_ONLY_HOLE, backNineCard, gappedCard, nineCard, nineOfEighteenCard, scannedCard,
+  scannedTeeCard, UNSURE_HOLES, unsureCard, unsureNineCard,
 } from "@/testing/fixtures/scan";
 import { BACK_HOLES, FRONT_HOLES } from "@/domain/course";
 import { REVIEW_REASONS } from "@/testing/fakes/scanResponses";
@@ -391,5 +391,65 @@ describe("useScanReviewViewModel", () => {
 
     act(() => result.current.reset());
     await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
+  describe("the course's holes", () => {
+    it("is asked for a front nine at a new course, with 18 chosen, and saves without it", async () => {
+      const { result, scan, session } = renderReview(nineCard, pebbleBeachCourse, 9);
+      expect(result.current.asksCourseHoles).toBe(true);
+      expect(result.current.courseHoles).toBe(18);
+
+      act(() => result.current.save());
+      await waitFor(() => expect(session().savedRoundId).not.toBeNull());
+      expect(scan.saveRequests[0]).not.toHaveProperty("course_total_holes");
+    });
+
+    it("sends 9 once the golfer chooses it", async () => {
+      const { result, scan, session } = renderReview(nineCard, pebbleBeachCourse, 9);
+      act(() => result.current.setCourseHoles(9));
+      expect(result.current.courseHoles).toBe(9);
+
+      act(() => result.current.save());
+      await waitFor(() => expect(session().savedRoundId).not.toBeNull());
+      expect(scan.saveRequests[0].course_total_holes).toBe(9);
+    });
+
+    it("goes with a back nine or a picked saved course, and comes back with the front nine at a new course", () => {
+      const { result } = renderReview(nineCard, pebbleBeachCourse, 9);
+      act(() => result.current.setNine("back"));
+      expect(result.current.asksCourseHoles).toBe(false);
+      act(() => result.current.setNine("front"));
+      expect(result.current.asksCourseHoles).toBe(true);
+
+      act(() => result.current.pickCourse(pebbleBeachSummary));
+      expect(result.current.asksCourseHoles).toBe(false);
+      act(() => result.current.changeCourse());
+      expect(result.current.asksCourseHoles).toBe(true);
+    });
+
+    it("is not asked when the card shows 18 holes, and sends 18", async () => {
+      const { result, scan, session } = renderReview(nineOfEighteenCard, pebbleBeachCourse, 9);
+      expect(result.current.asksCourseHoles).toBe(false);
+
+      act(() => result.current.save());
+      await waitFor(() => expect(session().savedRoundId).not.toBeNull());
+      expect(scan.saveRequests[0].course_total_holes).toBe(18);
+    });
+
+    it("holds a half-filled hole on the back nine of an 18-hole course, then saves that nine without the front's layout", async () => {
+      const { result, scan, session } = renderReview(nineOfEighteenCard, pebbleBeachCourse, 9);
+      act(() => result.current.setNine("back"));
+      act(() => result.current.setStrokes(13, null));
+      expect(result.current.notes).toEqual([{ hole: 13, message: "add the score." }]);
+      expect(result.current.canSave).toBe(false);
+      expect(result.current.round).toMatchObject({ holesPlayed: 8, format: 9 });
+
+      act(() => result.current.setStrokes(13, 5));
+      expect(result.current.canSave).toBe(true);
+      act(() => result.current.save());
+      await waitFor(() => expect(session().savedRoundId).not.toBeNull());
+      expect(scan.saveRequests[0]).toMatchObject({ nine: "back", course_holes: [] });
+      expect(scan.saveRequests[0].hole_scores[3]).toMatchObject({ hole_number: 13, strokes: 5 });
+    });
   });
 });

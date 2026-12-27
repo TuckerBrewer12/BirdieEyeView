@@ -22,7 +22,8 @@ async def fill_hole_gaps(conn, course_id: UUID, total_holes: Optional[int], hole
         handicap = None if hole.handicap in taken else hole.handicap
         if handicaps.get(hole.number) is None:
             handicaps[hole.number] = handicap
-        rows.append((course_id, hole.number, hole.par, handicap))
+        if hole.par is not None or handicap is not None:
+            rows.append((course_id, hole.number, hole.par, handicap))
     await conn.executemany(
         """INSERT INTO courses.holes (course_id, hole_number, par, handicap)
            VALUES ($1, $2, $3, $4)
@@ -79,6 +80,7 @@ async def fill_tee_gaps(
     course_rating: Optional[float],
     yardages: Dict[int, int],
     rating_holes: Optional[tuple],
+    match_by_yardage: bool = True,
 ) -> None:
     coverage = tuple(rating_holes) if rating_holes is not None else None
     layout = await _course_layout(conn, course_id, total_holes)
@@ -95,7 +97,7 @@ async def fill_tee_gaps(
         course_id,
         color,
     )
-    if not existing_tee and yardages:
+    if not existing_tee and yardages and match_by_yardage:
         existing_tee = await _tee_matching_yardages(conn, course_id, yardages)
 
     if existing_tee:

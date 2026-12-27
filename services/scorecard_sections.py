@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import re
 from statistics import mode
 from typing import Dict, List, Optional, Tuple
 
-from models.hole import HOLES_PER_NINE
+from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
+from models.hole_layout import BACK_NINE
 from services.mistral_ocr_service import MistralOCRService, align_rows_to_header
 from services.scorecard_table import parse_int_cell, split_pipe_row
 
@@ -17,6 +19,25 @@ def find_hole_column_map(raw_lines: List[str], *, nine_holes_played: bool = Fals
     if min(col_map.keys()) != 1 and not (nine_holes_played and min(col_map) == HOLES_PER_NINE + 1):
         return None
     return col_map
+
+
+def printed_hole_count(markdown: str) -> Optional[int]:
+    printed = {
+        hole
+        for line in markdown.splitlines()
+        for hole in _find_col_map_in_lines([line], min_holes=HOLES_PER_NINE) or ()
+    }
+    return HOLES_PER_ROUND if printed >= set(range(1, HOLES_PER_ROUND + 1)) else None
+
+
+def starts_at_hole_ten(markdown: str) -> bool:
+    for line in markdown.splitlines():
+        numbers = [int(number) for number in re.findall(r"\d+", line)]
+        if [number for number in numbers if number in BACK_NINE] == list(BACK_NINE):
+            return True
+        if sum(number <= 15 for number in numbers) >= HOLES_PER_NINE and not re.search(r"handicap|hdcp|hcp", line.lower()):
+            return False
+    return False
 
 
 def split_sections(raw_lines: List[str]) -> Optional[Tuple[Section, Section]]:

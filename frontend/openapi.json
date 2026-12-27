@@ -5816,6 +5816,22 @@
             ],
             "title": "Course Name"
           },
+          "course_total_holes": {
+            "anyOf": [
+              {
+                "enum": [
+                  9,
+                  18
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How many holes a new course has, sent with its front nine.",
+            "title": "Course Total Holes"
+          },
           "date": {
             "anyOf": [
               {
@@ -6311,12 +6327,28 @@
             },
             "title": "Tees",
             "type": "array"
+          },
+          "total_holes": {
+            "anyOf": [
+              {
+                "enum": [
+                  9,
+                  18
+                ],
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Holes"
           }
         },
         "required": [
           "name",
           "location",
           "par",
+          "total_holes",
           "holes",
           "tees"
         ],

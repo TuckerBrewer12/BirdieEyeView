@@ -140,9 +140,9 @@ describe("notesToCheck", () => {
   });
 
   it("follows the nine: only its own holes, renumbered when a nine moves", () => {
-    expect(holesNoted(scanOnNine(unsureCard, "front"))).toEqual([2, 4]);
-    expect(holesNoted(scanOnNine(unsureCard, "back"))).toEqual([11]);
-    expect(holesNoted(scanOnNine(unsureNineCard, "back"))).toEqual([null, 11, 13]);
+    expect(holesNoted(scanOnNine(unsureCard, "front", null))).toEqual([2, 4]);
+    expect(holesNoted(scanOnNine(unsureCard, "back", null))).toEqual([11]);
+    expect(holesNoted(scanOnNine(unsureNineCard, "back", null))).toEqual([null, 11, 13]);
   });
 
   it("keeps a nine's own course handicap, and drops an eighteen's when it is cut to a nine", () => {
@@ -153,7 +153,7 @@ describe("notesToCheck", () => {
         course: { ...scan.round.course!, tees: [{ color: "Blue", hole_yardages: {}, slope_rating: 113, course_rating: 72, course_handicap: 14 }] },
       },
     });
-    const handicapOn = (scan: ScanDto) => scanOnNine(rated(scan), "front").round.course!.tees[0].course_handicap;
+    const handicapOn = (scan: ScanDto) => scanOnNine(rated(scan), "front", null).round.course!.tees[0].course_handicap;
     expect(handicapOn(unsureCard)).toBeNull();
     expect(handicapOn(unsureNineCard)).toBe(14);
   });
@@ -162,7 +162,7 @@ describe("notesToCheck", () => {
     const { round, confidence, fields_needing_review } = unsureNineCard;
     const old = { round, confidence, fields_needing_review } as ScanDto;
     expect(notesToCheck(old)).toEqual([]);
-    expect(notesToCheck(scanOnNine(old, "back"))).toEqual([]);
+    expect(notesToCheck(scanOnNine(old, "back", null))).toEqual([]);
   });
 });
 
@@ -430,7 +430,7 @@ describe("a hole that is half filled", () => {
   });
 
   it("follows the nine the golfer plays, as the other reasons do", () => {
-    const gaps = holesToFill(scanOnNine(gappedCard, "back"), {}, ALL_ROWS);
+    const gaps = holesToFill(scanOnNine(gappedCard, "back", 18), {}, ALL_ROWS);
     expect(gaps).toEqual([{ hole: SCORE_ONLY_HOLE, message: "add the shots to green and putts." }]);
   });
 

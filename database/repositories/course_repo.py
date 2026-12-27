@@ -222,6 +222,7 @@ class CourseRepositoryDB:
         yardages: Optional[dict] = None,
         *,
         rating_holes: Optional[tuple] = None,
+        match_by_yardage: bool = True,
         connection=None,
     ) -> None:
         cid = UUID(course_id)
@@ -247,7 +248,16 @@ class CourseRepositoryDB:
                     course_rating,
                     normalized_yardages,
                     rating_holes,
+                    match_by_yardage,
                 )
+
+    async def lock_course(self, course_id: str, connection) -> Course:
+        locked = await connection.fetchval(
+            "SELECT id FROM courses.courses WHERE id=$1 FOR NO KEY UPDATE", UUID(course_id)
+        )
+        if locked is None:
+            raise NotFoundError("Course not found")
+        return await self._get_course_on_connection(connection, course_id)
 
     async def grow_to_eighteen(self, course_id: str, holes: List[Hole], *, connection=None) -> None:
         cid = UUID(course_id)

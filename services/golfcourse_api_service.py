@@ -30,6 +30,7 @@ class ProviderTee:
     name: Optional[str]
     pars: Dict[int, int]
     yardages: Dict[int, int]
+    hole_count: int
     course_rating: Optional[float] = None
     slope_rating: Optional[int] = None
 
@@ -146,6 +147,7 @@ class GolfCourseAPIService:
                     name if isinstance(name, str) else None,
                     pars,
                     yardages,
+                    len(holes),
                     course_rating=_provider_number(tee.get("course_rating")),
                     slope_rating=_provider_int(tee.get("slope_rating")),
                 ))

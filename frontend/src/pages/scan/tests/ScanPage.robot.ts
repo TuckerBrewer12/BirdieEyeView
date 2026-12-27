@@ -511,6 +511,11 @@ export class ScanRobot {
     return this;
   }
 
+  async changeCourse(): Promise<this> {
+    await this.page.getByRole("button", { name: "Change course" }).click();
+    return this;
+  }
+
   async clearPresetCourse(): Promise<this> {
     await this.page.getByRole("button", { name: "Clear course" }).click();
     await expect(this.page.getByPlaceholder("Search courses…")).toBeVisible();
@@ -763,6 +768,35 @@ export class ScanRobot {
     return this;
   }
 
+  async seesParsOnTheCard(...nines: (readonly (number | null)[])[]): Promise<this> {
+    const row = this.page
+      .locator("[data-slot=round-scorecard] tr")
+      .filter({ has: this.page.locator("th", { hasText: /^Par$/ }) });
+    for (const [n, pars] of nines.entries()) {
+      for (const [i, par] of pars.entries()) {
+        await expect(row.locator("td").nth(n * (pars.length + 1) + i)).toHaveText(par == null ? "-" : String(par));
+      }
+    }
+    return this;
+  }
+
+  async seesNoCardFactsSavedOn(holes: readonly number[]): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1);
+    const named = (hole: number | string) => holes.includes(Number(hole));
+    expect(saved?.hole_scores.some((score) => named(score.hole_number))).toBe(true);
+    expect((saved?.course_holes ?? []).filter((hole) => named(hole.hole_number) && (hole.par != null || hole.handicap != null))).toEqual([]);
+    expect(Object.keys(saved?.tee_yardages ?? {}).filter(named)).toEqual([]);
+    expect((saved?.all_tees ?? []).flatMap((tee) => Object.keys(tee.hole_yardages ?? {}).filter(named))).toEqual([]);
+    return this;
+  }
+
+  async seesCardFactsSavedOn(holes: readonly number[]): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1);
+    expect(saved?.course_holes?.filter((hole) => holes.includes(hole.hole_number) && hole.par != null)).toHaveLength(holes.length);
+    expect(Object.keys(saved?.tee_yardages ?? {}).map(Number)).toEqual(holes);
+    return this;
+  }
+
   private nineButton(nine: PlayedNine) {
     return this.page.getByRole("group", { name: "Nine played" }).getByRole("button", { name: NINE_LABELS[nine] });
   }
@@ -779,6 +813,32 @@ export class ScanRobot {
 
   async seesNoNineChoice(): Promise<this> {
     await expect(this.page.getByRole("group", { name: "Nine played" })).toHaveCount(0);
+    return this;
+  }
+
+  private courseHolesButton(holes: 9 | 18) {
+    return this.page.getByRole("group", { name: "Course holes", exact: true }).getByRole("button", { name: `${holes} holes` });
+  }
+
+  async chooseCourseHoles(holes: 9 | 18): Promise<this> {
+    await this.courseHolesButton(holes).click();
+    return this.seesCourseHoles(holes);
+  }
+
+  async seesCourseHoles(holes: 9 | 18): Promise<this> {
+    await expect(this.courseHolesButton(holes)).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async seesNoCourseHolesField(): Promise<this> {
+    await expect(this.page.getByRole("group", { name: "Course holes", exact: true })).toHaveCount(0);
+    return this;
+  }
+
+  async seesSavedCourseHoles(holes: 9 | 18 | null): Promise<this> {
+    const saved = this.backend?.store.savedScans.at(-1);
+    expect(saved).toBeDefined();
+    expect(saved?.course_total_holes ?? null).toBe(holes);
     return this;
   }
 
