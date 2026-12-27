@@ -17,6 +17,7 @@ from api.dependencies import get_db, get_histories, get_optional_current_user, g
 from api.stats_answers import warm_stats_afterwards
 from analytics.history_cache import HistoryCache
 from api.input_validation import sanitize_search_query
+from api.monitoring import report_outage
 from api.request_models import CreateCourseRequest, UpdateCourseRequest
 from api.course_schemas import CourseResponse, CourseSummaryResponse
 from models import User
@@ -74,7 +75,8 @@ async def search_courses(
     try:
         items = await GolfCourseAPIService().search_external_courses(q, limit=EXTERNAL_RESULT_LIMIT)
     except CourseProviderUnavailable as exc:
-        logger.warning("GolfCourseAPI fallback failed: %s", exc)
+        logger.warning("GolfCourseAPI fallback failed: %s", type(exc.__cause__ or exc).__name__)
+        report_outage("golfcourseapi", exc)
         return out
     return external_summaries(items, EXTERNAL_RESULT_LIMIT)
 
