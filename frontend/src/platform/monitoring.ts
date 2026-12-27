@@ -1,6 +1,7 @@
 import {
   type BrowserOptions,
   browserTracingIntegration,
+  captureException,
   consoleLoggingIntegration,
   getActiveSpan,
   getRootSpan,
@@ -11,6 +12,8 @@ import {
 } from "@sentry/react";
 import { apiUrl } from "@/lib/apiBase";
 import type { MonitoringEnv } from "./monitoringLoader";
+
+export { captureException } from "@sentry/react";
 
 const ROUTE_SPAN_OPS = new Set(["pageload", "navigation"]);
 
@@ -50,6 +53,10 @@ export function startMonitoring(env: MonitoringEnv): void {
 
 export function identifyUser(userId: string | null): void {
   setUser(userId ? { id: userId } : null);
+}
+
+export function reportCrash(error: unknown): void {
+  captureException(error);
 }
 
 export function nameRoute(route: string): void {

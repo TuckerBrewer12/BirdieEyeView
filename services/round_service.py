@@ -5,10 +5,10 @@ from models import Course, Hole, Round
 
 async def link_course(db: DatabaseManager, round_id: str, course: Course, user_id: str) -> Round:
     async with db.transaction() as conn:
-        round_ = await db.rounds.get_round(round_id, user_id=user_id, connection=conn)
-        if round_ is None:
-            raise NotFoundError("Round not found")
         if course.user_id is not None and str(course.user_id) == user_id:
+            round_ = await db.rounds.get_round(round_id, user_id=user_id, connection=conn)
+            if round_ is None:
+                raise NotFoundError("Round not found")
             await _fill_course_from_round(db, round_, str(course.id), conn)
         updated = await db.rounds.link_course_to_round(round_id, str(course.id), user_id=user_id, connection=conn)
         if updated is None:
