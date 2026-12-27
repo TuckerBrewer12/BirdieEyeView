@@ -1,22 +1,20 @@
-import { useNavigate } from "react-router-dom";
 import {
   Alert,
   AlertDescription,
   Card,
   Collection,
-  CoursePreview,
   PageHeader,
   PageTitle,
   PickerMenu,
   SearchField,
 } from "@/brand";
 import { pluralize } from "@/domain/format";
+import { CourseRow } from "./components/CourseRow";
 import { useCoursesPageViewModel } from "./useCoursesPageViewModel";
 
 interface CoursesPageProps { userId: string; }
 
 export function CoursesPage({ userId }: CoursesPageProps) {
-  const navigate = useNavigate();
   const viewModel = useCoursesPageViewModel(userId);
 
   return (
@@ -64,11 +62,7 @@ export function CoursesPage({ userId }: CoursesPageProps) {
             loadingLabel="Loading courses..."
             empty={viewModel.showEmpty ? "No courses found." : undefined}
             renderItem={(course) => (
-              <CoursePreview
-                course={course}
-                records={viewModel.recordsFor(course.id)}
-                onClick={() => void navigate(`/courses/${course.id}`)}
-              />
+              <CourseRow course={course} records={viewModel.recordsFor(course.id)} onRest={viewModel.fetchAhead} />
             )}
           />
         </Card>

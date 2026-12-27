@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { messageFrom } from "@/lib/userFacingErrors";
 import type { CourseSummary } from "@/domain/course";
 import { mostPlayedCourse, type RecordMark } from "@/domain/records";
@@ -13,10 +13,12 @@ import {
   type CourseSort,
   type CourseSortOption,
 } from "./coursesModel";
+import { courseAnalyticsQuery, courseQuery } from "./coursesQueries";
 import { useCourses } from "./useCourses";
 
 
 const SEARCH_DEBOUNCE_MS = 300;
+const MOST_FETCHED_AHEAD = 15;
 const NO_RECORDS: readonly RecordMark[] = [];
 
 export interface CoursesPageViewModel {
@@ -31,6 +33,7 @@ export interface CoursesPageViewModel {
   sortOptions: readonly CourseSortOption[];
   selectSort: (sort: CourseSort) => void;
   recordsFor: (courseId: string) => readonly RecordMark[];
+  fetchAhead: (courseId: string) => void;
 }
 
 export function useCoursesPageViewModel(
@@ -62,6 +65,19 @@ export function useCoursesPageViewModel(
     [mostPlayed],
   );
 
+  const queryClient = useQueryClient();
+  const fetchedAhead = useRef(new Set<string>());
+  const fetchAhead = useCallback(
+    (courseId: string) => {
+      if (fetchedAhead.current.size >= MOST_FETCHED_AHEAD) return;
+      fetchedAhead.current.add(courseId);
+      const untilChanged = { staleTime: Infinity };
+      void queryClient.prefetchQuery({ ...courseQuery(courseId, repository), ...untilChanged });
+      void queryClient.prefetchQuery({ ...courseAnalyticsQuery(userId, courseId, repository), ...untilChanged });
+    },
+    [queryClient, userId, repository],
+  );
+
   return {
     loading,
     error: loadError,
@@ -74,5 +90,6 @@ export function useCoursesPageViewModel(
     sortOptions: COURSE_SORT_OPTIONS,
     selectSort: setSort,
     recordsFor,
+    fetchAhead,
   };
 }

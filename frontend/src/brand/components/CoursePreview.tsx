@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/brand/cn";
 import { RowButton } from "@/brand/components/Button";
@@ -9,6 +10,7 @@ import { formatOneDecimal, pluralize } from "@/domain/format";
 import type { RecordMark } from "@/domain/records";
 
 interface CoursePreviewProps {
+  ref?: Ref<HTMLDivElement>;
   course: CourseSummary;
   records?: readonly RecordMark[];
   onClick?: () => void;
@@ -38,7 +40,7 @@ function lastPlayedLine(course: CourseSummary): string | null {
   return day ? `Last played ${day}` : null;
 }
 
-export function CoursePreview({ course, records = [], onClick, focused = false }: CoursePreviewProps) {
+export function CoursePreview({ ref, course, records = [], onClick, focused = false }: CoursePreviewProps) {
   const name = formatCourseName(course.name);
   const { record } = course;
   const facts = [
@@ -49,6 +51,7 @@ export function CoursePreview({ course, records = [], onClick, focused = false }
 
   return (
     <div
+      ref={ref}
       data-slot="course-preview"
       className={cn(
         "relative grid grid-cols-preview-phone items-center gap-x-3 gap-y-2 px-4 py-page-phone transition-colors lg:min-h-30 lg:grid-cols-course-row lg:gap-x-6 lg:gap-y-0 lg:px-7 lg:py-6",
