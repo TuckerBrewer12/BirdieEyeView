@@ -1,4 +1,5 @@
 import { lazy, useEffect, type ComponentType, type LazyExoticComponent } from "react";
+import { reloadOnceForNewDeploy } from "./reloadOnceForNewDeploy";
 
 export type PreloadableComponent<P> = LazyExoticComponent<ComponentType<P>> & { preload: () => Promise<unknown> };
 
@@ -14,7 +15,7 @@ export function lazyWithPreload<P extends object>(load: () => Promise<ComponentT
     );
     return loading;
   };
-  return Object.assign(lazy(preload), { preload });
+  return Object.assign(lazy(() => preload().catch(reloadOnceForNewDeploy)), { preload });
 }
 
 function imagesSettled(): Promise<unknown> {
