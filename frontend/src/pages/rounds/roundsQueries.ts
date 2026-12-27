@@ -17,3 +17,14 @@ export function roundQuery(roundId: string | undefined, repository: Pick<RoundsR
     staleTime: 5 * 60 * 1000,
   });
 }
+
+export function roundComparisonQuery(
+  userId: string,
+  roundId: string,
+  repository: Pick<RoundsRepository, "getRoundComparison"> = roundsRepository,
+) {
+  return queryOptions({
+    queryKey: queryKeys.roundComparison(userId, roundId),
+    queryFn: () => repository.getRoundComparison(userId, roundId),
+  });
+}

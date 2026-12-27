@@ -13,9 +13,10 @@ test("the side rail moves between pages and marks the current one", async ({ she
   await shell.seesCurrent("Rounds");
 });
 
-test("the latest rounds are fetched while the golfer looks at the list", async ({ shell }) => {
+test("the latest rounds and their comparisons are fetched while the golfer looks at the list", async ({ shell }) => {
   await shell.open("/rounds", { rounds: storedRounds });
   await shell.seesFetched(`/api/rounds/${storedRounds[0].id}`);
+  await shell.seesFetched(`/api/stats/compare/user-1/${storedRounds[0].id}`);
 });
 
 test("the last played courses are fetched while the golfer looks at the courses", async ({ shell }) => {

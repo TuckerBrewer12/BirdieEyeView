@@ -11,7 +11,7 @@ import { CAREER_FILTERS } from "@/pages/career/model";
 import { courseAnalyticsQuery, courseQuery, coursesQuery } from "@/pages/courses/coursesQueries";
 import { dashboardQuery } from "@/pages/dashboard/dashboardQuery";
 import { ALL_COURSES, filterRounds } from "@/pages/rounds/roundsModel";
-import { roundQuery, roundsQuery } from "@/pages/rounds/roundsQueries";
+import { roundComparisonQuery, roundQuery, roundsQuery } from "@/pages/rounds/roundsQueries";
 import { settingsQuery } from "@/pages/settings/useSettings";
 
 type Prefetch = (client: QueryClient, userId: string, params: Params) => Array<Promise<void>>;
@@ -19,7 +19,13 @@ type Prefetch = (client: QueryClient, userId: string, params: Params) => Array<P
 const PAGE_DATA: Array<[path: string, prefetch: Prefetch]> = [
   ["/", (client, userId) => [client.prefetchQuery(dashboardQuery(userId)), client.prefetchQuery(userQuery(userId))]],
   ["/rounds", (client, userId) => [client.prefetchQuery(roundsQuery(userId))]],
-  ["/rounds/:roundId", (client, _userId, { roundId }) => [client.prefetchQuery(roundQuery(roundId))]],
+  [
+    "/rounds/:roundId",
+    (client, userId, { roundId }) =>
+      roundId
+        ? [client.prefetchQuery(roundQuery(roundId)), client.prefetchQuery(roundComparisonQuery(userId, roundId))]
+        : [],
+  ],
   ["/courses", (client, userId) => [client.prefetchQuery(coursesQuery(userId, ""))]],
   [
     "/courses/:courseId",
@@ -50,6 +56,7 @@ export function prefetchPageData(client: QueryClient, userId: string, pathname: 
 }
 
 const ROUNDS_FETCHED_AHEAD = 5;
+const COMPARISONS_FETCHED_AHEAD = 3;
 const COURSES_FETCHED_AHEAD = 3;
 
 function newestRounds(client: QueryClient, userId: string): RoundSummary[] {
@@ -57,9 +64,14 @@ function newestRounds(client: QueryClient, userId: string): RoundSummary[] {
   return filterRounds(rounds, { scope: "all", course: ALL_COURSES, search: "", sort: "newest" });
 }
 
-export function prefetchLatestRounds(client: QueryClient, userId: string): Promise<unknown> {
+export async function prefetchLatestRounds(client: QueryClient, userId: string): Promise<void> {
   const latest = newestRounds(client, userId).slice(0, ROUNDS_FETCHED_AHEAD);
-  return Promise.all(latest.map((round) => client.prefetchQuery(roundQuery(round.id))));
+  await Promise.all(latest.map((round) => client.prefetchQuery(roundQuery(round.id))));
+  for (const { id } of latest.slice(0, COMPARISONS_FETCHED_AHEAD)) {
+    if (client.getQueryData(queryKeys.roundComparison(userId, id)) === undefined) {
+      await client.prefetchQuery(roundComparisonQuery(userId, id));
+    }
+  }
 }
 
 export async function prefetchLastPlayedCourses(client: QueryClient, userId: string): Promise<void> {
