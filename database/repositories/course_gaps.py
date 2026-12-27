@@ -11,39 +11,30 @@ from database.exceptions import IntegrityError
 async def fill_hole_gaps(conn, course_id: UUID, total_holes: Optional[int], holes: List[Hole]) -> None:
     if total_holes == HOLES_PER_NINE and any(hole.number and hole.number > HOLES_PER_NINE for hole in holes):
         raise IntegrityError("Hole is outside the declared course layout")
-    for hole in holes:
-        if hole.number is None:
-            continue
-        handicap = hole.handicap
-        if handicap is not None and await _handicap_taken_by_another_hole(conn, course_id, hole.number, handicap):
-            handicap = None
-        await conn.execute(
-            """INSERT INTO courses.holes (course_id, hole_number, par, handicap)
-               VALUES ($1, $2, $3, $4)
-               ON CONFLICT (course_id, hole_number) DO UPDATE SET
-                   par = CASE WHEN courses.holes.par IS NULL
-                             THEN EXCLUDED.par ELSE courses.holes.par END,
-                   handicap = CASE WHEN courses.holes.handicap IS NULL
-                                  THEN EXCLUDED.handicap ELSE courses.holes.handicap END""",
-            course_id,
-            hole.number,
-            hole.par,
-            handicap,
-        )
-    if any(hole.number is not None and hole.par is not None for hole in holes):
-        await conn.execute("UPDATE courses.courses SET par=NULL WHERE id=$1", course_id)
-
-
-async def _handicap_taken_by_another_hole(conn, course_id: UUID, hole_number: int, handicap: int) -> bool:
-    taken_by = await conn.fetchval(
-        """SELECT hole_number FROM courses.holes
-           WHERE course_id = $1 AND handicap = $2 AND hole_number <> $3
-           LIMIT 1""",
-        course_id,
-        handicap,
-        hole_number,
+    numbered = [hole for hole in holes if hole.number is not None]
+    if not numbered:
+        return
+    stored = await conn.fetch("SELECT hole_number, handicap FROM courses.holes WHERE course_id = $1", course_id)
+    handicaps = {row["hole_number"]: row["handicap"] for row in stored}
+    rows = []
+    for hole in numbered:
+        taken = {handicap for number, handicap in handicaps.items() if number != hole.number}
+        handicap = None if hole.handicap in taken else hole.handicap
+        if handicaps.get(hole.number) is None:
+            handicaps[hole.number] = handicap
+        rows.append((course_id, hole.number, hole.par, handicap))
+    await conn.executemany(
+        """INSERT INTO courses.holes (course_id, hole_number, par, handicap)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (course_id, hole_number) DO UPDATE SET
+               par = CASE WHEN courses.holes.par IS NULL
+                         THEN EXCLUDED.par ELSE courses.holes.par END,
+               handicap = CASE WHEN courses.holes.handicap IS NULL
+                              THEN EXCLUDED.handicap ELSE courses.holes.handicap END""",
+        rows,
     )
-    return taken_by is not None
+    if any(hole.par is not None for hole in numbered):
+        await conn.execute("UPDATE courses.courses SET par=NULL WHERE id=$1", course_id)
 
 
 async def fill_tee_gaps(
@@ -93,14 +84,11 @@ async def fill_tee_gaps(
 
     if yardages:
         await conn.execute("UPDATE courses.tees SET total_yardage=NULL WHERE id=$1", tee_id)
-        for hole_num, yds in yardages.items():
-            await conn.execute(
-                """INSERT INTO courses.tee_yardages (tee_id,hole_number,yardage)
-                   VALUES ($1,$2,$3) ON CONFLICT (tee_id,hole_number) DO NOTHING""",
-                tee_id,
-                hole_num,
-                yds,
-            )
+        await conn.executemany(
+            """INSERT INTO courses.tee_yardages (tee_id,hole_number,yardage)
+               VALUES ($1,$2,$3) ON CONFLICT (tee_id,hole_number) DO NOTHING""",
+            [(tee_id, hole_num, yds) for hole_num, yds in yardages.items()],
+        )
 
 
 async def _course_layout(conn, course_id: UUID, total_holes: Optional[int]) -> Optional[tuple]:
