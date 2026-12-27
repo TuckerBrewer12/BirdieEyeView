@@ -8,11 +8,14 @@ import { prefetchLastPlayedCourses, prefetchLatestRounds, prefetchPageData } fro
 
 class FakeServer {
   readonly paths: string[] = [];
+  scoringGoal: number | null = 85;
 
   constructor(body: unknown = []) {
     vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
-      this.paths.push(new URL(String(input), "http://app.test").pathname);
-      return Promise.resolve(Response.json(body));
+      const { pathname } = new URL(String(input), "http://app.test");
+      this.paths.push(pathname);
+      const isGolfer = pathname === "/api/users/u1";
+      return Promise.resolve(Response.json(isGolfer ? { scoring_goal: this.scoringGoal } : body));
     });
   }
 }
@@ -34,6 +37,19 @@ describe("prefetchPageData", () => {
     expect(server.paths).toEqual(
       expect.arrayContaining(["/api/stats/analytics/u1", "/api/stats/u1/played-courses", "/api/users/u1"]),
     );
+  });
+
+  it("asks for the dashboard's goal progress once the goal is known", async () => {
+    await prefetchPageData(client, "u1", "/");
+
+    expect(server.paths).toEqual(["/api/stats/dashboard/u1", "/api/users/u1", "/api/stats/u1/goal-report"]);
+  });
+
+  it("asks for no goal progress when no goal is set", async () => {
+    server.scoringGoal = null;
+    await prefetchPageData(client, "u1", "/");
+
+    expect(server.paths).toEqual(["/api/stats/dashboard/u1", "/api/users/u1"]);
   });
 
   it("asks for what Settings reads", async () => {
