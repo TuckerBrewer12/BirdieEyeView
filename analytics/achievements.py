@@ -2,13 +2,16 @@ from __future__ import annotations
 
 import threading
 from collections import Counter
+from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional, TypeVar
 
 from analytics import eligibility as el
 from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
-from models.hole_layout import FRONT_NINE, BACK_NINE
+from models.hole_layout import FRONT_NINE, BACK_NINE, FULL_ROUND
 from models.round import Round
+
+T = TypeVar("T")
 
 
 def _format_date_short(dt: datetime) -> str:
@@ -34,6 +37,10 @@ def _milestone_event(round_obj: Optional[Round]) -> Optional[Dict[str, Optional[
 SCORE_BREAK_THRESHOLDS = [120, 110, 100, 95, 90, 85, 80, 75, 70, 65, 60]
 PUTT_BREAK_THRESHOLDS = list(range(45, 20, -3))
 GIR_BREAK_THRESHOLDS = list(range(3, 19, 3))
+NINE_SCORE_BREAK_THRESHOLDS = [60, 55, 50, 45, 42, 40, 38, 35]
+NINE_PUTT_BREAK_THRESHOLDS = list(range(22, 11, -2))
+NINE_GIR_BREAK_THRESHOLDS = [3, 5, 7, 9]
+USUAL_NINE_PAR = 36
 
 
 def _hole_rows(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
@@ -59,13 +66,13 @@ def _to_par_is(value: int):
     return lambda row: row["to_par"] == value
 
 
-def _first_round(rounds: List[Round], predicate) -> Optional[Round]:
+def _first_round(rounds: List[T], predicate) -> Optional[T]:
     return next((r for r in rounds if predicate(r)), None)
 
 
-def _best_round(rounds: List[Round], metric, *, lower: bool) -> tuple[Optional[float], Optional[Round]]:
+def _best_round(rounds: List[T], metric, *, lower: bool) -> tuple[Optional[float], Optional[T]]:
     best_value: Optional[float] = None
-    best: Optional[Round] = None
+    best: Optional[T] = None
     for round_obj in rounds:
         value = metric(round_obj)
         if value is None:
@@ -90,17 +97,122 @@ def _streak(rows: List[Dict[str, Any]], predicate) -> tuple[int, Optional[Dict[s
     return best, best_event
 
 
-def _lowest_nine_holes(rounds: List[Round]) -> tuple[Optional[int], Optional[Round]]:
-    def best_nine(round_obj: Round) -> Optional[int]:
-        by_hole = {score.hole_number: score.strokes for score in el.scored_holes(round_obj)}
-        nines = [
-            sum(by_hole[n] for n in numbers)
-            for numbers in (FRONT_NINE, BACK_NINE)
-            if all(n in by_hole for n in numbers)
-        ]
-        return min(nines) if nines else None
+@dataclass(frozen=True)
+class Nine:
+    round: Round
+    holes: tuple[int, ...]
+    strokes: int
+    par: Optional[int]
+    putts: Optional[int]
+    gir: Optional[int]
+    birdies: Optional[int]
 
-    return _best_round(rounds, best_nine, lower=True)
+
+_NINE_STROKES: Dict[tuple[int, ...], Callable[[Round], Optional[int]]] = {
+    FRONT_NINE: Round.calculate_front_nine,
+    BACK_NINE: Round.calculate_back_nine,
+}
+
+
+def _nines_of(round_obj: Round) -> tuple[tuple[int, ...], ...]:
+    intended = round_obj.get_intended_holes()
+    if intended == FULL_ROUND:
+        return FRONT_NINE, BACK_NINE
+    return (intended,) if intended in _NINE_STROKES else ()
+
+
+def nines_played(rounds: Iterable[Round]) -> List[Nine]:
+    nines: List[Nine] = []
+    for round_obj in rounds:
+        for holes in _nines_of(round_obj):
+            strokes = _NINE_STROKES[holes](round_obj)
+            if strokes is None:
+                continue
+            first, last = holes[0], holes[-1]
+            par = round_obj.nine_par(first, last)
+            whole_round = holes == round_obj.get_intended_holes()
+            nines.append(Nine(
+                round=round_obj,
+                holes=holes,
+                strokes=strokes,
+                par=par,
+                putts=round_obj.get_total_putts() if whole_round else round_obj.nine_putts(first, last),
+                gir=round_obj.get_total_gir() if whole_round else round_obj.nine_gir(first, last),
+                birdies=sum(1 for n in holes if round_obj.score_to_par(n) == -1) if par is not None else None,
+            ))
+    return nines
+
+
+NINE_RECORDS: Dict[str, tuple[Callable[[Nine], Optional[int]], bool]] = {
+    "lowest_nine": (lambda nine: nine.strokes, True),
+    "fewest_putts_in_nine": (lambda nine: nine.putts, True),
+    "most_birdies_in_nine": (lambda nine: nine.birdies, False),
+    "most_gir_in_nine": (lambda nine: nine.gir, False),
+}
+
+
+def _nine_records(nines: List[Nine]):
+    found = {key: _best_round(nines, metric, lower=lower) for key, (metric, lower) in NINE_RECORDS.items()}
+    values = {key: value for key, (value, _) in found.items()}
+    events = {key: _milestone_event(nine.round if nine else None) for key, (_, nine) in found.items()}
+    return values, events
+
+
+def _lowest_nine(rounds: List[Round]) -> tuple[Optional[float], Optional[Round]]:
+    value, nine = _best_round(nines_played(rounds), lambda found: found.strokes, lower=True)
+    return value, nine.round if nine else None
+
+
+def _first_nine_round(nines: List[Nine], predicate) -> Optional[Round]:
+    nine = _first_round(nines, predicate)
+    return nine.round if nine else None
+
+
+def _threshold_rows(found: Dict[int, Optional[Round]]) -> List[Dict[str, Any]]:
+    return [{"threshold": threshold, "achievement": _milestone_event(r)} for threshold, r in found.items()]
+
+
+def _nine_holes(nines: List[Nine], in_window) -> Dict[str, Any]:
+    nines_year = [nine for nine in nines if in_window(nine.round)]
+    life_records, life_events = _nine_records(nines)
+    year_records, year_events = _nine_records(nines_year)
+    score_breaks = {
+        t: _first_nine_round(nines, lambda nine, t=t: nine.strokes < t) for t in NINE_SCORE_BREAK_THRESHOLDS
+    }
+    putt_breaks = {
+        t: _first_nine_round(nines, lambda nine, t=t: nine.putts is not None and nine.putts < t)
+        for t in NINE_PUTT_BREAK_THRESHOLDS
+    }
+    gir_breaks = {
+        t: _first_nine_round(nines, lambda nine, t=t: nine.gir is not None and nine.gir >= t)
+        for t in NINE_GIR_BREAK_THRESHOLDS
+    }
+    under_par = _first_round(nines, lambda nine: nine.par is not None and nine.strokes < nine.par)
+    first_under_par = None
+    if under_par is not None and under_par.round.date is not None:
+        first_under_par = {"score": under_par.strokes, **_milestone_event(under_par.round)}
+    pars = Counter(nine.par for nine in nines if nine.par is not None)
+    usual = pars.most_common(1)[0][0] if pars else USUAL_NINE_PAR
+    new_records = [f"break_{t}" for t, r in score_breaks.items() if in_window(r)]
+    if first_under_par is not None and in_window(under_par.round):
+        new_records.append("first_nine_under_par")
+    return {
+        "records": {"lifetime": life_records, "one_year": year_records},
+        "records_events": {"lifetime": life_events, "one_year": year_events},
+        "milestones": {
+            "lifetime": {
+                "score_breaks": _threshold_rows(score_breaks),
+                "under_par_position": under_par_position(NINE_SCORE_BREAK_THRESHOLDS, usual),
+                "first_nine_under_par": first_under_par,
+                "putt_breaks": _threshold_rows(putt_breaks),
+                "gir_breaks": _threshold_rows(gir_breaks),
+            },
+            "one_year": {
+                "new_personal_records_achieved": new_records,
+                "new_personal_records_achieved_count": len(new_records),
+            },
+        },
+    }
 
 
 def _round_gir_percentage(round_obj: Round) -> Optional[float]:
@@ -139,9 +251,9 @@ def _scoring_records(complete: List[Round], eighteen: List[Round], nine: List[Ro
     birdies = lambda r: _round_count(r, _to_par_is(-1))
     eagles = lambda r: _round_count(r, _to_par_is(-2))
     lowest, lowest_round = _best_round(eighteen, total, lower=True)
-    lowest_nine, lowest_nine_round = _best_round(nine, total, lower=True)
-    most_birdies, birdie_round = _best_round(_with_pars(complete), birdies, lower=False)
-    most_gir, gir_round = _best_round(complete, Round.get_total_gir, lower=False)
+    lowest_nine, lowest_nine_round = _lowest_nine(nine)
+    most_birdies, birdie_round = _best_round(_with_pars(eighteen), birdies, lower=False)
+    most_gir, gir_round = _best_round(eighteen, Round.get_total_gir, lower=False)
     fewest_putts, putts_round = _best_round(eighteen, Round.get_total_putts, lower=True)
     values = {
         "lowest_round": lowest,
@@ -159,8 +271,8 @@ def _scoring_records(complete: List[Round], eighteen: List[Round], nine: List[Ro
     }
     if lifetime:
         highest, highest_round = _best_round(eighteen, total, lower=False)
-        lowest_9, lowest_9_round = _lowest_nine_holes(complete)
-        most_eagles, eagle_round = _best_round(_with_pars(complete), eagles, lower=False)
+        lowest_9, lowest_9_round = _lowest_nine(complete)
+        most_eagles, eagle_round = _best_round(_with_pars(eighteen), eagles, lower=False)
         values.update(highest_round=highest, lowest_9_holes=lowest_9, most_eagles_in_round=most_eagles)
         events.update(
             highest_round=_milestone_event(highest_round),
@@ -254,7 +366,7 @@ def notable_achievements(
         by_id = {str(r.id): r for r in rounds_list if r.id is not None}
         def mark(value, key=None):
             if isinstance(value, dict):
-                if "round_id" in value and "date" in value and key in ("achievement", "first_round_under_par", "first_eagle", "first_hole_in_one"):
+                if "round_id" in value and "date" in value and key in ("achievement", "first_round_under_par", "first_nine_under_par", "first_eagle", "first_hole_in_one"):
                     round_obj = by_id.get(str(value["round_id"])) or next((r for r in rounds_list if r.date and _format_date_short(r.date) == value["date"]), None)
                     value["in_window"] = bool(round_obj and round_obj.date and cutoff <= el.comparable_datetime(round_obj.date) <= now)
                 for name, child in list(value.items()):
@@ -302,7 +414,7 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
 
     def putting(window):
         fewest, fewest_round = _best_round(window["eighteen"], Round.get_total_putts, lower=True)
-        putting_rounds = _with_putts(window["complete"])
+        putting_rounds = _with_putts(window["eighteen"])
         most_one, one_round = _best_round(putting_rounds, one_putts, lower=False)
         most_three, three_round = _best_round(putting_rounds, three_putts, lower=False)
         values = {"fewest_putts_in_round": fewest, "most_1_putts_in_round": most_one, "most_3_putts_in_round": most_three}
@@ -330,9 +442,9 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
         threshold: _first_round(life["eighteen"], lambda r, t=threshold: (gir := r.get_total_gir()) is not None and gir >= t)
         for threshold in GIR_BREAK_THRESHOLDS
     }
-    highest_gir_pct, highest_gir_pct_round = _best_round(life["complete"], _round_gir_percentage, lower=False)
-    year_gir_pct, year_gir_pct_round = _best_round(year["complete"], _round_gir_percentage, lower=False)
-    year_best_gir, year_best_gir_round = _best_round(year["complete"], Round.get_total_gir, lower=False)
+    highest_gir_pct, highest_gir_pct_round = _best_round(life["eighteen"], _round_gir_percentage, lower=False)
+    year_gir_pct, year_gir_pct_round = _best_round(year["eighteen"], _round_gir_percentage, lower=False)
+    year_best_gir, year_best_gir_round = _best_round(year["eighteen"], Round.get_total_gir, lower=False)
 
     score_break_rounds = {
         threshold: _first_round(
@@ -340,7 +452,7 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
         )
         for threshold in SCORE_BREAK_THRESHOLDS
     }
-    under_par_round = _first_round(life["complete"], lambda r: (to_par := r.total_to_par()) is not None and to_par < 0)
+    under_par_round = _first_round(life["eighteen"], lambda r: (to_par := r.total_to_par()) is not None and to_par < 0)
     first_under_par = None
     if under_par_round is not None and under_par_round.date is not None:
         first_under_par = {"score": under_par_round.calculate_total_score(), **_milestone_event(under_par_round)}
@@ -418,6 +530,7 @@ def _notable_achievements(rounds_list, now, cutoff, days, home_course_id) -> Dic
                 "new_personal_records_achieved": new_records,
             },
         },
+        "nine_holes": _nine_holes(nines_played(rounds_list), in_window),
         "window_days": days,
     }
 

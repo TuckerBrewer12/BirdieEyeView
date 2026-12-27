@@ -10,13 +10,25 @@ export const FAILURE_CATEGORIES = [
 
 export const FAILURE_STAGES = ["upload", "ocr", "parse", "assembly", "unknown"] as const;
 
+export const FAILURE_REASONS = [
+  "PLAYER_NAME_NOT_FOUND",
+  "HOLE_NOT_READ",
+  "HOLES_NOT_READ",
+  "UNREADABLE_SCORE_ROWS",
+  "SEVERAL_PLAYERS_ENTER_NAME",
+  "OCR_TEXT_TOO_LONG",
+] as const;
+
 export type FailureCategory = (typeof FAILURE_CATEGORIES)[number];
 export type FailureStage = (typeof FAILURE_STAGES)[number];
+export type FailureReason = (typeof FAILURE_REASONS)[number];
 
 export interface ScanFailure {
   category: FailureCategory;
   stage: FailureStage;
   http_status: number | null;
+  reason?: FailureReason;
+  holes?: readonly number[];
 }
 
 export interface FailedScanAttempt {
@@ -34,4 +46,8 @@ export function isFailureCategory(value: unknown): value is FailureCategory {
 
 export function isFailureStage(value: unknown): value is FailureStage {
   return FAILURE_STAGES.some((stage) => stage === value);
+}
+
+export function isFailureReason(value: unknown): value is FailureReason {
+  return FAILURE_REASONS.some((reason) => reason === value);
 }

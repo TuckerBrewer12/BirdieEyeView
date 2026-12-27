@@ -34,14 +34,14 @@ Golfers fill in paper cards differently, and the scanner reads the common ways. 
 flowchart LR
     A[Photo] --> B[Mistral OCR<br/>tables as HTML]
     B --> C[Table clean-up<br/>merged cells, row alignment]
-    C --> D[Gemini Flash-Lite<br/>stitch split front/back nines]
-    D --> E[Validator<br/>reject a bad merge]
-    E --> F[Parser<br/>find rows, player, holes]
-    F --> G[Assembly<br/>to-par to strokes, cross-checks]
-    G --> H[Review screen<br/>unsure cells flagged]
+    C --> D[Parser<br/>find rows, player, holes]
+    D --> E[Assembly<br/>to-par to strokes, cross-checks]
+    E --> F[Review screen<br/>unsure cells flagged]
+    E -. table looks broken .-> G[Gemini Flash-Lite<br/>stitch the table once]
+    G -. kept only if better .-> E
 ```
 
-Mistral OCR reads the card into tables. Gemini stitches a card printed in two halves back into one table, and a validator rejects any merge that doesn't line up. From there, extracting the course information and your score(s) is plain code.
+Mistral OCR reads the card into tables. From there, extracting the course information and your score(s) is plain code. When that read shows a broken table, such as a row that slid over by a hole, Gemini gets one try at stitching it, and its answer is kept only if it reads better than the first one.
 
 Here's a real card from the eval set. Two golfers, G and T, scores written to par, with shots to green and putts under each score row:
 

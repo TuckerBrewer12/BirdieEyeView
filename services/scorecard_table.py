@@ -7,6 +7,7 @@ from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 
 INT_RE = re.compile(r"(?<!\d)-?\d{1,4}(?!\d)")
 HANDICAP_RE = re.compile(r"\b(handicap|hdcp|hcp|h\.c\.p)\b", re.IGNORECASE)
+TO_PAR_TOKEN_RE = re.compile(r"[+\-−]?\d+|[①②③④⑤⑥⑦⑧⑨❶❷❸❹❺❻❼❽❾➀➁➂➃➄➅➆➇➈⓿⓪]|[eE]")
 _ROMAN_RE = re.compile(r"^(?:i|ii|iii|iv|v|vi|vii|viii|ix|x)$", re.IGNORECASE)
 
 CIRCLED_TO_DIGIT = {
@@ -43,6 +44,24 @@ def parse_int_cell(cell: str, *, max_abs: Optional[int] = None) -> Optional[int]
     if max_abs is not None and abs(n) > max_abs:
         return None
     return n
+
+
+def parse_to_par_cell(cell: str) -> Optional[int]:
+    normalized = cell.replace("−", "-")
+    tokens = TO_PAR_TOKEN_RE.findall(normalized)
+    for tok in tokens:
+        if tok in CIRCLED_TO_DIGIT:
+            digit = int(CIRCLED_TO_DIGIT[tok])
+            return -digit if digit > 0 else 0
+        if tok in {"E", "e"}:
+            return 0
+        try:
+            n = int(tok)
+            if -9 <= n <= 9:
+                return n
+        except ValueError:
+            continue
+    return None
 
 
 def extract_values_by_col_map(

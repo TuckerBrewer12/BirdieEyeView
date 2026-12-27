@@ -18,6 +18,8 @@ const blank: ScanSetupViewModel = {
   date: "2026-10-15",
   setDate: noop,
   today: "2026-10-15",
+  holes: 18,
+  setHoles: noop,
   start: noop,
   reset: noop,
 };
@@ -32,7 +34,7 @@ export default function ScanSetupStepPreview() {
       <ScanSetupStep
         setup={{ ...blank, linkedName: pebbleBeachSummary.name ?? undefined, tees: [{ name: "Blue", yards: 6545 }, { name: "White", yards: 6120 }, { name: "Red", yards: 5310 }], teeBox: "White" }}
       />
-      <ScanSetupStep setup={{ ...blank, customName: "Muni Nine", teeBox: "Gold" }} />
+      <ScanSetupStep setup={{ ...blank, customName: "Muni Nine", teeBox: "Gold", holes: 9 }} />
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { searchableCourses } from "../../../../testing/fixtures/courses";
 import {
   halfMoonBayCourse,
   halfMoonBayRound,
+  nineHoleRound,
   pebbleBeachCourse,
   ratedHalfMoonBayCourse,
   ratedHalfMoonBayRound,
@@ -18,6 +19,12 @@ test("populated round, light and dark", async ({ roundDetail }) => {
   await roundDetail.capture("round-detail-populated.png");
   await roundDetail.switchToDark();
   await roundDetail.capture("round-detail-populated-dark.png");
+});
+
+test("nine-hole round", async ({ roundDetail }) => {
+  await roundDetail.open(nineHoleRound);
+  await roundDetail.seesCourse("Twilight Nine");
+  await roundDetail.capture("round-detail-nine.png");
 });
 
 test("unlinked round", async ({ roundDetail }) => {

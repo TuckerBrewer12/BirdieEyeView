@@ -5,10 +5,13 @@ import { test as base, expect } from "../../../testing/playwright";
 import { FakeSession } from "../../../testing/fakes/FakeSession";
 import type { FakeBackend, FakeBackendSeed } from "../../../testing/fakes/FakeBackend";
 import type { CourseDto } from "../../../types/api";
+import type { PlayedNine } from "../../../domain/round";
 import { scannedCard } from "../../../testing/fixtures/scan";
+import { seenInFull } from "../../../testing/seenInFull";
 import { switchToDark } from "../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../testing/fullPageCapture";
 
+const NINE_LABELS: Record<PlayedNine, string> = { front: "Front nine", back: "Back nine" };
 const CARD_PHOTO = fileURLToPath(new URL("../../../../public/hero/physical-card.jpg", import.meta.url));
 const CARD_NAME = "physical-card.jpg";
 const ANOTHER_PHOTO = { name: "another-card.jpg", mimeType: "image/jpeg", buffer: readFileSync(CARD_PHOTO) };
@@ -122,6 +125,13 @@ export class ScanRobot {
     return this;
   }
 
+  async chooseHoles(holes: 9 | 18): Promise<this> {
+    const picker = this.page.getByRole("group", { name: "Holes" });
+    await picker.getByRole("button", { name: `${holes} holes` }).click();
+    await expect(picker.getByRole("button", { name: `${holes} holes` })).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
   async seesNameOnCard(name: string): Promise<this> {
     await expect(this.page.getByRole("textbox", { name: "Your name on the card" })).toHaveValue(name);
     return this;
@@ -210,6 +220,54 @@ export class ScanRobot {
     await expect(this.page.locator("[data-slot=page-title]").filter({ hasText: "Check your card" })).toBeVisible();
     await expect(this.page.getByRole("button", { name: "Save round" })).toBeVisible();
     await expect(this.page.getByText(courseName).first()).toBeVisible();
+    return this;
+  }
+
+  private playerChoice() {
+    return this.page.locator("[data-slot=player-picker]");
+  }
+
+  async seesPlayerChoice(players: { player: number; strokes: (number | null)[] }[]): Promise<this> {
+    const choice = this.playerChoice();
+    await expect(choice.getByRole("heading", { name: "Which player are you?" })).toBeVisible();
+    const options = choice.locator("[data-slot=player-option]");
+    await expect(options).toHaveCount(players.length);
+    for (const [i, { player, strokes }] of players.entries()) {
+      const option = options.nth(i);
+      await expect(option).toHaveAccessibleName(`Player ${player}`);
+      await expect(option.locator("[data-slot=player-hole]")).toHaveText(
+        strokes.map((score, hole) => `${hole + 1}${score ?? "-"}`),
+      );
+    }
+    await expect(this.page.getByRole("button", { name: "Save round" })).toHaveCount(0);
+    return this;
+  }
+
+  async seesPlayerSelected(player: number): Promise<this> {
+    const choice = this.playerChoice();
+    await expect(choice.getByRole("radio", { name: `Player ${player}`, exact: true })).toBeChecked();
+    await expect(choice.getByRole("radio", { checked: true })).toHaveCount(1);
+    await expect(choice.getByRole("button", { name: `Use Player ${player}`, exact: true })).toBeVisible();
+    return this;
+  }
+
+  async selectPlayer(player: number): Promise<this> {
+    await this.playerChoice().getByRole("radio", { name: `Player ${player}`, exact: true }).click();
+    return this;
+  }
+
+  async confirmPlayer(player: number): Promise<this> {
+    await this.playerChoice().getByRole("button", { name: `Use Player ${player}`, exact: true }).click();
+    return this;
+  }
+
+  async seesScansSent(count: number): Promise<this> {
+    await expect.poll(() => this.backend?.scanRequests.length).toBe(count);
+    return this;
+  }
+
+  async tapBackFromPlayers(): Promise<this> {
+    await this.playerChoice().getByRole("button", { name: "Back", exact: true }).click();
     return this;
   }
 
@@ -322,6 +380,28 @@ export class ScanRobot {
     await expect(this.readAgainButton()).toBeVisible();
     await expect(this.page.getByRole("button", { name: "Type the scores in instead" })).toHaveCount(0);
     await expect(this.readButton()).toHaveCount(0);
+    return this;
+  }
+
+  async seesWholeFailure(message: string): Promise<this> {
+    const failure = this.page.locator("[data-slot=scan-failed]");
+    await expect(failure).toContainText(`Couldn't read this card. ${message}`);
+    await seenInFull(failure, message);
+    return this;
+  }
+
+  async seesReportSentFor(reason: string, holes: readonly number[]): Promise<this> {
+    await expect.poll(() => this.backend?.reportRequests.length).toBe(1);
+    const { retry_key: retryKey, ...metadata } = JSON.parse(this.backend!.reportRequests[0].metadata) as Record<string, unknown>;
+    expect(retryKey).toMatch(/^[0-9a-f-]{36}$/);
+    expect(metadata).toEqual({
+      schema_version: 1,
+      category: "unreadable_scores",
+      stage: "parse",
+      http_status: 422,
+      reason,
+      holes,
+    });
     return this;
   }
 
@@ -508,9 +588,24 @@ export class ScanRobot {
     return this;
   }
 
+  async seesHoles(holes: readonly number[]): Promise<this> {
+    await expect(this.page.getByRole("textbox", { name: /^Hole \d+ strokes/ })).toHaveCount(holes.length);
+    for (const hole of holes) await expect(this.strokesCell(hole)).toBeVisible();
+    return this;
+  }
+
+  private whatToCheck() {
+    return this.page.locator("[data-slot=scores-to-check]");
+  }
+
+  async seesReasons(title: string, reasons: string[]): Promise<this> {
+    await expect(this.whatToCheck()).toContainText(title);
+    await expect(this.whatToCheck().getByRole("listitem")).toHaveText(reasons);
+    return this;
+  }
+
   async seesScoresToCheck(holes: number[]): Promise<this> {
-    const count = holes.length === 1 ? "1 score to check" : `${holes.length} scores to check`;
-    await expect(this.page.locator("[data-slot=scores-to-check]")).toContainText(count);
+    await expect(this.whatToCheck()).toContainText("ringed below");
     await expect(this.page.locator("td[data-check]")).toHaveCount(holes.length);
     for (const hole of holes) {
       await expect(this.page.getByRole("textbox", { name: `Hole ${hole} strokes, to check` })).toBeVisible();
@@ -519,7 +614,7 @@ export class ScanRobot {
   }
 
   async seesNothingToCheck(): Promise<this> {
-    await expect(this.page.locator("[data-slot=scores-to-check]")).toHaveCount(0);
+    await expect(this.whatToCheck()).toHaveCount(0);
     await expect(this.page.locator("td[data-check]")).toHaveCount(0);
     return this;
   }
@@ -562,6 +657,35 @@ export class ScanRobot {
   async seesSavedPutts(hole: number, putts: number): Promise<this> {
     const saved = this.backend?.store.savedScans.at(-1);
     expect(saved?.hole_scores.find((score) => score.hole_number === hole)?.putts).toBe(putts);
+    return this;
+  }
+
+  async seesSavedNine(nine: PlayedNine | null): Promise<this> {
+    expect(this.backend?.store.savedScans.at(-1)?.nine ?? null).toBe(nine);
+    return this;
+  }
+
+  async seesSavedHoles(holes: readonly number[]): Promise<this> {
+    expect(this.backend?.store.savedScans.at(-1)?.hole_scores.map((score) => score.hole_number)).toEqual(holes);
+    return this;
+  }
+
+  private nineButton(nine: PlayedNine) {
+    return this.page.getByRole("group", { name: "Nine played" }).getByRole("button", { name: NINE_LABELS[nine] });
+  }
+
+  async chooseNine(nine: PlayedNine): Promise<this> {
+    await this.nineButton(nine).click();
+    return this.seesNine(nine);
+  }
+
+  async seesNine(nine: PlayedNine): Promise<this> {
+    await expect(this.nineButton(nine)).toHaveAttribute("aria-pressed", "true");
+    return this;
+  }
+
+  async seesNoNineChoice(): Promise<this> {
+    await expect(this.page.getByRole("group", { name: "Nine played" })).toHaveCount(0);
     return this;
   }
 

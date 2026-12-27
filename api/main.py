@@ -43,7 +43,7 @@ from api.auth_utils import get_access_token_cookie_name
 from services.auth_tokens import decode_access_token
 from config import env_bool, env_float, env_int, env_str
 from api.dependencies import client_ip
-from api.monitoring import init_monitoring, record_scan_failure
+from api.monitoring import init_monitoring, record_scan_failure, record_scan_outcome
 from api.error_responses import UNEXPECTED_ERROR
 from api.scan_errors import ScanExtractionError
 from api.schemas import ErrorResponse
@@ -150,7 +150,10 @@ def _document_error_responses(schema: dict) -> dict:
     schemas["ErrorResponse"] = ErrorResponse.model_json_schema(ref_template="#/components/schemas/{model}")
     for operation in (op for path in schema.get("paths", {}).values() for op in path.values()):
         invalid = operation.get("responses", {}).get("422")
-        if invalid:
+        if invalid is None:
+            continue
+        declared = invalid.get("content", {}).get("application/json", {}).get("schema")
+        if not declared or "HTTPValidationError" in str(declared):
             invalid["content"] = {"application/json": {"schema": {"$ref": "#/components/schemas/ErrorResponse"}}}
     for unused in ("HTTPValidationError", "ValidationError"):
         schemas.pop(unused, None)
@@ -423,6 +426,9 @@ def create_app() -> FastAPI:
 
     @app.exception_handler(ScanExtractionError)
     async def scan_failure_response(_request: Request, exc: ScanExtractionError):
+        if exc.choice:
+            record_scan_outcome("choose_player")
+            return JSONResponse(status_code=exc.status_code, content={**exc.choice.model_dump(), "failure": exc.failure})
         record_scan_failure(exc.failure["category"], exc.failure["stage"])
         return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "failure": exc.failure})
 

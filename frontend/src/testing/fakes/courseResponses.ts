@@ -7,6 +7,8 @@ export interface StoredTee {
   slope_rating: number | null;
   course_rating: number | null;
   course_handicap?: number | null;
+  front_nine_course_handicap?: number | null;
+  back_nine_course_handicap?: number | null;
 }
 
 export interface StoredCourse {
@@ -53,6 +55,8 @@ function teeResponse(tee: StoredTee): TeeDto {
     front_nine_yardage: nineYardage(tee, 1),
     back_nine_yardage: nineYardage(tee, 10),
     course_handicap: tee.course_handicap ?? null,
+    front_nine_course_handicap: tee.front_nine_course_handicap ?? null,
+    back_nine_course_handicap: tee.back_nine_course_handicap ?? null,
     rating_holes: null,
     ratings: [],
     yardage_holes: null,

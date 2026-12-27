@@ -1,5 +1,6 @@
 import ast
 from pathlib import Path
+from typing import get_args
 
 import api.error_responses as error_responses
 
@@ -51,7 +52,17 @@ def test_every_5xx_reply_uses_a_generic_message():
 
 
 def test_scan_review_catalog_covers_every_structured_issue():
-    from api.messages import SCAN_REVIEW_NOTES
+    from api.messages import SCAN_REVIEW_NOTES, SCAN_REVIEW_REASONS
     from services.scan_assembly import ScanNoteKind
 
     assert set(SCAN_REVIEW_NOTES) == {kind.value for kind in ScanNoteKind}
+    assert set(SCAN_REVIEW_REASONS) == {kind.value for kind in ScanNoteKind} | {"player_name_not_read"}
+
+
+def test_every_failure_reason_is_the_name_of_its_message():
+    import api.messages as messages
+    from services.scan_report_service import FailureReason
+
+    assert set(messages.SCAN_FAILURE_MESSAGES) == set(get_args(FailureReason))
+    for reason, message in messages.SCAN_FAILURE_MESSAGES.items():
+        assert getattr(messages, reason) == message

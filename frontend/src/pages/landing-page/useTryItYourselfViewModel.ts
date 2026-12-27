@@ -9,10 +9,22 @@ import { useExtractScorecard } from "@/data/useExtractScorecard";
 import { useFailedScanReport, type FailedScanReport } from "@/data/useFailedScanReport";
 import type { FailedScanAttempt } from "@/domain/scanReport";
 import { failedScanAttempt, scanFailureOf } from "@/lib/scanReports";
-import { NO_CARD_FACTS, SCAN_STEPS, SCAN_STEP_HOLD_MS, cardContext, scanStepAt, type CardFacts } from "@/domain/scan";
+import {
+  NO_CARD_FACTS,
+  PlayerChoiceNeeded,
+  SCAN_STEPS,
+  SCAN_STEP_HOLD_MS,
+  cardContext,
+  playedNineOf,
+  scanOnNine,
+  scanStepAt,
+  type CardFacts,
+  playerChoiceOf,
+  type PlayerChoice,
+} from "@/domain/scan";
 
 export interface TryItYourselfViewModel {
-  step: "upload" | "processing" | "review";
+  step: "upload" | "processing" | "player" | "review";
   photo: File | null;
   error: string | null;
   report: FailedScanReport;
@@ -21,6 +33,11 @@ export interface TryItYourselfViewModel {
   pickPhoto: (photo: File) => void;
   extract: () => void;
   reset: () => void;
+
+  playerChoice: PlayerChoice | null;
+  selectPlayer: (player: number) => void;
+  confirmPlayer: () => void;
+  backToCard: () => void;
 
   phase: number;
   phaseLabel: string;
@@ -47,7 +64,14 @@ export function useTryItYourselfViewModel(
 
   const cardText = useCardText(photo, repository);
 
-  const step = extraction.isPending ? "processing" : extraction.data ? "review" : "upload";
+  const [selectedPlayer, setSelectedPlayer] = useState<number | null>(null);
+  const offered = extraction.error instanceof PlayerChoiceNeeded ? extraction.error.players : null;
+  const playerChoice = useMemo(() => {
+    if (!offered) return null;
+    const choice = playerChoiceOf(offered);
+    return selectedPlayer == null ? choice : { ...choice, selected: selectedPlayer };
+  }, [offered, selectedPlayer]);
+  const step = extraction.isPending ? "processing" : extraction.data ? "review" : playerChoice ? "player" : "upload";
 
   useEffect(() => {
     if (step !== "processing") return;
@@ -75,22 +99,34 @@ export function useTryItYourselfViewModel(
     [resetExtraction],
   );
 
-  const extract = useCallback(() => {
-    if (!photo) return;
-    const pick = latestPick.current;
-    setFailedScan(null);
-    mutate(
-      { photo: photo.file, userContext: cardContext(card), ocrText: cardText },
-      {
-        onSuccess: (result) => {
-          if (pick === latestPick.current) keepScanForSignIn(result);
+  const readCard = useCallback(
+    (player: number | null) => {
+      if (!photo) return;
+      const pick = latestPick.current;
+      setFailedScan(null);
+      setSelectedPlayer(null);
+      mutate(
+        { photo: photo.file, userContext: cardContext(card, player), ocrText: cardText },
+        {
+          onSuccess: (scan) => {
+            if (pick === latestPick.current) keepScanForSignIn({ scan, holes: card.holes });
+          },
+          onError: (error) => {
+            if (pick !== latestPick.current || error instanceof PlayerChoiceNeeded) return;
+            setFailedScan(failedScanAttempt(photo.file, scanFailureOf(error)));
+          },
         },
-        onError: (error) => {
-          if (pick === latestPick.current) setFailedScan(failedScanAttempt(photo.file, scanFailureOf(error)));
-        },
-      },
-    );
-  }, [photo, card, cardText, mutate]);
+      );
+    },
+    [photo, card, cardText, mutate],
+  );
+
+  const extract = useCallback(() => readCard(null), [readCard]);
+
+  const chosen = playerChoice?.selected;
+  const confirmPlayer = useCallback(() => {
+    if (chosen != null) readCard(chosen);
+  }, [chosen, readCard]);
 
   const reset = useCallback(() => {
     latestPick.current += 1;
@@ -102,18 +138,27 @@ export function useTryItYourselfViewModel(
   }, [resetExtraction]);
 
   const result = extraction.data;
-  const round = useMemo(() => (result ? Round.fromScan(result.round) : null), [result]);
+  const round = useMemo(() => {
+    if (!result) return null;
+    const nine = playedNineOf(card.holes, result.round.hole_scores.map((score) => score.hole_number));
+    return Round.fromScan(scanOnNine(result, nine).round, nine);
+  }, [result, card.holes]);
 
   return {
     step,
     photo: photo?.file ?? null,
-    error: extraction.error?.message ?? null,
+    error: playerChoice ? null : (extraction.error?.message ?? null),
     report,
     card,
     setCard,
     pickPhoto,
     extract,
     reset,
+
+    playerChoice,
+    selectPlayer: setSelectedPlayer,
+    confirmPlayer,
+    backToCard: resetExtraction,
 
     phase,
     phaseLabel: scanStepAt(phase).label,

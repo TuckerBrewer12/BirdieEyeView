@@ -60,6 +60,15 @@ describe("anonymous report transport", () => {
     expect("name" in failed.image).toBe(false);
   });
 
+  it("sends the reason and holes when the failure has one", async () => {
+    const transport = new FakeReportTransport();
+    const failure = { category: "unreadable_scores", stage: "parse", http_status: 422, reason: "HOLES_NOT_READ", holes: [2, 7] } as const;
+    const failed = failedScanAttempt(new File(["failed image"], "card.png", { type: "image/png" }), failure);
+    await scanReportRepository.submit(failed);
+    const form = transport.requests[0].body as FormData;
+    expect(JSON.parse(form.get("metadata") as string)).toEqual({ schema_version: 1, retry_key: failed.retryKey, ...failure });
+  });
+
   it("does not claim success without a saved acknowledgement", async () => {
     const transport = new FakeReportTransport();
     transport.payload = { status: "queued" };
@@ -92,6 +101,19 @@ describe("failure diagnostics", () => {
     } }, { status: 422 });
     expect(await readScanFailure(response)).toEqual({ category: "unreadable_scores", stage: "parse", http_status: 422 });
     expect((await response.json()).detail).toBe("private name");
+  });
+
+  it("keeps a known reason and its holes, and drops one this app doesn't know", async () => {
+    const reply = (failure: object) =>
+      Response.json({ failure: { category: "unreadable_scores", stage: "parse", ...failure } }, { status: 422 });
+    const plain = { category: "unreadable_scores", stage: "parse", http_status: 422 };
+    expect(await readScanFailure(reply({ reason: "HOLE_NOT_READ", holes: [7] }))).toEqual({
+      ...plain, reason: "HOLE_NOT_READ", holes: [7],
+    });
+    expect(await readScanFailure(reply({ reason: "private name", holes: [7] }))).toEqual(plain);
+    expect(await readScanFailure(reply({ reason: "HOLE_NOT_READ", holes: ["private name"] }))).toEqual({
+      ...plain, reason: "HOLE_NOT_READ", holes: [],
+    });
   });
 
   it("treats unknown or malformed diagnostics as a generic HTTP error", async () => {

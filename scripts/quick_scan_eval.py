@@ -110,11 +110,18 @@ class SuiteRun:
     ocr_diagnostics_by_image: dict[str, list[str]] = field(default_factory=dict)
 
     @property
+    def merge_requested_images(self) -> int:
+        return self._images_reporting("table merge requested")
+
+    @property
     def merge_rejected_images(self) -> int:
-        return sum(
-            any("table merge rejected" in line or "table merge failed" in line for line in lines)
-            for lines in self.ocr_diagnostics_by_image.values()
-        )
+        return self._images_reporting("table merge rejected", "table merge failed")
+
+    def _images_reporting(self, *outcomes: str) -> int:
+        return len({
+            result.case.image for result in self.case_results
+            if any(outcome in line for line in result.diagnostics for outcome in outcomes)
+        })
 
     @property
     def completed_cases(self) -> int:
@@ -541,6 +548,7 @@ def render_report(run: SuiteRun, *, suite: str = "quick") -> str:
         f"  {summary.failed}/{summary.total} failed below 80% or had an operational error",
         f"  {summary.total - run.completed_cases}/{summary.total} had an operational error",
         f"  {sum(1 for r in run.case_results if r.case.known_gap)}/{summary.total} are known scanner gaps",
+        f"  {run.merge_requested_images}/{len(run.ocr_seconds_by_image)} images needed the table merge",
         f"  {run.merge_rejected_images}/{len(run.ocr_seconds_by_image)} images had the table merge rejected",
         "",
         "Cases",
@@ -567,7 +575,7 @@ def render_report(run: SuiteRun, *, suite: str = "quick") -> str:
 
     lines.extend(["", "Timing"])
     for image_name, seconds in run.ocr_seconds_by_image.items():
-        lines.append(f"  OCR + merge {image_name}: {seconds:.2f}s")
+        lines.append(f"  OCR {image_name}: {seconds:.2f}s")
 
     completed = [result for result in run.case_results if result.operational_error is None]
     if completed:

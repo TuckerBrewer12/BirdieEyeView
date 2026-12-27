@@ -10,6 +10,7 @@ from api.messages import (
     REPORT_METADATA_INVALID,
 )
 from api.error_responses import REPORT_NOT_SAVED, REPORT_STORAGE_UNAVAILABLE
+from api.scan_errors import scan_failure_message
 from api.scan_uploads import (
     MAX_UPLOAD_BYTES, check_upload_name, remove_quietly, save_upload_to_temp, validate_upload_payload,
 )
@@ -89,7 +90,8 @@ async def report_failed_scan(
     except HTTPException as exc:
         raise HTTPException(exc.status_code, REPORT_FILE_REJECTED) from None
 
-    report = AnonymousScanReport(image=image, media_type=media_type, **values.model_dump())
+    message = scan_failure_message(values.reason, values.holes) if values.reason else None
+    report = AnonymousScanReport(image=image, media_type=media_type, message=message, **values.model_dump())
     try:
         await submit_scan_report(report, store)
     except ReportStorageUnavailable:

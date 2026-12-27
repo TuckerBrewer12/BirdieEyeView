@@ -3,7 +3,6 @@ from pathlib import Path
 from typing import List, Optional
 
 from config import env_bool, env_str
-from services.gemini_table_merger import merge_split_tables
 from services.mistral_ocr_service import MistralOCRService
 
 logger = logging.getLogger(__name__)
@@ -50,7 +49,4 @@ async def read_scorecard(ocr_path: Path, diagnostics: Optional[List[str]] = None
         logger.debug("Mistral raw markdown:\n%s", raw_markdown)
     else:
         logger.info("Mistral OCR produced markdown chars=%d", len(raw_markdown))
-    markdown = await merge_split_tables(raw_markdown, diagnostics=diagnostics)
-    if len(markdown) > MAX_OCR_TEXT_CHARS:
-        raise OcrTextTooLong
-    return markdown
+    return raw_markdown

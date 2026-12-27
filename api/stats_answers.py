@@ -36,17 +36,22 @@ async def dashboard(db: DatabaseManager, history: PlayerHistory, user: User) -> 
 async def analytics(
     history: PlayerHistory, limit: int, course_id: Optional[str] = None, since: Optional[date] = None
 ) -> AnalyticsResponse:
-    return await history.answer(
-        ("analytics", limit, course_id, since),
-        lambda: analytics_response(history, history.window(limit=limit, course_id=course_id, since=since), dash.today()),
-    )
+    def work_out() -> AnalyticsResponse:
+        window = history.window(limit=limit, course_id=course_id, since=since)
+        round_totals = history.window(limit=limit, course_id=course_id, since=since, exclude_nines=True)
+        return analytics_response(history, window, round_totals, today=dash.today())
+
+    return await history.answer(("analytics", limit, course_id, since), work_out)
 
 
 async def goal(history: PlayerHistory, user: User, limit: int) -> GoalReportResponse:
     def work_out() -> GoalReportResponse:
-        rounds = history.window(limit=limit).rounds
-        home_course_rounds = history.window(course_id=HOME_COURSE).rounds or None
-        report = goal_report(rounds, user.scoring_goal, home_course_rounds, scoring_goal_nine=user.scoring_goal_nine)
+        rounds = history.window(limit=limit, exclude_nines=True).rounds
+        home_course_rounds = history.window(course_id=HOME_COURSE, exclude_nines=True).rounds or None
+        report = goal_report(
+            rounds, user.scoring_goal, home_course_rounds,
+            scoring_goal_nine=user.scoring_goal_nine, nine_rounds=history.window(limit=limit).rounds,
+        )
         return goal_report_response(report)
 
     return await history.answer(("goal", limit), work_out)

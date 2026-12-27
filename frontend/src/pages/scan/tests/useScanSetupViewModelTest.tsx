@@ -2,6 +2,7 @@ import { act, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 import { useState, type ReactNode } from "react";
+import { FRONT_HOLES } from "@/domain/course";
 import { FakeCoursesRepository } from "@/testing/fakes/FakeCoursesRepository";
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
@@ -113,6 +114,20 @@ describe("useScanSetupViewModel", () => {
     expect(review?.date).toBe("2026-10-01");
     expect(review?.scan.round.hole_scores).toHaveLength(18);
     expect(review?.scan.round.hole_scores.every((score) => score.strokes === null)).toBe(true);
+  });
+
+  it("starts a card of nine holes when 9 holes is chosen", () => {
+    const { result, session } = renderSetup();
+    expect(result.current.holes).toBe(18);
+    act(() => result.current.nameCourse("Muni Nine"));
+    act(() => result.current.setHoles(9));
+
+    act(() => result.current.start());
+
+    expect(result.current.holes).toBe(9);
+    const review = session().review;
+    expect(review?.nine).toBe("front");
+    expect(review?.scan.round.hole_scores.map((score) => score.hole_number)).toEqual(FRONT_HOLES);
   });
 
   it("starts a card on the picked course's holes, linked to it", async () => {

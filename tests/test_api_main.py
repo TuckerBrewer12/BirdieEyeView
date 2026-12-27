@@ -137,3 +137,40 @@ def test_every_documented_reply_has_a_schema_and_only_status_probes_are_hidden()
             replies = {code: reply for code, reply in operation["responses"].items() if code.startswith("2")}
             for code, reply in replies.items():
                 assert code == "204" or reply["content"]["application/json"]["schema"], (method, path)
+
+
+def test_the_extract_route_documents_its_player_choice_and_other_routes_keep_the_plain_error_reply():
+    schema = api_main.app.openapi()
+
+    def invalid(path: str) -> dict:
+        return schema["paths"][path]["post"]["responses"]["422"]["content"]["application/json"]["schema"]
+
+    assert [option["$ref"] for option in invalid("/api/scan/extract")["anyOf"]] == [
+        "#/components/schemas/ErrorResponse", "#/components/schemas/ScanPlayerChoiceError",
+    ]
+    assert invalid("/api/scan/save") == {"$ref": "#/components/schemas/ErrorResponse"}
+    assert "HTTPValidationError" not in schema["components"]["schemas"]
+
+
+def test_every_422_without_a_schema_of_its_own_documents_the_plain_error_reply():
+    def replies(*invalid: dict) -> dict:
+        return {"paths": {f"/route-{n}": {"post": {"responses": {"422": reply}}} for n, reply in enumerate(invalid)}}
+
+    def schema_of(ref: str) -> dict:
+        return {"description": "Invalid", "content": {"application/json": {"schema": {"$ref": ref}}}}
+
+    own = {"anyOf": [{"$ref": "#/components/schemas/ErrorResponse"}, {"$ref": "#/components/schemas/Choice"}]}
+    documented = api_main._document_error_responses(replies(
+        schema_of("#/components/schemas/HTTPValidationError"),
+        {"description": "Invalid"},
+        {"description": "Invalid", "content": {"application/json": {"schema": own}}},
+        {"description": "Invalid", "content": {"application/json": {"schema": {
+            "anyOf": [{"$ref": "#/components/schemas/HTTPValidationError"}, {"$ref": "#/components/schemas/Choice"}],
+        }}}},
+    ))
+
+    plain = schema_of("#/components/schemas/ErrorResponse")["content"]
+    assert [documented["paths"][f"/route-{n}"]["post"]["responses"]["422"].get("content") for n in range(4)] == [
+        plain, plain, {"application/json": {"schema": own}}, plain,
+    ]
+    assert "HTTPValidationError" not in str(documented)

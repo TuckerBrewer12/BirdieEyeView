@@ -19,6 +19,7 @@ After changing an API request or response model: `python scripts/dump_openapi.py
 - Unknown, zero, omitted and explicitly cleared are different states; keep them apart from the form to the SQL.
 - One figure, one owner. Rounds and the handicap index come from `PlayerHistory`; course handicaps and net scores from `analytics/handicap.py`; good/bad verdicts from `analytics/verdicts.py`. Reuse the owner, never recompute beside it. The server owns golf figures; the client formats them.
 - A course with `user_id IS NULL` is a read-only master course.
+- Python reads every scan first. Gemini gets one try at stitching the table, only when `services/scan_stitching.py` finds it broken, and its answer is kept only when it reads better. It must never swap the golfer or lose a value already read.
 - Migrations are numbered SQL files applied by hand; change `database/schema.sql` with them, and check production before dropping anything.
 - Frontend pages are MVVM, one folder per page: copy `pages/rounds/`. Build from the kit in `src/brand/`; a generic piece goes in the kit with a preview and a screenshot spec.
 - Button colour means something: positive actions solid green (`default`), destructive ones solid red (`destructive`), ways out neutral (`outline`, `ghost`).

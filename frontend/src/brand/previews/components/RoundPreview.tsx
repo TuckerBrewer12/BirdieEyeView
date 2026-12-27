@@ -3,9 +3,10 @@ import { Collection } from "@/brand/components/Collection";
 import { RoundPreview } from "@/brand/components/RoundPreview";
 import { Round } from "@/domain";
 import type { RecordMark } from "@/domain/records";
-import { populatedRounds } from "@/testing/fixtures/rounds";
+import { populatedNines, populatedRounds } from "@/testing/fixtures/rounds";
 
 const [overPar, evenPar, best, unlinked] = populatedRounds.map(Round.fromSummary);
+const [nine] = populatedNines.map(Round.fromSummary);
 
 const RECORDS: Partial<Record<string, RecordMark[]>> = {
   [best.id]: [
@@ -28,7 +29,7 @@ export default function RoundPreviewPreview() {
       <Card className="gap-0 py-0">
         <Collection
           layout="divided"
-          items={[overPar, best, unlinked]}
+          items={[overPar, nine, best, unlinked]}
           keyFor={(round) => round.id}
           renderItem={(round) => (
             <RoundPreview round={round} records={RECORDS[round.id]} onClick={() => {}} onLinkClick={() => {}} />
@@ -45,7 +46,7 @@ export default function RoundPreviewPreview() {
       <Card className="gap-0 py-0">
         <Collection
           layout="divided"
-          items={[overPar, evenPar, best, unlinked]}
+          items={[overPar, nine, evenPar, best, unlinked]}
           keyFor={(round) => round.id}
           renderItem={(round) => <RoundPreview variant="compact" round={round} onClick={() => {}} />}
         />
@@ -53,13 +54,16 @@ export default function RoundPreviewPreview() {
       <Card className="w-preview gap-0 py-0">
         <Collection
           layout="divided"
-          items={[overPar, evenPar, best]}
+          items={[overPar, nine, evenPar, best]}
           keyFor={(round) => round.id}
           renderItem={(round) => <RoundPreview variant="compact" layout="stacked" round={round} onClick={() => {}} />}
         />
       </Card>
       <Card className="w-preview px-4">
         <RoundPreview variant="summary" round={overPar} />
+      </Card>
+      <Card className="w-preview px-4">
+        <RoundPreview variant="summary" round={nine} />
       </Card>
       <Card className="w-preview px-4">
         <RoundPreview variant="summary" holes="strip" frame="none" round={overPar} />

@@ -82,7 +82,7 @@ def test_zero_slope_and_high_seed_are_handled():
     assert handicap.handicap_index([], seed_handicap=60.0) == 54.0
 
 
-def test_nine_hole_rounds_are_excluded_from_the_index():
+def test_five_nines_are_not_enough_to_establish_the_index():
     nines = [par_round(holes=FRONT_NINE, course_obj=course(9, rating=35.0, slope=113), tee_box="Blue",
                        round_id=str(i)) for i in range(5)]
 

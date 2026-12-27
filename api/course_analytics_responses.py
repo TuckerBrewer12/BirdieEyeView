@@ -1,4 +1,5 @@
 from analytics import best_rounds
+from analytics import eligibility as el
 from analytics import holes
 from analytics import scoring
 from analytics.player_history import RoundWindow
@@ -11,7 +12,7 @@ def course_analytics(course_id: str, window: RoundWindow) -> CourseAnalyticsResp
     record = best_rounds.course_record(newest_first)
     by_hole = holes.average_score_relative_to_par_by_hole(rounds)
     gir_by_hole = holes.gir_percentage_by_hole(rounds)
-    trended = best_rounds.full_rounds(rounds) or rounds
+    trended = best_rounds.full_rounds(rounds) or el.without_nines(rounds)
     to_par = holes.hole_to_par_nines(by_hole)
     greens = holes.gir_percentage_nines(gir_by_hole)
     best, worst = record["best_round"], record["worst_round"]

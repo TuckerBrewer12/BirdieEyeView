@@ -87,7 +87,7 @@ def scrubbed_event(event, hint):
     return without_url_secrets(event, hint)
 
 
-def record_scan_outcome(outcome: Literal["passed", "failed"]) -> None:
+def record_scan_outcome(outcome: Literal["passed", "failed", "choose_player"]) -> None:
     sentry_sdk.set_tag(SCAN_OUTCOME_TAG, outcome)
 
 

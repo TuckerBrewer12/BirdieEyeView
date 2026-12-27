@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { populatedRounds } from "@/testing/fixtures/rounds";
+import { populatedNines, populatedRounds } from "@/testing/fixtures/rounds";
 import { Round } from "../round";
 import { mostPlayedCourse, roundRecords } from "../records";
 
@@ -17,6 +17,12 @@ describe("roundRecords", () => {
       { kind: "most-putts", value: 36 },
     ]);
     expect(records.has("round-1")).toBe(false);
+  });
+
+  it("never compares a nine with full rounds", () => {
+    const nines = populatedNines.map(Round.fromSummary);
+    expect(roundRecords([...nines, ...rounds])).toEqual(roundRecords(rounds));
+    expect(roundRecords(nines).size).toBe(0);
   });
 
   it("skips figures a round doesn't have", () => {

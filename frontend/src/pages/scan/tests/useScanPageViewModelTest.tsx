@@ -10,7 +10,18 @@ import { FakeScanReportRepository } from "@/testing/fakes/FakeScanReportReposito
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import { SCAN_SLOW_AFTER_MS } from "@/domain/scan";
-import { SCANNED_COURSE_NAME, scannedCard } from "@/testing/fixtures/scan";
+import {
+  BACK_NINE_SCORE,
+  NINE_SCORE,
+  SCANNED_COURSE_NAME,
+  SECOND_PLAYER_SCORE,
+  backNineCard,
+  cardPlayers,
+  nineCard,
+  scannedCard,
+  twoGolfersNine,
+} from "@/testing/fixtures/scan";
+import { UNREAD_HOLE, unreadCardMessage } from "@/testing/fakes/scanResponses";
 import { ScanSessionProvider } from "../ScanSessionProvider";
 import {
   useScanPageViewModel,
@@ -263,6 +274,18 @@ describe("useScanPageViewModel", () => {
     expect("name" in sent.image).toBe(false);
   });
 
+  it("shows the server's message for an unread hole and reports its reason", async () => {
+    const { result, reports } = renderVm({ unreadCard: UNREAD_HOLE });
+    await pick(result);
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.error).toBe(unreadCardMessage(UNREAD_HOLE)));
+    await act(async () => result.current.report.submit());
+    await waitFor(() => expect(reports.attempts[0]?.failure).toEqual({
+      category: "unreadable_scores", stage: "parse", http_status: 422, reason: "HOLE_NOT_READ", holes: [7],
+    }));
+  });
+
   it("another photo leaves nothing to report", async () => {
     const { result } = renderVm({ extractError: "We couldn't read that card." });
     await pick(result);
@@ -272,6 +295,74 @@ describe("useScanPageViewModel", () => {
     await pick(result);
 
     expect(result.current.report.available).toBe(false);
+  });
+
+  it("asks which player the golfer is when none was found, with Player 1 selected and nothing to report", async () => {
+    const { result, scan } = renderVm({ players: twoGolfersNine });
+    await pick(result);
+    act(() => result.current.setCard({ name: "G" }));
+
+    act(() => result.current.extract());
+
+    await waitFor(() => expect(result.current.step).toBe("player"));
+    expect(result.current.playerChoice).toEqual({ players: cardPlayers, selected: 1 });
+    expect(scan.extractRequests).toHaveLength(1);
+    expect(result.current.error).toBeNull();
+    expect(result.current.report.available).toBe(false);
+    expect(result.current.review.round).toBeNull();
+  });
+
+  it("confirming the choice as it opens reads Player 1", async () => {
+    const { result, scan } = renderVm({ players: twoGolfersNine });
+    await pick(result);
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("player"));
+
+    act(() => result.current.confirmPlayer());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(scan.extractRequests[1].userContext).toBe("no putts recorded. I am player 1");
+    expect(result.current.review.round?.score).toBe(NINE_SCORE);
+  });
+
+  it("reads the player selected, once confirmed, from the same card text, then opens their card to check", async () => {
+    const { result, scan } = renderVm({ players: twoGolfersNine, text: "HOLE 1 2 3" });
+    await pick(result);
+    await waitFor(() => expect(scan.readPhotos).toHaveLength(1));
+    act(() => result.current.setCard({ name: "G", holes: 9 }));
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("player"));
+
+    act(() => result.current.selectPlayer(2));
+    expect(result.current.playerChoice?.selected).toBe(2);
+    expect(scan.extractRequests).toHaveLength(1);
+    act(() => result.current.confirmPlayer());
+
+    await waitFor(() => expect(result.current.step).toBe("review"));
+    expect(scan.extractRequests[1]).toMatchObject({
+      userContext: "my name is G. no putts recorded. 9 holes played. I am player 2",
+      ocrText: "HOLE 1 2 3",
+    });
+    expect(result.current.review.round?.score).toBe(SECOND_PLAYER_SCORE);
+    expect(result.current.playerChoice).toBeNull();
+  });
+
+  it("goes back to the card from the choice, starts the next choice on Player 1, and a new photo drops it", async () => {
+    const { result } = renderVm({ players: twoGolfersNine });
+    const file = await pick(result);
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("player"));
+    act(() => result.current.selectPlayer(2));
+
+    act(() => result.current.backToCard());
+
+    expect(result.current.step).toBe("upload");
+    expect(result.current.photo).toBe(file);
+    act(() => result.current.extract());
+    await waitFor(() => expect(result.current.step).toBe("player"));
+    expect(result.current.playerChoice?.selected).toBe(1);
+    await pick(result);
+    expect(result.current.step).toBe("upload");
   });
 
   it("does nothing on extract before a photo is picked", () => {
@@ -322,6 +413,39 @@ describe("useScanPageViewModel", () => {
     expect(review.linkedName).toBeUndefined();
     expect(review.customName).toBe("Muni Nine");
     expect(review.round?.holes).toHaveLength(18);
+  });
+
+  it("tells the scan a nine was played, checks one nine, and saves it as the front nine", async () => {
+    const { result, scan } = renderVm({ result: nineCard });
+    act(() => result.current.setCard({ holes: 9 }));
+    await scanToReview(result);
+
+    expect(scan.extractRequests[0].userContext).toBe("no putts recorded. 9 holes played");
+    expect(result.current.review.round?.frontNine.holes).toHaveLength(9);
+    expect(result.current.review.round?.backNine.holes).toEqual([]);
+    act(() => result.current.review.save());
+
+    await waitFor(() => expect(result.current.savedRound).not.toBeNull());
+    expect(scan.saveRequests[0]).toMatchObject({ nine: "front" });
+    expect(scan.saveRequests[0].hole_scores).toHaveLength(9);
+    expect(result.current.savedRound?.score).toBe(NINE_SCORE);
+  });
+
+  it("opens a back-nine card read as 9 holes on the back nine, and saves it as the back nine", async () => {
+    const { result, scan } = renderVm({ result: backNineCard });
+    act(() => result.current.setCard({ holes: 9 }));
+    await scanToReview(result);
+
+    expect(result.current.review.nine).toBe("back");
+    expect(result.current.review.round?.frontNine.holes).toEqual([]);
+    act(() => result.current.review.save());
+
+    await waitFor(() => expect(result.current.savedRound).not.toBeNull());
+    expect(scan.saveRequests[0]).toMatchObject({ nine: "back" });
+    expect(scan.saveRequests[0].hole_scores.map((score) => score.hole_number)).toEqual(
+      backNineCard.round.hole_scores.map((score) => score.hole_number),
+    );
+    expect(result.current.savedRound?.score).toBe(BACK_NINE_SCORE);
   });
 
   it("saves the checked card and shows the round it became", async () => {

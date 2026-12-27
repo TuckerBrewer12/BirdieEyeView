@@ -6,6 +6,7 @@ import { populatedRounds } from "@/testing/fixtures/rounds";
 import {
   dashboardGoalReport,
   dashboardUser,
+  dashboardWithNines,
   emptyDashboard,
   newGolfer,
   populatedDashboard,
@@ -13,7 +14,7 @@ import {
 import { FakeDashboardRepository } from "@/testing/fakes/FakeDashboardRepository";
 import { useDashboardPageViewModel } from "../useDashboardPageViewModel";
 import { bestRoundFrom } from "../model";
-import { greetingFor, lastRoundLabel, ninesAndTee } from "../present";
+import { greetingFor, lastRoundLabel, nineCountedLabel, nineScoreLabel, ninesAndTee } from "../present";
 import { Round } from "@/domain";
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -81,6 +82,23 @@ describe("useDashboardPageViewModel", () => {
     expect(result.current.averageLine).toEqual(populatedDashboard.score_trend.map((row) => row.rolling_average));
   });
 
+  it.each(["mixed", "nines only", "different windows"])("keeps the handicap line independent of score rows for %s", async (history) => {
+    const latest = {
+      round_index: 7, round_id: "new-nine", handicap_index: 9.7, differential: 7.3,
+      used_in_hi: true, hi_threshold: 12, differential_status: "counting" as const, in_window: true,
+    };
+    const handicapRows = history === "mixed" ? [...populatedDashboard.handicap_trend, latest] : [latest];
+    const scoreRows = history === "nines only" ? [] : populatedDashboard.score_trend;
+    const { result } = renderVm({ dashboard: {
+      ...populatedDashboard, handicap_index: 9.7, score_trend: scoreRows, handicap_trend: handicapRows,
+    } });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+
+    expect(result.current.handicap.index).toBe(9.7);
+    expect(result.current.handicapLine).toEqual(handicapRows.map((row) => row.handicap_index));
+    expect(result.current.averageLine).toEqual(scoreRows.map((row) => row.rolling_average));
+  });
+
   it("carries the best round, the recent score mix and the goal as the server and goal report have them", async () => {
     const { result } = renderVm();
     await waitFor(() => expect(result.current.goal?.progressPct).toBe(82));
@@ -113,6 +131,22 @@ describe("useDashboardPageViewModel", () => {
     const used = result.current.whs.rows.filter((r) => r.used);
     expect(used).toHaveLength(1);
     expect(used[0]?.courseName).toBe("Blue Rock");
+  });
+
+  it("keeps a nine's score and rating on its nine details, beside the server's expected nine and index", async () => {
+    const { result } = renderVm({ dashboard: dashboardWithNines, user: dashboardUser, goalReport: dashboardGoalReport });
+    await waitFor(() => expect(result.current.loaded).toBe(true));
+    const [rated, derived, unrated, eighteen] = result.current.whs.rows;
+
+    expect(rated).toMatchObject({ score: null, courseRating: null, slopeRating: null, differential: 15 });
+    expect(rated?.nineDetails).toEqual({
+      score: 41, par: 36, courseRating: 33.8, slopeRating: 125, nineDifferential: 6.5088, estimateIndex: 14, expected: 8.5,
+    });
+    expect([rated, derived, unrated].map((row) => nineScoreLabel(row!.nineDetails!))).toEqual([
+      "9 holes · Score 41 · 33.8 / 125", "9 holes · Score 40 · 35.1 / 113", "9 holes · Score 42 · par 36",
+    ]);
+    expect(nineCountedLabel(derived!.nineDetails!)).toBe("Nine diff 4.91 + expected 8.50 at index 14.0");
+    expect(eighteen).toMatchObject({ score: 88, courseRating: 72, nineDetails: null });
   });
 
   it("surfaces an error when the dashboard fetch fails", async () => {
