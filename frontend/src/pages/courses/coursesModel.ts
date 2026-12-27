@@ -29,9 +29,18 @@ export function sortCourses(courses: readonly CourseSummary[], sort: CourseSort)
   return [...courses].sort(byValue(value, ascending));
 }
 
-export function matchingCourses(courses: readonly CourseSummary[], query: string): CourseSummary[] {
+function matchingCourses(courses: readonly CourseSummary[], query: string): CourseSummary[] {
   const needle = query.toLowerCase();
   return courses.filter(({ name, location }) =>
     [name, location].some((text) => text?.toLowerCase().includes(needle)),
   );
+}
+
+export function withLoadedMatches(
+  answer: readonly CourseSummary[],
+  loaded: readonly CourseSummary[],
+  query: string,
+): CourseSummary[] {
+  const answered = new Set(answer.map((course) => course.id));
+  return [...answer, ...matchingCourses(loaded, query).filter((course) => !answered.has(course.id))];
 }

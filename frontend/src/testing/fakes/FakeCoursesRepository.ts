@@ -12,6 +12,7 @@ export class FakeCoursesRepository implements CoursesRepository {
   fullCourses: CourseDto[] = [];
   analytics: CourseAnalyticsDto | null = null;
   unlistedCourses: CourseSummaryDto[] = [];
+  searchLimit = 20;
   error: Error | null = null;
   searchError: Error | null = null;
   courseError: Error | null = null;
@@ -37,6 +38,7 @@ export class FakeCoursesRepository implements CoursesRepository {
         course.name?.toLowerCase().includes(needle)
         || course.location?.toLowerCase().includes(needle),
       )
+      .slice(0, this.searchLimit)
       .map(courseSummaryFrom);
   }
 

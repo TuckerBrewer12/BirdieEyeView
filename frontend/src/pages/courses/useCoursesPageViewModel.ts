@@ -9,8 +9,8 @@ import { coursesRepository, type CoursesRepository } from "./coursesRepository";
 import {
   COURSE_SORT_LABELS,
   COURSE_SORT_OPTIONS,
-  matchingCourses,
   sortCourses,
+  withLoadedMatches,
   type CourseSort,
   type CourseSortOption,
 } from "./coursesModel";
@@ -61,7 +61,7 @@ export function useCoursesPageViewModel(
 
   const loaded = all.data;
   const visibleCourses = useMemo(
-    () => sortCourses(answered ?? matchingCourses(loaded ?? [], query), sort),
+    () => sortCourses(withLoadedMatches(answered ?? [], loaded ?? [], query), sort),
     [answered, loaded, query, sort],
   );
   const searching = !answered && !failed;
