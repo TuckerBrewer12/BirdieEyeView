@@ -1,4 +1,5 @@
 import { defineConfig } from 'vitest/config'
+import { createServer } from 'vite'
 import type { ConfigEnv, Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
@@ -40,6 +41,36 @@ function bundleFontsForBrowserTests(): Plugin {
   }
 }
 
+const alias = { '@': path.resolve(__dirname, './src') }
+
+function landingInFirstDownload(): Plugin {
+  return {
+    name: 'landing-in-first-download',
+    apply: (_, { command, mode }) => command === 'build' && mode !== 'native',
+    transformIndexHtml: {
+      order: 'post',
+      async handler(html, { bundle = {} }) {
+        const renderer = await createServer({
+          root: __dirname,
+          configFile: false,
+          appType: 'custom',
+          logLevel: 'error',
+          resolve: { alias },
+          server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+          optimizeDeps: { noDiscovery: true, include: [] },
+        })
+        try {
+          const { withLandingFirst } = await renderer.ssrLoadModule('/src/pages/landing-page/firstPaint.tsx')
+          const styles = Object.values(bundle).filter((file) => file.type === 'asset' && html.includes(`/${file.fileName}`) && file.fileName.endsWith('.css'))
+          return withLandingFirst(html, styles.map((file) => String(file.type === 'asset' && file.source)).join(''))
+        } finally {
+          await renderer.close()
+        }
+      },
+    },
+  }
+}
+
 function dropBrandHarnessFromBuilds(): Plugin {
   const app = path.resolve(__dirname, 'src/App.tsx')
   const stub = '\0brand-harness-stub'
@@ -76,6 +107,7 @@ export default defineConfig({
   plugins: [
     bundleFontsForBrowserTests(),
     dropBrandHarnessFromBuilds(),
+    landingInFirstDownload(),
     react(),
     tailwindcss(),
     ...(collectCoverage
@@ -106,9 +138,7 @@ export default defineConfig({
     rollupOptions: { output: { experimentalMinChunkSize: 10_000 } },
   },
   resolve: {
-    alias: {
-      '@': path.resolve(__dirname, './src'),
-    },
+    alias,
   },
   test: {
     environment: 'jsdom',

@@ -1,9 +1,24 @@
+import { SIGNED_IN_KEYS } from "../../../lib/sessionToken";
 import { test } from "./LandingPage.robot";
 
 test("the scanner is on screen without scrolling", async ({ landing }) => {
   await landing.open();
   await landing.seesScanner();
 });
+
+test("a new visitor sees the page before the app's code arrives", async ({ landing }) => {
+  await landing.openWithoutAppCode();
+  await landing.seesHeadline("Scan your scorecard.");
+  await landing.seesScanner();
+  await landing.seesHeroPhoto();
+});
+
+for (const signedInKey of SIGNED_IN_KEYS) {
+  test(`a browser holding ${signedInKey} never sees the landing page first`, async ({ landing }) => {
+    await landing.openWithoutAppCode({ signedInKey });
+    await landing.seesNothingYet();
+  });
+}
 
 test("the hero's photo gives way to the card's setup, then to the scanned round", async ({ landing }) => {
   await landing.open();

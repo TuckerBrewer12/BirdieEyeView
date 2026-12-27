@@ -8,6 +8,12 @@ test("landing page, light and dark", async ({ landing }) => {
   await landing.capture("landing-dark.png");
 });
 
+test("the page before the app's code arrives looks the same", async ({ landing }) => {
+  await landing.openWithoutAppCode();
+  await landing.seesHeroPhoto();
+  await landing.capture("landing.png");
+});
+
 test("a chosen card, ready to scan", async ({ landing }) => {
   await landing.open();
   await landing.chooseScorecard();

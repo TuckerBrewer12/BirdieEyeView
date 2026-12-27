@@ -13,14 +13,19 @@ const ScanningCard = lazyWithPreload(() => import("./TryItCards").then((m) => m.
 const SetupCard = lazyWithPreload(() => import("./TryItCards").then((m) => m.SetupCard));
 const TRY_IT_CARDS = [ScanningCard, SetupCard];
 
-export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }) {
+interface HeroSectionProps {
+  viewModel: TryItYourselfViewModel;
+  alreadyOnScreen: boolean;
+}
+
+export function HeroSection({ viewModel, alreadyOnScreen }: HeroSectionProps) {
   const previewUrl = useFilePreview(viewModel.photo);
   usePreloadAfterPageLoad(TRY_IT_CARDS);
 
   return (
     <section className="mx-auto grid w-full max-w-276 items-center gap-10 px-5 pt-6 pb-16 md:px-6 md:pt-14 md:pb-18 lg:flex-1 lg:grid-cols-2 lg:content-center lg:gap-14 2xl:max-w-320">
       <motion.div
-        initial={{ opacity: 0, y: 16 }}
+        initial={alreadyOnScreen ? false : { opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
         transition={tokens.motion.entrance}
         className="flex flex-col gap-4 md:gap-5"
@@ -46,7 +51,7 @@ export function HeroSection({ viewModel }: { viewModel: TryItYourselfViewModel }
         </div>
       </motion.div>
 
-      <AnimatePresence mode="wait">
+      <AnimatePresence mode="wait" initial={!alreadyOnScreen}>
         {viewModel.step === "processing" ? (
           <motion.div
             key="processing"
