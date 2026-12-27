@@ -1,17 +1,29 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { cn } from "@/brand/cn";
 import { Card } from "@/brand/components/Card";
 import { useFromBreakpoint } from "@/brand/useFromBreakpoint";
 
+type Side = "front" | "back";
+
 interface ScorecardCardProps {
   bar?: ReactNode;
   action?: ReactNode;
-  children: (nine?: "front" | "back") => ReactNode;
+  sides?: readonly Side[];
+  children: (nine?: Side) => ReactNode;
   className?: string;
   "data-slot"?: string;
 }
 
-function ScorecardCard({ bar, action, children, className, "data-slot": slot = "scorecard-card" }: ScorecardCardProps) {
+const BOTH_SIDES: readonly Side[] = ["front", "back"];
+
+function ScorecardCard({
+  bar,
+  action,
+  sides = BOTH_SIDES,
+  children,
+  className,
+  "data-slot": slot = "scorecard-card",
+}: ScorecardCardProps) {
   const wide = useFromBreakpoint("md");
 
   return (
@@ -28,9 +40,12 @@ function ScorecardCard({ bar, action, children, className, "data-slot": slot = "
         </div>
       ) : (
         <div className="pb-1">
-          {children("front")}
-          <div aria-hidden className="h-1.5 bg-background" />
-          {children("back")}
+          {sides.map((side, i) => (
+            <Fragment key={side}>
+              {i > 0 && <div aria-hidden className="h-1.5 bg-background" />}
+              {children(side)}
+            </Fragment>
+          ))}
         </div>
       )}
     </Card>

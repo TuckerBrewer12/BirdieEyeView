@@ -743,3 +743,18 @@ test("the back nine picked from a card read on both nines keeps its scores when 
   await scan.seesSavedStrokes(1, 8);
   await scan.seesSavedStrokes(2, scannedCard.round.hole_scores[10].strokes!);
 });
+
+test.describe("a nine on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test("the review shows only the nine played, front or back", async ({ scan }) => {
+    await scan.open({ scan: nineCard });
+    await scan.chooseScorecard();
+    await scan.chooseHoles(9);
+    await scan.tapExtract();
+    await scan.seesReview(SCANNED_COURSE_NAME);
+    await scan.seesScorecardNines("Out");
+    await scan.chooseNine("back");
+    await scan.seesScorecardNines("In");
+  });
+});

@@ -145,6 +145,17 @@ export class CourseDetailRobot {
     return this;
   }
 
+  async seesHoleRow(cells: (number | string)[]): Promise<this> {
+    const row = this.page.locator("[data-slot=course-scorecard] tr").first();
+    await expect(row.getByRole("cell")).toHaveText(cells.map(String));
+    return this;
+  }
+
+  async seesScorecardNines(count: number): Promise<this> {
+    await expect(this.page.locator("[data-slot=course-scorecard] [data-slot=scorecard-grid]")).toHaveCount(count);
+    return this;
+  }
+
   async isAtRound(id: string): Promise<this> {
     await expect(this.page).toHaveURL(new RegExp(`/rounds/${id}`));
     return this;

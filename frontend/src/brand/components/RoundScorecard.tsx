@@ -15,9 +15,10 @@ interface RoundScorecardProps {
 
 function RoundScorecard({ round, teeBox, edits, toCheck, action, className }: RoundScorecardProps) {
   const courseLine = [courseLabel(round.course?.name), round.course?.location].filter(Boolean).join(" · ");
+  const sides = (["front", "back"] as const).filter((side) => round[`${side}Nine`].holes.length > 0);
 
   return (
-    <ScorecardCard data-slot="round-scorecard" bar={courseLine} action={action} className={className}>
+    <ScorecardCard data-slot="round-scorecard" bar={courseLine} action={action} sides={sides} className={className}>
       {(nine) => <ScorecardTable round={round} teeBox={teeBox} edits={edits} toCheck={toCheck} nine={nine} />}
     </ScorecardCard>
   );

@@ -262,6 +262,15 @@ export class RoundDetailRobot {
     return this;
   }
 
+  async seesScorecardNines(...labels: ("Out" | "In")[]): Promise<this> {
+    const grids = this.page.locator("[data-slot=round-scorecard] [data-slot=scorecard-grid]");
+    await expect(grids).toHaveCount(labels.length);
+    for (const [i, label] of labels.entries()) {
+      await expect(grids.nth(i).getByRole("cell", { name: label, exact: true })).toBeVisible();
+    }
+    return this;
+  }
+
   async seesCourse(name: string): Promise<this> {
     await expect(this.page.getByText(name).first()).toBeVisible();
     return this;
