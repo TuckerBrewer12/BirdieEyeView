@@ -89,6 +89,17 @@ async def test_analytics_kpis_use_complete_rounds_by_format_and_every_opportunit
 
 
 @pytest.mark.asyncio
+async def test_a_friend_whose_account_is_gone_is_a_404():
+    db = analytics_db(None, [])
+    db.friendships.are_friends = AsyncMock(return_value=True)
+
+    with pytest.raises(HTTPException) as gone:
+        await stats.get_analytics(uuid4(), 50, None, None, db, make_user(uuid4()), histories_of(db))
+
+    assert gone.value.status_code == 404
+
+
+@pytest.mark.asyncio
 async def test_home_filter_without_a_home_course_matches_nothing():
     user_id = uuid4()
     user = make_user(user_id)
