@@ -28,3 +28,10 @@ export function sortCourses(courses: readonly CourseSummary[], sort: CourseSort)
   const { value, ascending } = SORTS[sort];
   return [...courses].sort(byValue(value, ascending));
 }
+
+export function matchingCourses(courses: readonly CourseSummary[], query: string): CourseSummary[] {
+  const needle = query.toLowerCase();
+  return courses.filter(({ name, location }) =>
+    [name, location].some((text) => text?.toLowerCase().includes(needle)),
+  );
+}

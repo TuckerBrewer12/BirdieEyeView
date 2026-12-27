@@ -110,4 +110,46 @@ describe("useCoursesPageViewModel", () => {
     await waitFor(() => expect(result.current.recordsFor("course-hmb")).toEqual([{ kind: "most-played", value: 2 }]));
     expect(result.current.recordsFor("course-blue-rock")).toEqual([]);
   });
+
+  it("shows the loaded courses that match as soon as the golfer types", async () => {
+    const repository = new FakeCoursesRepository(populatedCourses);
+    const { result } = renderVm(repository);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.setSearch("BLUE "));
+    expect(repository.searchQueries).toEqual([]);
+    expect(names(result.current.visibleCourses)).toEqual(["Blue Rock"]);
+    expect(result.current.loading).toBe(false);
+    expect(result.current.searching).toBe(true);
+
+    await waitFor(() => expect(result.current.searching).toBe(false));
+    expect(repository.searchQueries).toEqual(["BLUE"]);
+    expect(names(result.current.visibleCourses)).toEqual(["Blue Rock"]);
+  });
+
+  it("keeps loading until the server answers when no loaded course matches", async () => {
+    const repository = new FakeCoursesRepository(populatedCourses);
+    repository.unlistedCourses = [{ ...populatedCourses[0], id: "course-augusta", name: "Augusta National" }];
+    const { result } = renderVm(repository);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.setSearch("augusta"));
+    expect(result.current.visibleCourses).toEqual([]);
+    expect(result.current.loading).toBe(true);
+    expect(result.current.showEmpty).toBe(false);
+
+    await waitFor(() => expect(names(result.current.visibleCourses)).toEqual(["Augusta National"]));
+  });
+
+  it("keeps the loaded matches when the search fails, and says it failed", async () => {
+    const repository = new FakeCoursesRepository(populatedCourses);
+    repository.searchError = new Error("Could not load courses.");
+    const { result } = renderVm(repository);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => result.current.setSearch("blue"));
+    await waitFor(() => expect(result.current.error).toBe("Could not load courses."));
+    expect(names(result.current.visibleCourses)).toEqual(["Blue Rock"]);
+    expect(result.current.searching).toBe(false);
+  });
 });

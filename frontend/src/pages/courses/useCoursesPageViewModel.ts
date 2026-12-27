@@ -9,6 +9,7 @@ import { coursesRepository, type CoursesRepository } from "./coursesRepository";
 import {
   COURSE_SORT_LABELS,
   COURSE_SORT_OPTIONS,
+  matchingCourses,
   sortCourses,
   type CourseSort,
   type CourseSortOption,
@@ -21,6 +22,7 @@ const NO_RECORDS: readonly RecordMark[] = [];
 
 export interface CoursesPageViewModel {
   loading: boolean;
+  searching: boolean;
   error: string | null;
   showEmpty: boolean;
   visibleCourses: CourseSummary[];
@@ -39,23 +41,31 @@ export function useCoursesPageViewModel(
   rounds: Pick<RoundsRepository, "getRoundsForUser"> = roundsRepository,
 ): CoursesPageViewModel {
   const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const query = search.trim();
+  const [debouncedQuery, setDebouncedQuery] = useState("");
   const [sort, setSort] = useState<CourseSort>("name");
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebouncedSearch(search), SEARCH_DEBOUNCE_MS);
+    const timer = setTimeout(() => setDebouncedQuery(query), SEARCH_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [search]);
+  }, [query]);
 
-  const { data: courses = [], isLoading: loading, isError, error } = useCourses(
-    userId,
-    debouncedSearch,
-    repository,
-  );
+  const all = useCourses(userId, "", repository);
+  const found = useCourses(userId, debouncedQuery, repository);
+  const typing = query !== "" && query !== debouncedQuery;
+  const answer = query === "" ? all : found;
+  const answered = typing ? undefined : answer.data;
+  const failed = !typing && answer.isError;
   const { data: playedRounds } = useQuery(roundsQuery(userId, rounds));
-  const loadError = isError ? messageFrom(error, "Could not load courses.") : null;
+  const loadError = failed ? messageFrom(answer.error, "Could not load courses.") : null;
 
-  const visibleCourses = useMemo(() => sortCourses(courses, sort), [courses, sort]);
+  const loaded = all.data;
+  const visibleCourses = useMemo(
+    () => sortCourses(answered ?? matchingCourses(loaded ?? [], query), sort),
+    [answered, loaded, query, sort],
+  );
+  const searching = !answered && !failed;
+  const loading = searching && visibleCourses.length === 0;
   const mostPlayed = useMemo(() => mostPlayedCourse(playedRounds ?? []), [playedRounds]);
   const recordsFor = useCallback(
     (courseId: string) => (mostPlayed?.courseId === courseId ? [mostPlayed.mark] : NO_RECORDS),
@@ -64,6 +74,7 @@ export function useCoursesPageViewModel(
 
   return {
     loading,
+    searching,
     error: loadError,
     showEmpty: !loading && loadError == null && visibleCourses.length === 0,
     visibleCourses,
