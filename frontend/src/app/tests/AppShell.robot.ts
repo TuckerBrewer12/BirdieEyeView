@@ -47,9 +47,9 @@ export class AppShellRobot {
     return this;
   }
 
-  async seesRoundFetched(id: string): Promise<this> {
+  async seesFetched(path: string): Promise<this> {
     const fetched = () => performance.getEntriesByType("resource").map(({ name }) => new URL(name).pathname);
-    await expect.poll(() => this.page.evaluate(fetched)).toContain(`/api/rounds/${id}`);
+    await expect.poll(() => this.page.evaluate(fetched)).toContain(path);
     return this;
   }
 

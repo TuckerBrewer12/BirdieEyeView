@@ -88,13 +88,15 @@ export function prefetchPage(client: QueryClient, userId: string, pathname: stri
     .catch(() => undefined);
 }
 
-function fetchLatestRounds(client: QueryClient, userId: string): void {
+type FetchAhead = "prefetchLatestRounds" | "prefetchLastPlayedCourses";
+
+function fetchAhead(client: QueryClient, userId: string, what: FetchAhead): void {
   void pageData()
-    .then(({ prefetchLatestRounds }) => prefetchLatestRounds(client, userId))
+    .then((data) => data[what](client, userId))
     .catch(() => undefined);
 }
 
-const PREFETCHED_WHEN_IDLE = ["/rounds", "/analytics", "/courses", "/career"];
+const PREFETCHED_WHEN_IDLE = ["/rounds", "/analytics", "/courses", "/career", "/settings"];
 
 let preloadedFor: string | null = null;
 
@@ -115,7 +117,11 @@ function whenIdle(run: () => void): () => void {
   return () => window.cancelIdleCallback(id);
 }
 
-const LISTS_LATEST_ROUNDS = ["/", "/rounds"];
+const AHEAD_FROM: Partial<Record<string, FetchAhead>> = {
+  "/": "prefetchLatestRounds",
+  "/rounds": "prefetchLatestRounds",
+  "/courses": "prefetchLastPlayedCourses",
+};
 
 function linkedPath(target: EventTarget | null): string | null {
   const link = target instanceof Element ? target.closest("a[href]") : null;
@@ -151,17 +157,15 @@ export function PrefetchSignedInPages(): null {
   useEffect(() => {
     if (!userId || fetching > 0) return;
     const preload = preloadedFor !== userId;
-    const fetchRounds =
-      fetchedAheadOn.current !== visit &&
-      LISTS_LATEST_ROUNDS.includes(pathname) &&
-      client.getQueryData(queryKeys.rounds(userId)) !== undefined;
-    if (!preload && !fetchRounds) return;
+    const ahead = fetchedAheadOn.current === visit ? undefined : AHEAD_FROM[pathname];
+    const roundsLoaded = client.getQueryData(queryKeys.rounds(userId)) !== undefined;
+    if (!preload && !(ahead && roundsLoaded)) return;
     let cancelIdle = () => {};
     const settle = window.setTimeout(() => {
       cancelIdle = whenIdle(() => {
-        if (fetchRounds) {
+        if (ahead && roundsLoaded) {
           fetchedAheadOn.current = visit;
-          fetchLatestRounds(client, userId);
+          fetchAhead(client, userId, ahead);
         }
         if (preload) preloadAll(client, userId);
       });

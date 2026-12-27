@@ -15,7 +15,12 @@ test("the side rail moves between pages and marks the current one", async ({ she
 
 test("the latest rounds are fetched while the golfer looks at the list", async ({ shell }) => {
   await shell.open("/rounds", { rounds: storedRounds });
-  await shell.seesRoundFetched(storedRounds[0].id);
+  await shell.seesFetched(`/api/rounds/${storedRounds[0].id}`);
+});
+
+test("the last played courses are fetched while the golfer looks at the courses", async ({ shell }) => {
+  await shell.open("/courses", { rounds: storedRounds });
+  await shell.seesFetched(`/api/courses/${storedRounds[0].course?.id}`);
 });
 
 test("signing out from the side rail returns to the landing page", async ({ shell }) => {
