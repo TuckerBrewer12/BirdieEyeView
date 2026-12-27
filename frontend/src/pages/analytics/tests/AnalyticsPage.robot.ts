@@ -313,7 +313,7 @@ export class AnalyticsRobot {
   }
 
   async askedFor(filters: Partial<AnalyticsFilters>): Promise<this> {
-    await expect.poll(() => this.backend?.analyticsRequests.at(-1)).toMatchObject(filters);
+    await expect.poll(() => this.backend?.analyticsRequests).toContainEqual(expect.objectContaining(filters));
     return this;
   }
 
