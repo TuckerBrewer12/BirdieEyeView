@@ -30,9 +30,24 @@ describe("careerFrom", () => {
     expect(career.profile.every((entry) => entry.hasData)).toBe(true);
   });
 
-  it("takes the score mix across every hole from the server", () => {
-    expect(career.scoreMix).toEqual(dto.score_mix);
-    expect(career.scoreMix.eagle).toBe(0);
+  it("counts each score over a lifetime from the server's totals, with its share of the holes", () => {
+    const mix = career.windows.lifetime.scoreMix;
+    expect(mix.window).toBe("lifetime");
+    expect(mix.holes).toBe(432);
+    expect(mix.rows.map((row) => [row.kind, row.count])).toEqual([
+      ["birdie", 23],
+      ["par", 183],
+      ["bogey", 171],
+      ["double", 51],
+      ["triple", 4],
+    ]);
+    const share = (kind: string) => mix.rows.find((row) => row.kind === kind)?.share;
+    expect(share("par")).toBeCloseTo(dto.score_mix.par, 1);
+    expect(share("birdie")).toBeCloseTo(dto.score_mix.birdie, 1);
+  });
+
+  it("keeps the lifetime score mix in the last year, since the server counts no pars or bogeys for it", () => {
+    expect(career.windows.one_year.scoreMix).toEqual(career.windows.lifetime.scoreMix);
   });
 
   it("lists each record with the round it was set in", () => {
@@ -51,12 +66,33 @@ describe("careerFrom", () => {
     );
   });
 
-  it("counts pars and bogeys over a lifetime, triples and worse over the last year, as the server does", () => {
-    const kinds = (w: "lifetime" | "one_year") => career.windows[w].totals.map((total) => total.kind);
-    expect(kinds("lifetime")).toContain("pars");
-    expect(kinds("lifetime")).not.toContain("triples");
-    expect(kinds("one_year")).toContain("triples");
-    expect(kinds("one_year")).not.toContain("pars");
+  it("counts rounds, GIR, 3-putts and hole-in-ones in each window", () => {
+    const later = careerFrom(sampleAnalyticsAYearOn);
+    expect(later.windows.lifetime.totals).toEqual([
+      { kind: "rounds", value: 24 },
+      { kind: "gir", value: 143 },
+      { kind: "three-putts", value: 57 },
+    ]);
+    expect(later.windows.one_year.totals).toEqual([
+      { kind: "rounds", value: 16 },
+      { kind: "gir", value: 108 },
+      { kind: "three-putts", value: 38 },
+    ]);
+    expect(later.windows.one_year.holeInOnes).toBe(0);
+  });
+
+  it("folds albatrosses into eagles and leaves out scores nobody made", () => {
+    const lifetime = achievements.career_totals.lifetime;
+    const mix = careerFrom(
+      withAchievements({
+        career_totals: {
+          ...achievements.career_totals,
+          lifetime: { ...lifetime, total_eagles: 2, total_albatrosses: 1, total_quad_bogeys_plus: 0 },
+        },
+      }),
+    ).windows.lifetime.scoreMix;
+    expect(mix.rows[0]).toMatchObject({ kind: "eagle", count: 3 });
+    expect(mix.rows.map((row) => row.kind)).not.toContain("quad");
   });
 
   it("reads a round under par where the server places it: after breaking 75 and before 70 on par 72", () => {

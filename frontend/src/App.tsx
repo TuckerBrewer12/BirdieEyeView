@@ -20,6 +20,7 @@ import {
   SettingsPage,
   SocialPage,
 } from "./app/signedInPages";
+import { AppErrorBoundary } from "./app/AppErrorBoundary";
 import { BrandHarness } from "./brand/BrandHarness";
 import { MonitoredRoutes } from "./platform/MonitoredRoutes";
 import { whenMonitoring } from "./platform/monitoringLoader";
@@ -156,9 +157,11 @@ function SignedOutRoutes({ signedOutByUser }: { signedOutByUser: boolean }) {
 
 export default function App() {
   return (
-    <BrowserRouter>
-      <ScrollToTop />
-      <RootRoutes />
-    </BrowserRouter>
+    <AppErrorBoundary>
+      <BrowserRouter>
+        <ScrollToTop />
+        <RootRoutes />
+      </BrowserRouter>
+    </AppErrorBoundary>
   );
 }
