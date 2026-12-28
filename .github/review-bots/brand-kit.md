@@ -56,10 +56,10 @@ already provides: score-type words or colours (`scoreKindLabel`,
 text (`toParTextClass`, `toParTone`, `toParLabel`, `toParDisplay`), or golf
 rules (`scoreKind`, the server's `kind` and `toPar`). Before letting a new
 helper, constant or `Record<ScoreKey, …>` through, search `brand/theme/` and
-`domain/` for one that already exists, and name it. `npm run lint` catches the
-mechanical cases (the `golf/*` and `kit/*` rules in `frontend/eslint/`). You
-catch the rest: the same list in a different shape, or an existing helper
-rewritten under another name.
+`domain/` for one that returns the same output for the same input, and name it.
+`npm run lint` catches the mechanical cases (the `golf/*` and `kit/*` rules in
+`frontend/eslint/`). You catch the rest: the same list in a different shape, or
+an existing helper rewritten under another name.
 
 **A hand-rolled component that belongs in the kit.** Something new and generic
 enough that another page will want it. Say so, and where it should live.
