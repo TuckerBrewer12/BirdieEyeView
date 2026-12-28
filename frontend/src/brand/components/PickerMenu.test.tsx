@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 import { FakeHandler } from "@/testing/fakes/FakeHandler";
 import { PickerMenu } from "./PickerMenu";
@@ -44,5 +44,18 @@ describe("PickerMenu", () => {
       />,
     );
     expect(screen.getByRole("button", { name: "Course" })).toHaveTextContent("Course");
+  });
+
+  it("says when it opens, once each time", async () => {
+    const opened = new FakeHandler();
+    render(
+      <PickerMenu aria-label="Sort by" label="Date" value="date" options={OPTIONS} onChange={new FakeHandler().handle} onOpen={opened.handle} />,
+    );
+    const trigger = screen.getByRole("button", { name: "Sort by" });
+
+    fireEvent.click(trigger);
+
+    await screen.findByText("Score");
+    expect(opened.calls).toHaveLength(1);
   });
 });

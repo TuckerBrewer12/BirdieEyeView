@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useAnalytics } from "@/data/useAnalytics";
 import { useFriendships } from "@/data/useFriendships";
 import { useGoalReport } from "@/data/useGoalReport";
@@ -19,7 +20,9 @@ import {
   type PeakGame,
   type PeakImpact,
 } from "./profileModel";
-import { useBenchmarkComparison } from "./useBenchmarkComparison";
+import { benchmarkComparisonQuery, useBenchmarkComparison } from "./useBenchmarkComparison";
+
+const FETCHED_AHEAD = 10;
 
 export type FriendComparison = "no-friends" | "loading" | "no-rounds" | "ready";
 
@@ -36,6 +39,7 @@ export interface ProfileViewModel {
   comparison: ComparisonTargetValue;
   selectedFriend: FriendOption | null;
   pickComparison: (value: ComparisonTargetValue, friendId: string | null) => void;
+  fetchAhead: (targets: BenchmarkTarget[]) => void;
   friends: FriendOption[];
   friendComparison: FriendComparison | null;
   compared: boolean;
@@ -52,6 +56,7 @@ export function useProfileViewModel(
   repository: AnalyticsRepository = analyticsRepository,
   initialFriendId: string | null = null,
 ): ProfileViewModel {
+  const queryClient = useQueryClient();
   const [picked, setPicked] = useState<{ value: ComparisonTargetValue; friendId: string | null } | null>(
     initialFriendId ? { value: "friend", friendId: initialFriendId } : null,
   );
@@ -111,6 +116,12 @@ export function useProfileViewModel(
     comparison,
     selectedFriend,
     pickComparison: (value, friendId) => setPicked({ value, friendId }),
+    fetchAhead: (targets) => {
+      for (const target of targets.slice(0, FETCHED_AHEAD)) {
+        const query = benchmarkComparisonQuery(userId, target, repository);
+        void queryClient.prefetchQuery({ ...query, staleTime: Infinity });
+      }
+    },
     friends,
     friendComparison,
     compared: benchmark != null,

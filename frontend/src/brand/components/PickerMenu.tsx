@@ -31,6 +31,7 @@ interface PickerMenuProps<T extends string> {
   value: T;
   options: readonly PickerOption<T>[];
   onChange: (value: T) => void;
+  onOpen?: () => void;
   disabled?: boolean;
   prefix?: string;
   compactLabel?: string;
@@ -45,6 +46,7 @@ function PickerMenu<T extends string>({
   value,
   options,
   onChange,
+  onOpen,
   disabled = false,
   prefix,
   compactLabel,
@@ -54,11 +56,14 @@ function PickerMenu<T extends string>({
 }: PickerMenuProps<T>) {
   const wide = useFromBreakpoint("md");
   const [sheetOpen, setSheetOpen] = useState(false);
+  const onOpenChange = (open: boolean) => {
+    if (open) onOpen?.();
+  };
 
   return (
     <div data-slot="picker-menu" className={cn("inline-flex items-center", fill && "min-w-0 flex-1", className)}>
       {wide ? (
-        <DropdownMenu modal={false}>
+        <DropdownMenu modal={false} onOpenChange={onOpenChange}>
           <DropdownMenuTrigger
             aria-label={ariaLabel}
             disabled={disabled}
@@ -78,7 +83,13 @@ function PickerMenu<T extends string>({
           </DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
+        <Sheet
+          open={sheetOpen}
+          onOpenChange={(open) => {
+            setSheetOpen(open);
+            onOpenChange(open);
+          }}
+        >
           {compactIcon != null ? (
             <SheetTrigger
               aria-label={`${ariaLabel}: ${label}`}

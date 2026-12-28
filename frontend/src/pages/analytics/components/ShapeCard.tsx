@@ -7,6 +7,7 @@ import {
   comparisonKey,
   comparisonName,
   comparisonOptions,
+  comparisonTargets,
   SHAPE_COPY,
   friendNote,
   shapeLabel,
@@ -36,6 +37,7 @@ export function ShapeCard({ profile }: { profile: ProfileViewModel }) {
               label={name ?? ""}
               value={comparisonKey(profile.comparison, profile.selectedFriend)}
               options={options}
+              onOpen={() => profile.fetchAhead(comparisonTargets(profile.friends))}
               onChange={(key) => {
                 const picked = comparisonFromKey(key);
                 if (picked) profile.pickComparison(picked.value, picked.friendId);

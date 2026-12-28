@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { useAnalytics } from "@/data/useAnalytics";
+import { useQueryClient } from "@tanstack/react-query";
+import { analyticsQuery, useAnalytics } from "@/data/useAnalytics";
 import { useUser } from "@/data/useUser";
 import { messageFrom } from "@/lib/userFacingErrors";
 import { analyticsRepository, type AnalyticsRepository } from "./analyticsRepository";
@@ -36,6 +37,7 @@ export interface AnalyticsPageViewModel {
   filters: AnalyticsFilters;
   setLimit: (limit: number) => void;
   setCourse: (courseId: string) => void;
+  fetchLimitsAhead: (limits: number[]) => void;
   filtered: boolean;
   playedCourses: PlayedCourse[];
   hasHomeCourse: boolean;
@@ -66,6 +68,7 @@ export function useAnalyticsPageViewModel(
   userId: string,
   { initialTab = DEFAULT_TAB, initialFriendId = null, repository = analyticsRepository }: AnalyticsPageOptions = {},
 ): AnalyticsPageViewModel {
+  const queryClient = useQueryClient();
   const [filters, setFiltersState] = useState<AnalyticsFilters>(DEFAULT_FILTERS);
   const [trendShown, setTrendShownState] = useState<Record<TrendChart, number | null>>(ALL_ROUNDS_SHOWN);
   const setFilters = (update: (current: AnalyticsFilters) => AnalyticsFilters) => {
@@ -102,6 +105,13 @@ export function useAnalyticsPageViewModel(
     filters,
     setLimit: (limit) => setFilters((current) => ({ ...current, limit })),
     setCourse: (courseId) => setFilters((current) => ({ ...current, courseId })),
+    fetchLimitsAhead: (limits) => {
+      if (filters.courseId !== DEFAULT_FILTERS.courseId) return;
+      for (const limit of limits) {
+        const query = analyticsQuery(userId, { ...filters, limit }, repository);
+        void queryClient.prefetchQuery({ ...query, staleTime: Infinity });
+      }
+    },
     filtered,
     playedCourses,
     hasHomeCourse: !!user?.home_course_id,
