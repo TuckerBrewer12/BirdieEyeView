@@ -5,7 +5,7 @@ description: "Speed lane for BirdieEyeView: find and ship one measured speedup p
 
 # Speed lane
 
-One measured speedup per run. Follow `.claude/skills/agent-pr/SKILL.md` for the run; this skill is the change and its evidence.
+One measured speedup per run. In a scheduled run, follow `.claude/skills/agent-pr/SKILL.md` for the run; this skill is the change and its evidence. When a person asks in chat, use only what this skill says about making the change, then open an ordinary PR as `AGENTS.md` > Pull requests says.
 
 Apply, from `.claude/vendor/pstack/skills/`: `benchmark-checklist` (every number in the PR passes it), `principle-explain-the-number` and `principle-prove-it-works`.
 

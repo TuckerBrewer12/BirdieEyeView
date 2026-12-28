@@ -30,7 +30,7 @@ Facts that decide what a change breaks:
 
 ## Who Edits The Frontend
 
-Check the current branch's `AGENTS.md` for who owns `frontend/`. Where the frontend owner maintains it (`$make-code-change` says so on `backend-refactor`), this skill still makes the edits that keep the contract whole: the generated files, `types/api.ts`, the repository and domain mapping, hand-typed request bodies, fakes and fixtures, and the tests that cover them. Using a new field in a page (showing it, a new view-model state) is frontend feature work: do it when the user asked or the approved plan names it, otherwise hand it to the frontend owner in the report. Carry a field only as far as something uses it.
+Check the current branch's `AGENTS.md` for who owns `frontend/`. Where the frontend owner maintains it, this skill still makes the edits that keep the contract whole: the generated files, `types/api.ts`, the repository and domain mapping, hand-typed request bodies, fakes and fixtures, and the tests that cover them. Using a new field in a page (showing it, a new view-model state) is frontend feature work: do it when the user asked or the approved plan names it, otherwise hand it to the frontend owner in the report. Carry a field only as far as something uses it.
 
 ## 1. Classify The Change
 
@@ -102,7 +102,7 @@ Follow `AGENTS.md` and the frontend lint rules:
 
 - **Backend:** the Final Gates in `.codex/skills/implementation-loop/SKILL.md`. They include `dump_openapi.py --check`.
 - **Frontend**, from `frontend/` (exact scripts in `package.json`): `npm run check:api`, `npm run typecheck`, `npm run lint -- --max-warnings=0`, `npm run knip`, `npm test`. Run `npm run build` when the change touched more than types and mapping.
-- **Playwright:** none when no page's view changed (a field mapped but not yet shown). Otherwise only the specs of pages whose view changed, locally with `--workers=1`, e.g. `npx playwright test --project=<ui project> --workers=1 <spec paths>`. The project and script are `ui` / `npm run test:ui` on `main` and `espresso` / `npm run test:espresso` on `backend-refactor`; check `package.json`. CI runs the full suite.
+- **Playwright:** none when no page's view changed (a field mapped but not yet shown). Otherwise only the specs of pages whose view changed, locally with `--workers=1`, e.g. `npx playwright test --project=<ui project> --workers=1 <spec paths>`. The project is `ui` and the script `npm run test:ui`. CI runs the full suite.
 - **Screenshots:** the baselines are Linux renders from CI's Playwright image: do not commit Mac renders; review the failing run's diffs, then add the `update-screenshots` label to the PR.
 
 A check you could not run is reported as not run, with the reason.

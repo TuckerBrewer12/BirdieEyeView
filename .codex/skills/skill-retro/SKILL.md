@@ -82,7 +82,7 @@ Ask which items to apply. The user may approve some, reword some, or reject some
 Only after approval:
 
 1. Work on branch `update-codex-skills` in its worktree, `.claude/worktrees/update-codex-skills` (ask if it is missing). Check `git status --short` there and leave other work alone.
-2. `git fetch origin`, then merge `origin/backend-refactor` into the branch. Pull requests are squash-merged, so merge rather than rebase. Stop and ask on a conflict.
+2. `git fetch origin`, then merge `origin/main` into the branch. Pull requests are squash-merged, so merge rather than rebase. Stop and ask on a conflict.
 3. Make each approved edit as proposed. Check edited frontmatter by hand (`name`, a quoted `description`), run `tests/test_agent_docs.py` when `AGENTS.md` changed, and run `git diff --check`.
 4. Memory edits are outside the repo: make them and report them; they are not committed.
 5. Commit and push only when the user asks, with `$ship-pr` (its Skill Changes section keeps skill commits apart from app commits). One commit per fix or theme. Subject: the rule, imperative ("Trace a finding's reach end to end before stating it"). Body: the incident and what the skill now says.

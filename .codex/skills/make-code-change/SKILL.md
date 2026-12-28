@@ -76,7 +76,7 @@ A scheduled task or agent lane has no one to answer a question, so the gates abo
 - **Clarification checkpoints** (recon, planning, plan amendments). Choose the option the repository's conventions favour; with no such option, choose the smallest behaviour-preserving one. Record it in the artifact as `Decision (unattended)`, with the alternatives and the reason, and copy every such decision into the PR's **Review first** section. A decision a reviewer cannot see is still a silent decision.
 - **Stop instead of deciding** when the choice cannot be undone by reverting the PR: a destructive migration or data deletion, removing or renaming a field outside the versioned API path, auth or security behaviour, secrets or deploy config, or spending paid provider credits (live scan evals). Leave the code untouched, comment the question on the epic issue beside its box, and move to another box.
 - **Plan approval.** The draft PR takes the place of the confirmation gate. Put the recon and plan summaries in the PR body inside a collapsed `<details>` block, because `.codex/change-artifacts/` is gitignored. Human review of the PR is the approval.
-- **Commits.** Commit and push to the run's own `agent/` branch only, with the repository's commit attribution. Open the PR as the lane's `agent-pr` skill describes. Never commit to `main` or a branch a person owns, and force-push only the run's own branch.
+- **Commits.** Commit and push to the run's own `agent/` branch only, with the commit line from `AGENTS.md` > Commits. Open the PR as the lane's `agent-pr` skill describes. Never commit to `main` or a branch a person owns, and force-push only the run's own branch.
 - **Skill changes** found during the run go in a separate PR, not in the run's PR.
 
 Everything else, including the Testing Priority and the Completion Review Loop, applies unchanged. Interactive use keeps every gate above.
@@ -86,10 +86,10 @@ Everything else, including the Testing Priority and the Completion Review Loop, 
 The artifacts are named after the branch, so settle it first:
 
 - Run `git branch --show-current` and `git status --short`.
-- The change needs its own branch. If the current branch is `main`, an integration branch other work merges into (such as `backend-refactor` or a step's head branch), or a branch whose pull request has already merged, ask the user which base to branch from and what to name the branch, then create it. Bring the base up to date with its remote first (`git fetch`, then a fast-forward only).
+- The change needs its own branch. If the current branch is `main`, an integration branch other work merges into (such as a step's head branch), or a branch whose pull request has already merged, ask the user which base to branch from and what to name the branch, then create it. Bring the base up to date with its remote first (`git fetch`, then a fast-forward only).
 - Do not switch branches over uncommitted work without the user's direction.
 - Record the base branch and its commit at the top of the recon artifact.
-- Check whether a branch has merged with `gh pr list --state merged --head <branch>`, not commit ancestry: this repository squash-merges some PRs (`backend-refactor` into `main` as #544), which leaves no ancestry.
+- Check whether a branch has merged with `gh pr list --state merged --head <branch>`, not commit ancestry: this repository squash-merges PRs, which leaves no ancestry.
 
 ## Review Follow-Ups
 

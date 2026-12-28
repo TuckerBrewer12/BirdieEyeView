@@ -5,7 +5,7 @@ description: "Design lane for BirdieEyeView: fix one UI cleanup box per run, wit
 
 # Design lane
 
-One UI fix per run. Follow `.claude/skills/agent-pr/SKILL.md` for the run; this skill is the change and its evidence.
+One UI fix per run. In a scheduled run, follow `.claude/skills/agent-pr/SKILL.md` for the run; this skill is the change and its evidence. When a person asks in chat, use only what this skill says about making the change, then open an ordinary PR as `AGENTS.md` > Pull requests says.
 
 Apply `.claude/vendor/pstack/skills/principle-experience-first` and `.claude/vendor/cursor-team-kit/skills/run-smoke-tests`.
 
