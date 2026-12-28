@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Env: BASE_SHA HEAD_SHA PR_NUMBER GH_TOKEN CURSOR_API_KEY
+# Env: PR_NUMBER GH_TOKEN CURSOR_API_KEY
 #      COVERAGE_JSON (optional, default frontend/coverage/coverage-final.json)
 #      UI_COVERAGE_JSON (optional, default frontend/coverage/ui/coverage-final.json)
 #      RUN_URL (optional link to the workflow run that holds the HTML report)
@@ -12,8 +12,8 @@ REPO_ROOT="$(git rev-parse --show-toplevel)"
 COVERAGE_JSON="${COVERAGE_JSON:-$REPO_ROOT/frontend/coverage/coverage-final.json}"
 UI_COVERAGE_JSON="${UI_COVERAGE_JSON:-$REPO_ROOT/frontend/coverage/ui/coverage-final.json}"
 
-BASE="$(git merge-base "$BASE_SHA" "$HEAD_SHA")"
-git diff --unified=6 "$BASE" "$HEAD_SHA" -- frontend > "$WORK/diff.patch"
+# HEAD is the pull request's merge commit, the tree the tests ran on. Playwright's shallow fetch breaks merge-base.
+git diff --unified=6 HEAD^1 HEAD -- frontend > "$WORK/diff.patch"
 
 if [[ ! -s "$WORK/diff.patch" ]]; then
   echo "No changes under frontend/."

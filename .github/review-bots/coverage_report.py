@@ -7,10 +7,12 @@ import os
 import re
 import subprocess
 import sys
+from bisect import bisect_right
 from pathlib import Path
 
 HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
 TEST_TITLE = re.compile(r"""^\s*(?:test|it)\(\s*(?:'([^'\\]*)'|"([^"\\]*)")""", re.M)
+VLQ_DIGITS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
 MARKER = "<!-- frontend-coverage-bot -->"
 
 PRODUCTION_PREFIX = "frontend/src/"
@@ -80,15 +82,54 @@ def repo_relative(path: str, repo: Path) -> str:
         return str(candidate).replace("\\", "/")
 
 
+def decode_vlq(segment: str) -> list[int]:
+    numbers, value, shift = [], 0, 0
+    for char in segment:
+        digit = VLQ_DIGITS.index(char)
+        value += (digit & 31) << shift
+        shift += 5
+        if not digit & 32:
+            numbers.append(-(value >> 1) if value & 1 else value >> 1)
+            value = shift = 0
+    return numbers
+
+
+def source_positions(source_map: dict) -> list[list[tuple[int, int]]]:
+    generated_lines: list[list[tuple[int, int]]] = []
+    source_line = 1
+    for row in source_map["mappings"].split(";"):
+        column = 0
+        positions = []
+        for segment in filter(None, row.split(",")):
+            fields = decode_vlq(segment)
+            column += fields[0]
+            if len(fields) >= 4:
+                source_line += fields[2]
+                positions.append((column, source_line))
+        generated_lines.append(positions)
+    return generated_lines
+
+
+def source_line_of(start: dict, positions: list[list[tuple[int, int]]] | None) -> int | None:
+    line = start.get("line")
+    if positions is None or not isinstance(line, int):
+        return line if isinstance(line, int) else None
+    row = positions[line - 1] if line <= len(positions) else []
+    index = bisect_right(row, start.get("column") or 0, key=lambda position: position[0])
+    return row[index - 1][1] if index else None
+
+
 def coverage_lines(file_cov: dict) -> tuple[set[int], set[int]]:
     executable: set[int] = set()
     covered: set[int] = set()
 
+    source_map = file_cov.get("inputSourceMap")
+    positions = source_positions(source_map) if source_map else None
     statement_map = file_cov.get("statementMap") or {}
     hits = file_cov.get("s") or {}
     for sid, span in statement_map.items():
-        start = (span or {}).get("start", {}).get("line")
-        if not isinstance(start, int):
+        start = source_line_of((span or {}).get("start") or {}, positions)
+        if start is None:
             continue
         executable.add(start)
         hit = hits.get(sid, hits.get(str(sid), 0))
