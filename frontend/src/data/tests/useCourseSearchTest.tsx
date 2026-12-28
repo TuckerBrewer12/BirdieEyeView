@@ -1,5 +1,9 @@
+import type { ReactNode } from "react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, act } from "@testing-library/react";
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { courseSummaryFrom, type CourseSummary } from "@/domain/course";
+import { coursesQuery } from "@/pages/courses/coursesQueries";
 import { pebbleBeachSummary, searchableCourses } from "@/testing/fixtures/courses";
 import {
   FakeRoundsRepository,
@@ -9,9 +13,21 @@ import { useCourseSearch } from "../useCourseSearch";
 
 const DEBOUNCE_MS = 300;
 
-function renderSearch(seed: FakeRoundsRepositorySeed = { courses: searchableCourses }) {
+function namedCourse(name: string): CourseSummary {
+  return { ...pebbleBeachSummary, id: name, name, location: null };
+}
+
+function renderSearch(
+  seed: FakeRoundsRepositorySeed = { courses: searchableCourses },
+  loaded?: CourseSummary[],
+) {
   const repository = new FakeRoundsRepository(seed);
-  const rendered = renderHook(() => useCourseSearch("user-1", repository));
+  const client = new QueryClient();
+  if (loaded) client.setQueryData(coursesQuery("user-1", "").queryKey, loaded);
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const rendered = renderHook(() => useCourseSearch("user-1", repository), { wrapper });
   return { repository, ...rendered };
 }
 
@@ -194,5 +210,60 @@ describe("useCourseSearch", () => {
     await advancePastDebounce();
 
     expect(repository.searchedQueries).toEqual([]);
+  });
+
+  const names = (courses: CourseSummary[]) => courses.map((course) => course.name);
+
+  it("shows matching loaded courses at once, then adds the server's below them", async () => {
+    const { result } = renderSearch(
+      { courses: searchableCourses.map((course) => ({ ...course, name: "Pebble Creek", id: "creek" })) },
+      [namedCourse("Old Pebble"), namedCourse("Torrey Pines")],
+    );
+
+    act(() => result.current.setQuery("pebble"));
+    expect(names(result.current.results)).toEqual(["Old Pebble"]);
+
+    await advancePastDebounce();
+    expect(names(result.current.results)).toEqual(["Old Pebble", "Pebble Creek"]);
+  });
+
+  it("keeps the server's matches up while more is typed, without the ones that no longer match", async () => {
+    const [course] = searchableCourses;
+    const { result } = renderSearch({
+      courses: [
+        { ...course, id: "creek", name: "Pebble Creek", location: null },
+        { ...course, id: "hills", name: "Pebble Hills", location: null },
+      ],
+    });
+    act(() => result.current.setQuery("pebble"));
+    await advancePastDebounce();
+
+    act(() => result.current.setQuery("pebble h"));
+
+    expect(names(result.current.results)).toEqual(["Pebble Hills"]);
+  });
+
+  it("shows a course once when the server finds it too, and at most twenty", async () => {
+    const loaded = [courseSummaryFrom(searchableCourses[0])];
+    const { result } = renderSearch(undefined, [
+      ...loaded,
+      ...Array.from({ length: 40 }, (_, i) => namedCourse(`Pebble ${i}`)),
+    ]);
+
+    act(() => result.current.setQuery("pebble"));
+    await advancePastDebounce();
+
+    expect(result.current.results).toHaveLength(20);
+    expect(names(result.current.results).filter((name) => name === loaded[0].name)).toHaveLength(1);
+  });
+
+  it("keeps loaded matches when the search fails", async () => {
+    const { result } = renderSearch({ courses: searchableCourses, searchError: "offline" }, [namedCourse("Old Pebble")]);
+
+    act(() => result.current.setQuery("pebble"));
+    await advancePastDebounce();
+
+    expect(names(result.current.results)).toEqual(["Old Pebble"]);
+    expect(result.current.searching).toBe(false);
   });
 });
