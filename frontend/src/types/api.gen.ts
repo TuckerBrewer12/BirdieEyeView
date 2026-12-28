@@ -3341,7 +3341,9 @@ export interface operations {
     save_round_api_scan_save_post: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                "idempotency-key"?: string | null;
+            };
             path?: never;
             cookie?: never;
         };

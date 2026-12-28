@@ -14,6 +14,7 @@ export interface FakeScanRepositorySeed {
 export class FakeScanRepository implements ScanRepository {
   readonly readPhotos: File[] = [];
   readonly extractRequests: ExtractRequest[] = [];
+  readonly saveKeys: string[] = [];
   readonly store: InMemoryRounds;
   private readonly seed: FakeScanRepositorySeed;
   private release: (() => void) | null = null;
@@ -46,7 +47,8 @@ export class FakeScanRepository implements ScanRepository {
     return this.seed.result;
   }
 
-  async save(request: SaveScanRequestDto): Promise<string> {
+  async save(request: SaveScanRequestDto, idempotencyKey: string): Promise<string> {
+    this.saveKeys.push(idempotencyKey);
     return this.store.saveScan(request);
   }
 

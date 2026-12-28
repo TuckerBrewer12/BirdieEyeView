@@ -150,6 +150,14 @@ export function reviewedRound(draft: ScanReviewDraft, linkedCourse: CourseDto | 
   };
 }
 
+const saveKeys = new WeakMap<ScanReviewDraft, string>();
+
+export function saveKeyFor(draft: ScanReviewDraft): string {
+  const key = saveKeys.get(draft) ?? crypto.randomUUID();
+  saveKeys.set(draft, key);
+  return key;
+}
+
 export function saveRequestFrom(userId: string, draft: ScanReviewDraft): SaveScanRequestDto {
   const { scan, course: picked, teeBox, holes } = draft;
   const course = scan.round.course;
