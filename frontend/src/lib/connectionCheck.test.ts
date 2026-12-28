@@ -87,6 +87,16 @@ describe("a request with no answer yet", () => {
     await reply;
   });
 
+  it("checks while a round is linked to a course, which gives the same round when sent twice", async () => {
+    const reply = api.linkCourse("r1", "c1");
+
+    vi.advanceTimersByTime(CHECK_EVERY_MS);
+    expect(checks()).toHaveLength(1);
+
+    answer("/api/rounds/r1/link-course");
+    await reply;
+  });
+
   it("never checks for any other POST, which the browser could then send twice", async () => {
     const reply = fetchWithUserFacingError("/api/scan/save", { method: "POST" });
 
