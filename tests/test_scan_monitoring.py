@@ -1,3 +1,4 @@
+import logging
 from types import SimpleNamespace
 
 import pytest
@@ -39,9 +40,9 @@ def scan_client():
     return client
 
 
-def extract(client, ocr_text, user_context=None):
+def extract(client, ocr_text, user_context=None, filename="card.png"):
     data = {"ocr_text": ocr_text} | ({"user_context": user_context} if user_context else {})
-    return client.post("/api/scan/extract", data=data, files={"file": ("card.png", image_bytes(), "image/png")})
+    return client.post("/api/scan/extract", data=data, files={"file": (filename, image_bytes(), "image/png")})
 
 
 def scan_outcomes(events):
@@ -117,3 +118,41 @@ def test_failed_scan_is_tagged_with_its_category_and_stage(transactions):
     sentry_sdk.flush()
     [tags] = [event["tags"] for event in transactions if SCAN_OUTCOME_TAG in (event.get("tags") or {})]
     assert (tags["scan.failure_category"], tags["scan.failure_stage"]) == ("unreadable_scores", "parse")
+
+
+def card_naming_sam_and_zebedee(sam, zebedee, par_label="PAR"):
+    def row(label, values):
+        return "| " + " | ".join([label, *map(str, values)]) + " |"
+
+    return "\n".join([
+        row("HOLE", [*range(1, 10), "OUT", *range(10, 19), "IN"]), row("HANDICAP", [*range(1, 10), "", *range(10, 19), ""]),
+        row(par_label, [*[4] * 9, 36, *[4] * 9, 36]), row("Sam", sam), row("Zebedee", zebedee),
+    ])
+
+
+SAM = [6, 5, 7, 6, 5, 7, 6, 5, 7, 54, 6, 5, 7, 6, 5, 7, 6, 5, 7, 54]
+ZEBEDEE = [5, 6, 5, 6, 5, 6, 5, 6, 5, 49, 6, 5, 6, 5, 6, 5, 6, 5, 6, 50]
+BLANK = [""] * 20
+
+
+@pytest.mark.parametrize(
+    ("card", "context"),
+    [
+        (card_naming_sam_and_zebedee(SAM, ZEBEDEE), "my name is Zebedee. no putts recorded"),
+        (card_naming_sam_and_zebedee([2] * 9 + [18] + [2] * 9 + [18], ZEBEDEE), "my name is Zebedee"),
+        (card_naming_sam_and_zebedee(ZEBEDEE, [2] * 9 + [18] + [2] * 9 + [18]), "my name is Sam"),
+        (card_naming_sam_and_zebedee(SAM, BLANK), "my name is Zebedee. no putts recorded"),
+        (card_naming_sam_and_zebedee(SAM, ZEBEDEE), "my name is Quentin. no putts recorded"),
+        (card_naming_sam_and_zebedee([4] * 9 + [36] + [4] * 9 + [36], ZEBEDEE, par_label="P"),
+         "my name is Zebedee. scores written to par. no putts recorded"),
+    ],
+    ids=["read", "putts guessed above", "putts guessed below", "no scores", "name not on the card", "a golfer's row used as par"],
+)
+def test_scan_logs_hold_no_names_or_rows_from_the_card(caplog, card, context):
+    with caplog.at_level(logging.INFO):
+        extract(scan_client(), card, user_context=context, filename="Zebedee-scorecard.png")
+
+    logged = "\n".join(record.getMessage() for record in caplog.records)
+    assert "Scan diagnostics" in logged or "Scan stage complete" in logged
+    for secret in ("Sam", "Zebedee", "Quentin", "'5', '6', '5'", "'2', '2', '2'"):
+        assert secret.lower() not in logged.lower(), logged
