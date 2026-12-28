@@ -1174,6 +1174,22 @@ def test_creating_a_tee_with_a_taken_name_is_a_conflict(api):
     assert [t["name"] for t in api.client.get(tees, headers=alice["headers"]).json()] == ["Gold"]
 
 
+def test_no_database_connection_is_held_while_an_email_is_sent(api, monkeypatch):
+    api.user("alice@example.com")
+    pool = api.client.app.state.db_manager._pool
+    busy = []
+    send = AsyncMock(side_effect=lambda *_: busy.append(pool.get_size() - pool.get_idle_size()))
+    monkeypatch.setattr(auth, "send_verification_email", send)
+    monkeypatch.setattr(auth, "send_password_reset_email", send)
+
+    api.register("ada@example.com")
+    api.client.post("/api/auth/forgot-password", json={"email": "alice@example.com"})
+    backdate_tokens(api, "ada@example.com", "created_at")
+    api.client.post("/api/auth/resend-verification", json={"email": "ada@example.com"})
+
+    assert busy == [0, 0, 0]
+
+
 def test_a_failed_email_send_still_answers_normally_and_keeps_the_account(api, monkeypatch):
     api.user("alice@example.com")
     smtp_down = AsyncMock(side_effect=RuntimeError("email provider down"))

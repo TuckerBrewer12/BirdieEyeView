@@ -1,8 +1,14 @@
+import json
+import logging
 from unittest.mock import AsyncMock
 
 import pytest
+import pytest_asyncio
 
 from api import auth_http
+from api import main as api_main
+from api.dependencies import get_db
+from api.routers import auth
 from config import env_int
 from services import auth_service
 from models import User
@@ -85,3 +91,96 @@ async def test_invalid_reset_token_is_refused_before_hashing(monkeypatch):
 
     assert await auth_service.reset_password(db, "x" * 32, "a brand new password") is None
     hashing.assert_not_awaited()
+
+
+LINK_ROUTES = [
+    ("register", {"name": "Ada", "password": "correct horse battery"}, 201, None),
+    ("resend-verification", {}, 200, User(id="u-1", name="Ada", email="ada@example.com", email_verified=False)),
+    ("forgot-password", {}, 200, User(id="u-1", name="Ada", email="ada@example.com", email_verified=True)),
+]
+
+
+async def post_recording_steps(app, path: str, body: dict, steps: list) -> None:
+    payload = json.dumps(body).encode()
+    scope = make_http_request(
+        f"/api/auth/{path}", method="POST", app=app,
+        headers=[(b"host", b"localhost"), (b"user-agent", b"browser"), (b"content-type", b"application/json")],
+    ).scope
+    requests = [{"type": "http.request", "body": payload, "more_body": False}]
+
+    async def receive():
+        return requests.pop() if requests else {"type": "http.disconnect"}
+
+    async def send(message):
+        if message["type"] == "http.response.start":
+            steps.append(message["status"])
+        elif message.get("body"):
+            steps.append("reply")
+
+    await app(scope, receive, send)
+
+
+@pytest_asyncio.fixture
+async def auth_app(monkeypatch):
+    for limiter in (auth.register_rate_limiter, auth.auth_request_rate_limiter):
+        empty = limiter._buckets.copy()
+        empty.clear()
+        monkeypatch.setattr(limiter, "_buckets", empty)
+    db = make_auth_database(User(id="u-1", name="Ada", email="ada@example.com"))
+    app = api_main.create_app()
+    app.dependency_overrides[get_db] = lambda: db
+    return app, db
+
+
+def senders(monkeypatch, side_effect) -> None:
+    for name in ("send_verification_email", "send_password_reset_email"):
+        monkeypatch.setattr(auth, name, AsyncMock(side_effect=side_effect))
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("path", "extra", "status", "found"), LINK_ROUTES)
+async def test_the_reply_goes_out_before_the_email(auth_app, monkeypatch, path, extra, status, found):
+    app, db = auth_app
+    steps = []
+    db.users.get_user_by_email.return_value = found
+    db.users.create_auth_token.side_effect = lambda **_: steps.append("token")
+    senders(monkeypatch, lambda *_: steps.append("email"))
+
+    await post_recording_steps(app, path, {"email": "ada@example.com", **extra}, steps)
+
+    before, after = (["token"], []) if path == "register" else ([], ["token"])
+    assert steps == [*before, status, "reply", *after, "email"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(("path", "extra", "status", "found"), LINK_ROUTES)
+async def test_a_failed_send_is_logged_after_a_normal_reply(auth_app, monkeypatch, caplog, path, extra, status, found):
+    app, db = auth_app
+    steps = []
+    db.users.get_user_by_email.return_value = found
+    senders(monkeypatch, RuntimeError("email provider down"))
+
+    await post_recording_steps(app, path, {"email": "ada@example.com", **extra}, steps)
+
+    assert steps == [status, "reply"]
+    [record] = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert record.getMessage().endswith("email send failed: user_id=u-1")
+    assert str(record.exc_info[1]) == "email provider down"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["resend-verification", "forgot-password"])
+@pytest.mark.parametrize("broken", ["get_user_by_email", "has_recent_auth_token", "create_auth_token"])
+async def test_a_database_failure_after_the_reply_is_logged(auth_app, monkeypatch, caplog, path, broken):
+    app, db = auth_app
+    steps = []
+    db.users.get_user_by_email.return_value = next(found for route, _, _, found in LINK_ROUTES if route == path)
+    getattr(db.users, broken).side_effect = ConnectionError("database down")
+    senders(monkeypatch, lambda *_: steps.append("email"))
+
+    await post_recording_steps(app, path, {"email": "ada@example.com"}, steps)
+
+    assert steps == [200, "reply"]
+    [record] = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert record.getMessage().startswith(f"Auth {path} failed: email_fp=")
+    assert str(record.exc_info[1]) == "database down"
