@@ -13,6 +13,7 @@ from api.main import create_app
 from api.routers import scan, scan_reports
 from services.scan_report_service import AnonymousScanReport
 from tests.scan_report_fixtures import IDENTIFIER, pdf_card
+from tests.test_scan_assembly import _load_hmb_markdown
 from tests.test_scan_report_storage import configure_environment, make_store
 
 
@@ -247,3 +248,63 @@ def test_unreadable_scan_and_invalid_upload_have_distinct_categories():
     )
     assert unreadable.status_code == 422
     assert unreadable.json()["failure"] == {"category": "unreadable_scores", "stage": "parse"}
+
+
+@pytest.fixture
+def scan_reads(monkeypatch):
+    reads = []
+
+    async def read_scorecard(path, diagnostics=None):
+        reads.append(path)
+        return "No legible score rows"
+
+    monkeypatch.setattr(scan, "read_scorecard", read_scorecard)
+    return reads
+
+
+def extract_from(data=None, files=None):
+    client = client_for()
+    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace()
+    client.app.dependency_overrides[get_optional_current_user] = lambda: None
+    return client.post("/api/scan/extract", data=data, files=files)
+
+
+PHOTO = {"file": ("card.png", image_bytes(), "image/png")}
+CARD_TEXT = {
+    "ocr_text": _load_hmb_markdown(),
+    "user_context": "my name is G. scores written to par. no putts recorded. name on score row.",
+}
+
+
+def test_card_text_alone_scans_the_same_as_card_text_with_its_photo(scan_reads):
+    text_only = extract_from(CARD_TEXT)
+    both = extract_from(CARD_TEXT, PHOTO)
+
+    assert (text_only.status_code, both.status_code) == (200, 200)
+    assert text_only.json() == both.json()
+    assert scan_reads == []
+
+
+def test_a_photo_alone_is_still_read(scan_reads):
+    assert extract_from(files=PHOTO).json()["failure"] == {"category": "unreadable_scores", "stage": "parse"}
+    assert len(scan_reads) == 1
+
+
+@pytest.mark.parametrize("data", [None, {"ocr_text": ""}, {"ocr_text": " \n\t "}])
+def test_no_photo_and_no_card_text_is_an_invalid_upload(scan_reads, data):
+    response = extract_from(data)
+
+    assert response.status_code == 400
+    assert response.json()["failure"] == {"category": "invalid_upload", "stage": "upload"}
+    assert scan_reads == []
+
+
+@pytest.mark.parametrize("photo", [
+    ("card.exe", b"bad", "application/octet-stream"),
+    ("card.png", b"not an image", "image/png"),
+])
+def test_a_photo_sent_with_card_text_is_still_checked(photo):
+    response = extract_from(CARD_TEXT, {"file": photo})
+
+    assert response.status_code == 400
+    assert response.json()["failure"] == {"category": "invalid_upload", "stage": "upload"}
