@@ -63,6 +63,7 @@ from services.auth_tokens import decode_access_token
 from api.security import cors_allowed_origins, request_origin
 from analytics.history_cache import HistoryCache
 from database.db_manager import DatabaseManager
+from services.card_reads import CardReads
 from models import User
 
 bearer_scheme = HTTPBearer(auto_error=False)
@@ -80,6 +81,10 @@ def app_histories(state: Any, db: DatabaseManager) -> HistoryCache:
     if histories is None or histories.source is not db.rounds:
         histories = state.histories = HistoryCache(db.rounds)
     return histories
+
+
+def get_card_reads(request: Request) -> CardReads:
+    return request.app.state.card_reads
 
 
 def get_histories(request: Request, db: DatabaseManager = Depends(get_db)) -> HistoryCache:

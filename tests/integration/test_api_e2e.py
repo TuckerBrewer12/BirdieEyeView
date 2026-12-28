@@ -21,6 +21,7 @@ import sentry_sdk
 from api import monitoring
 from sentry_sdk.transport import Transport
 from api import auth_utils
+from services.card_reads import CardReads
 from services import auth_tokens
 from api import scan_uploads
 from api import stats_answers
@@ -906,6 +907,7 @@ def scan_markdown(scan_providers, monkeypatch):
         scan_providers["merge"].append(markdown)
         return state["merge_result"] if state["merge_result"] is not None else markdown
 
+    monkeypatch.setattr(CardReads, "_keep", lambda *_read: None)
     monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", fake_ocr)
     monkeypatch.setattr(scan_ocr, "merge_split_tables", fake_merge)
     return state, scan_providers
@@ -2003,5 +2005,5 @@ def test_scans_leave_no_temporary_files_behind(api, scan_providers, monkeypatch,
                 user_context=EAGLE_VINES["user_context"]).status_code == 200
     assert post("/api/scan/extract", ("card.jpg", b"not an image", "image/jpeg")).status_code == 400
     assert post("/api/scan/extract", ("card.jpg", b"\0" * (scan_uploads.MAX_UPLOAD_BYTES + 1), "image/jpeg")).status_code == 413
-    assert scan_providers["ocr"] == ["JPEG", "JPEG"]
+    assert scan_providers["ocr"] == ["JPEG"]
     assert list(tmp_path.iterdir()) == []

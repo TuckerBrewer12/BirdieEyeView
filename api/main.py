@@ -41,6 +41,7 @@ from api.security import (
 )
 from api.auth_utils import get_access_token_cookie_name
 from services.auth_tokens import decode_access_token
+from services.card_reads import CardReads
 from config import env_bool, env_float, env_int, env_str
 from api.dependencies import client_ip
 from api.monitoring import init_monitoring, record_scan_failure
@@ -180,6 +181,7 @@ def create_app() -> FastAPI:
         version="1.0.0",
         lifespan=lifespan,
     )
+    app.state.card_reads = CardReads()
 
     _add_innermost_body_middleware(app)
 
