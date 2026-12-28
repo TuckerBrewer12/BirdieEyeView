@@ -21,10 +21,9 @@ export const scanRepository: ScanRepository = {
   },
 
   extract({ photo, userContext, ocrText, courseId, signal }) {
-    const fields: Record<string, string | File> = { file: photo };
+    const fields: Record<string, string | File> = ocrText?.trim() ? { ocr_text: ocrText } : { file: photo };
     if (courseId) fields.course_id = courseId;
     if (userContext.trim()) fields.user_context = userContext.trim();
-    if (ocrText) fields.ocr_text = ocrText;
     return api.extractScan(fields, signal);
   },
 
