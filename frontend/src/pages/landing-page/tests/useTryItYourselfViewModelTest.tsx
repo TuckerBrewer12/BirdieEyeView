@@ -44,6 +44,32 @@ describe("useTryItYourselfViewModel", () => {
     });
   });
 
+  it("reads a different photo picked after leaving the page and coming back, not the first photo's text", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const samePage = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const visit = (text: string) => {
+      const repository = new FakeScanRepository({ result: scannedCard, text });
+      const view = renderHook(() => useTryItYourselfViewModel(repository, new FakeScanReportRepository()), {
+        wrapper: samePage,
+      });
+      return { repository, ...view };
+    };
+    const first = visit("FIRST CARD");
+    await pick(first.result);
+    await waitFor(() => expect(first.repository.readPhotos).toHaveLength(1));
+    first.unmount();
+
+    const second = visit("SECOND CARD");
+    const other = await pick(second.result, new File(["other"], "other.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(second.repository.readPhotos).toEqual([other]));
+    act(() => second.result.current.extract());
+
+    await waitFor(() => expect(second.repository.extractRequests).toHaveLength(1));
+    expect(second.repository.extractRequests[0]).toMatchObject({ photo: other, ocrText: "SECOND CARD" });
+  });
+
   it("scans without the text when none came back", async () => {
     const { result, repository } = renderVm({ result: scannedCard, text: null });
     await pick(result);

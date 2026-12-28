@@ -69,7 +69,7 @@ export function useTryItYourselfViewModel(
       resetExtraction();
       setFailedScan(null);
       void preparePhotoForUpload(picked).then((file) => {
-        if (pick === latestPick.current) setPhoto({ id: `${pick}`, file });
+        if (pick === latestPick.current) setPhoto({ id: `${file.name}-${file.size}-${Date.now()}`, file });
       });
     },
     [resetExtraction],
