@@ -112,7 +112,7 @@ def test_everything_after_a_secrets_name_is_hidden(text):
 
 
 @pytest.mark.parametrize("secret", [
-    "someone@example.com", "postgres://user:hunter2@db/app", "sk-abcdefghijklmnopqrstuv",
+    "someone@example.com", "postgres://user:hunter2@db/app", "sk-" + "abcdefghijklmnopqrstuv",
 ])
 def test_private_values_are_hidden(secret):
     cleaned = collect.clean(f"it failed with {secret} today")
