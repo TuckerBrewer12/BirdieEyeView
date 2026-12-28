@@ -44,10 +44,13 @@ interface RequestOptions {
   method?: Method;
   body?: unknown;
   fallback?: string;
+  safeToSendTwice?: boolean;
   idempotencyKey?: string;
 }
 
-async function send(path: string, { method = "GET", body, fallback, idempotencyKey }: RequestOptions = {}): Promise<Response> {
+async function send(path: string, {
+  method = "GET", body, fallback, safeToSendTwice, idempotencyKey,
+}: RequestOptions = {}): Promise<Response> {
   const hasBody = body !== undefined;
   const res = await fetchWithUserFacingError(apiUrl(`/api${path}`), {
     method,
@@ -57,7 +60,7 @@ async function send(path: string, { method = "GET", body, fallback, idempotencyK
       ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
     }),
     ...(hasBody && { body: JSON.stringify(body) }),
-  }, fallback, method !== "POST" || idempotencyKey !== undefined);
+  }, fallback, safeToSendTwice);
   if (!res.ok) {
     throw new HttpError(res.status, await getUserFacingError(res, fallback));
   }
@@ -176,7 +179,7 @@ export const api = {
 
   saveScan: (request: SaveScanRequestDto, idempotencyKey: string) =>
     requestJSON<SaveScanDto>("/scan/save", {
-      method: "POST", body: request, fallback: USER_FACING_ERRORS.saveRound, idempotencyKey,
+      method: "POST", body: request, fallback: USER_FACING_ERRORS.saveRound, idempotencyKey, safeToSendTwice: true,
     }),
 
   getDashboard: (userId: string) =>
@@ -192,7 +195,9 @@ export const api = {
     putJSON<RoundDto>(`/rounds/${roundId}`, changes),
 
   linkCourse: (roundId: string, courseId: string) =>
-    postJSON<RoundSummaryDto>(`/rounds/${roundId}/link-course`, { course_id: courseId }),
+    requestJSON<RoundSummaryDto>(`/rounds/${roundId}/link-course`, {
+      method: "POST", body: { course_id: courseId }, safeToSendTwice: true,
+    }),
 
   deleteRound: async (roundId: string): Promise<void> => {
     await send(`/rounds/${roundId}`, { method: "DELETE", fallback: USER_FACING_ERRORS.deleteRound });

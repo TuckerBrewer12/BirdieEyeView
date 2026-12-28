@@ -1273,6 +1273,21 @@ def test_linking_a_round_to_your_course_fills_its_missing_pars(api):
     assert {h["number"]: h["par"] for h in holes} == PARS
 
 
+def test_a_course_link_and_a_sign_out_sent_twice_change_nothing_more(api):
+    alice = api.user("alice@example.com")
+    round_id = save_round(api, alice, custom_course(api, alice, name="Scanned Links"))
+    course = custom_course(api, alice, name="Home Links")
+
+    def link():
+        reply = api.client.post(f"/api/rounds/{round_id}/link-course", headers=alice["headers"], json={"course_id": course})
+        assert reply.status_code == 200, reply.text
+        stored = [api.client.get(path, headers=alice["headers"]).json() for path in (f"/api/rounds/{round_id}", f"/api/courses/{course}")]
+        return reply.json(), stored
+
+    assert link() == link()
+    assert [api.client.post("/api/auth/logout", headers=alice["headers"]).status_code for _ in range(2)] == [200, 200]
+
+
 def test_a_profile_handicap_update_is_saved(api):
     alice = api.user("alice@example.com")
     url = f"/api/users/{alice['id']}"

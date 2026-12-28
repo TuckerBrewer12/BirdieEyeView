@@ -87,6 +87,16 @@ describe("a request with no answer yet", () => {
     await reply;
   });
 
+  it("checks while a round is linked to a course, which gives the same round when sent twice", async () => {
+    const reply = api.linkCourse("r1", "c1");
+
+    vi.advanceTimersByTime(CHECK_EVERY_MS);
+    expect(checks()).toHaveLength(1);
+
+    answer("/api/rounds/r1/link-course");
+    await reply;
+  });
+
   it("checks while a scanned round is saved, because its key keeps it from being saved twice", async () => {
     const reply = api.saveScan({ user_id: "u1", hole_scores: [{ hole_number: 1, strokes: 4 }] }, "key-1");
 
