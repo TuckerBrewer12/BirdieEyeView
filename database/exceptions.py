@@ -18,6 +18,10 @@ class DatabaseFaultError(DatabaseError):
     ...
 
 
+class DatabaseUnavailableError(DatabaseError):
+    ...
+
+
 class DuplicateProviderIdError(DuplicateError):
     ...
 
