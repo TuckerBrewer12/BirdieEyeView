@@ -43,7 +43,7 @@ async def detect_dropped_connection(connection: asyncpg.Connection) -> None:
             if hasattr(socket, option):
                 sock.setsockopt(getattr(socket, level), getattr(socket, option), value)
     except OSError as exc:
-        logger.warning("TCP keepalive is incomplete: %s", exc)
+        logger.warning("TCP keepalive is incomplete: %s", type(exc).__name__)
 
 
 class DatabasePool:
