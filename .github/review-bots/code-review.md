@@ -16,9 +16,11 @@ The repo's rules are in `AGENTS.md`.
 
 For each suspected bug, build the failure: the input, state or sequence of
 events, and the wrong output, crash, data loss or leak it causes. If you
-cannot name one, it is not a finding. Look once for the guard or caller that
-rules it out, then decide. Do not re-audit lines you have already cleared,
-and do not hunt for theoretical problems that real inputs never reach.
+cannot name one, it is not a finding. Look once for what rules it out, then
+decide: a guard, a caller, or, when the failure rests on how a library,
+database or command-line tool behaves, a test or CI step that already runs
+that code and would fail. Do not re-audit lines you have already cleared, and
+do not hunt for theoretical problems that real inputs never reach.
 
 ## What to look for
 
