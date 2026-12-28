@@ -54,7 +54,8 @@ fi
 
 if [[ "$scan_git_history" == "1" ]]; then
   echo "[5/5] Scanning git history for known secret token formats..."
-  history_hits="$(git log --all --format='%h %s' -G "$LITERAL_PATTERNS" -- . || true)"
+  FAKE_KEY_IN_HISTORY=':(exclude)tests/test_recall_collect.py'
+  history_hits="$(git log --all --format='%h %s' -G "$LITERAL_PATTERNS" -- . "$FAKE_KEY_IN_HISTORY" || true)"
   if [[ -n "$history_hits" ]]; then
     echo "FAILED: secret-like values found in commit history:"
     echo "$history_hits"
