@@ -8,6 +8,7 @@ import {
   goalTargetLabel,
   handicapName,
   formatPercent,
+  type BenchmarkTarget,
   type ComparisonTargetValue,
   type RadarStanding,
 } from "@/domain";
@@ -35,6 +36,13 @@ export function comparisonFromKey(key: string): { value: ComparisonTargetValue; 
   const handicap = COMPARISON_HANDICAPS.find((h) => String(h) === id);
   if (kind === "handicap" && handicap != null) return { value: handicap, friendId: null };
   return null;
+}
+
+export function comparisonTargets(friends: readonly FriendOption[]): BenchmarkTarget[] {
+  return [
+    ...COMPARISON_HANDICAPS.map((handicap) => ({ against: "handicap" as const, handicap })),
+    ...friends.map((friend) => ({ against: "friend" as const, friendId: friend.id })),
+  ];
 }
 
 export function comparisonName(value: ComparisonTargetValue, friend: FriendOption | null): string | null {

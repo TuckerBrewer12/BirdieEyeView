@@ -185,4 +185,24 @@ describe("useAnalyticsPageViewModel", () => {
     act(() => result.current.setApproachPar(3));
     expect(result.current.approachPar).toBe(3);
   });
+
+  it("fetches round counts ahead once each, leaving out the one on screen", async () => {
+    const { repository, result } = await loaded();
+    const limits = [DEFAULT_FILTERS.limit, 10];
+
+    act(() => result.current.fetchLimitsAhead(limits));
+    act(() => result.current.fetchLimitsAhead(limits));
+
+    await waitFor(() => expect(repository.requests).toEqual([DEFAULT_FILTERS, { ...DEFAULT_FILTERS, limit: 10 }]));
+  });
+
+  it("fetches no round counts ahead at one course", async () => {
+    const { repository, result } = await loaded();
+    act(() => result.current.setCourse(LINKS.id));
+    await waitFor(() => expect(result.current.analytics?.roundCount).toBe(4));
+
+    act(() => result.current.fetchLimitsAhead([10, 20]));
+
+    expect(repository.requests).toHaveLength(2);
+  });
 });

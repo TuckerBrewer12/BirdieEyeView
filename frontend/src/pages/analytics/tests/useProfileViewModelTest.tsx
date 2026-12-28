@@ -165,4 +165,28 @@ describe("useProfileViewModel", () => {
     expect(result.current.peak).toBeNull();
     expect(result.current.peakImpacts).toEqual([]);
   });
+
+  it("shows a comparison fetched ahead without a wait", async () => {
+    const { repository, result } = await loaded();
+    act(() => result.current.fetchAhead([{ against: "handicap", handicap: 5 }]));
+    await waitFor(() => expect(repository.benchmarkRequests).toContain("handicap:5"));
+
+    repository.holdBenchmark();
+    act(() => result.current.pickComparison(5, null));
+
+    await waitFor(() => expect(result.current.compared).toBe(true));
+  });
+
+  it("fetches at most ten comparisons ahead", async () => {
+    const { repository, result } = await loaded();
+    const before = repository.benchmarkRequests.length;
+
+    act(() =>
+      result.current.fetchAhead(
+        Array.from({ length: 40 }, (_, i) => ({ against: "friend" as const, friendId: `friend-${i}` })),
+      ),
+    );
+
+    await waitFor(() => expect(repository.benchmarkRequests).toHaveLength(before + 10));
+  });
 });
