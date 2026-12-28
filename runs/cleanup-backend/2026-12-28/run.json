@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "task": "cleanup-backend",
+  "date": "2026-12-28",
+  "branch": null,
+  "pr": null,
+  "title": "No new PR: three backend cleanup PRs are waiting for review",
+  "summary": "Opened nothing new because #1038, #1072 and #1091 are still open, which is the limit. All three merge cleanly with today's main and with each other, and have no comments to answer.",
+  "reviewFirst": [],
+  "stillOpen": [],
+  "next": "Review #1038, #1072 and #1091. Once one merges, the next idea is one email check for the four sign-in request models.",
+  "session": "https://claude.ai/code/session_01EXYctBBt9mYv8qsjhXzDzB",
+  "startedAt": "2026-12-28T09:47:00Z",
+  "finishedAt": "2026-12-28T09:53:24Z",
+  "stages": [
+    {"id": "followup", "label": "Follow up on earlier PRs", "status": "ok", "detail": "#1038, #1072 and #1091 are green, have no open comments and merge cleanly"},
+    {"id": "context", "label": "Pick and recon", "status": "skipped", "detail": "Three PRs open, so no new work"},
+    {"id": "build", "label": "Build", "status": "skipped", "detail": "No new work"},
+    {"id": "pr", "label": "Open PR", "status": "skipped", "detail": "No new work"},
+    {"id": "fix", "label": "CI and bots", "status": "skipped", "detail": "Nothing to fix"}
+  ],
+  "checks": [{"name": "All three PRs merged with main 6688e44", "status": "ok", "detail": "1291 unit tests passed, 1 skipped, 1 expected failure; ruff and the backend conventions check pass. Integration tests not rerun."}],
+  "screenshots": []
+}
