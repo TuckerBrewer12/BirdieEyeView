@@ -82,8 +82,7 @@ async def extract_scan(
     request_t0 = time.perf_counter()
     record_scan_outcome("failed")
     logger.info(
-        "Scan extract request received: filename=%s course_id=%s user_id=%s",
-        file.filename,
+        "Scan extract request received: course_id=%s user_id=%s",
         course_id,
         getattr(current_user, "id", "anonymous"),
     )
@@ -254,11 +253,11 @@ async def save_round(
 ):
     user_id = str(current_user.id)
     logger.info(
-        "Scan save request received: user_id=%s course_id=%s external_course_id=%s course_name=%s",
+        "Scan save request received: user_id=%s course_id=%s external_course_id=%s has_course_name=%s",
         user_id,
         req.course_id,
         req.external_course_id,
-        req.course_name,
+        bool(req.course_name),
     )
     course = None
     if req.course_id:

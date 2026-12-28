@@ -1,9 +1,16 @@
 import ipaddress
 import logging
+import re
+from threading import Lock
+from time import monotonic
 from typing import Literal
 
 import sentry_sdk
+from botocore.exceptions import ClientError
+from fastapi.exceptions import ValidationException
+from pydantic import ValidationError
 from sentry_sdk.integrations.logging import LoggingIntegration, ignore_logger_for_sentry_logs
+from sentry_sdk.integrations.starlette import StarletteIntegration
 
 from api.auth_utils import is_prod_like_runtime
 from config import env_float, env_str
@@ -16,6 +23,19 @@ SCAN_OUTCOME_TAG = "scan.outcome"
 RAW_URL_LOGGERS = ("uvicorn.access", "httpx", "httpcore")
 MASKED_IP = "[ip]"
 PARAMETER_PREFIX = "sentry.message.parameter."
+OUTAGE_REPORT_SECONDS = 3600
+QUOTED_VALUES = (
+    (re.compile(r"\nDETAIL:.*", re.DOTALL), ""),
+    (re.compile(r"(invalid input (?:for query argument|syntax for type)[^:]*): .*"), r"\1: [removed]"),
+    (re.compile(r"(https?://[^\s'\"?]+)\?[^\s'\"]*"), r"\1"),
+)
+
+VALIDATION_TEXT = re.compile(r"\d+ validation errors?\b")
+VALIDATION_REMOVED = "validation error [details removed]"
+LOCATION_PREFIXES = ("response", "body", "query", "path")
+
+_last_outage_report: dict[str, float] = {}
+_outage_lock = Lock()
 
 
 def _drop_query(data) -> None:
@@ -73,6 +93,35 @@ def without_ip_addresses(log, _hint):
     return log
 
 
+def _failed_field(location) -> str:
+    kept = []
+    for part in location:
+        kept.append(str(part))
+        if part not in LOCATION_PREFIXES and not isinstance(part, int):
+            break
+    return ".".join(kept)
+
+
+def _validation_summaries(error: BaseException | None) -> dict[str, str]:
+    summaries, seen, waiting = {}, set(), [error]
+    while waiting:
+        current = waiting.pop()
+        if current is None or id(current) in seen:
+            continue
+        seen.add(id(current))
+        waiting += [current.__cause__, current.__context__, *getattr(current, "exceptions", ())]
+        if isinstance(current, (ValidationError, ValidationException)):
+            fields = ", ".join(f"{_failed_field(item['loc'])} ({item['type']})" for item in current.errors())
+            summaries[str(current)] = f"validation error: {fields}"
+    return summaries
+
+
+def without_quoted_values(text: str) -> str:
+    for pattern, replacement in QUOTED_VALUES:
+        text = pattern.sub(replacement, text)
+    return text
+
+
 def is_plain_error_log(event) -> bool:
     return event.get("logger") is not None and "logentry" in event and not event.get("exception")
 
@@ -84,6 +133,13 @@ def scrubbed_event(event, hint):
     entry["params"], formatted = masked_ip_message(str(entry.get("message", "")), list(entry.get("params") or []))
     if formatted is not None:
         entry["formatted"] = formatted
+    summaries = _validation_summaries((hint.get("exc_info") or (None, None))[1])
+    for error in (event.get("exception") or {}).get("values") or []:
+        text = str(error.get("value") or "")
+        if VALIDATION_TEXT.search(text):
+            error["value"] = summaries.get(text, VALIDATION_REMOVED)
+        else:
+            error["value"] = without_quoted_values(text)
     return without_url_secrets(event, hint)
 
 
@@ -93,6 +149,25 @@ def record_scan_outcome(outcome: Literal["passed", "failed"]) -> None:
 
 def record_scan_failure(category: str, stage: str) -> None:
     sentry_sdk.set_tags({"scan.failure_category": category, "scan.failure_stage": stage})
+
+
+def report_outage(provider: str, error: Exception) -> None:
+    with _outage_lock:
+        now, last = monotonic(), _last_outage_report.get(provider)
+        if last is not None and now - last < OUTAGE_REPORT_SECONDS:
+            return
+        _last_outage_report[provider] = now
+    sentry_sdk.capture_exception(error)
+
+
+def record_unsaved_report(cause: BaseException | None) -> None:
+    name = type(cause).__name__
+    if isinstance(cause, ClientError):
+        name = f"{name} {cause.response.get('Error', {}).get('Code')}"
+    with sentry_sdk.new_scope() as scope:
+        scope.set_tag("scan_report.error", name)
+        scope.fingerprint = ["scan-report-not-saved", name]
+        scope.capture_message("Scan report not saved", level="error")
 
 
 def scan_step(step: str):
@@ -126,7 +201,10 @@ def init_monitoring(transport=None) -> None:
         ),
         enable_logs=True,
         before_send_log=without_ip_addresses,
-        integrations=[LoggingIntegration(level=None, event_level=logging.ERROR, sentry_logs_level=logging.INFO)],
+        integrations=[
+            LoggingIntegration(level=None, event_level=logging.ERROR, sentry_logs_level=logging.INFO),
+            StarletteIntegration(failed_request_status_codes=set()),
+        ],
         before_send=scrubbed_event,
         before_send_transaction=without_url_secrets,
         transport=transport,
