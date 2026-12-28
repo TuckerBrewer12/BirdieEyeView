@@ -26,7 +26,6 @@ export const queryKeys = {
   scanReport: (retryKey: string | null) => ["scan-report", retryKey] as const,
   friendships: (userId: string) => ["friendships", userId] as const,
   pendingFriendships: (userId: string) => ["pending-friendships", userId] as const,
-  settings: (userId: string) => ["settings", userId] as const,
   emailVerification: (token: string) => ["email-verification", token] as const,
 };
 

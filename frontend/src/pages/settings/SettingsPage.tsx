@@ -27,6 +27,10 @@ export function SettingsPage({ userId }: { userId: string }) {
 
   if (viewModel.loading) return <LoadingState>Loading settings…</LoadingState>;
 
+  const homeCourse = viewModel.homeCourseLoading
+    ? "Loading…"
+    : viewModel.homeCourse && courseLabel(viewModel.homeCourse.name);
+
   return (
     <div>
       <PageHeader title="Settings" revealAt={100} />
@@ -58,7 +62,7 @@ export function SettingsPage({ userId }: { userId: string }) {
               handicap={viewModel.handicapInput}
               handicapError={viewModel.handicapError}
               onHandicapChange={viewModel.setHandicapInput}
-              homeCourse={viewModel.homeCourse ? courseLabel(viewModel.homeCourse.name) : null}
+              homeCourse={homeCourse}
               onOpenHomeCourse={viewModel.openHomeCourse}
               friendCode={viewModel.friendCode}
             />
@@ -90,7 +94,7 @@ export function SettingsPage({ userId }: { userId: string }) {
       <HomeCourseSheet
         open={viewModel.homeCourseOpen}
         onClose={viewModel.closeHomeCourse}
-        homeCourse={viewModel.homeCourse}
+        homeCourse={homeCourse}
         query={viewModel.courseQuery}
         results={viewModel.courseResults}
         searching={viewModel.searchingCourses}

@@ -1,7 +1,8 @@
-import type { DevicePreferences, Settings } from "../../pages/settings/model";
+import type { DevicePreferences } from "../../pages/settings/model";
 import type { SettingsRepository } from "../../pages/settings/settingsRepository";
 import { courseSummaryFrom, type CourseSummary } from "../../domain/course";
-import type { CourseSummaryDto, UserChangesDto, UserDto } from "../../types/api";
+import type { CourseDto, CourseSummaryDto, UserChangesDto, UserDto } from "../../types/api";
+import { courseResponse } from "./courseResponses";
 
 export interface FakeSettingsSeed {
   user?: Partial<UserDto>;
@@ -16,6 +17,7 @@ export class FakeSettingsRepository implements SettingsRepository {
   readonly updates: UserChangesDto[] = [];
   readonly searchQueries: string[] = [];
   loadError: Error | null = null;
+  courseError: Error | null = null;
   saveError: Error | null = null;
 
   constructor({ user = {}, courses = [], device = {} }: FakeSettingsSeed = {}) {
@@ -38,16 +40,17 @@ export class FakeSettingsRepository implements SettingsRepository {
     this.device = { getUpdates: true, ...device };
   }
 
-  async getSettings(): Promise<Settings> {
+  async getUser(): Promise<UserDto> {
     if (this.loadError) throw this.loadError;
-    const home = this.courses.find((course) => course.id === this.user.home_course_id);
-    return {
-      friendCode: this.user.friend_code ?? null,
-      handicap: this.user.handicap,
-      homeCourse: this.user.home_course_id
-        ? { id: this.user.home_course_id, name: home?.name ?? null }
-        : null,
-    };
+    return this.user;
+  }
+
+  async getCourse(courseId: string): Promise<CourseDto> {
+    if (this.courseError) throw this.courseError;
+    const found = this.courses.find((course) => course.id === courseId);
+    if (!found) throw new Error("Course not found.");
+    const { id, name, location, par } = found;
+    return courseResponse({ id, name, location, par, holes: [], tees: [] });
   }
 
   async updateUser(_userId: string, changes: UserChangesDto): Promise<UserDto> {
