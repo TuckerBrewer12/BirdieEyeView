@@ -7,7 +7,9 @@ import pytest
 from api import stats_answers
 from api.dependencies import app_histories
 from database.repositories.round_repo import RoundRepositoryDB
-from tests.integration.test_api_e2e import PASSWORD, _create_master_course, api, custom_course, save_round
+from tests.integration.test_api_e2e import (
+    PARS, PASSWORD, _create_master_course, api, custom_course, save_round, scan_table,
+)
 
 pytestmark = pytest.mark.integration
 
@@ -239,3 +241,35 @@ def test_signing_in_opening_the_app_and_restarting_work_the_dashboard_out_ahead(
     assert reads == [alice["id"]] * 3
     ok(api.client.get(dashboard, headers=alice["headers"]))
     assert len(reads) == 3
+
+
+def test_scans_reuse_the_rounds_in_memory_and_follow_a_new_round(api, monkeypatch):
+    alice = api.user("alice@example.com")
+    course = custom_course(api, alice)
+    for day in (1, 2, 3):
+        save_round(api, alice, course, over=18, date=f"2026-10-0{day}")
+    reads = []
+    loads = RoundRepositoryDB.get_rounds_for_user
+
+    async def counted(self, user_id, **kwargs):
+        reads.append(user_id)
+        return await loads(self, user_id, **kwargs)
+
+    monkeypatch.setattr(RoundRepositoryDB, "get_rounds_for_user", counted)
+    pars = list(PARS.values())
+
+    def scanned_course_handicap():
+        scan = ok(api.client.post("/api/scan/extract", headers=alice["headers"], data={
+            "ocr_text": scan_table(pars, pars), "user_context": "my name is Golfer", "course_id": course,
+        }))
+        return scan.json()["round"]["course"]["tees"][0]["course_handicap"]
+
+    api.client.app.state.histories = None
+    first, second = scanned_course_handicap(), scanned_course_handicap()
+    assert first is not None
+    assert (second, len(reads)) == (first, 1)
+
+    save_round(api, alice, course, over=0, date="2026-10-04")
+    after_save = len(reads)
+    assert scanned_course_handicap() < first
+    assert len(reads) == after_save

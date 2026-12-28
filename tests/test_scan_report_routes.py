@@ -220,7 +220,7 @@ def test_unhandled_report_errors_do_not_log_exception_or_traffic_identity(monkey
 
 def test_extraction_returns_safe_failure_category_without_changing_public_detail(monkeypatch):
     client = client_for()
-    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace()
+    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace(rounds=None)
     client.app.dependency_overrides[get_optional_current_user] = lambda: None
 
     async def unavailable_provider(path, diagnostics=None):
@@ -237,7 +237,7 @@ def test_extraction_returns_safe_failure_category_without_changing_public_detail
 
 def test_unreadable_scan_and_invalid_upload_have_distinct_categories():
     client = client_for()
-    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace()
+    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace(rounds=None)
     client.app.dependency_overrides[get_optional_current_user] = lambda: None
     invalid = client.post("/api/scan/extract", files={"file": ("card.exe", b"bad", "application/octet-stream")})
     assert invalid.status_code == 400
@@ -264,7 +264,7 @@ def scan_reads(monkeypatch):
 
 def extract_from(data=None, files=None):
     client = client_for()
-    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace()
+    client.app.dependency_overrides[get_db] = lambda: SimpleNamespace(rounds=None)
     client.app.dependency_overrides[get_optional_current_user] = lambda: None
     return client.post("/api/scan/extract", data=data, files=files)
 
