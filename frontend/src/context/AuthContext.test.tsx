@@ -26,7 +26,7 @@ type Answer = Response | Error;
 class FakeAuthServer {
   readonly sent: Sent[] = [];
   private answers = new Map<string, Answer[]>();
-  me: Answer = json(401, { detail: "Not authenticated" });
+  me: Answer | Promise<Answer> = json(401, { detail: "Not authenticated" });
 
   answer(path: string, response: Answer): this {
     const queue = this.answers.get(path) ?? [];
@@ -46,7 +46,7 @@ class FakeAuthServer {
     });
     const path = url.replace(/^.*\/api\/auth/, "");
     const queued = this.answers.get(path)?.shift();
-    const answer = queued ?? (path === "/me" ? this.me : json(200, { message: "ok" }));
+    const answer = queued ?? (path === "/me" ? await this.me : json(200, { message: "ok" }));
     if (answer instanceof Error) throw answer;
     return answer.clone();
   };
@@ -232,18 +232,48 @@ describe("AuthProvider", () => {
       expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
     });
 
-    it("runs again when the tab comes back into focus or view", async () => {
-      await renderAuth();
-      const before = server.sessionChecks();
+    describe("when the tab comes back", () => {
+      const focus = () => window.dispatchEvent(new Event("focus"));
+      const show = () => document.dispatchEvent(new Event("visibilitychange"));
 
-      await act(async () => {
-        window.dispatchEvent(new Event("focus"));
-      });
-      await act(async () => {
-        document.dispatchEvent(new Event("visibilitychange"));
+      afterEach(() => {
+        vi.useRealTimers();
       });
 
-      await waitFor(() => expect(server.sessionChecks()).toBe(before + 2));
+      it.each([
+        ["focus", [focus]],
+        ["view", [show]],
+        ["focus, then view", [focus, show]],
+        ["view, then focus", [show, focus]],
+      ])("checks once on %s, even just after the page opened", async (_name, events) => {
+        await renderAuth();
+        const before = server.sessionChecks();
+        vi.useFakeTimers({ toFake: ["performance"] });
+
+        for (const event of events) {
+          await act(async () => {
+            event();
+          });
+        }
+
+        expect(server.sessionChecks()).toBe(before + 1);
+      });
+
+      it("checks again on a later return while the first check still hangs", async () => {
+        await renderAuth();
+        const before = server.sessionChecks();
+        server.me = new Promise(() => {});
+        vi.useFakeTimers({ toFake: ["performance"] });
+
+        focus();
+        vi.advanceTimersByTime(999);
+        show();
+        expect(server.sessionChecks()).toBe(before + 1);
+
+        vi.advanceTimersByTime(1);
+        show();
+        expect(server.sessionChecks()).toBe(before + 2);
+      });
     });
   });
 
