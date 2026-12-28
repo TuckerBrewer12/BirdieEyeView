@@ -10,6 +10,7 @@ import { FakeScanReportRepository } from "@/testing/fakes/FakeScanReportReposito
 import { pebbleBeach, pebbleBeachSummary } from "@/testing/fixtures/courses";
 import { pebbleBeachCourse } from "@/testing/fixtures/roundDetails";
 import { SCAN_SLOW_AFTER_MS } from "@/domain/scan";
+import { CARD_TEXT_WAIT_MS } from "@/data/useCardText";
 import { SCANNED_COURSE_NAME, scannedCard } from "@/testing/fixtures/scan";
 import { ScanSessionProvider } from "../ScanSessionProvider";
 import {
@@ -193,6 +194,113 @@ describe("useScanPageViewModel", () => {
 
     await waitFor(() => expect(result.current.step).toBe("upload"));
     expect(doubles.scan.extractRequests[0].signal?.aborted).toBe(true);
+  });
+
+  describe("sent while the card's text is still being read", () => {
+    async function submitMidRead(seed: FakeScanRepositorySeed = {}) {
+      const view = renderVm({ result: scannedCard, text: "HOLE 1 2 3", holdRead: true, ...seed });
+      const file = await pick(view.result);
+      await waitFor(() => expect(view.scan.readPhotos).toEqual([file]));
+      act(() => view.result.current.extract());
+      await waitFor(() => expect(view.result.current.step).toBe("processing"));
+      return { ...view, file };
+    }
+
+    it("waits for that read and sends its text, so the card is read once", async () => {
+      const { result, scan } = await submitMidRead();
+      expect(scan.extractRequests).toHaveLength(0);
+
+      act(() => scan.finishRead());
+
+      await waitFor(() => expect(result.current.step).toBe("review"));
+      expect(scan.extractRequests.map((request) => request.ocrText)).toEqual(["HOLE 1 2 3"]);
+      expect(scan.cardReads).toBe(1);
+    });
+
+    it.each([
+      ["the read fails", {}, (scan: FakeScanRepository) => scan.failRead()],
+      ["the read finds nothing", { text: null }, (scan: FakeScanRepository) => scan.finishRead()],
+    ])("scans without the text when %s, and does not read again itself", async (_, seed, settle) => {
+      const { result, scan } = await submitMidRead(seed);
+
+      act(() => settle(scan));
+
+      await waitFor(() => expect(result.current.step).toBe("review"));
+      expect(scan.extractRequests.map((request) => request.ocrText)).toEqual([null]);
+      expect(scan.readPhotos).toHaveLength(1);
+    });
+
+    it("does not start another read when the last one already failed", async () => {
+      const { result, scan } = renderVm({ result: scannedCard, holdRead: true });
+      await pick(result);
+      await waitFor(() => expect(scan.readPhotos).toHaveLength(1));
+      await act(async () => scan.failRead());
+
+      act(() => result.current.extract());
+
+      await waitFor(() => expect(result.current.step).toBe("review"));
+      expect(scan.extractRequests[0].ocrText).toBeNull();
+      expect(scan.readPhotos).toHaveLength(1);
+    });
+
+    it("stops waiting at the cap and scans without the text, with the progress still moving", async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      try {
+        const { result, scan } = await submitMidRead();
+
+        await act(async () => vi.advanceTimersByTimeAsync(CARD_TEXT_WAIT_MS - 1_000));
+        expect(scan.extractRequests).toHaveLength(0);
+        expect(result.current.phase).toBeGreaterThan(0);
+        await act(async () => vi.advanceTimersByTimeAsync(1_000));
+
+        await waitFor(() => expect(result.current.step).toBe("review"));
+        expect(scan.extractRequests.map((request) => request.ocrText)).toEqual([null]);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("cancelling goes straight back and sends nothing, and a retry joins the same read", async () => {
+      const { result, scan, file } = await submitMidRead();
+
+      act(() => result.current.cancelRead());
+
+      await waitFor(() => expect(result.current.step).toBe("upload"));
+      expect(result.current.photo).toBe(file);
+      expect(result.current.error).toBeNull();
+      expect(scan.extractRequests).toHaveLength(0);
+
+      act(() => result.current.extract());
+      await waitFor(() => expect(result.current.step).toBe("processing"));
+      await act(async () => scan.finishRead());
+
+      await waitFor(() => expect(result.current.step).toBe("review"));
+      expect(scan.extractRequests.map((request) => request.ocrText)).toEqual(["HOLE 1 2 3"]);
+      expect(scan.cardReads).toBe(1);
+    });
+
+    it("still sends the text when the golfer leaves the page while it waits", async () => {
+      const doubles = fakes({ result: scannedCard, text: "HOLE 1 2 3", holdRead: true });
+      const Session = wrapperFor(newClient());
+      let onPage = true;
+      const { result, rerender } = renderHook(() => useScanPageViewModel("user-1", doubles.repositories), {
+        wrapper: ({ children }) => <Session>{onPage ? children : null}</Session>,
+      });
+      await pick(result);
+      act(() => result.current.extract());
+      await waitFor(() => expect(result.current.step).toBe("processing"));
+
+      onPage = false;
+      rerender();
+      await act(async () => doubles.scan.finishRead());
+      await waitFor(() => expect(doubles.scan.extractRequests).toHaveLength(1));
+      onPage = true;
+      rerender();
+
+      await waitFor(() => expect(result.current.step).toBe("review"));
+      expect(doubles.scan.extractRequests[0].ocrText).toBe("HOLE 1 2 3");
+      expect(doubles.scan.cardReads).toBe(1);
+    });
   });
 
   it("says a read is slow once it has run past the wait", async () => {

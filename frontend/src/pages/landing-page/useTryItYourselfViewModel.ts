@@ -80,7 +80,7 @@ export function useTryItYourselfViewModel(
     const pick = latestPick.current;
     setFailedScan(null);
     mutate(
-      { photo: photo.file, userContext: cardContext(card), ocrText: cardText },
+      { photoId: photo.id, photo: photo.file, userContext: cardContext(card), ocrText: cardText },
       {
         onSuccess: (result) => {
           if (pick === latestPick.current) keepScanForSignIn(result);

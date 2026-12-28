@@ -178,6 +178,7 @@ export function useScanPageViewModel(
     readingRef.current = read;
     setSession((current) => ({ ...current, error: null, failedScan: null }));
     extractCard({
+      photoId: photo.id,
       photo: photo.file,
       userContext: cardContext(card),
       ocrText: cardText,
