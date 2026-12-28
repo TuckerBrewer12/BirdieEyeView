@@ -32,4 +32,5 @@ export const queryKeys = {
 
 export const mutationKeys = {
   extractScorecard: ["extract-scorecard"] as const,
+  saveScan: ["save-scan"] as const,
 };
