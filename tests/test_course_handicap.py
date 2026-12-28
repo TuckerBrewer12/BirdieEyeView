@@ -98,7 +98,6 @@ async def test_the_round_endpoint_and_analytics_net_a_round_off_the_same_index()
     db = make_mock_database()
     db.users.get_user = AsyncMock(return_value=user)
     db.rounds.get_rounds_for_user = AsyncMock(return_value=newest_first)
-    db.rounds.get_round_owner_id = AsyncMock(return_value=str(user_id))
 
     index = player_handicap_index(user, season)
     assert index is not None
@@ -106,7 +105,6 @@ async def test_the_round_endpoint_and_analytics_net_a_round_off_the_same_index()
     analytics = await stats_router.get_analytics(user_id, 50, None, None, db, user, histories_of(db))
     trend = {row.round_id: row for row in analytics.net_score_trend}
     for round_ in season:
-        db.rounds.get_round = AsyncMock(return_value=round_)
         detail = await rounds.get_round(UUID(round_.id), db, user, histories_of(db))
         assert detail.net_score is not None
         assert detail.net_score == trend[round_.id].net_score

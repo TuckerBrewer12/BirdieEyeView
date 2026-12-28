@@ -109,13 +109,11 @@ def test_round_edit_of_missing_round_is_not_found(api):
 
 
 def test_round_detail_json_is_unchanged(api):
-    client, db, user_id = api
-    round_ = full_round()
-    db.rounds.get_round_owner_id = AsyncMock(return_value=str(user_id))
-    db.rounds.get_round = AsyncMock(return_value=round_)
-    db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
+    client, db, _ = api
+    round_ = full_round().model_copy(update={"id": str(uuid4())})
+    db.rounds.get_rounds_for_user = AsyncMock(return_value=[round_])
 
-    response = client.get(f"/api/rounds/{uuid4()}")
+    response = client.get(f"/api/rounds/{round_.id}")
 
     assert response.status_code == 200
     assert response.json() == rounds.round_detail(round_).model_dump(mode="json")
