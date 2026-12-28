@@ -1,0 +1,4 @@
+interface:
+  display_name: "Recall"
+  short_description: "Find bug patterns in past reviews and turn them into lint rules"
+  default_prompt: "Use $recall to look through past reviews and threads, group the confirmed bugs, and propose lint rules or tests for the ones that repeat."
