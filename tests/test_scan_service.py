@@ -124,7 +124,7 @@ async def test_explicit_owned_course_saves_in_one_transaction_without_provider()
     saved = await save(service, make_save_request(course_id=str(uuid4())))
 
     assert (saved.course, saved.tee_box, saved.date.isoformat()) == (owned, "Blue", "2026-09-04T10:30:00")
-    assert db.rounds.create_round.await_args.kwargs == {"course_id": owned.id, "connection": db.conn}
+    assert db.rounds.create_round.await_args.kwargs == {"course_id": owned.id, "round_id": None, "connection": db.conn}
     assert all(call.kwargs["connection"] is db.conn for call in db.courses.fill_course_gaps.await_args_list)
     provider.get_course_details.assert_not_awaited()
     provider.search_external_courses.assert_not_awaited()

@@ -1,5 +1,8 @@
+import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import AsyncMock
+from uuid import uuid4
 
 import pytest
 
@@ -111,3 +114,33 @@ async def test_verified_scan_updates_stale_master_and_reorders_handicaps(databas
     assert dict(master.get_tee("Blue").hole_yardages) == dict(enumerate(BLUE, start=1))
     assert [hole.handicap for hole in master.holes] == [10 - n for n in range(1, 10)]
     assert await count(database_manager, "SELECT COUNT(*) FROM users.rounds") == 2
+
+
+async def test_a_save_sent_twice_at_once_keeps_one_round_and_one_course(database_manager):
+    user = await create_user(database_manager, email="twice@example.com")
+    service, _ = make_service(database_manager)
+    scan = replace(await make_scan(database_manager, user.id), round_id=uuid4())
+
+    first, second = await asyncio.gather(service.save_reviewed_scan(scan), service.save_reviewed_scan(scan))
+
+    assert first.id == second.id == str(scan.round_id)
+    assert first.calculate_total_score() == second.calculate_total_score() == sum(PARS)
+    assert await count(database_manager, "SELECT COUNT(*) FROM users.rounds") == 1
+    assert await count(database_manager, "SELECT COUNT(*) FROM users.hole_scores") == len(PARS)
+    assert await count(database_manager, "SELECT COUNT(*) FROM courses.courses") == 1
+
+
+async def test_a_save_that_failed_can_be_sent_again_under_its_id(database_manager):
+    user = await create_user(database_manager, email="retry@example.com")
+    service, _ = make_service(database_manager)
+    scan = replace(await make_scan(database_manager, user.id), round_id=uuid4())
+    create_round = database_manager.rounds.create_round
+    database_manager.rounds.create_round = AsyncMock(side_effect=RuntimeError("simulated failure"))
+    with pytest.raises(RuntimeError, match="simulated failure"):
+        await service.save_reviewed_scan(scan)
+    database_manager.rounds.create_round = create_round
+
+    saved = await service.save_reviewed_scan(scan)
+
+    assert saved.id == str(scan.round_id)
+    assert await count(database_manager, "SELECT COUNT(*) FROM users.rounds") == 1

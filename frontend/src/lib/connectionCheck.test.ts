@@ -87,13 +87,23 @@ describe("a request with no answer yet", () => {
     await reply;
   });
 
+  it("checks while a scanned round is saved, because its key keeps it from being saved twice", async () => {
+    const reply = api.saveScan({ user_id: "u1", hole_scores: [{ hole_number: 1, strokes: 4 }] }, "key-1");
+
+    vi.advanceTimersByTime(CHECK_EVERY_MS);
+    expect(checks()).toHaveLength(1);
+
+    answer("/api/scan/save");
+    await reply;
+  });
+
   it("never checks for any other POST, which the browser could then send twice", async () => {
-    const reply = fetchWithUserFacingError("/api/scan/save", { method: "POST" });
+    const reply = fetchWithUserFacingError("/api/users/me/friends", { method: "POST" });
 
     vi.advanceTimersByTime(CHECK_EVERY_MS * 3);
     expect(checks()).toEqual([]);
 
-    answer("/api/scan/save");
+    answer("/api/users/me/friends");
     await reply;
   });
 });

@@ -163,6 +163,28 @@ describe("useScanReviewViewModel", () => {
     expect(scan.saveRequests[0].course_id).toBeUndefined();
   });
 
+  it("sends a failed save again under the same key, and an edited card under a new one", async () => {
+    const { scan, rounds, result, session } = renderReview();
+    rounds.store.saveError = "We couldn't save this round.";
+    act(() => result.current.nameCourse("Muni Nine"));
+    act(() => result.current.save());
+    await waitFor(() => expect(scan.saveKeys).toHaveLength(1));
+    await waitFor(() => expect(result.current.saving).toBe(false));
+
+    act(() => result.current.save());
+    await waitFor(() => expect(scan.saveKeys).toHaveLength(2));
+    await waitFor(() => expect(result.current.saving).toBe(false));
+
+    rounds.store.saveError = null;
+    act(() => result.current.setPutts(1, 3));
+    act(() => result.current.save());
+    await waitFor(() => expect(session().savedRoundId).not.toBeNull());
+
+    const [first, again, edited] = scan.saveKeys;
+    expect(again).toBe(first);
+    expect(edited).not.toBe(first);
+  });
+
   it("forgets a failed save once the golfer links a course", async () => {
     const { result, rounds } = renderReview();
     rounds.store.saveError = "Link a course or type the course name to save this round.";

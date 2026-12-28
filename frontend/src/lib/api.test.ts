@@ -225,7 +225,7 @@ const CALLS: Call[] = [
   },
   {
     name: "saveScan",
-    call: () => api.saveScan({ user_id: "u1", course_id: "c1", hole_scores: [{ hole_number: 1, strokes: 4 }] }),
+    call: () => api.saveScan({ user_id: "u1", course_id: "c1", hole_scores: [{ hole_number: 1, strokes: 4 }] }, "key-1"),
     method: "POST",
     url: "/api/scan/save",
     body: { user_id: "u1", course_id: "c1", hole_scores: [{ hole_number: 1, strokes: 4 }] },
@@ -259,6 +259,12 @@ describe("each endpoint", () => {
     transport.answer(200, { id: "x", figures: [1, 2] });
 
     await expect(c.call()).resolves.toEqual({ id: "x", figures: [1, 2] });
+  });
+
+  it("sends the key that keeps a round from being saved twice", async () => {
+    await api.saveScan({ user_id: "u1", hole_scores: [{ hole_number: 1, strokes: 4 }] }, "key-1");
+
+    expect(transport.last.headers.get("Idempotency-Key")).toBe("key-1");
   });
 
   it("sends no Authorization header without a session", async () => {
