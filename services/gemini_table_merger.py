@@ -184,6 +184,6 @@ async def merge_split_tables(markdown: str, diagnostics: Optional[List[str]] = N
         return markdown
 
     except Exception as exc:  # noqa: BLE001
-        logger.warning("Gemini table merge failed; using original markdown. err=%s", exc)
+        logger.warning("Gemini table merge failed; using original markdown. error=%s", type(exc).__name__)
         note(f"table merge failed: {type(exc).__name__}")
         return markdown
