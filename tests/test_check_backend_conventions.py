@@ -264,6 +264,56 @@ def test_figures_never_treat_unknown_as_zero(expression):
 
 
 @pytest.mark.parametrize(
+    "call",
+    [
+        'logger.info("Scan received: %s", file.filename)',
+        'logger.info("Scan saved: %s", req.course_name)',
+        'logger.info("Putts row: %s", cells)',
+        'logger.info("Anchor: %s", anchor_cells[0])',
+        'logger.warning(f"No row for {player_name}")',
+        'logger.info("Signed in: " + user.name)',
+        'logger.error("Bad card: %s", str(raw_markdown))',
+        'logger.info("Signed in", extra={"who": user.email})',
+        'logging.getLogger(__name__).info("Player: %s", player_name)',
+        'logger.info("Player: {}".format(player_name))',
+        'logger.info("Player: {who}".format(who=player_name))',
+        'logger.info("Signed in: %s", user.email.lower())',
+        'logger.info("Row: %s", ", ".join(cells))',
+    ],
+)
+def test_collected_logs_never_carry_names_or_card_text(call):
+    assert findings(call + "\n", "services/scan_ocr.py", "in the logs") == [1]
+
+
+def test_collected_logs_never_carry_a_caught_error():
+    source = "try:\n    read()\nexcept ValueError as exc:\n    logger.warning('Read failed: %s', exc)\n"
+    assert findings(source, "services/scan_ocr.py", "in the logs") == [4]
+
+
+@pytest.mark.parametrize(
+    "call",
+    [
+        'logger.info("Scan received: chars=%d", len(raw_markdown))',
+        'logger.info("Scan saved: %s", bool(req.course_name))',
+        'logger.info("Signed in: %s", email_fingerprint(req.email))',
+        'logger.info("Signed in: %s", user.id)',
+        'logging.getLogger(__name__).info("Row has %d cells", len(cells))',
+        'logger.info("Signed in: {}".format(email_fingerprint(req.email)))',
+        'logger.warning("Temporary file kept: %s", path.name, exc_info=True)',
+        'logger.debug("Raw card: %s", raw_markdown)',
+        'diagnostics.append(player_name)',
+    ],
+)
+def test_collected_logs_may_carry_counts_ids_and_fingerprints(call):
+    assert findings(call + "\n", "services/scan_ocr.py", "in the logs") == []
+
+
+def test_collected_logs_may_carry_the_error_type():
+    source = "try:\n    read()\nexcept ValueError as exc:\n    logger.warning('Read failed: %s', type(exc).__name__)\n"
+    assert findings(source, "services/scan_ocr.py", "in the logs") == []
+
+
+@pytest.mark.parametrize(
     "statement",
     [
         'await conn.execute("SET statement_timeout = 5000")',
