@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "./brand/fonts/fonts.css";
 @import "./brand/theme/tokens.gen.css";
 @custom-variant dark (&:where(.dark, .dark *));
 @custom-variant field-focus (&:is(:focus-visible, :has([data-slot=input-group-control]:focus-visible)));
