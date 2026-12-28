@@ -27,7 +27,7 @@ After changing an API request or response model: `python scripts/dump_openapi.py
 
 ## Pull requests
 
-Branch from `main`; describe the change under **What?** and **Why?**. Keep a PR under 500 changed lines (the `PR size` check); when it truly can't be split, say why and tick "Over 500 lines on purpose". After each push, wait for CI and the review bots, fix what is right, and reply on each thread. A check that also fails on `main` is inherited: say so rather than fixing it in an unrelated PR.
+Branch from `main`; describe the change under **What?** and **Why?**. Keep a PR under 500 changed lines (the `PR size` check); when it truly can't be split, say why and tick "Over 500 lines on purpose". After each push, wait for CI and the review bots with `python3 scripts/agents/wait_for_checks.py <pr>` rather than `sleep`, fix what is right, and reply on each thread. A check that also fails on `main` is inherited: say so rather than fixing it in an unrelated PR.
 
 ## Skills and agent lanes
 
