@@ -304,15 +304,16 @@ class UserRepositoryDB:
             )
             return True
 
-    async def session_is_active(self, jti: str, user_id: str) -> bool:
+    async def get_session_user(self, jti: str, user_id: str) -> Optional[User]:
         async with self._pool.acquire() as conn:
-            return bool(await conn.fetchval(
-                """SELECT 1 FROM users.sessions
-                   WHERE jti = $1 AND user_id = $2
-                     AND expires_at > (clock_timestamp() AT TIME ZONE 'UTC')""",
+            row = await conn.fetchrow(
+                """SELECT u.* FROM users.sessions s JOIN users.users u ON u.id = s.user_id
+                   WHERE s.jti = $1 AND s.user_id = $2
+                     AND s.expires_at > (clock_timestamp() AT TIME ZONE 'UTC')""",
                 UUID(jti),
                 UUID(user_id),
-            ))
+            )
+            return user_from_row(row) if row else None
 
     async def get_signed_in_players(self) -> List[Tuple[str, int]]:
         async with self._pool.acquire() as conn:

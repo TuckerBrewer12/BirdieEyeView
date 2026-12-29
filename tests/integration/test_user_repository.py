@@ -171,7 +171,7 @@ async def test_login_session_is_refused_once_the_password_changed(database_manag
     assert await users.create_session(user.id, str(uuid4()), _in(60), expected_password_hash="test-password-hash") is False
     jti = str(uuid4())
     assert await users.create_session(user.id, jti, _in(60), expected_password_hash="new-password-hash") is True
-    assert await users.session_is_active(jti, user.id)
+    assert (await users.get_session_user(jti, user.id)).id == user.id
 
 
 async def test_reset_and_a_new_link_wait_for_each_other_instead_of_deadlocking(database_manager, postgres_pool):
@@ -187,3 +187,28 @@ async def test_reset_and_a_new_link_wait_for_each_other_instead_of_deadlocking(d
 
     await asyncio.wait_for(new_link, timeout=5)
     assert await users.auth_token_user("password_reset", "b" * 64) == user.id
+
+
+async def test_session_user_needs_a_live_session_of_that_user(database_manager):
+    users = database_manager.users
+    ada = await create_user(database_manager, email="ada@example.com")
+    bob = await create_user(database_manager, email="bob@example.com")
+    live, bobs, expired, ended = str(uuid4()), str(uuid4()), str(uuid4()), str(uuid4())
+    await users.create_session(ada.id, live, _in(60))
+    await users.create_session(bob.id, bobs, _in(60))
+    await users.create_session(ada.id, ended, _in(60))
+    await users.end_session(ended)
+    await users.create_session(ada.id, expired, _in(-1))
+
+    found = await users.get_session_user(live, ada.id)
+
+    assert (found.id, found.email, found.friend_code) == (ada.id, ada.email, ada.friend_code)
+    assert (await users.get_session_user(bobs, bob.id)).id == bob.id
+    assert await users.get_session_user(live, bob.id) is None
+    assert await users.get_session_user(expired, ada.id) is None
+    assert await users.get_session_user(ended, ada.id) is None
+    assert await users.get_session_user(str(uuid4()), ada.id) is None
+
+    await users.delete_user(ada.id)
+
+    assert await users.get_session_user(live, ada.id) is None
