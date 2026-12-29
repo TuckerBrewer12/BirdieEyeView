@@ -6,6 +6,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from analytics import eligibility as el
+from analytics.settled_round import round_fact
 from models.hole import HOLES_PER_NINE
 from models.user import User
 from models.round import Round
@@ -42,6 +43,7 @@ def round_half_up(value: float, places: int = 0) -> float:
     return float(Decimal(str(value)).quantize(step, rounding=ROUND_HALF_UP))
 
 
+@round_fact
 def round_rating(round_obj: Round) -> Optional[Tuple[float, float]]:
     tee = round_obj.get_tee()
     coverage = round_obj.get_intended_holes()
@@ -69,6 +71,7 @@ def score_differential(score: int, course_rating: float, slope_rating: float) ->
     return (score - course_rating) * 113.0 / slope_rating
 
 
+@round_fact
 def _get_differential_for_round(round_obj: Round) -> Optional[float]:
     if el.round_format(round_obj) != el.EIGHTEEN or not round_obj.is_complete():
         return None

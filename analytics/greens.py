@@ -4,22 +4,23 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from analytics import eligibility as el
 from analytics.score_types import SCORE_TYPE_ORDER, score_type_from_to_par
+from analytics.settled_round import round_fact
 from models.round import Round
 
 
 def _missed_green_holes(round_obj: Round):
-    for score in el.scored_holes(round_obj):
-        if score.green_in_regulation is False:
-            par = el.hole_par(round_obj, score.hole_number)
-            if par is not None:
-                yield score, par
+    for score, par in round_obj.scored_with_par():
+        if score.green_in_regulation is False and par is not None:
+            yield score, par
 
 
+@round_fact
 def _scramble_rate(round_obj: Round) -> el.Rate:
     holes = list(_missed_green_holes(round_obj))
     return el.Rate(sum(1 for score, par in holes if score.strokes <= par), len(holes))
 
 
+@round_fact
 def _up_and_down_rate(round_obj: Round) -> el.Rate:
     holes = [(score, par) for score, par in _missed_green_holes(round_obj) if score.putts is not None]
     return el.Rate(sum(1 for score, par in holes if score.putts <= 1 and score.strokes <= par), len(holes))
@@ -106,12 +107,8 @@ def gir_vs_non_gir_score_distribution(rounds: Iterable[Round]) -> List[Dict[str,
     totals = {"GIR": 0, "No GIR": 0}
 
     for round_obj in rounds:
-        for hole_score in el.scored_holes(round_obj):
+        for _, hole_score, par in el.observed_holes([round_obj]):
             if hole_score.green_in_regulation is None:
-                continue
-
-            par = el.hole_par(round_obj, hole_score.hole_number)
-            if par is None:
                 continue
 
             bucket = "GIR" if hole_score.green_in_regulation else "No GIR"

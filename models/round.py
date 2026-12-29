@@ -1,10 +1,11 @@
 from datetime import datetime
+from operator import attrgetter
 from pydantic import Field, PrivateAttr, model_serializer, model_validator
 from typing import Annotated, Any, Dict, List, Optional, Union, cast
 
 from .base import BaseGolfModel, checked_list
 from .course import Course
-from .hole import HOLES_PER_NINE, HOLES_PER_ROUND
+from .hole import HOLES_PER_NINE, HOLES_PER_ROUND, Hole
 from .hole_score import HoleScore, ScoreKind, score_kind
 from .hole_layout import FRONT_NINE, FULL_ROUND, HoleCoverage
 from .tee import Tee
@@ -87,16 +88,19 @@ class Round(BaseGolfModel):
                 self._summary_sources[field] = None
 
     def scored_holes(self, numbers=None) -> Optional[list[HoleScore]]:
-        selected = [s for s in self.hole_scores if s.hole_number is not None
-                    and (numbers is None or s.hole_number in numbers)]
-        identities = [s.hole_number for s in selected]
-        if len(identities) != len(set(identities)):
+        selected = [score for number, score in self.scores_by_number().items()
+                    if number is not None and (numbers is None or number in numbers)]
+        if any(score is None for score in selected):
             return None
         scored = [s for s in selected if s.strokes is not None and s.played is not False]
         intended = self.get_intended_holes()
-        if intended is not None and any(s.hole_number not in intended for s in scored):
+        if intended is not None and not {s.hole_number for s in scored} <= set(intended):
             return None
-        return scored
+        return sorted(scored, key=attrgetter('hole_number'))
+
+    def scored_with_par(self) -> list[tuple[HoleScore, Optional[int]]]:
+        pars = self.pars_by_number()
+        return [(s, pars.get(s.hole_number)) for s in self.scored_holes() or []]
 
     def update_hole_score(self, hole_number: int, **values: Any) -> Optional[str]:
         score = self.get_hole_score(hole_number)
@@ -131,8 +135,9 @@ class Round(BaseGolfModel):
         if scored is None:
             return None
         observations = [getattr(s, field) for s in scored]
-        if any(value is not None for value in observations):
-            return sum(observations) if all(value is not None for value in observations) else None
+        known = [value for value in observations if value is not None]
+        if known:
+            return sum(known) if len(known) == len(observations) else None
         if supplied is None:
             return None
         if self._summary_sources.get(field) == self._stat_fingerprint(field):
@@ -141,7 +146,7 @@ class Round(BaseGolfModel):
 
     def _stroke_total(self, numbers=None) -> Optional[int]:
         scored = self.scored_holes(numbers)
-        return sum(s.strokes for s in scored) if scored else None
+        return sum([s.strokes for s in scored]) if scored else None
 
     def calculate_total_score(self) -> Optional[int]:
         return self._stroke_total()
@@ -157,25 +162,51 @@ class Round(BaseGolfModel):
         scored = self.scored_holes()
         if intended is None or scored is None:
             return False
-        if any(s.hole_number is None and s.strokes is not None for s in self.hole_scores):
+        if None in self.scores_by_number() and any(
+            s.hole_number is None and s.strokes is not None for s in self.hole_scores
+        ):
             return False
-        return {s.hole_number for s in scored} == set(intended)
+        return len(scored) == len(intended)
+
+    def scores_by_number(self) -> dict[Optional[int], Optional[HoleScore]]:
+        found: dict[Optional[int], Optional[HoleScore]] = {}
+        for score in self.hole_scores:
+            found[score.hole_number] = None if score.hole_number in found else score
+        return found
+
+    def pars_by_number(self) -> dict[Optional[int], Optional[int]]:
+        pars = {number: hole.par if hole else None for number, hole in self._course_holes().items()}
+        for number, score in self.scores_by_number().items():
+            if score is None:
+                pars[number] = None
+            elif score.par_played is not None:
+                pars[number] = score.par_played
+        return pars
+
+    def handicaps_by_number(self) -> dict[Optional[int], Optional[int]]:
+        handicaps = {number: hole.handicap if hole else None for number, hole in self._course_holes().items()}
+        for number, score in self.scores_by_number().items():
+            if score is not None and score.handicap_played is not None:
+                handicaps[number] = score.handicap_played
+        return handicaps
+
+    def to_par_by_number(self) -> dict[int, int]:
+        pars = self.pars_by_number()
+        return {
+            number: score.strokes - par
+            for number, score in self.scores_by_number().items()
+            if number is not None and score is not None and score.strokes is not None
+            and (par := pars.get(number)) is not None
+        }
+
+    def _course_holes(self) -> dict[Optional[int], Optional[Hole]]:
+        return self.course.holes_by_number() if self.course else {}
 
     def get_hole_score(self, hole_number: int) -> Optional[HoleScore]:
-        matches = [s for s in self.hole_scores if s.hole_number == hole_number]
-        return matches[0] if len(matches) == 1 else None
+        return self.scores_by_number().get(hole_number)
 
     def get_hole_par(self, hole_number: int) -> Optional[int]:
-        matches = [s for s in self.hole_scores if s.hole_number == hole_number]
-        if len(matches) > 1:
-            return None
-        score = self.get_hole_score(hole_number)
-        if score is not None and score.par_played is not None:
-            return score.par_played
-        if self.course:
-            hole = self.course.get_hole(hole_number)
-            return hole.par if hole else None
-        return None
+        return self.pars_by_number().get(hole_number)
 
     def get_par(self) -> Optional[int]:
         intended = self.get_intended_holes()
@@ -183,8 +214,9 @@ class Round(BaseGolfModel):
             return None
         if self.scored_holes() is None:
             return None
-        pars = [self.get_hole_par(n) for n in intended]
-        if all(par is not None for par in pars):
+        by_number = self.pars_by_number()
+        pars = [by_number.get(n) for n in intended]
+        if None not in pars:
             return sum(pars)
         if self.course is not None and intended == self.course.get_expected_holes():
             if not any(s.par_played is not None for s in self.hole_scores):
@@ -192,11 +224,7 @@ class Round(BaseGolfModel):
         return None
 
     def score_to_par(self, hole_number: int) -> Optional[int]:
-        score = self.get_hole_score(hole_number)
-        par = self.get_hole_par(hole_number)
-        if score and par:
-            return score.to_par(par)
-        return None
+        return self.to_par_by_number().get(hole_number)
 
     def get_score_type(self, hole_number: int) -> Optional[str]:
         score = self.get_hole_score(hole_number)
@@ -206,13 +234,9 @@ class Round(BaseGolfModel):
         return None
 
     def total_to_par(self) -> Optional[int]:
-        scored = self.scored_holes()
-        if not scored:
-            return None
-        pars = [self.get_hole_par(s.hole_number) for s in scored]
-        if any(par is None for par in pars):
-            return None
-        return sum(s.strokes for s in scored) - sum(pars)
+        pars = [par for _, par in self.scored_with_par()]
+        total = self.calculate_total_score()
+        return total - sum(pars) if total is not None and None not in pars else None
 
     def calculate_net_score(self, course_handicap: Optional[int] = None) -> Optional[int]:
         if course_handicap is not None and type(course_handicap) is not int:
@@ -222,16 +246,13 @@ class Round(BaseGolfModel):
         return self.calculate_total_score() - course_handicap
 
     def worst_stretch(self) -> Optional[Dict[str, int]]:
-        to_par = {
-            s.hole_number: self.score_to_par(s.hole_number)
-            for s in self.hole_scores if s.hole_number is not None
-        }
+        to_par = self.to_par_by_number()
         worst: Optional[Dict[str, int]] = None
         for first in sorted(to_par):
             holes = range(first, first + STRETCH_HOLES)
-            if any(to_par.get(h) is None for h in holes):
+            if any(h not in to_par for h in holes):
                 continue
-            over = sum(cast(int, to_par[h]) for h in holes)
+            over = sum(to_par[h] for h in holes)
             if over >= STRETCH_LEAST and (worst is None or over > worst["to_par"]):
                 worst = {"first_hole": first, "last_hole": first + STRETCH_HOLES - 1, "to_par": over}
         return worst
@@ -239,25 +260,23 @@ class Round(BaseGolfModel):
     def running_to_par(self) -> Dict[int, int]:
         running: Dict[int, int] = {}
         total = 0
-        for number in sorted(s.hole_number for s in self.hole_scores if s.hole_number is not None):
-            to_par = self.score_to_par(number)
-            if to_par is None:
-                continue
+        for number, to_par in sorted(self.to_par_by_number().items()):
             total += to_par
             running[number] = total
         return running
 
     def played_par(self) -> Optional[int]:
-        pars = [self.get_hole_par(s.hole_number) for s in self.hole_scores
+        by_number = self.pars_by_number()
+        pars = [by_number.get(s.hole_number) for s in self.hole_scores
                 if s.strokes is not None and s.hole_number is not None]
-        if not pars or any(p is None for p in pars):
+        if not pars or None in pars:
             return None
         return sum(cast(List[int], pars))
 
     def get_score_counts(self) -> Dict[ScoreKind, int]:
         counts: Dict[ScoreKind, int] = {}
-        for s in self.hole_scores:
-            kind = self.get_score_kind(s.hole_number) if s.hole_number is not None else None
+        for to_par in self.to_par_by_number().values():
+            kind = score_kind(to_par)
             if kind is not None:
                 counts[kind] = counts.get(kind, 0) + 1
         return counts
@@ -275,11 +294,7 @@ class Round(BaseGolfModel):
         return tee.hole_yardages.get(hole_number) if tee else None
 
     def get_hole_handicap(self, hole_number: int) -> Optional[int]:
-        score = self.get_hole_score(hole_number)
-        if score is not None and score.handicap_played is not None:
-            return score.handicap_played
-        hole = self.course.get_hole(hole_number) if self.course else None
-        return hole.handicap if hole else None
+        return self.handicaps_by_number().get(hole_number)
 
     def get_fairways_hit(self) -> Optional[int]:
         fairways = [s.fairway_hit for s in self.hole_scores if s.fairway_hit is not None]
@@ -314,7 +329,8 @@ class Round(BaseGolfModel):
         return strokes - par if strokes is not None and par is not None else None
 
     def nine_par(self, first: int, last: int) -> Optional[int]:
-        pars = [self.get_hole_par(n) for n in range(first, last + 1)]
+        by_number = self.pars_by_number()
+        pars = [by_number.get(n) for n in range(first, last + 1)]
         return None if any(p is None for p in pars) else sum(cast(List[int], pars))
 
     def _nine_total(self, first: int, last: int) -> Optional[int]:

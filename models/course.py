@@ -64,9 +64,14 @@ class Course(BaseGolfModel):
         matches = self.get_tee_matches(color)
         return matches[0] if len(matches) == 1 else None
 
+    def holes_by_number(self) -> dict[Optional[int], Optional[Hole]]:
+        found: dict[Optional[int], Optional[Hole]] = {}
+        for hole in self.holes:
+            found[hole.number] = None if hole.number in found else hole
+        return found
+
     def get_hole(self, number: int) -> Optional[Hole]:
-        matches = [hole for hole in self.holes if hole.number == number]
-        return matches[0] if len(matches) == 1 else None
+        return self.holes_by_number().get(number)
 
     @property
     def par_from_holes(self) -> bool:
@@ -80,7 +85,8 @@ class Course(BaseGolfModel):
         return None
 
     def _par_for(self, numbers: tuple[int, ...]) -> Optional[int]:
-        holes = [self.get_hole(n) for n in numbers]
+        by_number = self.holes_by_number()
+        holes = [by_number.get(n) for n in numbers]
         if any(hole is None or hole.par is None for hole in holes):
             return None
         return sum(hole.par for hole in holes)
