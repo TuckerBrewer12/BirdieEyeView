@@ -4,7 +4,7 @@ BirdieEyeView turns a photo of a paper golf scorecard into a round, then tracks 
 
 ## Checks
 
-CI runs everything below; the scripts and lint messages say what to do. Run the narrowest first.
+In a fresh container, `scripts/agents/setup.sh` installs everything and starts the disposable test database. CI runs everything below; the scripts and lint messages say what to do. Run the narrowest first.
 
 ```bash
 .venv/bin/python -m pytest -q --ignore=tests/integration   # tests/integration needs TEST_DATABASE_URL (a disposable DB)
