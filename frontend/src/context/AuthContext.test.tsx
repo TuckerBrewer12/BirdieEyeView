@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { USER_FACING_ERRORS } from "@/lib/userFacingErrors";
 import { useAuth } from "./auth";
-import { AuthProvider } from "./AuthContext";
+import { AuthProvider, LONGEST_SESSION_WAIT_MS } from "./AuthContext";
 
 const TOKEN_KEY = "bev_access_token";
 
@@ -133,14 +133,84 @@ describe("AuthProvider", () => {
       expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
     });
 
-    it("stays signed out, keeping the token, when the server can't be reached", async () => {
+    it("shows the signed-out app straight away when the server can't be reached and nobody was signed in", async () => {
       server.me = new TypeError("Failed to fetch");
-      localStorage.setItem(TOKEN_KEY, "tok-1");
 
       const { result } = await renderAuth();
 
       expect(result.current.userId).toBeNull();
+    });
+  });
+
+  describe("on load, for a signed-in player whose server is away", () => {
+    beforeEach(() => {
+      vi.useFakeTimers();
+      localStorage.setItem(TOKEN_KEY, "tok-1");
+    });
+    afterEach(() => vi.useRealTimers());
+
+    const start = async () => {
+      const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{children}</AuthProvider>;
+      const view = renderHook(() => useAuth(), { wrapper });
+      await pass(0);
+      return view;
+    };
+    const pass = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+
+    it.each([
+      ["can't be reached", () => new TypeError("Failed to fetch")],
+      ["is restarting", () => new Response("<html>", { status: 502 })],
+    ])("keeps loading while the server %s, then signs the player in", async (_name, failure) => {
+      server.me = failure();
+      const { result } = await start();
+      await pass(8_000);
+      expect(result.current).toMatchObject({ loading: true, userId: null });
+
+      server.me = json(200, PLAYER);
+      await pass(4_000);
+
+      expect(result.current).toMatchObject({ loading: false, userId: "u-1" });
+      const checks = server.sessionChecks();
+      await pass(60_000);
+      expect(server.sessionChecks()).toBe(checks);
+    });
+
+    it("shows the signed-out app in a long outage, keeps the token, and still signs the player in later", async () => {
+      server.me = new TypeError("Failed to fetch");
+      const { result } = await start();
+
+      await pass(LONGEST_SESSION_WAIT_MS);
+      expect(result.current).toMatchObject({ loading: false, userId: null });
       expect(localStorage.getItem(TOKEN_KEY)).toBe("tok-1");
+
+      server.me = json(200, PLAYER);
+      await pass(4_000);
+      expect(result.current.userId).toBe("u-1");
+    });
+
+    it("stops asking once the session turns out to have ended", async () => {
+      server.me = new TypeError("Failed to fetch");
+      const { result } = await start();
+
+      server.me = json(401, { detail: "Not authenticated" });
+      await pass(4_000);
+
+      expect(result.current).toMatchObject({ loading: false, userId: null });
+      expect(localStorage.getItem(TOKEN_KEY)).toBeNull();
+      const checks = server.sessionChecks();
+      await pass(60_000);
+      expect(server.sessionChecks()).toBe(checks);
+    });
+
+    it("stops asking when the app closes", async () => {
+      server.me = new TypeError("Failed to fetch");
+      const { unmount } = await start();
+      const checks = server.sessionChecks();
+
+      unmount();
+      await pass(60_000);
+
+      expect(server.sessionChecks()).toBe(checks);
     });
   });
 

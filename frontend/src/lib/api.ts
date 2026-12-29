@@ -118,6 +118,11 @@ export const api = {
     return parseJsonResponse<AuthUserDto>(res, USER_FACING_ERRORS.account);
   },
 
+  isServerReady: async (): Promise<boolean> => {
+    const health = await requestJSON<{ database?: boolean }>("/health");
+    return health.database === true;
+  },
+
   readScanText: async (photo: File): Promise<string | null> => {
     const res = await postForm("/scan/ocr", { file: photo });
     if (!res.ok) return null;
