@@ -239,3 +239,75 @@ def test_signing_in_opening_the_app_and_restarting_work_the_dashboard_out_ahead(
     assert reads == [alice["id"]] * 3
     ok(api.client.get(dashboard, headers=alice["headers"]))
     assert len(reads) == 3
+
+
+def test_a_friends_list_shows_each_friends_change_and_reads_only_that_friends_rounds(api, monkeypatch):
+    alice, *friends = (api.user(f"{name}@example.com") for name in ("alice", "bob", "carol", "dave"))
+    bob, carol, dave = friends
+    shared = asyncio.run(_create_master_course(api.url))
+    for friend in friends:
+        code = ok(api.client.get(f"/api/users/{friend['id']}", headers=friend["headers"])).json()["friend_code"]
+        friendship = ok(api.client.post("/api/users/me/friends", headers=alice["headers"],
+                                        json={"addressee_friend_code": code}), 201).json()["id"]
+        if friend is not dave:
+            ok(api.client.patch(f"/api/users/me/friends/{friendship}", headers=friend["headers"], json={"status": "accepted"}))
+        save_round(api, friend, shared)
+    read = []
+    loads = RoundRepositoryDB.get_rounds_for_users
+
+    async def recorded(self, user_ids):
+        read.append(set(user_ids))
+        return await loads(self, user_ids)
+
+    monkeypatch.setattr(RoundRepositoryDB, "get_rounds_for_users", recorded)
+
+    def listed():
+        rows = ok(api.client.get("/api/users/me/friends", headers=alice["headers"])).json()
+        return {row["addressee_id"]: (row["friend_handicap_index"], row["friend_last_played"]) for row in rows}
+
+    assert listed() == {bob["id"]: (None, "2026-10-01"), carol["id"]: (None, "2026-10-01"), dave["id"]: (None, None)}
+    save_round(api, bob, shared, date="2026-10-05")
+    assert listed()[bob["id"]] == (None, "2026-10-05")
+    ok(api.client.patch(f"/api/users/{carol['id']}", headers=carol["headers"], json={"handicap": 7.5}))
+    assert listed()[carol["id"]] == (7.5, "2026-10-01")
+    listed()
+    sql(api, "DELETE FROM users.users WHERE id = $1", uuid.UUID(carol["id"]))
+
+    assert set(listed()) == {bob["id"], dave["id"]}
+    assert read == [{bob["id"], carol["id"]}, {bob["id"]}, {carol["id"]}]
+
+
+def test_a_longer_friends_list_takes_no_more_queries(api, monkeypatch):
+    alice, bob, carol, dave = (api.user(f"{name}@example.com") for name in ("alice", "bob", "carol", "dave"))
+    shared = asyncio.run(_create_master_course(api.url))
+    queries = []
+    execute = asyncpg.Connection._execute
+
+    async def counted(self, query, *args, **kwargs):
+        queries.append(query)
+        return await execute(self, query, *args, **kwargs)
+
+    monkeypatch.setattr(asyncpg.Connection, "_execute", counted)
+
+    def befriend(friend):
+        save_round(api, friend, shared)
+        sql(api, "INSERT INTO users.friendships (requester_id, addressee_id, status) VALUES ($1, $2, 'accepted')",
+            uuid.UUID(friend["id"]), uuid.UUID(alice["id"]))
+
+    def queries_to_open():
+        ok(api.client.get("/api/auth/me", headers=alice["headers"]))
+        api.client.app.state.histories = None
+        counts = []
+        for _ in range(2):
+            queries.clear()
+            ok(api.client.get("/api/users/me/friends", headers=alice["headers"]))
+            counts.append(len(queries))
+        return counts
+
+    befriend(bob)
+    one_friend = queries_to_open()
+    befriend(carol)
+    befriend(dave)
+
+    assert queries_to_open() == one_friend
+    assert one_friend[1] < one_friend[0]

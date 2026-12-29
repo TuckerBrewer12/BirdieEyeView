@@ -4,13 +4,14 @@ from datetime import date
 from typing import Callable, Dict, Optional, Protocol, Tuple
 
 from analytics.dashboard import today as utc_today
+from analytics.player_figures import FigureCache, FigureSource
 from analytics.player_history import PlayerHistory, RoundSource
 from models import User
 
 ROUNDS_KEPT = 2_000
 
 
-class VersionedRoundSource(RoundSource, Protocol):
+class VersionedRoundSource(RoundSource, FigureSource, Protocol):
     async def get_stats_version(self, user_id: str) -> Optional[int]: ...
 
 
@@ -26,6 +27,7 @@ class HistoryCache:
         self, source: VersionedRoundSource, *, today: Callable[[], date] = utc_today, rounds: int = ROUNDS_KEPT
     ):
         self.source = source
+        self.figures = FigureCache(source)
         self._today = today
         self._rounds_kept = rounds
         self._round_count = 0
