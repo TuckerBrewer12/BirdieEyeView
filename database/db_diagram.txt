@@ -112,7 +112,8 @@
 
   STATS VERSIONS  (migration 018)
   ───────────────────────────────
-  users.stats_versions (user_id PK, version) goes up, by trigger, on any write to a player's
+  users.stats_versions (user_id PK, version, changed_in = the transaction that last moved it) goes
+  up once per transaction, by trigger, on any write to a player's
   rounds, hole scores, goal, home course or handicap fields, user tees, or a course (holes,
   tees, yardages, ratings) they have a round on. Cached stats are valid while it is unchanged.
 
