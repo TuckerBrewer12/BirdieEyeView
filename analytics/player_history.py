@@ -14,11 +14,14 @@ from models import Round, User
 HOME_COURSE = "home"
 Timeframe = Literal["ytd", "1y"]
 ANSWERS_KEPT = 32
+LATEST_ROUNDS_READ = (40, 160)
 T = TypeVar("T")
 
 
 class RoundSource(Protocol):
     async def get_rounds_for_user(self, user_id: str, *, limit: Optional[int]) -> List[Round]: ...
+
+    async def get_latest_rounds_for_user(self, user_id: str, *, limit: int) -> List[Round]: ...
 
 
 @dataclass(frozen=True)
@@ -48,6 +51,14 @@ class PlayerHistory:
         if user is None or user.id is None:
             return cls(user, [])
         return cls(user, await source.get_rounds_for_user(str(user.id), limit=None))
+
+    @classmethod
+    async def load_handicap_index(cls, source: RoundSource, user: User) -> Optional[float]:
+        for limit in LATEST_ROUNDS_READ:
+            latest = await source.get_latest_rounds_for_user(str(user.id), limit=limit)
+            if len(latest) < limit or hcap.latest_rounds_settle_index(user, latest):
+                return cls(user, latest).handicap_index
+        return (await cls.load(source, user)).handicap_index
 
     def window(
         self,

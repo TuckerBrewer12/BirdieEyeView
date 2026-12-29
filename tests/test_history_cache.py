@@ -29,6 +29,10 @@ class _Source:
             await self.release.wait()
         return [par_round(round_id=f"{user_id}-{n}") for n in range(self.rounds_each)]
 
+    async def get_latest_rounds_for_user(self, user_id, *, limit):
+        self.calls.append(("latest", user_id))
+        return []
+
     def round_reads(self):
         return [call for call in self.calls if call[0] == "rounds"]
 
@@ -95,6 +99,22 @@ async def test_the_least_recently_used_players_are_dropped_once_too_many_rounds_
     too_big = _cache(alone, rounds=2)
     assert await too_big.load(alice) is await too_big.load(alice)
     assert len(alone.round_reads()) == 1
+
+
+@pytest.mark.asyncio
+async def test_the_index_is_read_once_per_version_and_comes_from_the_history_when_that_is_kept():
+    source, user = _Source(), make_user(uuid4(), handicap=12.0)
+    cache = _cache(source)
+
+    before = [await cache.handicap_index(user), await cache.handicap_index(user)]
+    source.version = 1
+    after = await cache.handicap_index(user)
+    source.version = 2
+    await cache.load(user)
+    from_history = await cache.handicap_index(user)
+
+    assert [*before, after, from_history] == [12.0] * 4
+    assert [kind for kind, _ in source.calls if kind != "version"] == ["latest", "latest", "rounds"]
 
 
 @pytest.mark.asyncio

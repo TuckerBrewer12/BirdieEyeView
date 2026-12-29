@@ -111,6 +111,21 @@ async def test_rounds_without_a_limit_return_the_full_history(database_manager):
     assert len(rounds) == 23
 
 
+async def test_the_latest_rounds_start_with_undated_ones_then_the_newest_dates(database_manager):
+    user, course, _ = await _create_linked_round(database_manager)
+    saved = {}
+    for name, day in [("undated", None), ("third", 3), ("fifth", 5), ("fifth again", 5)]:
+        played = datetime(2027, 1, day, tzinfo=timezone.utc) if day else None
+        created = await database_manager.rounds.create_round(
+            Round(course=course, date=played, hole_scores=make_complete_scores()), user.id
+        )
+        saved[created.id] = name
+
+    latest = await database_manager.rounds.get_latest_rounds_for_user(user.id, limit=4)
+
+    assert [saved[r.id] for r in latest] == ["undated", "fifth again", "fifth", "third"]
+
+
 async def test_get_rounds_for_user_filters_by_course(database_manager):
     user, course, saved_round = await _create_linked_round(database_manager)
 

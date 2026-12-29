@@ -37,7 +37,7 @@ async def test_round_detail_reads_the_round_and_the_golfers_index_together():
     db = make_mock_database()
     db.rounds.get_round_owner_id = AsyncMock(return_value=str(user.id))
     db.rounds.get_round = lambda *_args: _both_started(started, both, "round", make_round(round_id=str(round_id)))
-    db.rounds.get_rounds_for_user = lambda *_args, **_kwargs: _both_started(started, both, "index", [])
+    db.rounds.get_latest_rounds_for_user = lambda *_args, **_kwargs: _both_started(started, both, "index", [])
 
     await asyncio.wait_for(rounds.get_round(round_id, db, user, histories_of(db)), timeout=2)
 
@@ -50,11 +50,11 @@ async def test_someone_elses_round_is_refused_before_anything_is_read():
     db = make_mock_database()
     db.rounds.get_round_owner_id = AsyncMock(return_value=str(uuid4()))
     db.rounds.get_round = AsyncMock()
-    db.rounds.get_rounds_for_user = AsyncMock()
+    db.rounds.get_latest_rounds_for_user = AsyncMock()
 
     with pytest.raises(HTTPException) as refused:
         await rounds.get_round(uuid4(), db, user, histories_of(db))
 
     assert refused.value.status_code == 403
     db.rounds.get_round.assert_not_awaited()
-    db.rounds.get_rounds_for_user.assert_not_awaited()
+    db.rounds.get_latest_rounds_for_user.assert_not_awaited()
