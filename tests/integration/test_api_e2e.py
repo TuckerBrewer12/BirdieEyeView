@@ -764,7 +764,8 @@ def test_only_a_real_session_earns_the_signed_in_scan_quota(api, scan_providers,
         {"Authorization": "Bearer not-a-real-token"} if "junk" in caller else {}
     )
 
-    statuses = [api.client.post("/api/scan/ocr", files=upload(), headers=headers).status_code for _ in range(7)]
+    small_card = {"file": ("card.png", png_bytes(), "image/png")}
+    statuses = [api.client.post("/api/scan/ocr", files=small_card, headers=headers).status_code for _ in range(7)]
 
     assert statuses == [200] * 6 + [seventh]
 
@@ -1919,7 +1920,7 @@ def test_anonymous_scans_and_reports_are_rate_limited(api, scan_providers):
     alice = api.user("alice@example.com")
     api.client.app.dependency_overrides[scan_reports.get_scan_report_store] = lambda: None
     ocr = lambda headers=None: api.client.post(
-        "/api/scan/ocr", headers=headers or {}, files=upload()).status_code
+        "/api/scan/ocr", headers=headers or {}, files={"file": ("card.png", png_bytes(), "image/png")}).status_code
 
     assert [ocr() for _ in range(6)] == [200] * 6
     assert ocr() == 429
