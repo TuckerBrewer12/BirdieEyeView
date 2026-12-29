@@ -3,7 +3,7 @@ import { LINKS, UNSEEDED_COURSE, test } from "./AnalyticsPage.robot";
 
 test("opens on Scoring over the last 50 rounds at every course", async ({ analytics }) => {
   await analytics.open();
-  await analytics.askedFor({ limit: 50, courseId: "all" });
+  await analytics.askedFirstFor({ limit: 50, courseId: "all" });
   await analytics.seesTabOpen("Scoring", "Score trend");
 });
 
@@ -124,6 +124,13 @@ test("Profile holds the shape up against the next level, then the one picked", a
   await analytics.seesComparedWith("Scratch");
 });
 
+test("Profile is ready before it is opened", async ({ analytics }) => {
+  await analytics.openThenLoseConnection();
+  await analytics.openTab("Profile");
+  await analytics.seesComparedWith("5 handicap");
+  await analytics.seesStanding();
+});
+
 test("Profile shows where to find the strokes and the peak game", async ({ analytics }) => {
   await analytics.open();
   await analytics.openTab("Profile");
@@ -190,8 +197,8 @@ test.describe("on a phone", () => {
 
   test("picking a round count from the sheet loads it", async ({ analytics }) => {
     await analytics.open();
-    await analytics.pickRoundCount("Last 20 rounds");
-    await analytics.askedFor({ limit: 20, courseId: "all" });
+    await analytics.pickRoundCount("Last 10 rounds");
+    await analytics.askedFor({ limit: 10, courseId: "all" });
   });
 
   test("Profile saves a goal picked from the sheet", async ({ analytics }) => {
