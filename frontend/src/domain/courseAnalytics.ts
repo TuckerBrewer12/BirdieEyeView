@@ -1,9 +1,9 @@
-import type { CourseAnalyticsDto, CourseHoleStatsRowDto } from "@/types/api";
+import type { ChangeVerdictDto, CourseAnalyticsDto, CourseHoleStatsRowDto } from "@/types/api";
 import { Round, type RoundSummary } from "./round";
 import type { ScoreMix } from "./score";
 import { trendPointsFrom, type RoundTrendPoint } from "./trend";
 
-export type PuttsVerdict = NonNullable<CourseHoleStatsRowDto["putts_verdict"]>;
+export type PuttsVerdict = ChangeVerdictDto;
 
 export interface HoleStats {
   hole: number;

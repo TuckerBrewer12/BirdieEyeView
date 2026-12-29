@@ -2,6 +2,7 @@ import type {
   BenchmarkComparisonDto,
   BenchmarkShapeDto,
   BenchmarkVerdictsDto,
+  ComparisonVerdictDto,
   GoalAttemptDto,
   ParTypeComparisonDto,
 } from "@/types/api";
@@ -51,7 +52,7 @@ export type BenchmarkTarget =
   | { against: "handicap"; handicap: number }
   | { against: "friend"; friendId: string };
 
-export type ParTypeVerdict = NonNullable<ParTypeComparisonDto["verdict"]>;
+export type ParTypeVerdict = ComparisonVerdictDto;
 
 export interface ParTypeComparison {
   par: 3 | 4 | 5;

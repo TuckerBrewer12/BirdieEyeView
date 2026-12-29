@@ -525,98 +525,62 @@
           "gir_percentage": {
             "anyOf": [
               {
-                "enum": [
-                  "ahead",
-                  "even",
-                  "behind"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ComparisonVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Gir Percentage"
+            ]
           },
           "par3_to_par": {
             "anyOf": [
               {
-                "enum": [
-                  "ahead",
-                  "even",
-                  "behind"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ComparisonVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Par3 To Par"
+            ]
           },
           "par4_to_par": {
             "anyOf": [
               {
-                "enum": [
-                  "ahead",
-                  "even",
-                  "behind"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ComparisonVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Par4 To Par"
+            ]
           },
           "par5_to_par": {
             "anyOf": [
               {
-                "enum": [
-                  "ahead",
-                  "even",
-                  "behind"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ComparisonVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Par5 To Par"
+            ]
           },
           "putts_per_gir": {
             "anyOf": [
               {
-                "enum": [
-                  "ahead",
-                  "even",
-                  "behind"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ComparisonVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Putts Per Gir"
+            ]
           },
           "scrambling_percentage": {
             "anyOf": [
               {
-                "enum": [
-                  "ahead",
-                  "even",
-                  "behind"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ComparisonVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Scrambling Percentage"
+            ]
           }
         },
         "required": [
@@ -645,6 +609,14 @@
         ],
         "title": "CareerTotals",
         "type": "object"
+      },
+      "ChangeVerdict": {
+        "enum": [
+          "good",
+          "bad",
+          "neutral"
+        ],
+        "type": "string"
       },
       "ComparisonFigure": {
         "properties": {
@@ -696,18 +668,12 @@
           "verdict": {
             "anyOf": [
               {
-                "enum": [
-                  "good",
-                  "bad",
-                  "neutral"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ChangeVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Verdict"
+            ]
           }
         },
         "required": [
@@ -719,6 +685,14 @@
         ],
         "title": "ComparisonFigure",
         "type": "object"
+      },
+      "ComparisonVerdict": {
+        "enum": [
+          "ahead",
+          "even",
+          "behind"
+        ],
+        "type": "string"
       },
       "ComparisonWindowResponse": {
         "properties": {
@@ -750,6 +724,15 @@
         ],
         "title": "ComparisonWindowResponse",
         "type": "object"
+      },
+      "ConfidenceLevel": {
+        "enum": [
+          "high",
+          "medium",
+          "low",
+          "very_low"
+        ],
+        "type": "string"
       },
       "CourseAnalyticsResponse": {
         "properties": {
@@ -1015,18 +998,12 @@
           "putts_verdict": {
             "anyOf": [
               {
-                "enum": [
-                  "good",
-                  "bad",
-                  "neutral"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ChangeVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Putts Verdict"
+            ]
           },
           "sample_size": {
             "title": "Sample Size",
@@ -1661,18 +1638,12 @@
           "scoring_average_verdict": {
             "anyOf": [
               {
-                "enum": [
-                  "good",
-                  "bad",
-                  "neutral"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ChangeVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Scoring Average Verdict"
+            ]
           },
           "total_rounds": {
             "default": 0,
@@ -1752,14 +1723,7 @@
             "type": "number"
           },
           "level": {
-            "enum": [
-              "high",
-              "medium",
-              "low",
-              "very_low"
-            ],
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/ConfidenceLevel"
           },
           "validation_flags": {
             "items": {
@@ -2351,18 +2315,12 @@
           "this_month_verdict": {
             "anyOf": [
               {
-                "enum": [
-                  "good",
-                  "bad",
-                  "neutral"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ChangeVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "This Month Verdict"
+            ]
           }
         },
         "required": [
@@ -2508,18 +2466,12 @@
           "verdict": {
             "anyOf": [
               {
-                "enum": [
-                  "good",
-                  "bad",
-                  "neutral"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ChangeVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Verdict"
+            ]
           }
         },
         "required": [
@@ -2592,14 +2544,7 @@
             "type": "integer"
           },
           "level": {
-            "enum": [
-              "high",
-              "medium",
-              "low",
-              "very_low"
-            ],
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/ConfidenceLevel"
           },
           "overall": {
             "title": "Overall",
@@ -2854,22 +2799,12 @@
           "kind": {
             "anyOf": [
               {
-                "enum": [
-                  "eagle",
-                  "birdie",
-                  "par",
-                  "bogey",
-                  "double",
-                  "triple",
-                  "quad"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ScoreKind"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Kind"
+            ]
           },
           "net_score": {
             "anyOf": [
@@ -3095,22 +3030,12 @@
           "kind": {
             "anyOf": [
               {
-                "enum": [
-                  "eagle",
-                  "birdie",
-                  "par",
-                  "bogey",
-                  "double",
-                  "triple",
-                  "quad"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ScoreKind"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Kind"
+            ]
           },
           "running_to_par": {
             "anyOf": [
@@ -4496,18 +4421,12 @@
           "verdict": {
             "anyOf": [
               {
-                "enum": [
-                  "ahead",
-                  "even",
-                  "behind"
-                ],
-                "type": "string"
+                "$ref": "#/components/schemas/ComparisonVerdict"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Verdict"
+            ]
           }
         },
         "required": [
@@ -5672,14 +5591,7 @@
             "type": "array"
           },
           "level": {
-            "enum": [
-              "high",
-              "medium",
-              "low",
-              "very_low"
-            ],
-            "title": "Level",
-            "type": "string"
+            "$ref": "#/components/schemas/ConfidenceLevel"
           },
           "overall": {
             "title": "Overall",
@@ -6186,6 +6098,18 @@
         ],
         "title": "ScoreCounts",
         "type": "object"
+      },
+      "ScoreKind": {
+        "enum": [
+          "eagle",
+          "birdie",
+          "par",
+          "bogey",
+          "double",
+          "triple",
+          "quad"
+        ],
+        "type": "string"
       },
       "ScoreMix": {
         "properties": {

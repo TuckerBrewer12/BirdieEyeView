@@ -2,7 +2,7 @@ from typing import get_args
 
 from models.hole_score import ScoreKind
 
-SCORE_KINDS = list(get_args(ScoreKind))
+SCORE_KINDS = list(get_args(ScoreKind.__value__))
 
 SCORE_TYPE_ORDER = [
     "eagle",

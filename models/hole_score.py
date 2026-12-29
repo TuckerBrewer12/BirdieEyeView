@@ -8,7 +8,7 @@ _PAR = TypeAdapter(Annotated[int, Field(strict=True, ge=3, le=6)])
 _ALLOCATION = TypeAdapter(Annotated[int, Field(strict=True, ge=-(2**31), le=2**31 - 1)])
 
 
-ScoreKind = Literal["eagle", "birdie", "par", "bogey", "double", "triple", "quad"]
+type ScoreKind = Literal["eagle", "birdie", "par", "bogey", "double", "triple", "quad"]
 
 class HoleScore(BaseGolfModel):
     hole_number: Optional[int] = Field(None, strict=True, ge=1, le=18)

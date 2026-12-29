@@ -98,7 +98,8 @@ async def test_extract_scan_returns_the_typed_scan(monkeypatch):
     assert response.confidence.hole_scores[1].fields.putts.level == "very_low"
 
     schemas = app.openapi()["components"]["schemas"]
-    assert schemas["FieldConfidence"]["properties"]["level"]["enum"] == ["high", "medium", "low", "very_low"]
+    assert schemas["FieldConfidence"]["properties"]["level"] == {"$ref": "#/components/schemas/ConfidenceLevel"}
+    assert schemas["ConfidenceLevel"]["enum"] == ["high", "medium", "low", "very_low"]
     for path, model in [
         ("/api/scan/extract", "ScanResponse"),
         ("/api/scan/ocr", "OcrTextResponse"),
