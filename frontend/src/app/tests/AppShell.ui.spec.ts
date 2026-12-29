@@ -1,4 +1,5 @@
 import { golfers, populatedFriendships } from "../../testing/fixtures/friendships";
+import { storedRounds } from "../../testing/fixtures/rounds";
 import { test } from "./AppShell.robot";
 
 test("the side rail moves between pages and marks the current one", async ({ shell }) => {
@@ -10,6 +11,11 @@ test("the side rail moves between pages and marks the current one", async ({ she
   await shell.tapNav("Rounds");
   await shell.isAt("/rounds");
   await shell.seesCurrent("Rounds");
+});
+
+test("the latest rounds are fetched while the golfer looks at the list", async ({ shell }) => {
+  await shell.open("/rounds", { rounds: storedRounds });
+  await shell.seesRoundFetched(storedRounds[0].id);
 });
 
 test("signing out from the side rail returns to the landing page", async ({ shell }) => {
