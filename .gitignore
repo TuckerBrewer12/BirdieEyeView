@@ -40,3 +40,8 @@ sessions/
 
 # Hypothesis test database
 .hypothesis/
+
+# Synthetic eval images are kept out of the repository (see tests/test_scorecards/SYNTHETIC.md)
+tests/test_scorecards/syn_*.jpg
+tests/test_scorecards/synthetic_eval_cases.json
+tests/test_scorecards/synthetic_card_keys.json
