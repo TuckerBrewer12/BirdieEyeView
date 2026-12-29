@@ -26,7 +26,7 @@ import type {
   UserDto,
 } from "@/types/api";
 import { apiUrl } from "@/lib/apiBase";
-import { withAuthHeaders } from "@/lib/sessionToken";
+import { withApiHeaders } from "@/lib/sessionToken";
 import type { FailedScanAttempt } from "@/domain/scanReport";
 import { readScanFailure, ScanFailedError } from "@/lib/scanReports";
 import {
@@ -51,7 +51,7 @@ async function send(path: string, { method = "GET", body, fallback }: RequestOpt
   const res = await fetchWithUserFacingError(apiUrl(`/api${path}`), {
     method,
     credentials: "include",
-    headers: withAuthHeaders(hasBody ? { "Content-Type": "application/json" } : {}),
+    headers: withApiHeaders(hasBody ? { "Content-Type": "application/json" } : {}),
     ...(hasBody && { body: JSON.stringify(body) }),
   }, fallback);
   if (!res.ok) {
@@ -87,7 +87,7 @@ async function postForm(
   return fetchWithUserFacingError(apiUrl(`/api${path}`), {
     method: "POST",
     credentials: "include",
-    headers: withAuthHeaders(),
+    headers: withApiHeaders(),
     body: form,
     signal,
   }, fallback);
@@ -109,7 +109,7 @@ export const api = {
   getAuthSession: async (): Promise<AuthUserDto | null> => {
     const res = await fetchWithUserFacingError(apiUrl("/api/auth/me"), {
       credentials: "include",
-      headers: withAuthHeaders(),
+      headers: withApiHeaders(),
     }, USER_FACING_ERRORS.account);
     if (res.status === 401 || res.status === 403) return null;
     if (!res.ok) {

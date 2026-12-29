@@ -541,6 +541,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/app-version": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** App Version */
+        get: operations["app_version"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -617,6 +634,11 @@ export interface components {
             /** Three Putts Trend */
             three_putts_trend: components["schemas"]["ThreePuttsTrendRow"][];
             tour_short_game: components["schemas"]["TourShortGame"] | null;
+        };
+        /** AppVersionResponse */
+        AppVersionResponse: {
+            /** Oldest Supported */
+            oldest_supported: string;
         };
         /** AuthUserResponse */
         AuthUserResponse: {
@@ -3925,6 +3947,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    app_version: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppVersionResponse"];
                 };
             };
         };

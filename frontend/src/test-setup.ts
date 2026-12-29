@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";
-import { configureApiBaseUrl } from "./lib/apiBase";
+import { configureApiBaseUrl, configureAppVersion } from "./lib/apiBase";
 import { configureSessionStorage } from "./lib/sessionToken";
 
 function memoryStorage(): Storage {
@@ -27,6 +27,7 @@ Object.defineProperty(globalThis, "localStorage", { configurable: true, value: l
 Object.defineProperty(window, "localStorage", { configurable: true, value: localStorage });
 
 configureApiBaseUrl(import.meta.env.VITE_API_BASE_URL as string | undefined);
+configureAppVersion(import.meta.env.VITE_APP_VERSION as string | undefined);
 configureSessionStorage(localStorage);
 
 afterEach(() => {

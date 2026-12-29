@@ -22,3 +22,7 @@ class ResponseModel(BaseModel):
         if isinstance(value, BaseModel) and not isinstance(value, ResponseModel):
             return value.model_dump()
         return value
+
+
+class AppVersionResponse(BaseModel):
+    oldest_supported: str

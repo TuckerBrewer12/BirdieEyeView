@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { apiUrl } from "@/lib/apiBase";
-import { setSessionToken, withAuthHeaders } from "@/lib/sessionToken";
+import { setSessionToken, withApiHeaders } from "@/lib/sessionToken";
 import {
   fetchWithUserFacingError,
   getUserFacingError,
@@ -40,7 +40,7 @@ async function callAuth<T>(path: string, body: object): Promise<T> {
   const res = await fetchWithUserFacingError(apiUrl(`/api/auth${path}`), {
     method: "POST",
     credentials: "include",
-    headers: withAuthHeaders({ "Content-Type": "application/json" }),
+    headers: withApiHeaders({ "Content-Type": "application/json" }),
     body: JSON.stringify(body),
   }, USER_FACING_ERRORS.account);
   if (!res.ok) {
