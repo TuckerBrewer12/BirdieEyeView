@@ -27,6 +27,8 @@ def _replies():
             where = f"{path.relative_to(API_DIR.parent)}:{node.lineno}"
             if name in ("HTTPException", "ScanExtractionError"):
                 texts = node.args[1:2] + [k.value for k in node.keywords if k.arg == "detail"]
+            elif name == "_error_body":
+                texts = node.args[:1]
             elif name == "JSONResponse":
                 texts = [v for k in node.keywords if k.arg == "content" and isinstance(k.value, ast.Dict)
                          for key, v in zip(k.value.keys, k.value.values)
