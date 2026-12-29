@@ -1,6 +1,6 @@
 import { QueryClient, QueryObserver, type QueryKey } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import { roundsChanged, userChanged } from "../playerCache";
+import { forgetOtherGolfers, roundsChanged, userChanged } from "../playerCache";
 import { queryKeys } from "../queryKeys";
 
 function cacheWith(keys: QueryKey[]) {
@@ -69,6 +69,23 @@ describe("playerCache", () => {
     expect(stale(client, [queryKeys.round("round-1"), queryKeys.round("round-2")])).toEqual([
       queryKeys.round("round-2"),
     ]);
+  });
+
+  it("forgets everything of the golfer who left, and keeps the reading of a card", () => {
+    const kept = [queryKeys.scanText("photo-1"), queryKeys.scanReport("retry-1"), queryKeys.emailVerification("token")];
+    const client = cacheWith([...fromRounds, ...unrelated, ...kept]);
+
+    forgetOtherGolfers(client, null);
+
+    expect(client.getQueryCache().getAll().map(({ queryKey }) => queryKey)).toEqual(kept);
+  });
+
+  it("keeps what is already loaded for the golfer who takes over", () => {
+    const client = cacheWith([queryKeys.rounds("user-1"), queryKeys.round("round-1"), queryKeys.rounds("user-2")]);
+
+    forgetOtherGolfers(client, "user-2");
+
+    expect(client.getQueryCache().getAll().map(({ queryKey }) => queryKey)).toEqual([queryKeys.rounds("user-2")]);
   });
 
   it("settles even when a mounted query's refetch fails", async () => {

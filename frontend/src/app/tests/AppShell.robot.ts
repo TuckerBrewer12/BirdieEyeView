@@ -47,6 +47,31 @@ export class AppShellRobot {
     return this;
   }
 
+  async openWithClock(path: string): Promise<this> {
+    await this.page.clock.install();
+    return this.open(path);
+  }
+
+  async settles(): Promise<this> {
+    await this.page.clock.runFor(10_000);
+    return this;
+  }
+
+  async hoursPass(hours: number): Promise<this> {
+    await this.page.clock.fastForward(hours * 60 * 60_000);
+    return this;
+  }
+
+  async roundsStopLoading(): Promise<this> {
+    if (this.backend) this.backend.store.roundsError = "Rounds are down.";
+    return this;
+  }
+
+  async doesNotSeeText(text: string): Promise<this> {
+    await expect(this.page.locator("main").getByText(text)).toHaveCount(0);
+    return this;
+  }
+
   async tapNav(label: string): Promise<this> {
     await this.nav().getByRole("link", { name: label, exact: true }).click();
     return this;
