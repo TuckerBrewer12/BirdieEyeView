@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "task": "cleanup-frontend",
+  "date": "2026-12-29",
+  "branch": null,
+  "pr": null,
+  "title": "No new PR: the same three frontend cleanups wait for review",
+  "summary": "#1037, #1071 and #1090 are still open, which is this routine's limit. Nothing has changed since yesterday: all three are green, conflict-free and have no comments to answer.",
+  "reviewFirst": [
+    "#1071: test-only",
+    "#1090: deletions only; build Android and iOS once before the next native release",
+    "#1037: one dashboard layout for phone and desktop"
+  ],
+  "stillOpen": [
+    "#1037, #1071 and #1090 need a review and merge"
+  ],
+  "next": "Pick a new cleanup once one of the three merges.",
+  "session": "https://claude.ai/code/session_01EXYctB3qi9inYh8ENmR59d",
+  "startedAt": "2026-12-29T09:14:00Z",
+  "finishedAt": "2026-12-29T09:19:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "All checks pass, no conflicts, no comments; nothing to push"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "skipped",
+      "detail": "Skipped: 3 PRs open"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "skipped",
+      "detail": "Skipped"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "skipped",
+      "detail": "None opened"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "skipped",
+      "detail": "Nothing to fix"
+    }
+  ],
+  "checks": [
+    {
+      "name": "GitHub checks on the three PRs",
+      "status": "ok",
+      "detail": "All pass and none conflicts with main 6688e442. Main and the PR heads are unchanged since the Dec 28 run, so the combined merge test was not rerun."
+    }
+  ],
+  "screenshots": []
+}
