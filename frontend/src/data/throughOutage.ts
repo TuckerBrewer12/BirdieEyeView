@@ -1,13 +1,14 @@
 import { api } from "@/lib/api";
 import { keepTrying } from "@/lib/keepTrying";
-import { scanFailureOf } from "@/lib/scanReports";
+import { isServerAway } from "@/lib/userFacingErrors";
 
-export const LONGEST_OUTAGE_MS = 60_000;
+export const LONGEST_SAVE_OUTAGE_MS = 30_000;
 const MOST_RESENDS = 2;
 
-function lostOnTheWay(error: unknown): boolean {
-  const { category, http_status } = scanFailureOf(error);
-  return category === "network_error" || [502, 503, 504].includes(http_status ?? 0);
+interface OutageRules {
+  longestMs: number;
+  signal?: AbortSignal;
+  isLost?: (error: unknown) => boolean;
 }
 
 function serverBack(giveUpAt: number, signal?: AbortSignal): Promise<boolean> {
@@ -28,13 +29,16 @@ function serverBack(giveUpAt: number, signal?: AbortSignal): Promise<boolean> {
   });
 }
 
-export async function readThroughOutage<T>(read: () => Promise<T>, signal?: AbortSignal): Promise<T> {
-  const giveUpAt = Date.now() + LONGEST_OUTAGE_MS;
+export async function throughOutage<T>(
+  send: () => Promise<T>,
+  { longestMs, signal, isLost = isServerAway }: OutageRules,
+): Promise<T> {
+  const giveUpAt = Date.now() + longestMs;
   for (let resends = 0; ; resends += 1) {
     try {
-      return await read();
+      return await send();
     } catch (error) {
-      if (resends === MOST_RESENDS || signal?.aborted || !lostOnTheWay(error)) throw error;
+      if (resends === MOST_RESENDS || signal?.aborted || !isLost(error)) throw error;
       if (!(await serverBack(giveUpAt, signal))) throw error;
     }
   }
