@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { readThroughOutage } from "./readThroughOutage";
 import type { SaveScanRequestDto, ScanDto } from "@/types/api";
 
 export interface ExtractRequest {
@@ -25,7 +26,7 @@ export const scanRepository: ScanRepository = {
     if (courseId) fields.course_id = courseId;
     if (userContext.trim()) fields.user_context = userContext.trim();
     if (ocrText) fields.ocr_text = ocrText;
-    return api.extractScan(fields, signal);
+    return readThroughOutage(() => api.extractScan(fields, signal), signal);
   },
 
   async save(request) {
