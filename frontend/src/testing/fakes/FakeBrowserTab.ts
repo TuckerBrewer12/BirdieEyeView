@@ -4,11 +4,14 @@ type StorageFault = "none" | "read" | "write";
 
 export class FakeBrowserTab {
   reloads = 0;
+  siteIsUp = true;
+  readonly location = { pathname: "/", reload: () => void (this.reloads += 1) };
   private readonly kept = new Map<string, string>();
   private fault: StorageFault = "none";
 
   install(): this {
-    vi.stubGlobal("location", { reload: () => void (this.reloads += 1) });
+    vi.stubGlobal("location", this.location);
+    vi.stubGlobal("fetch", async () => new Response(null, { status: this.siteIsUp ? 200 : 502 }));
     vi.stubGlobal("sessionStorage", {
       getItem: (key: string) => {
         if (this.fault === "read") throw new DOMException("denied", "SecurityError");
