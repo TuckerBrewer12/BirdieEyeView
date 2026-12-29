@@ -28,45 +28,45 @@ async def _release_handicaps_before_reordering(conn, course_id: UUID, hole_numbe
     )
 
 
+_CHILDREN = """
+    ARRAY(SELECT h FROM courses.holes h WHERE h.course_id = c.id ORDER BY h.hole_number) AS hole_rows,
+    ARRAY(SELECT t FROM courses.tees t WHERE t.course_id = c.id) AS tee_rows,
+    ARRAY(
+        SELECT y FROM courses.tee_yardages y JOIN courses.tees t ON t.id = y.tee_id
+        WHERE t.course_id = c.id ORDER BY y.hole_number
+    ) AS yardage_rows,
+    ARRAY(
+        SELECT r FROM courses.tee_ratings r JOIN courses.tees t ON t.id = r.tee_id
+        WHERE t.course_id = c.id
+    ) AS rating_rows"""
+_CHILDREN_OF_ID = "SELECT" + _CHILDREN + " FROM (SELECT $1::uuid AS id) c"
+_COURSE_WITH_CHILDREN = "SELECT c.*," + _CHILDREN + " FROM courses.courses c WHERE c.id = $1"
+
+
+def _by_tee(rows) -> Dict[UUID, list]:
+    grouped: Dict[UUID, list] = {}
+    for row in rows:
+        grouped.setdefault(row["tee_id"], []).append(row)
+    return grouped
+
+
+def _course(course_row, children) -> Course:
+    return course_from_rows(
+        course_row,
+        children["hole_rows"],
+        children["tee_rows"],
+        _by_tee(children["yardage_rows"]),
+        _by_tee(children["rating_rows"]),
+    )
+
+
 class CourseRepositoryDB:
     def __init__(self, pool: asyncpg.Pool):
         self._pool = pool
 
-    async def _load_children(self, conn, course_id: UUID) -> tuple:
-        hole_rows = await conn.fetch(
-            "SELECT * FROM courses.holes WHERE course_id = $1 ORDER BY hole_number",
-            course_id,
-        )
-        tee_rows = await conn.fetch(
-            "SELECT * FROM courses.tees WHERE course_id = $1",
-            course_id,
-        )
-        tee_ids = [r["id"] for r in tee_rows]
-        if tee_ids:
-            yardage_rows = await conn.fetch(
-                "SELECT * FROM courses.tee_yardages WHERE tee_id = ANY($1::uuid[]) ORDER BY hole_number",
-                tee_ids,
-            )
-        else:
-            yardage_rows = []
-
-        yardage_map: Dict[UUID, list] = {}
-        for yr in yardage_rows:
-            yardage_map.setdefault(yr["tee_id"], []).append(yr)
-
-        return hole_rows, tee_rows, yardage_map
-
     async def _assemble(self, conn, course_row) -> Course:
-        hole_rows, tee_rows, yardage_map = await self._load_children(conn, course_row["id"])
-        rating_map = {}
-        if tee_rows:
-            ratings = await conn.fetch(
-                "SELECT * FROM courses.tee_ratings WHERE tee_id = ANY($1::uuid[])",
-                [tee["id"] for tee in tee_rows],
-            )
-            for rating in ratings:
-                rating_map.setdefault(rating["tee_id"], []).append(rating)
-        return course_from_rows(course_row, hole_rows, tee_rows, yardage_map, rating_map)
+        children = await conn.fetchrow(_CHILDREN_OF_ID, course_row["id"])
+        return _course(course_row, children)
 
     async def _write_tee(self, conn, course_id: UUID, tee: Tee) -> None:
         parent = await conn.fetchrow("SELECT id FROM courses.courses WHERE id=$1 FOR NO KEY UPDATE", course_id)
@@ -107,11 +107,8 @@ class CourseRepositoryDB:
             return await self._get_course_on_connection(conn, course_id)
 
     async def _get_course_on_connection(self, conn, course_id: str) -> Optional[Course]:
-        row = await conn.fetchrow(
-            "SELECT * FROM courses.courses WHERE id = $1",
-            UUID(course_id),
-        )
-        return await self._assemble(conn, row) if row else None
+        row = await conn.fetchrow(_COURSE_WITH_CHILDREN, UUID(course_id))
+        return _course(row, row) if row else None
 
     async def find_course_by_name(
         self,
