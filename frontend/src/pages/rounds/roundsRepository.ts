@@ -6,6 +6,7 @@ import {
   type RoundEdits,
   type RoundSummary,
 } from "@/domain";
+import { LONGEST_SAVE_OUTAGE_MS, throughOutage } from "@/data/throughOutage";
 import { api } from "@/lib/api";
 import type { CourseDto, RoundComparisonDto } from "@/types/api";
 
@@ -30,7 +31,7 @@ export interface UpdateRequest {
 export interface RoundsRepository {
   getRoundsForUser(userId: string, limit?: number): Promise<RoundSummary[]>;
   getRound(roundId: string): Promise<RoundDetail>;
-  saveRound(round: RoundDetail, edits: RoundEdits): Promise<RoundDetail>;
+  saveRound(round: RoundDetail, edits: RoundEdits, signal?: AbortSignal): Promise<RoundDetail>;
   deleteRound(roundId: string): Promise<void>;
   linkCourse(roundId: string, courseId: string): Promise<RoundSummary>;
   getCourse(courseId: string): Promise<CourseDto>;
@@ -76,10 +77,13 @@ export const roundsRepository: RoundsRepository = {
   getRoundsForUser: async (userId, limit = 100) =>
     (await api.getRoundsForUser(userId, limit)).map(RoundModel.fromSummary),
   getRound: async (roundId) => RoundModel.detailFromDto(await api.getRound(roundId)),
-  saveRound: async (round, edits) => {
+  saveRound: async (round, edits, signal) => {
     const { linkCourseId, body } = updateRequestFrom(round, edits);
-    if (linkCourseId) await api.linkCourse(round.id, linkCourseId);
-    return RoundModel.detailFromDto(await api.updateRound(round.id, body));
+    const save = async () => {
+      if (linkCourseId) await api.linkCourse(round.id, linkCourseId);
+      return api.updateRound(round.id, body);
+    };
+    return RoundModel.detailFromDto(await throughOutage(save, { longestMs: LONGEST_SAVE_OUTAGE_MS, signal }));
   },
   deleteRound: (roundId) => api.deleteRound(roundId),
   linkCourse: async (roundId, courseId) => RoundModel.fromSummary(await api.linkCourse(roundId, courseId)),

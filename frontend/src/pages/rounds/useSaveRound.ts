@@ -7,6 +7,7 @@ import { roundsRepository, type RoundsRepository } from "./roundsRepository";
 export interface SaveRoundVariables {
   round: RoundDetail;
   edits: RoundEdits;
+  signal?: AbortSignal;
 }
 
 export function useSaveRound(
@@ -15,7 +16,7 @@ export function useSaveRound(
 ) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ round, edits }: SaveRoundVariables) => repository.saveRound(round, edits),
+    mutationFn: ({ round, edits, signal }: SaveRoundVariables) => repository.saveRound(round, edits, signal),
     onSuccess: (saved, { round }) => {
       queryClient.setQueryData(queryKeys.round(round.id), saved);
       void roundsChanged(queryClient, userId, [queryKeys.round(round.id)]);

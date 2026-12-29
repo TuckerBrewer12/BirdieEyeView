@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ScanFailedError } from "@/lib/scanReports";
-import { LONGEST_OUTAGE_MS } from "../readThroughOutage";
-import { scanRepository } from "../scanRepository";
+import { LONGEST_READ_OUTAGE_MS, scanRepository } from "../scanRepository";
 
 const request = { photo: new File(["card"], "card.jpg"), userContext: "", ocrText: null };
 const CARD = { round: { course: null } };
@@ -54,7 +53,7 @@ describe("reading a card while the server is away", () => {
     site = "unreachable";
     const card = expect(read()).rejects.toBeInstanceOf(ScanFailedError);
 
-    await vi.advanceTimersByTimeAsync(LONGEST_OUTAGE_MS + 15_000);
+    await vi.advanceTimersByTimeAsync(LONGEST_READ_OUTAGE_MS + 15_000);
 
     await card;
     expect(reads).toBe(1);
@@ -69,7 +68,7 @@ describe("reading a card while the server is away", () => {
     cancel.abort();
     await card;
     site = "up";
-    await vi.advanceTimersByTimeAsync(LONGEST_OUTAGE_MS);
+    await vi.advanceTimersByTimeAsync(LONGEST_READ_OUTAGE_MS);
 
     expect(reads).toBe(1);
     expect(signals).toEqual([cancel.signal]);
@@ -82,7 +81,7 @@ it("sends a card at most three times when every read is cut off", async () => {
   };
   const card = expect(read()).rejects.toBeInstanceOf(ScanFailedError);
 
-  await vi.advanceTimersByTimeAsync(LONGEST_OUTAGE_MS);
+  await vi.advanceTimersByTimeAsync(LONGEST_READ_OUTAGE_MS);
 
   await card;
   expect(reads).toBe(3);

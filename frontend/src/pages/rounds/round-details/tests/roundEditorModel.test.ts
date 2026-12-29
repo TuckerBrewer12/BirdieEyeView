@@ -52,6 +52,14 @@ describe("roundEditor", () => {
     expect(roundEditor(editor, { type: "stop" })).toEqual({ editing: false });
   });
 
+  it("closes once saved, but stays open for a score typed while it was saving", () => {
+    const sent = edit(halfMoonBayRound, { type: "setScore", hole: 1, field: "strokes", value: 3 });
+    const typedSince = roundEditor(sent, { type: "setScore", hole: 2, field: "strokes", value: 6 });
+
+    expect(roundEditor(sent, { type: "saved", edits: sent }).editing).toBe(false);
+    expect(roundEditor(typedSince, { type: "saved", edits: sent })).toBe(typedSince);
+  });
+
   it("linking a course keeps a tee it also has", () => {
     const editor = edit(halfMoonBayRound, { type: "setTeeBox", teeBox: "White" }, { type: "linkCourse", course: halfMoonBayCourse });
     expect(editor.teeBox).toBe("White");

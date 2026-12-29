@@ -9,6 +9,7 @@ export type OpenRoundEditor = Extract<RoundEditor, { editing: true }>;
 export type RoundEditAction =
   | { type: "start"; round: RoundDetail }
   | { type: "stop" }
+  | { type: "saved"; edits: RoundEdits }
   | { type: "setScore"; hole: number; field: "strokes" | "putts"; value: number | null }
   | { type: "setGir"; hole: number; value: boolean | null }
   | { type: "setTeeBox"; teeBox: string }
@@ -41,6 +42,10 @@ function teeOnCourse(current: string, course: CourseDto): string {
   return tees.length === 1 ? tees[0] : "";
 }
 
+function sameEdits(a: RoundEdits, b: RoundEdits): boolean {
+  return a.holes === b.holes && a.teeBox === b.teeBox && a.course === b.course;
+}
+
 export function roundEditor(state: RoundEditor, action: RoundEditAction): RoundEditor {
   if (action.type === "start") {
     return {
@@ -54,6 +59,8 @@ export function roundEditor(state: RoundEditor, action: RoundEditAction): RoundE
   if (!state.editing) return state;
 
   switch (action.type) {
+    case "saved":
+      return sameEdits(state, action.edits) ? closedEditor : state;
     case "setScore":
       return {
         ...state,
