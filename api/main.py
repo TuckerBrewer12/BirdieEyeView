@@ -207,7 +207,7 @@ def create_app() -> FastAPI:
     api_rate_limiter = SlidingWindowRateLimiter()
     api_rate_window_sec = env_int("API_RATE_LIMIT_WINDOW_SECONDS", 60)
     api_rate_max_requests = env_int("API_RATE_LIMIT_MAX_REQUESTS", 240)
-    api_rate_max_address_requests = env_int("API_RATE_LIMIT_MAX_ADDRESS_REQUESTS", 1200)
+    api_rate_max_address_requests = env_int("API_RATE_LIMIT_MAX_ADDRESS_REQUESTS", 4800)
     api_rate_max_unauth_requests = env_int("API_RATE_LIMIT_MAX_UNAUTH_REQUESTS", 90)
     api_scan_window_sec = env_int("API_SCAN_LIMIT_WINDOW_SECONDS", 3600)
     api_scan_max_requests = env_int("API_SCAN_LIMIT_MAX_REQUESTS", 60)
