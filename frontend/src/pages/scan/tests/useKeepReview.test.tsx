@@ -22,12 +22,12 @@ const storage = {
 class HeldScanRepository extends FakeScanRepository {
   private settle: ((failed: boolean) => void) | null = null;
 
-  override async save(request: SaveScanRequestDto): Promise<string> {
+  override async save(request: SaveScanRequestDto, idempotencyKey: string): Promise<string> {
     const failed = await new Promise<boolean>((resolve) => {
       this.settle = resolve;
     });
     if (failed) throw new Error("Could not save this round.");
-    return super.save(request);
+    return super.save(request, idempotencyKey);
   }
 
   get saving(): boolean {
@@ -103,7 +103,7 @@ describe("useKeepReview", () => {
 
   it("lets go of a card while its save is on the way, and keeps it again if the save fails", async () => {
     const { result, scan } = openTab("user-1", card);
-    act(() => result.current.save.mutate(saveRequestFrom("user-1", card)));
+    act(() => result.current.save.mutate({ request: saveRequestFrom("user-1", card), idempotencyKey: "key-1" }));
     await waitFor(() => expect(scan.saving).toBe(true));
     await waitFor(() => expect(keptReview("user-1")).toBeNull());
     act(() => scan.finish(true));
@@ -113,7 +113,7 @@ describe("useKeepReview", () => {
   it("holds on to a card whose save is still waiting for a connection", async () => {
     const { result } = openTab("user-1", card);
     act(() => onlineManager.setOnline(false));
-    act(() => result.current.save.mutate(saveRequestFrom("user-1", card)));
+    act(() => result.current.save.mutate({ request: saveRequestFrom("user-1", card), idempotencyKey: "key-1" }));
     await waitFor(() => expect(result.current.save.isPaused).toBe(true));
     expect(keptReview("user-1")).toEqual(card);
   });

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { apiUrl } from "@/lib/apiBase";
-import { rememberSessionCheck, setSessionToken, withAuthHeaders } from "@/lib/sessionToken";
+import { keepTrying } from "@/lib/keepTrying";
+import { hasSessionToken, rememberSessionCheck, setSessionToken, withAuthHeaders } from "@/lib/sessionToken";
 import {
   fetchWithUserFacingError,
   getUserFacingError,
@@ -11,6 +12,8 @@ import {
 import type { LastVisit } from "@/data/lastVisit";
 import type { AuthUserDto, MessageDto } from "@/types/api";
 import { AuthContext, type AuthState } from "./auth";
+
+export const LONGEST_SESSION_WAIT_MS = 30_000;
 
 const EMPTY_AUTH_STATE: AuthState = {
   userId: null,
@@ -60,6 +63,7 @@ export function AuthProvider({ children, lastVisit }: { children: React.ReactNod
   const latestStateRef = useRef<AuthState>(state);
   const signInsAndOuts = useRef(0);
   const [loading, setLoading] = useState(lastVisit.session === null);
+  const sessionKnown = useRef(false);
   const [signedOutByUser, setSignedOutByUser] = useState(false);
 
   useEffect(() => {
@@ -75,8 +79,10 @@ export function AuthProvider({ children, lastVisit }: { children: React.ReactNod
     const asked = signInsAndOuts.current;
     try {
       const data = await api.getAuthSession();
+      setLoading(false);
       if (asked !== signInsAndOuts.current) return latestStateRef.current.userId ? latestStateRef.current : null;
       rememberSessionCheck(data !== null);
+      sessionKnown.current = true;
       if (!data) {
         setSessionToken(null);
         updateState(EMPTY_AUTH_STATE);
@@ -91,7 +97,26 @@ export function AuthProvider({ children, lastVisit }: { children: React.ReactNod
   }, [updateState]);
 
   useEffect(() => {
-    void refreshSession().finally(() => setLoading(false));
+    let gone = false;
+    let stopTrying = () => {};
+    let longestWait: ReturnType<typeof setTimeout> | undefined;
+    void refreshSession().then(() => {
+      if (gone || sessionKnown.current) return;
+      if (!hasSessionToken()) {
+        setLoading(false);
+        return;
+      }
+      longestWait = setTimeout(() => setLoading(false), LONGEST_SESSION_WAIT_MS);
+      stopTrying = keepTrying(async () => {
+        if (!sessionKnown.current) await refreshSession();
+        return sessionKnown.current;
+      });
+    });
+    return () => {
+      gone = true;
+      stopTrying();
+      clearTimeout(longestWait);
+    };
   }, [refreshSession]);
 
   useEffect(() => {
@@ -114,6 +139,7 @@ export function AuthProvider({ children, lastVisit }: { children: React.ReactNod
   const login = async (email: string, password: string) => {
     const data = await callAuth<AuthUserDto>("/login", { email, password });
     signInsAndOuts.current++;
+    sessionKnown.current = true;
     setSessionToken(data.access_token ?? null);
     setSignedOutByUser(false);
     updateState(authStateFrom(data));
@@ -142,6 +168,7 @@ export function AuthProvider({ children, lastVisit }: { children: React.ReactNod
       await callAuth<MessageDto>("/logout", {});
     } finally {
       signInsAndOuts.current++;
+      sessionKnown.current = true;
       setSessionToken(null);
       setSignedOutByUser(true);
       updateState(EMPTY_AUTH_STATE);
