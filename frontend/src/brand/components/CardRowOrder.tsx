@@ -111,7 +111,7 @@ function CardRowOrder({ rows, nameRow, golfer = "", onChange, className }: CardR
                   onDragStart={startName}
                   onDragEnd={end}
                   onTouchStart={startName}
-                  className="relative z-0 flex w-max min-w-full cursor-grab touch-none! items-center justify-center gap-1 rounded-lg bg-foreground px-2 text-meta font-bold whitespace-nowrap text-card select-none active:cursor-grabbing"
+                  className="relative z-0 flex w-max min-w-full cursor-grab touch-none! items-center gap-1 rounded-lg bg-foreground px-2 text-meta font-bold whitespace-nowrap text-card select-none active:cursor-grabbing"
                 >
                   <GripVertical aria-hidden className="size-icon-xs shrink-0" />
                   {chip}
