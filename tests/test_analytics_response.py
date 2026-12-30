@@ -159,7 +159,7 @@ async def test_records_and_streaks_name_the_round_they_were_set_in(season):
 @pytest.mark.asyncio
 async def test_dashboard_carries_the_trends_analytics_draws_for_the_last_20(season):
     _, db, user = season
-    dashboard = await stats.get_dashboard(user=user, db=db, histories=histories_of(db))
+    dashboard = await stats.get_dashboard(user=user, histories=histories_of(db))
     trends = await _analytics(season, limit=20)
 
     assert isinstance(dashboard, DashboardResponse)

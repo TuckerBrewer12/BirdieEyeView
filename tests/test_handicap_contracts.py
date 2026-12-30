@@ -97,9 +97,8 @@ async def test_every_screen_reports_the_same_seeded_index():
     db = make_mock_database()
     db.users.get_user = AsyncMock(return_value=user)
     db.rounds.get_rounds_for_user = AsyncMock(return_value=list(reversed(history)))
-    db.rounds.get_round_summaries_for_user = AsyncMock(return_value=history)
 
-    from_dashboard = (await stats.get_dashboard(user=user, db=db, histories=histories_of(db))).handicap_index
+    from_dashboard = (await stats.get_dashboard(user=user, histories=histories_of(db))).handicap_index
     from_analytics = (await stats.get_analytics(user_id, 50, None, None, db, user, histories_of(db))).kpis.handicap_index
 
     assert from_dashboard == from_analytics == 10.0
