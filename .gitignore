@@ -40,3 +40,5 @@ sessions/
 
 # Hypothesis test database
 .hypothesis/
+
+preview-bot/node_modules/
