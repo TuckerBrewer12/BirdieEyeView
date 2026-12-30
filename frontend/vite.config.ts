@@ -5,6 +5,7 @@ import tailwindcss from '@tailwindcss/vite'
 import istanbul from 'vite-plugin-istanbul'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import path from 'path'
+import { apiUrl, configureApiBaseUrl } from './src/lib/apiBase'
 
 const collectCoverage = process.env.VITE_COVERAGE === 'true'
 const sentryRelease = process.env.VITE_SENTRY_RELEASE || process.env.RAILWAY_GIT_COMMIT_SHA || ''
@@ -36,6 +37,18 @@ function bundleFontsForBrowserTests(): Plugin {
         html: html.replace(googleFonts, ''),
         tags: [{ tag: 'link', attrs: { rel: 'stylesheet', href: '/src/testing/fonts/fonts.css' }, injectTo: 'head-prepend' }],
       }),
+    },
+  }
+}
+
+function connectToApiEarly(): Plugin {
+  return {
+    name: 'connect-to-api-early',
+    configResolved: ({ env }) => configureApiBaseUrl(env.VITE_API_BASE_URL),
+    transformIndexHtml() {
+      const api = apiUrl('/')
+      if (api === '/') return []
+      return [{ tag: 'link', attrs: { rel: 'preconnect', href: api }, injectTo: 'head-prepend' }]
     },
   }
 }
@@ -76,6 +89,7 @@ export default defineConfig({
   plugins: [
     bundleFontsForBrowserTests(),
     dropBrandHarnessFromBuilds(),
+    connectToApiEarly(),
     react(),
     tailwindcss(),
     ...(collectCoverage
