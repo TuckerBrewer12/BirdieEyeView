@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import { ArrowUpDown, Search } from "lucide-react";
 import {
   Alert,
@@ -6,13 +5,11 @@ import {
   AlertRetry,
   Button,
   Card,
-  Collapse,
   Collection,
   LoadingState,
   PageHeader,
   PageTitle,
   PickerMenu,
-  RoundPreview,
   SearchField,
   Sheet,
   SheetContent,
@@ -25,12 +22,12 @@ import {
 } from "@/brand";
 import { pluralize } from "@/domain/format";
 import { LinkCoursePanel } from "./components/LinkCoursePanel";
+import { RoundRow } from "./components/RoundRow";
 import { useRoundsPageViewModel } from "./useRoundsPageViewModel";
 
 interface RoundsPageProps { userId: string; }
 
 export function RoundsPage({ userId }: RoundsPageProps) {
-  const navigate = useNavigate();
   const viewModel = useRoundsPageViewModel(userId);
   const linkInline = useFromBreakpoint("md");
 
@@ -129,28 +126,7 @@ export function RoundsPage({ userId }: RoundsPageProps) {
             items={viewModel.visibleRounds}
             keyFor={(r) => r.id}
             empty="No rounds found."
-            renderItem={(r) => (
-              <div>
-                <RoundPreview
-                  round={r}
-                  records={viewModel.recordsFor(r.id)}
-                  onClick={() => void navigate(`/rounds/${r.id}`)}
-                  onLinkClick={() => viewModel.toggleLink(r.id)}
-                />
-                {linkInline && (
-                  <Collapse open={viewModel.isLinkOpen(r.id)}>
-                    <div className="max-w-115 pr-5 pb-4 pl-18">
-                      <LinkCoursePanel
-                        userId={userId}
-                        roundId={r.id}
-                        onClose={viewModel.closeLink}
-                        onLinked={viewModel.closeLink}
-                      />
-                    </div>
-                  </Collapse>
-                )}
-              </div>
-            )}
+            renderItem={(r) => <RoundRow userId={userId} round={r} viewModel={viewModel} />}
           />
         </Card>
 

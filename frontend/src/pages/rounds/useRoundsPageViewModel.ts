@@ -1,11 +1,11 @@
-import { useState, useMemo, useCallback } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState, useMemo, useCallback, useRef } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { roundLine, type RoundSummary } from "@/domain";
 import { roundRecords, type RecordMark } from "@/domain/records";
 import { formatCourseName } from "@/domain/course";
 import { messageFrom } from "@/lib/userFacingErrors";
 import { roundsRepository, type RoundsRepository } from "./roundsRepository";
-import { roundsQuery } from "./roundsQueries";
+import { roundQuery, roundsQuery } from "./roundsQueries";
 import {
   ALL_COURSES,
   ALL_COURSES_LABEL,
@@ -22,6 +22,8 @@ import {
 } from "./roundsModel";
 
 export type { Option, Scope, SortKey };
+
+const MOST_FETCHED_AHEAD = 30;
 
 const NO_RECORDS: readonly RecordMark[] = [];
 
@@ -63,6 +65,7 @@ export interface RoundsPageViewModel extends RoundsUiState {
   isLinkOpen: (roundId: string) => boolean;
   toggleLink: (roundId: string) => void;
   recordsFor: (roundId: string) => readonly RecordMark[];
+  fetchAhead: (roundId: string) => void;
 }
 
 function linkingRound(round: RoundSummary): LinkingRound {
@@ -92,6 +95,17 @@ export function useRoundsPageViewModel(
   const courses = useMemo(() => courseOptions(rounds), [rounds]);
   const records = useMemo(() => roundRecords(rounds), [rounds]);
   const recordsFor = useCallback((roundId: string) => records.get(roundId) ?? NO_RECORDS, [records]);
+
+  const queryClient = useQueryClient();
+  const fetchedAhead = useRef(new Set<string>());
+  const fetchAhead = useCallback(
+    (roundId: string) => {
+      if (fetchedAhead.current.size >= MOST_FETCHED_AHEAD) return;
+      fetchedAhead.current.add(roundId);
+      void queryClient.prefetchQuery({ ...roundQuery(roundId, repository), staleTime: "static" });
+    },
+    [queryClient, repository],
+  );
 
   const closeLink = useCallback(() => setLinkingRoundId(null), []);
   const isLinkOpen = useCallback((roundId: string) => linkingRoundId === roundId, [linkingRoundId]);
@@ -154,5 +168,6 @@ export function useRoundsPageViewModel(
     isLinkOpen,
     toggleLink,
     recordsFor,
+    fetchAhead,
   };
 }

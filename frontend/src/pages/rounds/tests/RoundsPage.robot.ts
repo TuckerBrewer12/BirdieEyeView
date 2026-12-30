@@ -253,6 +253,27 @@ export class RoundsRobot {
     return this;
   }
 
+  private fetchedRounds(): Promise<string[]> {
+    return this.page.evaluate(() =>
+      performance.getEntriesByType("resource").map(({ name }) => new URL(name).pathname.replace("/api/rounds/", "")),
+    );
+  }
+
+  async seesRoundFetched(id: string): Promise<this> {
+    await expect.poll(() => this.fetchedRounds()).toContain(id);
+    return this;
+  }
+
+  async seesRoundNotFetched(id: string): Promise<this> {
+    expect(await this.fetchedRounds()).not.toContain(id);
+    return this;
+  }
+
+  async scrollToRound(courseName: string): Promise<this> {
+    await this.page.locator('[data-slot="round-preview"]').filter({ hasText: courseName }).last().scrollIntoViewIfNeeded();
+    return this;
+  }
+
   async isAtRound(id: string): Promise<this> {
     await expect(this.page).toHaveURL(new RegExp(`/rounds/${id}`));
     return this;
