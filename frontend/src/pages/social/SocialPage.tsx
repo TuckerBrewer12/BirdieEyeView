@@ -1,5 +1,4 @@
-import { ChevronRight } from "lucide-react";
-import { Link, useNavigate } from "react-router-dom";
+import { useNavigate } from "react-router-dom";
 import {
   Alert,
   AlertDescription,
@@ -9,21 +8,17 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Collection,
   CountBadge,
   Field,
   FieldError,
   Input,
   PageHeader,
   PageTitle,
-  PersonRow,
-  RowButton,
 } from "@/brand";
-import { useFromBreakpoint } from "@/brand/useFromBreakpoint";
-import type { Friendship } from "@/data/friendsModel";
 import { pluralize } from "@/domain/format";
+import { FriendsCard } from "./components/FriendsCard";
 import { YourCode } from "./components/YourCode";
-import { compareLink, friendDetail, personInitials, personName, requestsLabel } from "./present";
+import { requestsLabel } from "./present";
 import { useSocialPageViewModel } from "./useSocialPageViewModel";
 
 const CODE_INPUT = "friend-code";
@@ -32,39 +27,8 @@ interface SocialPageProps { userId: string; }
 
 export function SocialPage({ userId }: SocialPageProps) {
   const navigate = useNavigate();
-  const wide = useFromBreakpoint("md");
   const viewModel = useSocialPageViewModel(userId);
   const codeError = viewModel.codeMissing ? "Enter a friend code first." : viewModel.sendError;
-
-  const renderFriend = (friend: Friendship) => {
-    const name = personName(friend.other);
-    const row = (
-      <PersonRow
-        name={name}
-        initials={personInitials(friend.other)}
-        detail={friendDetail(friend.other)}
-        actions={
-          wide ? (
-            <Button variant="outline" size="sm" render={<Link to={compareLink(friend.other.id)} />} aria-label={`Compare with ${name}`}>
-              Compare
-            </Button>
-          ) : (
-            <ChevronRight aria-hidden className="size-4 text-muted-foreground" />
-          )
-        }
-      />
-    );
-    if (wide) return row;
-    return (
-      <RowButton
-        render={<Link to={compareLink(friend.other.id)} />}
-        aria-label={`Compare with ${name}`}
-        className="block w-full active:bg-muted"
-      >
-        {row}
-      </RowButton>
-    );
-  };
 
   return (
     <div>
@@ -130,35 +94,12 @@ export function SocialPage({ userId }: SocialPageProps) {
           </CardContent>
         </Card>
 
-        <Card className="pb-0">
-          <CardHeader>
-            <CardTitle level={2} className="flex items-baseline gap-2">
-              Friends
-              {viewModel.friends.length > 0 && (
-                <span className="font-normal text-muted-foreground">{viewModel.friends.length}</span>
-              )}
-            </CardTitle>
-          </CardHeader>
-
-          {viewModel.loadError && (
-            <CardContent>
-              <Alert tone="danger">
-                <AlertDescription>{viewModel.loadError}</AlertDescription>
-              </Alert>
-            </CardContent>
-          )}
-
-          <Collection
-            layout="divided"
-            className="border-t border-border"
-            items={viewModel.friends}
-            keyFor={(friend) => friend.id}
-            loading={viewModel.loading}
-            loadingLabel="Loading friends…"
-            empty={viewModel.showEmpty ? "No friends yet. Send a friend your code, or add theirs above." : undefined}
-            renderItem={renderFriend}
-          />
-        </Card>
+        <FriendsCard
+          friends={viewModel.friends}
+          loading={viewModel.loading}
+          loadError={viewModel.loadError}
+          showEmpty={viewModel.showEmpty}
+        />
       </div>
     </div>
   );
