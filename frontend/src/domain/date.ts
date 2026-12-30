@@ -33,21 +33,34 @@ export function isoDay(date: Date): string {
   return `${year}-${month}-${day}`;
 }
 
+function dayFormatter(options: Intl.DateTimeFormatOptions): (day: Date) => string {
+  let formatter: Intl.DateTimeFormat | undefined;
+  return (day) => {
+    formatter ??= new Intl.DateTimeFormat("en-US", { ...options, timeZone: "UTC" });
+    return formatter.format(Date.UTC(day.getFullYear(), day.getMonth(), day.getDate()));
+  };
+}
+
+const month = dayFormatter({ month: "short" });
+const monthDay = dayFormatter({ month: "short", day: "numeric" });
+const monthDayYear = dayFormatter({ month: "short", day: "numeric", year: "numeric" });
+const weekdayMonthDay = dayFormatter({ weekday: "short", month: "short", day: "numeric" });
+const weekdayMonthDayYear = dayFormatter({ weekday: "short", month: "short", day: "numeric", year: "numeric" });
+
 export function formatDayShort(input: DayInput): string | null {
   const day = toDay(input);
-  return day ? day.toLocaleDateString("en-US", { month: "short", day: "numeric" }) : null;
+  return day ? monthDay(day) : null;
 }
 
 export function formatDay(input: DayInput): string | null {
   const day = toDay(input);
-  return day ? day.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : null;
+  return day ? monthDayYear(day) : null;
 }
 
 export function formatWeekday(input: DayInput, { year = true }: { year?: boolean } = {}): string | null {
   const day = toDay(input);
-  return day
-    ? day.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", ...(year && { year: "numeric" }) })
-    : null;
+  if (!day) return null;
+  return year ? weekdayMonthDayYear(day) : weekdayMonthDay(day);
 }
 
 export interface DayParts {
@@ -60,7 +73,7 @@ export function dayParts(input: DayInput): DayParts | null {
   const day = toDay(input);
   if (!day) return null;
   return {
-    month: day.toLocaleDateString("en-US", { month: "short" }).toUpperCase(),
+    month: month(day).toUpperCase(),
     day: String(day.getDate()),
     year: `'${String(day.getFullYear()).slice(2)}`,
   };

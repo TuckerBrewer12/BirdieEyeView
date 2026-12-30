@@ -1,11 +1,13 @@
 import asyncio
+import random
 from datetime import date, timedelta
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
 import pytest
 
+from analytics.answer_cache import BYTES_AROUND_EACH_ANSWER, AnswerCache
 from analytics.history_cache import HistoryCache
-from analytics.player_history import ANSWERS_KEPT, PlayerHistory
 from tests.analytics_builders import par_round
 from tests.helpers import make_user
 
@@ -98,42 +100,78 @@ async def test_the_least_recently_used_players_are_dropped_once_too_many_rounds_
 
 
 @pytest.mark.asyncio
-async def test_a_history_works_each_answer_out_once():
-    history, worked = PlayerHistory(None, []), []
+async def test_a_kept_answer_outlives_the_rounds_it_came_from_until_something_changes():
+    source, days, worked = _Source(rounds_each=3), [DAY], []
+    alice, bob = make_user(uuid4()), make_user(uuid4())
+    cache = _cache(source, today=lambda: days[-1], rounds=2)
 
-    async def slow():
-        return worked.append("slow") or "slow answer"
+    async def count(history):
+        worked.append(history.user.id)
+        return f"{history.user.id}: {len(history.rounds)}".encode()
 
-    answers = [await history.answer(q, work) for q, work in [("a", lambda: worked.append("a") or "a")] * 2 + [("slow", slow)] * 2]
+    async def ask(user):
+        assert await (await cache.player(user)).answer(("count",), count) == f"{user.id}: 3".encode()
+        return len(worked)
 
-    assert (answers, worked) == (["a", "a", "slow answer", "slow answer"], ["a", "slow"])
+    asked = [await ask(user) for user in (alice, bob, alice, bob, alice, bob)]
+    reads = len(source.round_reads())
+    source.version = 1
+    after_a_write, warm = await ask(alice), await ask(alice)
+    days.append(DAY + timedelta(days=1))
+    after_midnight = await ask(alice)
+    with_goal = await ask(alice.model_copy(update={"scoring_goal": 80}))
+
+    assert (asked, reads) == ([1, 2, 2, 2, 2, 2], 2)
+    assert (after_a_write, warm, after_midnight, with_goal) == (3, 3, 4, 5)
 
 
 @pytest.mark.asyncio
-async def test_a_history_keeps_only_its_most_recent_answers():
-    history = PlayerHistory(None, [])
-    for n in range(ANSWERS_KEPT + 1):
-        await history.answer(n, lambda n=n: n)
+@pytest.mark.parametrize("first_leaves", [False, True])
+async def test_an_answer_asked_for_while_it_is_being_worked_out_waits_for_that_work(first_leaves):
+    source, user = _Source(), make_user(uuid4())
+    source.release = asyncio.Event()
+    cache, worked = _cache(source), []
 
-    worked = []
-    await history.answer(0, lambda: worked.append(0) or 0)
-    await history.answer(ANSWERS_KEPT, lambda: worked.append(ANSWERS_KEPT))
-
-    assert worked == [0]
-
-
-@pytest.mark.asyncio
-async def test_an_answer_asked_for_while_it_is_being_worked_out_waits_for_that_work():
-    history, worked, release = PlayerHistory(None, []), [], asyncio.Event()
-
-    async def slow():
+    async def slow(_):
         worked.append("slow")
-        await release.wait()
-        return "slow answer"
+        await asyncio.sleep(0)
+        return b"slow answer"
 
-    asked = [asyncio.ensure_future(history.answer(("slow",), slow)) for _ in range(2)]
-    await asyncio.sleep(0)
-    release.set()
+    asked = [asyncio.ensure_future((await cache.player(user)).answer(("slow",), slow)) for _ in range(3)]
+    for _ in range(3):
+        await asyncio.sleep(0)
+    if first_leaves:
+        asked.pop(0).cancel()
+    source.release.set()
 
-    assert await asyncio.gather(*asked) == ["slow answer", "slow answer"]
-    assert worked == ["slow"]
+    assert set(await asyncio.gather(*asked)) == {b"slow answer"}
+    assert (worked, len(source.round_reads()), cache.working) == (["slow"], 1 + first_leaves, {})
+
+
+@pytest.mark.asyncio
+async def test_a_question_that_fails_reaches_everyone_waiting_and_is_asked_again():
+    cache = _cache(_Source())
+    player = await cache.player(make_user(uuid4()))
+    work = AsyncMock(side_effect=[LookupError(), b"found"])
+
+    failed = await asyncio.gather(*(player.answer(("q",), work) for _ in range(2)), return_exceptions=True)
+
+    assert [type(error) for error in failed] == [LookupError] * 2
+    assert await player.answer(("q",), work) == b"found"
+    assert (work.await_count, cache.working) == (2, {})
+
+
+def test_the_least_recently_asked_answers_are_dropped_to_stay_within_the_bytes_allowed():
+    cache = AnswerCache(3 * (BYTES_AROUND_EACH_ANSWER + 100))
+    for player in ("alice", "bob", "carol"):
+        cache.keep(player, "q", 1, player.encode())
+    cache.get("alice", "q", 1)
+    cache.keep("alice", "q", 2, b"newer")
+    cache.keep("dave", "q", 1, b"dave")
+
+    assert [cache.get(player, "q", 1) for player in ("alice", "bob", "carol", "dave")] == [None, None, b"carol", b"dave"]
+    assert cache.get("alice", "q", 2) == b"newer"
+
+    cache.keep("erin", "q", 1, random.Random(1).randbytes(20_000))
+
+    assert cache.get("erin", "q", 1) is None

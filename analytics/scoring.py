@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, Iterator, List, Optional, Tuple
 
 from analytics import eligibility as el
 from analytics.handicap import round_course_handicap, round_half_up
 from analytics.score_types import SCORE_KINDS, SCORE_TYPE_ORDER, score_type_from_to_par
 from analytics.windows import rolling_average
-from models.hole_score import score_kind
+from models.hole_score import HoleScore, score_kind
 from models.round import Round
 
 
@@ -97,11 +97,12 @@ def net_score_trend(
 def scoring_vs_hole_handicap(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
     by_handicap: Dict[int, List[int]] = {}
 
-    for round_obj, hole_score, par in el.observed_holes(rounds):
-        handicap = el.hole_handicap(round_obj, hole_score.hole_number)
-        if handicap is None:
-            continue
-        by_handicap.setdefault(handicap, []).append(hole_score.strokes - par)
+    for round_obj in rounds:
+        handicaps = round_obj.handicaps_by_number()
+        for _, hole_score, par in el.observed_holes([round_obj]):
+            handicap = handicaps.get(hole_score.hole_number)
+            if handicap is not None:
+                by_handicap.setdefault(handicap, []).append(hole_score.strokes - par)
 
     results: List[Dict[str, Any]] = []
     for handicap in sorted(by_handicap):
@@ -162,32 +163,34 @@ YARDAGE_BUCKETS = {
 }
 
 
+def yardage_bucket_holes(round_obj: Round) -> Iterator[Tuple[int, int, str, int, HoleScore]]:
+    tee = _resolve_tee_for_yardage(round_obj)
+    if not tee:
+        return
+    yardages = tee.hole_yardages
+    for _, hole_score, par in el.observed_holes([round_obj]):
+        yardage = yardages.get(hole_score.hole_number)
+        if yardage is None:
+            continue
+        for lo, hi, order, label in YARDAGE_BUCKETS.get(par, ()):
+            if lo <= yardage <= hi:
+                yield par, order, label, yardage, hole_score
+                break
+
+
 def scoring_by_yardage_buckets(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
     by_bucket: Dict[tuple, Dict[str, Any]] = {}
 
     for round_obj in rounds:
-        tee = _resolve_tee_for_yardage(round_obj)
-        if not tee:
-            continue
-
-        for _, hole_score, par in el.observed_holes([round_obj]):
-            if par not in (3, 4, 5):
-                continue
-
-            yardage = tee.hole_yardages.get(hole_score.hole_number)
-            if yardage is None:
-                continue
-
-            for (lo, hi, order, label) in YARDAGE_BUCKETS[par]:
-                if lo <= yardage <= hi:
-                    key = (par, order)
-                    if key not in by_bucket:
-                        by_bucket[key] = {"par": par, "order": order, "label": label, "to_par": [], "yardages": [], "gir": []}
-                    by_bucket[key]["to_par"].append(hole_score.strokes - par)
-                    by_bucket[key]["yardages"].append(yardage)
-                    if hole_score.green_in_regulation is not None:
-                        by_bucket[key]["gir"].append(1 if hole_score.green_in_regulation else 0)
-                    break
+        for par, order, label, yardage, hole_score in yardage_bucket_holes(round_obj):
+            bucket = by_bucket.get((par, order))
+            if bucket is None:
+                bucket = {"par": par, "order": order, "label": label, "to_par": [], "yardages": [], "gir": []}
+                by_bucket[(par, order)] = bucket
+            bucket["to_par"].append(hole_score.strokes - par)
+            bucket["yardages"].append(yardage)
+            if hole_score.green_in_regulation is not None:
+                bucket["gir"].append(1 if hole_score.green_in_regulation else 0)
 
     results: List[Dict[str, Any]] = []
     for key in sorted(by_bucket):

@@ -8,7 +8,6 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-  Collection,
   CountBadge,
   Field,
   FieldError,
@@ -17,7 +16,7 @@ import {
   PageTitle,
 } from "@/brand";
 import { pluralize } from "@/domain/format";
-import { FriendRow } from "./components/FriendRow";
+import { FriendsCard } from "./components/FriendsCard";
 import { YourCode } from "./components/YourCode";
 import { requestsLabel } from "./present";
 import { useSocialPageViewModel } from "./useSocialPageViewModel";
@@ -95,35 +94,13 @@ export function SocialPage({ userId }: SocialPageProps) {
           </CardContent>
         </Card>
 
-        <Card className="pb-0">
-          <CardHeader>
-            <CardTitle level={2} className="flex items-baseline gap-2">
-              Friends
-              {viewModel.friends.length > 0 && (
-                <span className="font-normal text-muted-foreground">{viewModel.friends.length}</span>
-              )}
-            </CardTitle>
-          </CardHeader>
-
-          {viewModel.loadError && (
-            <CardContent>
-              <Alert tone="danger">
-                <AlertDescription>{viewModel.loadError}</AlertDescription>
-              </Alert>
-            </CardContent>
-          )}
-
-          <Collection
-            layout="divided"
-            className="border-t border-border"
-            items={viewModel.friends}
-            keyFor={(friend) => friend.id}
-            loading={viewModel.loading}
-            loadingLabel="Loading friends…"
-            empty={viewModel.showEmpty ? "No friends yet. Send a friend your code, or add theirs above." : undefined}
-            renderItem={(friend) => <FriendRow friend={friend.other} onRest={viewModel.fetchAhead} />}
-          />
-        </Card>
+        <FriendsCard
+          friends={viewModel.friends}
+          loading={viewModel.loading}
+          loadError={viewModel.loadError}
+          showEmpty={viewModel.showEmpty}
+          onRest={viewModel.fetchAhead}
+        />
       </div>
     </div>
   );

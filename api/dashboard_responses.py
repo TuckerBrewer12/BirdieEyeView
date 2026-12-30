@@ -1,5 +1,4 @@
 from datetime import date
-from typing import List
 
 from analytics import best_rounds
 from analytics import dashboard
@@ -10,15 +9,15 @@ from analytics import windows
 from analytics.player_history import PlayerHistory
 from api.round_responses import round_summary
 from api.stats_schemas import DashboardResponse
-from models import Round
 from models.hole import HOLES_PER_NINE, HOLES_PER_ROUND
 
 
-def dashboard_response(summaries: List[Round], history: PlayerHistory, today: date) -> DashboardResponse:
-    eighteen = dashboard.format_totals(summaries, HOLES_PER_ROUND)
-    nine = dashboard.format_totals(summaries, HOLES_PER_NINE)
+def dashboard_response(history: PlayerHistory, today: date) -> DashboardResponse:
+    rounds = history.newest_first
+    eighteen = dashboard.format_totals(rounds, HOLES_PER_ROUND)
+    nine = dashboard.format_totals(rounds, HOLES_PER_NINE)
 
-    best = best_rounds.best_round(summaries)
+    best = best_rounds.best_round(rounds)
     best_summary = round_summary(best) if best else None
 
     last_20 = history.last_full_rounds(20)
@@ -27,7 +26,7 @@ def dashboard_response(summaries: List[Round], history: PlayerHistory, today: da
     scoring_change = dashboard.scoring_average_change(last_20)
 
     return DashboardResponse(
-        total_rounds=len(summaries), scoring_average=eighteen["average"],
+        total_rounds=len(rounds), scoring_average=eighteen["average"],
         average_putts=eighteen["average_putts"], average_gir=eighteen["average_gir"],
         scoring_average_nine=nine["average"], best_round_nine=nine["best"],
         best_round_nine_id=nine["best_id"], best_round_nine_course=nine["best_course"],
@@ -38,7 +37,7 @@ def dashboard_response(summaries: List[Round], history: PlayerHistory, today: da
         best_round_to_par=best_summary.to_par if best_summary else None,
         best_round_date=best_summary.date if best_summary else None,
         handicap_index=history.handicap_index,
-        recent_rounds=[round_summary(r) for r in summaries[:4]],
+        recent_rounds=[round_summary(r) for r in rounds[:4]],
         scoring_average_l5=dashboard.scoring_average(last_20, dashboard.RECENT_ROUNDS),
         scoring_average_change=scoring_change,
         scoring_average_verdict=verdicts.change_verdict(scoring_change),
@@ -53,5 +52,5 @@ def dashboard_response(summaries: List[Round], history: PlayerHistory, today: da
             {**row, "in_window": windows.in_window(r, reference_date=today)}
             for r, row in zip(last_20, handicap_trend)
         ],
-        rounds_this_year=dashboard.rounds_this_year(summaries, today),
+        rounds_this_year=dashboard.rounds_this_year(rounds, today),
     )

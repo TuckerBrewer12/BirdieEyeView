@@ -68,11 +68,11 @@ export function SettingsPage({ userId }: { userId: string }) {
               getUpdates={viewModel.getUpdates}
               onGetUpdatesChange={viewModel.setGetUpdates}
             />
-            <Button variant="destructive" className="self-start" disabled={signingOut} onClick={signOut}>
-              {signingOut ? "Signing out…" : "Sign out"}
-            </Button>
           </>
         )}
+        <Button variant="destructive" className="self-start" disabled={signingOut} onClick={signOut}>
+          {signingOut ? "Signing out…" : "Sign out"}
+        </Button>
       </div>
 
       {viewModel.dirty && (

@@ -6,6 +6,7 @@ import { queryKeys } from "@/data/queryKeys";
 import { forgetOtherGolfers } from "@/data/playerCache";
 import { lazyWithPreload, resolvedSynchronously } from "@/lib/lazyWithPreload";
 import { reloadOnceForNewDeploy } from "@/lib/reloadOnceForNewDeploy";
+import { keepAppShell } from "@/platform/appShell";
 import { hasSessionToken } from "@/lib/sessionToken";
 import { AnalyticsPage as AnalyticsNow } from "@/pages/analytics";
 import { CareerPage as CareerNow } from "@/pages/career";
@@ -103,6 +104,7 @@ let preloadedFor: string | null = null;
 
 function preloadAll(client: QueryClient, userId: string) {
   preloadedFor = userId;
+  keepAppShell();
   for (const { load } of loaders) void load().catch(() => undefined);
   prefetchPages(client, userId);
 }

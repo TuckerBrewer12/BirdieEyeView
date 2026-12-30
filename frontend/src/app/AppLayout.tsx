@@ -5,6 +5,7 @@ import { useAuth } from "@/context/auth";
 import { useOpenRequestCount } from "@/data/useOpenRequestCount";
 import { initialsOf, navigationFor } from "./navigation";
 import { useOnline } from "./useOnline";
+import { useShowsLastVisit } from "./useShowsLastVisit";
 import { useSignOut } from "./useSignOut";
 
 const routerLink: RenderLink = (href) => <Link to={href} />;
@@ -15,6 +16,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const signOut = useSignOut(auth);
   const { data: openRequests = 0 } = useOpenRequestCount(auth.userId ?? "");
   const online = useOnline();
+  const lastVisitNotice = useShowsLastVisit() ? "Not refreshed yet. Figures are from your last visit." : null;
+  const notice = online ? lastVisitNotice : "You’re offline. Saves wait until you’re back online.";
   const nav = navigationFor(pathname, openRequests);
   const user = {
     name: auth.name ?? "Golfer",
@@ -27,7 +30,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <AppShell
-      banner={online ? null : <OfflineBar>You’re offline. Saves wait until you’re back online.</OfflineBar>}
+      banner={notice && <OfflineBar>{notice}</OfflineBar>}
       sideNav={
         <SideNav
           items={nav.side}

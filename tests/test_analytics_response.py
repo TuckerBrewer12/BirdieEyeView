@@ -14,8 +14,7 @@ from analytics import scoring
 from analytics import achievements
 from analytics import windows
 from api.analytics_responses import _handicap_trend, analytics_response
-from api.routers import stats
-from tests.helpers import histories_of
+from tests.helpers import histories_of, stats_pages as stats
 from api.analytics_schemas import AnalyticsResponse
 from api.stats_schemas import DashboardResponse, GoalReportResponse, ScoreMix
 from models import Course, Hole, HoleScore, Round
@@ -159,7 +158,7 @@ async def test_records_and_streaks_name_the_round_they_were_set_in(season):
 @pytest.mark.asyncio
 async def test_dashboard_carries_the_trends_analytics_draws_for_the_last_20(season):
     _, db, user = season
-    dashboard = await stats.get_dashboard(user=user, db=db, histories=histories_of(db))
+    dashboard = await stats.get_dashboard(user=user, histories=histories_of(db))
     trends = await _analytics(season, limit=20)
 
     assert isinstance(dashboard, DashboardResponse)

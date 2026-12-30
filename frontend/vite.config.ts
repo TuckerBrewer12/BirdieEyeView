@@ -5,9 +5,12 @@ import tailwindcss from '@tailwindcss/vite'
 import istanbul from 'vite-plugin-istanbul'
 import { sentryVitePlugin } from '@sentry/vite-plugin'
 import path from 'path'
+import { createHash } from 'crypto'
+import { readdirSync, readFileSync } from 'fs'
+import { apiUrl, configureApiBaseUrl } from './src/lib/apiBase'
 
 const collectCoverage = process.env.VITE_COVERAGE === 'true'
-const sentryRelease = process.env.VITE_SENTRY_RELEASE || process.env.RAILWAY_GIT_COMMIT_SHA || ''
+const sentryRelease = process.env.RAILWAY_GIT_COMMIT_SHA || ''
 const sentryEnvironment = process.env.VITE_SENTRY_ENVIRONMENT || process.env.RAILWAY_ENVIRONMENT_NAME || ''
 const uploadSourceMaps = Boolean(process.env.SENTRY_AUTH_TOKEN && sentryRelease)
 
@@ -15,7 +18,7 @@ function sentrySourceMaps(): Plugin[] {
   return sentryVitePlugin({
     org: 'birdieeyeview',
     project: 'birdieeyeview-frontend',
-    release: { deploy: sentryEnvironment ? { env: sentryEnvironment } : false },
+    release: { inject: 'html', deploy: sentryEnvironment ? { env: sentryEnvironment } : false },
     sourcemaps: { delete: true },
     errorHandler: (error) => console.warn(`Sentry source map upload skipped: ${error.message}`),
   })
@@ -25,17 +28,14 @@ function isBrowserTestBuild({ command, mode }: ConfigEnv): boolean {
   return command === 'build' && mode === 'development'
 }
 
-function bundleFontsForBrowserTests(): Plugin {
-  const googleFonts = /<link\b[^>]*https:\/\/fonts\.[^>]*>\s*/g
+function connectToApiEarly(): Plugin {
   return {
-    name: 'bundle-fonts-for-browser-tests',
-    apply: (_, env) => isBrowserTestBuild(env),
-    transformIndexHtml: {
-      order: 'pre',
-      handler: (html) => ({
-        html: html.replace(googleFonts, ''),
-        tags: [{ tag: 'link', attrs: { rel: 'stylesheet', href: '/src/testing/fonts/fonts.css' }, injectTo: 'head-prepend' }],
-      }),
+    name: 'connect-to-api-early',
+    configResolved: ({ env }) => configureApiBaseUrl(env.VITE_API_BASE_URL),
+    transformIndexHtml() {
+      const api = apiUrl('/')
+      if (api === '/') return []
+      return [{ tag: 'link', attrs: { rel: 'preconnect', href: api }, injectTo: 'head-prepend' }]
     },
   }
 }
@@ -67,15 +67,45 @@ function dropBrandHarnessFromBuilds(): Plugin {
 // UTC machine. Set before Vitest starts its workers, which inherit it.
 if (process.env.VITEST) process.env.TZ = 'America/Los_Angeles'
 
+function savedDataShape(): string {
+  const hash = createHash('sha256')
+  for (const folder of ['src/types', 'src/domain', 'src/data']) {
+    const sources = readdirSync(path.resolve(__dirname, folder)).filter((file) => file.endsWith('.ts')).sort()
+    for (const file of sources) hash.update(readFileSync(path.resolve(__dirname, folder, file)))
+  }
+  return hash.digest('hex').slice(0, 12)
+}
+
+function appShellWorker(): Plugin {
+  const read = (file: string) => readFileSync(path.resolve(__dirname, 'worker', file), 'utf8')
+  return {
+    name: 'app-shell-worker',
+    apply: (_, { command, mode }) => command === 'build' && mode === 'production',
+    enforce: 'post',
+    generateBundle: {
+      order: 'post',
+      handler(_, bundle) {
+        const page = bundle['index.html']
+        if (page?.type !== 'asset') return this.error('No index.html to keep in the app shell')
+        const files = Object.keys(bundle).filter((file) => /^assets\/.*\.(js|css)$/.test(file)).sort().map((file) => `/${file}`)
+        const id = createHash('sha256').update(String(page.source)).update(files.join()).digest('hex').slice(0, 12)
+        const release = `const RELEASE = ${JSON.stringify({ id, files })};\n`
+        this.emitFile({ type: 'asset', fileName: 'sw.js', source: release + read('appShell.js') })
+        this.emitFile({ type: 'asset', fileName: 'sw-off.js', source: read('appShellOff.js') })
+      },
+    },
+  }
+}
+
 export default defineConfig({
   define: {
+    'import.meta.env.VITE_SAVED_DATA_SHAPE': JSON.stringify(process.env.LAST_VISIT_OFF === 'true' ? '' : savedDataShape()),
     __SENTRY_DEBUG__: false,
-    'import.meta.env.VITE_SENTRY_RELEASE': JSON.stringify(sentryRelease),
     'import.meta.env.VITE_SENTRY_ENVIRONMENT': JSON.stringify(sentryEnvironment),
   },
   plugins: [
-    bundleFontsForBrowserTests(),
     dropBrandHarnessFromBuilds(),
+    connectToApiEarly(),
     react(),
     tailwindcss(),
     ...(collectCoverage
@@ -99,6 +129,7 @@ export default defineConfig({
           }),
         ]
       : []),
+    appShellWorker(),
     ...(uploadSourceMaps ? sentrySourceMaps() : []),
   ],
   build: {
@@ -114,7 +145,7 @@ export default defineConfig({
     environment: 'jsdom',
     globals: false,
     setupFiles: ['./src/test-setup.ts'],
-    include: ['src/**/*.{test,spec}.{ts,tsx}', 'src/**/*Test.{ts,tsx}', 'eslint/**/*.test.js', 'server/**/*.test.js', 'scripts/**/*.test.js'],
+    include: ['src/**/*.{test,spec}.{ts,tsx}', 'src/**/*Test.{ts,tsx}', 'eslint/**/*.test.js', 'server/**/*.test.js', 'scripts/**/*.test.js', 'worker/**/*.test.js'],
     exclude: ['src/**/*.screenshot.spec.ts', 'src/**/*.ui.spec.ts', 'src/**/*.capture.spec.ts'],
     coverage: {
       provider: 'v8',

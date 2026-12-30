@@ -121,7 +121,6 @@ const pick = (rs, field) => rs.map((r) => field.split(".").reduce((o, k) => o[k]
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM || undefined,
   args: [
-    "--host-resolver-rules=MAP fonts.googleapis.com ~NOTFOUND, MAP fonts.gstatic.com ~NOTFOUND",
     `--ignore-certificate-errors-spki-list=${fs.readFileSync(`${WORK}/spki.txt`, "utf8").trim()}`,
   ],
 });

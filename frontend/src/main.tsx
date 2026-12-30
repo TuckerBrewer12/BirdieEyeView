@@ -1,10 +1,11 @@
 import "./platform/installWebAdapters"
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryCache, QueryClient, QueryClientProvider, onlineManager } from '@tanstack/react-query'
 import { SplashScreen } from '@capacitor/splash-screen'
 import { MotionGlobalConfig } from 'framer-motion'
 import './index.css'
+import { keepLastVisit } from './data/lastVisit'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider'
 import { loadMonitoring } from './platform/monitoringLoader'
@@ -31,8 +32,12 @@ function shouldRetryQuery(failureCount: number, error: unknown): boolean {
 }
 
 const KEPT_READY_MS = 24 * 60 * 60_000
+function noticeOffline(): void {
+  if (!navigator.onLine) onlineManager.setOnline(false)
+}
 
 const queryClient = new QueryClient({
+  queryCache: new QueryCache({ onError: noticeOffline }),
   defaultOptions: {
     queries: {
       staleTime: 30_000,
@@ -43,16 +48,23 @@ const queryClient = new QueryClient({
   },
 })
 
+const lastVisit = keepLastVisit(queryClient, import.meta.env.VITE_SAVED_DATA_SHAPE as string)
+
 MotionGlobalConfig.skipAnimations = navigator.webdriver
 reportQueryErrors(queryClient)
 
 void SplashScreen.hide()
 
-createRoot(document.getElementById('root')!).render(
+createRoot(document.getElementById('root')!, {
+  onUncaughtError: (error) => {
+    lastVisit.pageCrashed()
+    reportError(error)
+  },
+}).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <App />
+        <App lastVisit={lastVisit} />
       </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,

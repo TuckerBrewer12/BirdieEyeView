@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createStaticServer, loadDist } from "./staticServer.js";
 
 const ENTRY = "/assets/index-abc123.js";
+const FONT = "/assets/dm-sans-latin-abc123.woff2";
 const ENTRY_SOURCE = `export const holes = [${Array.from({ length: 200 }, (_, i) => i).join(", ")}];\n`;
 
 async function writeDist(files) {
@@ -41,6 +42,26 @@ describe("loadDist", () => {
   });
 });
 
+describe("the app shell worker", () => {
+  async function workerFrom(options) {
+    const dir = await writeDist({ "/index.html": "<html>", "/sw.js": "// on", "/sw-off.js": "// off" });
+    const server = createStaticServer(await loadDist(dir), options);
+    await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const reply = await request(server.address().port, "/sw.js");
+    await new Promise((resolve) => server.close(resolve));
+    return { body: String(reply.body), cache: reply.headers["cache-control"], type: reply.headers["content-type"] };
+  }
+  const script = { cache: "no-cache", type: "application/javascript; charset=utf-8" };
+
+  it("is checked with the server on every open", async () => {
+    expect(await workerFrom()).toEqual({ body: "// on", ...script });
+  });
+
+  it("is replaced at the same address by the one that removes it when switched off", async () => {
+    expect(await workerFrom({ appShellOff: true })).toEqual({ body: "// off", ...script });
+  });
+});
+
 describe("createStaticServer", () => {
   let server;
   let port;
@@ -51,6 +72,7 @@ describe("createStaticServer", () => {
       [ENTRY]: ENTRY_SOURCE,
       "/dot.svg": "<svg/>",
       "/site.webmanifest": "{}",
+      [FONT]: "wOF2",
     });
     server = createStaticServer(await loadDist(dir));
     await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -75,6 +97,15 @@ describe("createStaticServer", () => {
 
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("application/manifest+json");
+  });
+
+  it("serves a font as a font, uncompressed and cached for good", async () => {
+    const res = await request(port, FONT, { "accept-encoding": "br" });
+
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toBe("font/woff2");
+    expect(res.headers["content-encoding"]).toBeUndefined();
+    expect(res.headers["cache-control"]).toContain("immutable");
   });
 
   it("answers an unknown asset with 404, not index.html", async () => {

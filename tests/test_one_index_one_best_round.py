@@ -14,8 +14,7 @@ from analytics.achievements import notable_achievements
 from analytics.handicap import course_handicap
 from analytics.player_history import PlayerHistory
 from api.routers import rounds as rounds_router
-from tests.helpers import histories_of
-from api.routers import stats as stats_router
+from tests.helpers import histories_of, stats_pages as stats_router
 from models import Course, Hole, HoleScore, Round, Tee, User
 from tests.analytics_builders import history_of
 
@@ -78,7 +77,7 @@ async def test_every_screen_shows_the_golfers_own_index(golfer):
     assert index is not None
     assert index != hcap.handicap_index(rounds[-20:])
 
-    dashboard = await stats_router.get_dashboard(user=user, db=db, histories=histories_of(db))
+    dashboard = await stats_router.get_dashboard(user=user, histories=histories_of(db))
     assert dashboard.handicap_index == index
     assert dashboard.handicap_trend[-1].handicap_index == index
 
@@ -113,7 +112,7 @@ async def test_a_timeframe_narrows_the_rounds_not_the_index(golfer, monkeypatch)
 @pytest.mark.asyncio
 async def test_the_dashboards_breakdown_and_change_add_up_to_the_index_shown(golfer):
     user, _, db = golfer
-    dashboard = await stats_router.get_dashboard(user=user, db=db, histories=histories_of(db))
+    dashboard = await stats_router.get_dashboard(user=user, histories=histories_of(db))
     whs = dashboard.whs
     used = [row.differential for row in whs.rows if row.used]
     assert len(used) == whs.count_used
@@ -203,7 +202,7 @@ async def test_dashboard_analytics_and_course_page_name_the_same_best_round():
     db = _database(user, season)
     user_id = UUID(user.id)
 
-    dashboard = await stats_router.get_dashboard(user=user, db=db, histories=histories_of(db))
+    dashboard = await stats_router.get_dashboard(user=user, histories=histories_of(db))
     assert (dashboard.best_round, dashboard.best_round_id) == (74, "74-at-70")
 
     analytics = await stats_router.get_analytics(user_id, 50, None, None, db, user, histories_of(db))

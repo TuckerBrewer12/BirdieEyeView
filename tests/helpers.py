@@ -5,9 +5,11 @@ from typing import ClassVar
 from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID, uuid4
 
+from pydantic import TypeAdapter
 from starlette.requests import Request
 
 from analytics.history_cache import HistoryCache
+from api.routers import stats
 from models import Course, Hole, HoleScore, Round, Tee, User
 
 
@@ -98,6 +100,17 @@ def make_mock_database(**repositories):
 def histories_of(db) -> HistoryCache:
     db.rounds.get_stats_version = getattr(db.rounds, "get_stats_version", AsyncMock(return_value=0))
     return HistoryCache(db.rounds)
+
+
+def _read_page(route):
+    async def read(*args, **kwargs):
+        page = await route.endpoint(*args, **kwargs)
+        return TypeAdapter(route.response_model).validate_json(page.body)
+
+    return read
+
+
+stats_pages = SimpleNamespace(**{route.name: _read_page(route) for route in stats.router.routes})
 
 
 def make_asyncpg_pool():

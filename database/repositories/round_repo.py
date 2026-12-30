@@ -1,7 +1,7 @@
 import asyncpg
 from collections import defaultdict
 from datetime import date
-from typing import List, Optional
+from typing import Dict, List, Optional, Sequence
 from uuid import UUID
 
 from pydantic import ValidationError
@@ -278,6 +278,28 @@ class RoundRepositoryDB:
                 *params,
             )
             return await self._assemble_rounds(conn, rows)
+
+    async def get_round_counts(self, user_ids: Sequence[str]) -> Dict[str, int]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                "SELECT user_id, COUNT(*) AS rounds FROM users.rounds WHERE user_id = ANY($1::uuid[]) GROUP BY user_id",
+                [UUID(user_id) for user_id in user_ids],
+            )
+        return {str(row["user_id"]): row["rounds"] for row in rows}
+
+    async def get_rounds_for_users(self, user_ids: Sequence[str]) -> Dict[str, List[Round]]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT * FROM users.rounds
+                   WHERE user_id = ANY($1::uuid[])
+                   ORDER BY round_date DESC NULLS LAST, created_at DESC NULLS LAST, id DESC""",
+                [UUID(user_id) for user_id in user_ids],
+            )
+            rounds = await self._assemble_rounds(conn, rows)
+        by_user: Dict[str, List[Round]] = defaultdict(list)
+        for row, round_ in zip(rows, rounds):
+            by_user[str(row["user_id"])].append(round_)
+        return by_user
 
     async def create_round(
         self,

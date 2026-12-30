@@ -6,10 +6,9 @@ from uuid import uuid4
 import pytest
 
 import analytics.handicap as handicap
-from api.routers import stats
 from models.hole_layout import FRONT_NINE, FULL_ROUND
 from tests.analytics_builders import course, par_round, round_
-from tests.helpers import histories_of, make_mock_database, make_round_summary, make_user
+from tests.helpers import histories_of, make_mock_database, make_round_summary, make_user, stats_pages as stats
 from tests.analytics_builders import history_of
 
 START = datetime(2026, 1, 1, tzinfo=timezone.utc)
@@ -97,9 +96,8 @@ async def test_every_screen_reports_the_same_seeded_index():
     db = make_mock_database()
     db.users.get_user = AsyncMock(return_value=user)
     db.rounds.get_rounds_for_user = AsyncMock(return_value=list(reversed(history)))
-    db.rounds.get_round_summaries_for_user = AsyncMock(return_value=history)
 
-    from_dashboard = (await stats.get_dashboard(user=user, db=db, histories=histories_of(db))).handicap_index
+    from_dashboard = (await stats.get_dashboard(user=user, histories=histories_of(db))).handicap_index
     from_analytics = (await stats.get_analytics(user_id, 50, None, None, db, user, histories_of(db))).kpis.handicap_index
 
     assert from_dashboard == from_analytics == 10.0
