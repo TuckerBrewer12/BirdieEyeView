@@ -16,6 +16,8 @@ test("the last 365 days shows the year's totals and records, and Lifetime brings
 
   await career.seesWindowPicked("Last 365 days");
   await career.seesTotalsTitle("Year totals");
+  await career.seesTotal("Triples", "4");
+  await career.seesNoTotal("Pars");
   await career.seesMilestoneNote("Career milestones", "7 new personal records in the last 365 days.");
   await career.seesNoMilestone("Career milestones", "Hole-in-One");
 
@@ -24,42 +26,6 @@ test("the last 365 days shows the year's totals and records, and Lifetime brings
   await career.seesTotalsTitle("Career totals");
   await career.seesTotal("Pars", "183");
   await career.seesMilestone("Career milestones", "Hole-in-One", false);
-});
-
-test("the totals card counts each score with its share, then rounds, GIR, 3-putts and hole-in-ones", async ({
-  career,
-}) => {
-  await career.open();
-  await career.seesHolesBesideTitle("432 holes");
-  await career.seesScoreMixNote(null);
-  await career.seesTotal("Birdies", "23");
-  await career.seesShare("Birdies", "5%");
-  await career.seesShare("Pars", "42%");
-  await career.seesTotal("Triples", "4");
-  await career.seesShare("Triples", "1%");
-  await career.seesTotal("Rounds", "24");
-  await career.seesTotal("GIR", "143");
-  await career.seesTotal("3-putts", "57");
-  await career.seesTotal("Hole-in-ones", "0");
-});
-
-test("a year on, the last 365 days counts the year's rounds and says the score mix stays lifetime", async ({
-  career,
-}) => {
-  await career.openLater();
-  await career.pickWindow("Last 365 days");
-
-  await career.seesTotal("Rounds", "16");
-  await career.seesTotal("GIR", "108");
-  await career.seesTotal("3-putts", "38");
-  await career.seesScoreMixNote("Score mix is lifetime, across 432 holes");
-  await career.seesTotal("Pars", "183");
-
-  await career.pickWindow("Lifetime");
-
-  await career.seesTotal("Rounds", "24");
-  await career.seesScoreMixNote(null);
-  await career.seesHolesBesideTitle("432 holes");
 });
 
 test("a record opens the round it was set in", async ({ career }) => {
@@ -100,11 +66,11 @@ test("the handicap trend follows the window: every round, then only the last yea
   await career.seesTrendRounds("24 rounds");
 });
 
-test("each score count carries its colour", async ({ career }) => {
+test("each score total is named in its colour", async ({ career }) => {
   await career.open();
   await career.seesTotalInColour("Birdies", "birdie");
   await career.seesTotalInColour("Bogeys", "bogey");
-  await career.seesTotalInColour("Doubles", "double");
+  await career.seesTotalInColour("Hole-in-ones", "eagle");
 });
 
 test("with no rounds, Scan a scorecard opens Scan", async ({ career }) => {

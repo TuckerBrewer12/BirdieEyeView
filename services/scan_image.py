@@ -81,5 +81,5 @@ def prepare_for_ocr(path: Path, output_path: Path) -> Path:
             )
             return output_path
     except Exception as exc:  # noqa: BLE001 - OCR can still read the original upload
-        logger.warning("Image normalization failed; using original upload. file=%s err=%s", path.name, exc)
+        logger.warning("Image normalization failed; using original upload. file=%s error=%s", path.name, type(exc).__name__)
         return path
