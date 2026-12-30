@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "@/lib/api";
 import { apiUrl } from "@/lib/apiBase";
-import { setSessionToken, withAuthHeaders } from "@/lib/sessionToken";
+import { rememberSessionCheck, setSessionToken, withAuthHeaders } from "@/lib/sessionToken";
 import {
   fetchWithUserFacingError,
   getUserFacingError,
@@ -76,6 +76,7 @@ export function AuthProvider({ children, lastVisit }: { children: React.ReactNod
     try {
       const data = await api.getAuthSession();
       if (asked !== signInsAndOuts.current) return latestStateRef.current.userId ? latestStateRef.current : null;
+      rememberSessionCheck(data !== null);
       if (!data) {
         setSessionToken(null);
         updateState(EMPTY_AUTH_STATE);

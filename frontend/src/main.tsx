@@ -8,6 +8,7 @@ import './index.css'
 import { keepLastVisit } from './data/lastVisit'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider'
+import { whenStyled } from './platform/whenStyled'
 import { loadMonitoring } from './platform/monitoringLoader'
 import { reportQueryErrors } from './platform/reportQueryErrors'
 import { isMissingOrForbidden } from './lib/userFacingErrors'
@@ -55,7 +56,7 @@ reportQueryErrors(queryClient)
 
 void SplashScreen.hide()
 
-createRoot(document.getElementById('root')!, {
+whenStyled(() => createRoot(document.getElementById('root')!, {
   onUncaughtError: (error) => {
     lastVisit.pageCrashed()
     reportError(error)
@@ -68,4 +69,4 @@ createRoot(document.getElementById('root')!, {
       </ThemeProvider>
     </QueryClientProvider>
   </StrictMode>,
-)
+))

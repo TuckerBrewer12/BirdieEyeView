@@ -25,6 +25,8 @@ import { AppErrorBoundary } from "./app/AppErrorBoundary";
 import { BrandHarness } from "./brand/BrandHarness";
 import { MonitoredRoutes } from "./platform/MonitoredRoutes";
 import { whenMonitoring } from "./platform/monitoringLoader";
+import { landingWasOnScreen } from "./platform/landingOnScreen";
+import { mayHaveSession } from "./lib/sessionToken";
 import { lazyWithPreload, usePreloadAfterPageLoad } from "./lib/lazyWithPreload";
 
 const authPages = () => import("./pages/auth");
@@ -96,7 +98,7 @@ function AppRoutes() {
   const location = useLocation();
   useEffect(() => whenMonitoring((loaded) => loaded.identifyUser(userId)), [userId]);
 
-  if (loading) {
+  if (loading && (location.pathname !== "/" || mayHaveSession())) {
     return (
       <div className="flex items-center justify-center min-h-screen">
         <div className="text-muted-foreground">Loading…</div>
@@ -144,7 +146,7 @@ function SignedOutRoutes({ signedOutByUser }: { signedOutByUser: boolean }) {
   usePreloadAfterPageLoad(SIGN_IN_PAGES);
   return (
     <MonitoredRoutes>
-      <Route path="/" element={<LandingPage />} />
+      <Route path="/" element={<LandingPage alreadyOnScreen={landingWasOnScreen} />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
