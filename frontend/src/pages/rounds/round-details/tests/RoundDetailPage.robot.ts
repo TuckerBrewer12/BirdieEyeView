@@ -2,13 +2,14 @@ import { type Page } from "@playwright/test";
 import { test as base, expect } from "../../../../testing/playwright";
 import type { RoundDto } from "../../../../types/api";
 import { FakeSession } from "../../../../testing/fakes/FakeSession";
-import type { FakeBackendSeed } from "../../../../testing/fakes/FakeBackend";
+import type { FakeBackend, FakeBackendSeed } from "../../../../testing/fakes/FakeBackend";
 import { formatCourseName } from "../../../../domain/course";
 import { switchToDark } from "../../../../testing/theme";
 import { captureOptions, readyForCapture } from "../../../../testing/fullPageCapture";
 
 export class RoundDetailRobot {
   private readonly page: Page;
+  private backend: FakeBackend | null = null;
 
   constructor(page: Page) {
     this.page = page;
@@ -47,6 +48,46 @@ export class RoundDetailRobot {
     await this.page.goto(`/rounds/${round.id}`);
     await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect(this.page.getByRole("button", { name: "Rounds" })).toBeVisible();
+    return this;
+  }
+
+  async openFailing(
+    round: RoundDto,
+    seed: Omit<FakeBackendSeed, "detailRounds"> = {},
+    path = `/rounds/${round.id}`,
+  ): Promise<this> {
+    await this.page.emulateMedia({ reducedMotion: "reduce" });
+    this.backend = await FakeSession.install(this.page, { detailRounds: [round], ...seed });
+    await this.page.goto(path);
+    await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
+    await expect(this.page.getByRole("button", { name: "Rounds" })).toBeVisible();
+    return this;
+  }
+
+  loadRecovers(): this {
+    if (this.backend) this.backend.store.roundError = null;
+    return this;
+  }
+
+  async seesLoadError(message: string): Promise<this> {
+    await expect(this.page.getByRole("heading", { name: "Round", exact: true })).toBeVisible();
+    await expect(this.page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    return this;
+  }
+
+  async seesRetry(): Promise<this> {
+    await expect(this.page.getByRole("button", { name: "Retry" })).toBeEnabled();
+    return this;
+  }
+
+  async seesNoRetry(): Promise<this> {
+    await expect(this.page.getByRole("button", { name: "Rounds" })).toBeVisible();
+    await expect(this.page.getByRole("button", { name: /^Retry/ })).toHaveCount(0);
+    return this;
+  }
+
+  async retry(): Promise<this> {
+    await this.page.getByRole("button", { name: "Retry" }).click();
     return this;
   }
 

@@ -1,5 +1,5 @@
 import { defineConfig } from 'vitest/config'
-import type { Plugin } from 'vite'
+import type { ConfigEnv, Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import istanbul from 'vite-plugin-istanbul'
@@ -21,13 +21,32 @@ function sentrySourceMaps(): Plugin[] {
   })
 }
 
+function isBrowserTestBuild({ command, mode }: ConfigEnv): boolean {
+  return command === 'build' && mode === 'development'
+}
+
+function bundleFontsForBrowserTests(): Plugin {
+  const googleFonts = /<link\b[^>]*https:\/\/fonts\.[^>]*>\s*/g
+  return {
+    name: 'bundle-fonts-for-browser-tests',
+    apply: (_, env) => isBrowserTestBuild(env),
+    transformIndexHtml: {
+      order: 'pre',
+      handler: (html) => ({
+        html: html.replace(googleFonts, ''),
+        tags: [{ tag: 'link', attrs: { rel: 'stylesheet', href: '/src/testing/fonts/fonts.css' }, injectTo: 'head-prepend' }],
+      }),
+    },
+  }
+}
+
 function dropBrandHarnessFromBuilds(): Plugin {
   const app = path.resolve(__dirname, 'src/App.tsx')
   const stub = '\0brand-harness-stub'
   let replaced = false
   return {
     name: 'drop-brand-harness-from-builds',
-    apply: 'build',
+    apply: (_, env) => env.command === 'build' && !isBrowserTestBuild(env),
     enforce: 'pre',
     resolveId(source, importer) {
       if (source !== './brand/BrandHarness' || importer !== app) return null
@@ -55,6 +74,7 @@ export default defineConfig({
     'import.meta.env.VITE_SENTRY_ENVIRONMENT': JSON.stringify(sentryEnvironment),
   },
   plugins: [
+    bundleFontsForBrowserTests(),
     dropBrandHarnessFromBuilds(),
     react(),
     tailwindcss(),
@@ -75,6 +95,7 @@ export default defineConfig({
             extension: ['.ts', '.tsx'],
             requireEnv: true,
             checkProd: true,
+            forceBuildInstrument: true,
           }),
         ]
       : []),

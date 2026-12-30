@@ -50,7 +50,7 @@ export class CoursesRobot {
   }
 
   async tapCourse(name: string): Promise<this> {
-    await this.page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
+    await this.page.getByRole("button", { name, exact: true }).click();
     return this;
   }
 
@@ -77,8 +77,51 @@ export class CoursesRobot {
     return this;
   }
 
+  private row(name: string) {
+    return this.page.locator("[data-slot=course-preview]").filter({ hasText: name });
+  }
+
   async seesRecord(name: string, record: string): Promise<this> {
-    await expect(this.page.getByRole("button", { name: new RegExp(`^${name}.*${record}`) })).toBeVisible();
+    await expect(this.row(name)).toContainText(record);
+    return this;
+  }
+
+  async sortBy(label: string): Promise<this> {
+    await this.openSortMenu();
+    await this.page
+      .getByRole("menuitemradio", { name: label, exact: true })
+      .or(this.page.locator("[data-slot=sheet-option]").getByText(label, { exact: true }))
+      .click();
+    return this;
+  }
+
+  async openSortMenu(): Promise<this> {
+    await this.page.getByRole("button", { name: /^Sort by(: .+)?$/ }).click();
+    return this;
+  }
+
+  async seesSortMenu(): Promise<this> {
+    await expect(this.page.locator("[data-slot=picker-options]")).toBeVisible();
+    return this;
+  }
+
+  async seesFirstCourse(name: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=course-preview]").first()).toContainText(name);
+    return this;
+  }
+
+  async seesBadge(name: string, label: string): Promise<this> {
+    await expect(this.row(name).getByRole("button", { name: label, exact: true })).toBeVisible();
+    return this;
+  }
+
+  async tapBadge(name: string, label: string): Promise<this> {
+    await this.row(name).getByRole("button", { name: label, exact: true }).click();
+    return this;
+  }
+
+  async seesBadgeNote(note: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=record-badge-detail]")).toContainText(note);
     return this;
   }
 

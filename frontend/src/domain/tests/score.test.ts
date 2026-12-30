@@ -5,8 +5,10 @@ import {
   formatAverageToParTenths,
   playedScoreKinds,
   scoreKind,
+  scoreCountsFromTotals,
   scoreKindCountLabel,
   scoreKindLabel,
+  scoreKindManyLabel,
   scoreMixFrom,
   strokesToPar,
   toParLabel,
@@ -17,6 +19,30 @@ describe("scoreMixFrom", () => {
     expect(
       scoreMixFrom({ eagle: 1, birdie: 2, par: 3, bogey: 4, double_bogey: 5, triple_bogey: 6, quad_bogey: 7 }),
     ).toEqual({ eagle: 1, birdie: 2, par: 3, bogey: 4, double: 5, triple: 6, quad: 7 });
+  });
+});
+
+describe("scoreCountsFromTotals", () => {
+  it("counts albatrosses with eagles and reads each bogey bucket as its kind", () => {
+    expect(
+      scoreCountsFromTotals({
+        total_albatrosses: 1,
+        total_eagles: 2,
+        total_birdies: 3,
+        total_pars: 4,
+        total_bogeys: 5,
+        total_double_bogeys: 6,
+        total_triple_bogeys: 7,
+        total_quad_bogeys_plus: 8,
+      }),
+    ).toEqual({ eagle: 3, birdie: 3, par: 4, bogey: 5, double: 6, triple: 7, quad: 8 });
+  });
+});
+
+describe("scoreKindManyLabel", () => {
+  it("names each kind in the plural", () => {
+    expect(scoreKindManyLabel("birdie")).toBe("Birdies");
+    expect(scoreKindManyLabel("triple")).toBe("Triples");
   });
 });
 

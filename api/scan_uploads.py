@@ -30,7 +30,7 @@ def _initialize_heic_decoder() -> bool:
 
         register_heif_opener()
     except Exception as exc:  # noqa: BLE001
-        logger.warning("HEIC/HEIF decoder initialization failed: %s", exc)
+        logger.warning("HEIC/HEIF decoder initialization failed: error=%s", type(exc).__name__)
         return False
 
     registered_extensions = Image.registered_extensions()

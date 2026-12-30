@@ -14,6 +14,7 @@ const mimeTypes = {
   ".mjs": "application/javascript; charset=utf-8",
   ".css": "text/css; charset=utf-8",
   ".json": "application/json; charset=utf-8",
+  ".webmanifest": "application/manifest+json; charset=utf-8",
   ".svg": "image/svg+xml",
   ".png": "image/png",
   ".jpg": "image/jpeg",
@@ -24,7 +25,7 @@ const mimeTypes = {
   ".txt": "text/plain; charset=utf-8",
 };
 
-const compressible = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".txt"]);
+const compressible = new Set([".html", ".js", ".mjs", ".css", ".json", ".webmanifest", ".svg", ".txt"]);
 
 const IMMUTABLE = "public, max-age=31536000, immutable";
 const REVALIDATE = "no-cache";

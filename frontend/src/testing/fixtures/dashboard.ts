@@ -84,6 +84,25 @@ export const populatedDashboard: DashboardDto = {
   rounds_this_year: 4,
 };
 
+// Rounds with no course rating or slope: each differential is the score to par, and the sheet says so.
+export const unratedDashboard: DashboardDto = {
+  ...populatedDashboard,
+  whs: {
+    rows: [
+      { round_index: 5, course_name: "Muni", course_rating: null, slope_rating: null, score: 80, differential: 8, used: false },
+      { round_index: 4, course_name: "Half Moon Bay", course_rating: null, slope_rating: null, score: 78, differential: 6, used: false },
+      { round_index: 3, course_name: "Half Moon Bay", course_rating: null, slope_rating: null, score: 72, differential: 0, used: false },
+      { round_index: 2, course_name: "Blue Rock", course_rating: null, slope_rating: null, score: 69, differential: -3, used: true },
+      { round_index: 1, course_name: "Scanned Scorecard", course_rating: null, slope_rating: null, score: 85, differential: 13, used: false },
+    ],
+    window_size: 5,
+    count_used: 1,
+    adjustment: 0,
+    diff_avg: -3,
+    has_rated_rounds: false,
+  },
+};
+
 export const emptyDashboard: DashboardDto = {
   ...populatedDashboard,
   best_round: null,

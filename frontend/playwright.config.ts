@@ -25,7 +25,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 3 : undefined,
+  workers: process.env.CI ? 4 : undefined,
   reporter,
   timeout: 30_000,
   expect: {
@@ -42,7 +42,7 @@ export default defineConfig({
     trace: "on-first-retry",
   },
   webServer: {
-    command: "npm run dev -- --host 127.0.0.1 --port 5174",
+    command: "npm run serve:browser-tests",
     url: "http://127.0.0.1:5174",
     reuseExistingServer: false,
     timeout: 120_000,

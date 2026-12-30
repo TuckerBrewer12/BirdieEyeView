@@ -44,14 +44,8 @@ FRIEND_REQUEST_CONFLICTS = (
 
 
 @router.get("/{user_id}", response_model=UserResponse)
-async def get_user(
-    db: DatabaseManager = Depends(get_db),
-    user: User = Depends(get_self),
-):
-    found = await db.users.get_user(str(user.id))
-    if not found:
-        raise HTTPException(404, USER_NOT_FOUND)
-    return found
+async def get_user(user: User = Depends(get_self)):
+    return user
 
 
 @router.patch("/{user_id}", response_model=UserResponse, dependencies=[Depends(warm_stats_afterwards)])
@@ -102,7 +96,7 @@ async def create_user_tee(
     except DuplicateError:
         raise HTTPException(409, USER_TEE_EXISTS.format(name=req.name)) from None
     except IntegrityError as error:
-        logger.info("User tee rejected: %s", error)
+        logger.info("User tee rejected: error=%s", type(error.__cause__ or error).__name__)
         raise HTTPException(422, USER_TEE_INVALID) from error
 
 
@@ -124,7 +118,7 @@ async def update_user_tee(
     except DuplicateError as error:
         raise HTTPException(409, USER_TEE_NAME_TAKEN) from error
     except IntegrityError as error:
-        logger.info("User tee rejected: %s", error)
+        logger.info("User tee rejected: error=%s", type(error.__cause__ or error).__name__)
         raise HTTPException(422, USER_TEE_INVALID) from error
     if tee is None:
         raise HTTPException(404, USER_TEE_NOT_FOUND)

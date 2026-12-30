@@ -2,7 +2,7 @@ name: UI Test Checker
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
+    types: [opened, reopened, ready_for_review]
     paths:
       - "frontend/src/pages/**"
       - "frontend/src/testing/**"
@@ -44,25 +44,13 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Skip if unchanged since the last run
-        id: gate
-        if: github.event.action == 'synchronize'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          HEAD_REF: ${{ github.head_ref }}
-        run: python3 .github/review-bots/gate.py $BOT_PATHSPEC
-
       - name: Install Cursor CLI
-        if: steps.gate.outputs.skip != 'true'
         run: |
           curl https://cursor.com/install -fsS | bash
           echo "$HOME/.cursor/bin" >> "$GITHUB_PATH"
 
       - name: Review
         id: review
-        if: steps.gate.outputs.skip != 'true'
         env:
           BOT_NAME: "🧪 UI Test Checker"
           BOT_PROMPT: .github/review-bots/ui-test-checker.md

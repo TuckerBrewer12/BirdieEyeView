@@ -35,6 +35,7 @@ export const palette = {
     950: "#08130c",
   },
   forest: { 700: "#2d7a3a", 750: "#2d4c3b", 800: "#1e3d25" },
+  paper: { 50: "#fbf8ef" },
   denim: { 500: "#3d6fb6", 700: "#2457a6" },
   gray: { 100: "#f3f4f6", 200: "#e5e7eb", 600: "#4b5563", 700: "#374151" },
   slate: { 600: "#475569", 900: "#0f172a" },
@@ -50,6 +51,16 @@ export const palette = {
   blue: { 100: "#dbeafe", 400: "#60a5fa", 600: "#2563eb", 800: "#1e40af" },
   violet: { 100: "#ede9fe", 200: "#ddd6fe", 600: "#7c3aed", 800: "#5b21b6", 900: "#4c1d95" },
   silver: { 300: "#c0c6cc" },
+  // Dark mode score text: each score's own colour a step lighter, every one 4.5:1 or more on the card and the page.
+  scoreDark: {
+    eagle: "#e28a0a",
+    birdie: "#06b482",
+    par: "#949fae",
+    bogey: "#f94840",
+    double: "#4a84fe",
+    triple: "#b28af4",
+    quad: "#906ee8",
+  },
 } as const;
 
 const {
@@ -59,6 +70,7 @@ const {
   charcoal,
   fairway,
   forest,
+  paper,
   denim,
   gray,
   slate,
@@ -74,6 +86,7 @@ const {
   blue,
   violet,
   silver,
+  scoreDark,
 } = palette;
 
 export interface Alias {
@@ -120,6 +133,7 @@ const light = {
   border: sage[200],
   borderStrong: sage[300],
   input: sage[450],
+  fieldFill: alias("card"),
   ring: alias("primary"),
   primary: fairway[700],
   primaryHover: fairway[800],
@@ -155,6 +169,12 @@ const light = {
   sidebar: {
     DEFAULT: forest[800],
     foreground: white,
+  },
+
+  brandMark: {
+    paper: paper[50],
+    ink: fairway[700],
+    birdie: emerald[700],
   },
 
   score: {
@@ -217,7 +237,9 @@ export const modes = {
     mutedForeground: charcoal[400],
     border: charcoal[800],
     borderStrong: charcoal[700],
-    input: alias("border-strong"),
+    input: sage[500],
+    // Mixed with border-strong, not input, so the dark field fill stays as dark as before input got lighter.
+    fieldFill: mix("card", "border-strong", 35),
     primary: fairway[400],
     primaryHover: fairway[300],
     primaryForeground: fairway[950],
@@ -233,6 +255,15 @@ export const modes = {
       danger: { text: red[400] },
     },
     chart: { series2: blue[400], grid: charcoal[850], reference: charcoal[400], muted: charcoal[700], bar: charcoal[700] },
+    score: {
+      eagle: { text: scoreDark.eagle },
+      birdie: { text: scoreDark.birdie },
+      par: { text: scoreDark.par },
+      bogey: { text: scoreDark.bogey },
+      double: { text: scoreDark.double },
+      triple: { text: scoreDark.triple },
+      quad: { text: scoreDark.quad },
+    },
   }),
 };
 
@@ -325,6 +356,7 @@ export const space = {
   "action-bar": 73,
   "page-end-action-bar": "calc(var(--brand-space-page-end-phone) + var(--brand-space-action-bar))",
   "page-end-pinned": "calc(var(--brand-space-action-bar) + 3rem)",
+  "offline-bar": 34,
 };
 
 export const radiusBase = "0.5rem";
@@ -366,6 +398,10 @@ export const size = {
   "icon-xs": 11,
   "icon-sm": 13,
   "icon-md": 18,
+  "icon-lg": 24,
+  "badge-sm": 26,
+  "nav-lift": 26,
+  "nav-featured-icon": 26,
   "sparkline-card": 150,
   "sparkline-mini": 44,
   "hole-w": 30,
@@ -426,6 +462,8 @@ export const shadow = {
   sm: "0 1px 3px 0 var(--shadow), 0 1px 2px -1px var(--shadow)",
   md: "0 4px 6px -1px var(--shadow), 0 2px 4px -2px var(--shadow)",
   lg: "0 10px 15px -3px var(--shadow), 0 4px 6px -4px var(--shadow)",
+  "surface-near": "0 1px 2px var(--surface-shadow-near)",
+  autofill: "inset 0 0 0 100vmax var(--field-fill)",
 };
 
 export const gridColumns = {
@@ -434,19 +472,22 @@ export const gridColumns = {
   "scan-manual": "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)",
   "handicap-breakdown": "1fr auto auto auto",
   "last-round": "minmax(0, 1fr) 23.75rem",
-  "round-row": "3.25rem minmax(0, 1fr) minmax(0, 1.3fr) 2.5rem 2.5rem",
+  "round-row": "3.25rem minmax(0, 1fr) minmax(0, 1.3fr) 2.5rem 3rem",
+  "preview-phone": "minmax(0, 1fr) auto",
+  "round-list": "3.25rem minmax(0, 1fr) auto 1rem",
   "dashboard-cards": "repeat(3, minmax(0, 1fr)) 1.15fr",
   "round-summary": "1.1fr 1fr 1fr 1fr 1.6fr",
   "round-summary-phone": "1.3fr 1fr 1fr 1fr",
   "round-detail": "minmax(0, 1.35fr) minmax(0, 1fr)",
   "versus-row": "minmax(0, 1fr) 2.75rem 2.75rem 3.25rem",
-  "course-row": "minmax(0, 1fr) 9.375rem 10.625rem 1rem",
+  "course-row": "minmax(0, 1fr) 10rem 13.75rem 1rem",
   "course-record": "minmax(0, 1fr) minmax(0, 1.4fr)",
   "analytics-pair": "minmax(0, 1fr) minmax(0, 1.6fr)",
   "analytics-putting": "minmax(0, 1.4fr) minmax(0, 1fr)",
   "analytics-goal": "17.5rem minmax(0, 1fr)",
   "par-bar": "2.75rem minmax(0, 1fr) 2.75rem",
   "peak-table": "minmax(0, 1fr) 4.375rem 4.375rem 5rem",
+  "peak-table-phone": "minmax(0, 1fr) 2.75rem 3.5rem 3.25rem",
   "state-grid": "6rem repeat(2, minmax(0, 1fr))",
 };
 
@@ -461,6 +502,11 @@ export const containers = {
 };
 
 type Ease = [number, number, number, number];
+
+export const popover = {
+  offset: 8,
+  edge: 12,
+};
 
 export const motion = {
   hoverScale: 1.015,
@@ -580,7 +626,7 @@ export const chart = {
     flatSpan: 1,
     stroke: 3,
     strokeSecondary: 2.5,
-    dot: 6.4,
+    dot: 4,
     dotHover: 8.5,
     maxDots: 30,
     xTicks: 6,
@@ -594,7 +640,7 @@ export const chart = {
     referenceLift: 6,
     windowMin: 5,
   },
-  tooltipFlip: 0.65,
+  tooltipGap: 12,
   holes: {
     width: px(size["chart-wide"]),
     minWidth: px(size["chart-flow"]),

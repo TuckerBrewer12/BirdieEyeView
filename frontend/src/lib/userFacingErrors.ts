@@ -2,6 +2,19 @@ export function messageFrom(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
 }
 
+export class HttpError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
+export function isMissingOrForbidden(err: unknown): boolean {
+  return err instanceof HttpError && (err.status === 403 || err.status === 404);
+}
+
 export const USER_FACING_ERRORS = {
   request: "We couldn't complete your request. Please try again.",
   account: "We couldn't complete this account request. Please try again.",
