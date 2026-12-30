@@ -6,10 +6,9 @@ from uuid import uuid4
 import pytest
 
 import analytics.handicap as handicap
-from api.routers import stats
 from models.hole_layout import FRONT_NINE, FULL_ROUND
 from tests.analytics_builders import course, par_round, round_
-from tests.helpers import histories_of, make_mock_database, make_round_summary, make_user
+from tests.helpers import histories_of, make_mock_database, make_round_summary, make_user, stats_pages as stats
 from tests.analytics_builders import history_of
 
 START = datetime(2026, 1, 1, tzinfo=timezone.utc)

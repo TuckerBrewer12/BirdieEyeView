@@ -14,8 +14,7 @@ from analytics.achievements import notable_achievements
 from analytics.handicap import course_handicap
 from analytics.player_history import PlayerHistory
 from api.routers import rounds as rounds_router
-from tests.helpers import histories_of
-from api.routers import stats as stats_router
+from tests.helpers import histories_of, stats_pages as stats_router
 from models import Course, Hole, HoleScore, Round, Tee, User
 from tests.analytics_builders import history_of
 

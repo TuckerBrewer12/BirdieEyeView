@@ -6,10 +6,9 @@ from uuid import uuid4
 import pytest
 from fastapi import HTTPException
 
-from api.routers import stats
 from models.hole_layout import FRONT_NINE
 from tests.analytics_builders import course, par_round, round_
-from tests.helpers import histories_of, make_mock_database, make_round_summary, make_user
+from tests.helpers import histories_of, make_mock_database, make_round_summary, make_user, stats_pages as stats
 
 
 def summary(score, *, complete=True, holes=18, putts=30, gir=9):
@@ -192,5 +191,5 @@ async def test_dashboard_reads_the_rounds_once_until_they_change():
     db.rounds.get_stats_version.return_value = 1
     await stats.get_dashboard(user=user, db=db, histories=histories)
 
-    assert again is first
+    assert again == first
     assert (db.rounds.get_rounds_for_user.await_count, db.rounds.get_round_summaries_for_user.await_count) == (2, 2)

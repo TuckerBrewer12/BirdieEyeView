@@ -14,8 +14,7 @@ from analytics import scoring
 from analytics import achievements
 from analytics import windows
 from api.analytics_responses import _handicap_trend, analytics_response
-from api.routers import stats
-from tests.helpers import histories_of
+from tests.helpers import histories_of, stats_pages as stats
 from api.analytics_schemas import AnalyticsResponse
 from api.stats_schemas import DashboardResponse, GoalReportResponse, ScoreMix
 from models import Course, Hole, HoleScore, Round
