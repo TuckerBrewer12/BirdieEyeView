@@ -22,7 +22,7 @@ if [[ -n "$literal_hits" ]]; then
 fi
 
 echo "[2/5] Scanning tracked files for direct credential assignments..."
-ASSIGNMENT_PATTERNS='((GOOGLE_API_KEY|MISTRAL_API_KEY|OPENAI_API_KEY|GOLFCOURSE_API_KEY|DATABASE_URL|SECRET_KEY|JWT_SECRET|SMTP_PASSWORD)\s*[:=]\s*["'"'"'"][^"'"'"'"]{6,}["'"'"'"])'
+ASSIGNMENT_PATTERNS='((GOOGLE_API_KEY|MISTRAL_API_KEY|PADDLE_OCR_API_KEY|OPENAI_API_KEY|GOLFCOURSE_API_KEY|DATABASE_URL|SECRET_KEY|JWT_SECRET|SMTP_PASSWORD)\s*[:=]\s*["'"'"'"][^"'"'"'"]{6,}["'"'"'"])'
 assignment_hits="$(
   git ls-files -z | xargs -0 rg -n --pcre2 "$ASSIGNMENT_PATTERNS" 2>/dev/null \
   | rg -v '(^|/)\.env\.example:' \
@@ -35,7 +35,7 @@ if [[ -n "$assignment_hits" ]]; then
 fi
 
 echo "[3/5] Ensuring frontend never references backend secret env vars..."
-FRONTEND_SECRET_PATTERNS='(MISTRAL_API_KEY|GOOGLE_API_KEY|OPENAI_API_KEY|GOLFCOURSE_API_KEY|SECRET_KEY|DATABASE_URL|JWT_SECRET|SMTP_PASSWORD|VITE_[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD))'
+FRONTEND_SECRET_PATTERNS='(MISTRAL_API_KEY|PADDLE_OCR_API_KEY|GOOGLE_API_KEY|OPENAI_API_KEY|GOLFCOURSE_API_KEY|SECRET_KEY|DATABASE_URL|JWT_SECRET|SMTP_PASSWORD|VITE_[A-Z0-9_]*(KEY|TOKEN|SECRET|PASSWORD))'
 frontend_secret_hits="$(git ls-files -z frontend | xargs -0 rg -n --pcre2 "$FRONTEND_SECRET_PATTERNS" 2>/dev/null || true)"
 if [[ -n "$frontend_secret_hits" ]]; then
   echo "FAILED: frontend appears to reference sensitive variables:"

@@ -223,7 +223,7 @@ def test_extraction_returns_safe_failure_category_without_changing_public_detail
     client.app.dependency_overrides[get_optional_current_user] = lambda: None
 
     async def unavailable_provider(path, diagnostics=None):
-        raise EnvironmentError("MISTRAL_API_KEY=secret")
+        raise EnvironmentError("PADDLE_OCR_API_KEY=secret")
 
     monkeypatch.setattr(scan, "read_scorecard", unavailable_provider)
     response = client.post("/api/scan/extract", files={"file": ("card.png", image_bytes(), "image/png")})

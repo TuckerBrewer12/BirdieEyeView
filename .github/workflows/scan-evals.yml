@@ -45,7 +45,8 @@ jobs:
       - name: Run live scan evaluation
         id: evaluate
         env:
-          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          PADDLE_OCR_URL: ${{ secrets.PADDLE_OCR_URL }}
+          PADDLE_OCR_API_KEY: ${{ secrets.PADDLE_OCR_API_KEY }}
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           SCAN_EVAL_RUN_ID: ${{ github.run_id }}-${{ github.run_attempt }}
           SCAN_EVAL_BRANCH: ${{ github.event.pull_request.head.ref }}
@@ -69,7 +70,7 @@ jobs:
           )
           stdout, stderr = result.stdout, result.stderr
           # Artifact contents are not covered by GitHub's log masking.
-          for name in ('MISTRAL_API_KEY', 'GOOGLE_API_KEY'):
+          for name in ('PADDLE_OCR_API_KEY', 'GOOGLE_API_KEY'):
               if secret := os.environ.get(name):
                   stdout = stdout.replace(secret, '[REDACTED]')
                   stderr = stderr.replace(secret, '[REDACTED]')
@@ -81,7 +82,7 @@ jobs:
           results_path = path.parent / 'results.json'
           if results_path.exists():
               try:
-                  secrets = [os.environ.get(key) for key in ('MISTRAL_API_KEY', 'GOOGLE_API_KEY')]
+                  secrets = [os.environ.get(key) for key in ('PADDLE_OCR_API_KEY', 'GOOGLE_API_KEY')]
                   payload = validate(redact_payload(load(results_path), secrets))
                   results_path.write_bytes(encode(payload))
                   summary_path = path.parent / 'summary.md'

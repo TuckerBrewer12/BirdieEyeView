@@ -121,7 +121,7 @@ Wait for explicit approval before making code changes. Approval can be natural l
 Respect this repository's backend architecture:
 
 - Backend: FastAPI, asyncpg, PostgreSQL schemas `courses` and `users`, Pydantic v2 models.
-- Scan extraction: `services/mistral_ocr_service.py`, `services/gemini_table_merger.py`, and `services/mistral_scorecard_parser.py`, orchestrated by `services/scan_ocr.py` and assembled in `services/scan_assembly.py`; `api/routers/scan.py` owns the HTTP side. The old `llm/` package is gone; do not follow references to it.
+- Scan extraction: `services/paddle_ocr_service.py`, `services/mistral_ocr_service.py`, `services/gemini_table_merger.py`, and `services/mistral_scorecard_parser.py`, orchestrated by `services/scan_ocr.py` and assembled in `services/scan_assembly.py`; `api/routers/scan.py` owns the HTTP side. The old `llm/` package is gone; do not follow references to it.
 - Scan accuracy: a change in `$parser-eval`'s scope takes its baseline before the first edit and passes its comparison before it is done.
 - Business logic: `services/scan_service.py` and the other `services/` workflows.
 - API request models: `api/request_models.py` and `api/schemas.py`.

@@ -74,7 +74,8 @@ def test_main_selects_requested_suite(argv, manifest_name, suite, monkeypatch, c
 
     monkeypatch.setattr(quick_eval, "load_dotenv", lambda *args: None)
     monkeypatch.setattr(quick_eval, "run_suite", fake_run_suite)
-    monkeypatch.setenv("MISTRAL_API_KEY", "test-mistral")
+    monkeypatch.setenv("PADDLE_OCR_URL", "https://ocr.test")
+    monkeypatch.setenv("PADDLE_OCR_API_KEY", "test-mistral")
     monkeypatch.setenv("GOOGLE_API_KEY", "test-google")
 
     assert quick_eval.main(argv) == 0
@@ -308,7 +309,7 @@ async def test_runner_drives_the_real_scan_routes_with_a_captured_ocr_response(m
     async def unmerged(markdown, diagnostics=None):
         return markdown
 
-    monkeypatch.setattr(scan_ocr.MistralOCRService, "ocr_file", captured_ocr)
+    monkeypatch.setattr(scan_ocr.PaddleOCRService, "ocr_file", captured_ocr)
     monkeypatch.setattr(scan_ocr, "merge_split_tables", unmerged)
 
     run = await run_suite(cases)
@@ -402,7 +403,8 @@ def test_main_writes_structured_outputs_without_live_calls(monkeypatch,tmp_path,
     monkeypatch.setattr(quick_eval,'run_suite',fake_run)
     monkeypatch.setattr(quick_eval,'load_cases',lambda *args: [case])
     monkeypatch.setattr(quick_eval,'load_dotenv',lambda *args: None)
-    monkeypatch.setenv('MISTRAL_API_KEY','fake-key-mistral')
+    monkeypatch.setenv("PADDLE_OCR_URL", "https://ocr.test")
+    monkeypatch.setenv("PADDLE_OCR_API_KEY", 'fake-key-mistral')
     monkeypatch.setenv('GOOGLE_API_KEY','fake-key-google')
     assert quick_eval.main(['--results-json',str(tmp_path/'r.json'),'--summary-markdown',str(tmp_path/'summary.md')]) == 0
     assert json.loads((tmp_path/'r.json').read_text())['summary']['perfect'] == 1
@@ -437,7 +439,8 @@ def test_failed_structured_export_warns_but_keeps_the_eval_exit_code(monkeypatch
     monkeypatch.setattr(quick_eval, 'run_suite', fake_run)
     monkeypatch.setattr(quick_eval, 'load_cases', lambda *args: [case])
     monkeypatch.setattr(quick_eval, 'load_dotenv', lambda *args: None)
-    monkeypatch.setenv('MISTRAL_API_KEY', 'fake-key-mistral')
+    monkeypatch.setenv("PADDLE_OCR_URL", "https://ocr.test")
+    monkeypatch.setenv("PADDLE_OCR_API_KEY", 'fake-key-mistral')
     monkeypatch.setenv('GOOGLE_API_KEY', 'fake-key-google')
 
     assert quick_eval.main(['--results-json', str(stale)]) == 0

@@ -22,7 +22,7 @@ This app now includes runtime security controls, but infra hardening still matte
   - `SECRET_KEY`
   - `DATABASE_URL` credentials
   - `GOOGLE_API_KEY`
-  - `MISTRAL_API_KEY`
+  - `PADDLE_OCR_API_KEY`
   - `GOLFCOURSE_API_KEY`
 - Run `bash scripts/security/scan_secrets.sh` before push.
 - CI also enforces secret scanning via `.github/workflows/secret-scan.yml`.

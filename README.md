@@ -32,7 +32,7 @@ Golfers fill in paper cards differently, and the scanner reads the common ways. 
 
 ```mermaid
 flowchart LR
-    A[Photo] --> B[Mistral OCR<br/>tables as HTML]
+    A[Photo] --> B[PaddleOCR-VL<br/>tables as HTML]
     B --> C[Table clean-up<br/>merged cells, row alignment]
     C --> D[Gemini Flash-Lite<br/>stitch split front/back nines]
     D --> E[Validator<br/>reject a bad merge]
@@ -41,7 +41,7 @@ flowchart LR
     G --> H[Review screen<br/>unsure cells flagged]
 ```
 
-Mistral OCR reads the card into tables. Gemini stitches a card printed in two halves back into one table, and a validator rejects any merge that doesn't line up. From there, extracting the course information and your score(s) is plain code.
+PaddleOCR-VL, an open 1B model running on Modal, reads the card into tables. Gemini stitches a card printed in two halves back into one table, and a validator rejects any merge that doesn't line up. From there, extracting the course information and your score(s) is plain code.
 
 Here's a real card from the eval set. Two golfers, G and T, scores written to par, with shots to green and putts under each score row:
 
@@ -66,4 +66,4 @@ To run, add the `run-scan-evals` label to a PR. Each run is saved as JSON on the
 
 ## Built with
 
-FastAPI, PostgreSQL (asyncpg) and Pydantic on the backend; React, TypeScript, Vite and Tailwind on the frontend, with D3 for the charts. Scanning uses Mistral OCR and Gemini 3.1 Flash-Lite, and course data comes from GolfCourseAPI.
+FastAPI, PostgreSQL (asyncpg) and Pydantic on the backend; React, TypeScript, Vite and Tailwind on the frontend, with D3 for the charts. Scanning uses PaddleOCR-VL and Gemini 3.1 Flash-Lite, and course data comes from GolfCourseAPI.
