@@ -102,7 +102,7 @@ export function useRoundsPageViewModel(
     (roundId: string) => {
       if (fetchedAhead.current.size >= MOST_FETCHED_AHEAD) return;
       fetchedAhead.current.add(roundId);
-      void queryClient.prefetchQuery(roundQuery(roundId, repository));
+      void queryClient.prefetchQuery({ ...roundQuery(roundId, repository), staleTime: "static" });
     },
     [queryClient, repository],
   );
