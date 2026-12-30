@@ -133,6 +133,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (email: string, password: string) => {
     const data = await callAuth<AuthUserDto>("/login", { email, password });
     sessionKnown.current = true;
+    setLoading(false);
     setSessionToken(data.access_token ?? null);
     setSignedOutByUser(false);
     setState(authStateFrom(data));
