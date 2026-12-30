@@ -143,6 +143,13 @@ test("load more reveals the remaining rounds", async ({ rounds }) => {
   await rounds.seesCourse("Course 1");
 });
 
+test("a loaded course is found without waiting for the server", async ({ rounds }) => {
+  await rounds.openThenLoseConnection(storedRounds, { courses: searchableCourses });
+  await rounds.openLinkFor("Scanned Scorecard");
+  await rounds.searchCourses("Pebble");
+  await rounds.seesCourseResult("Pebble Beach");
+});
+
 test("a one-character course query clears the results instead of searching", async ({ rounds }) => {
   await rounds.open(storedRounds, { courses: searchableCourses });
   await rounds.openLinkFor("Scanned Scorecard");
