@@ -56,6 +56,8 @@ export function hasScoreMix(mix: ScoreMix): boolean {
 
 export interface WhsRound {
   roundIndex: number;
+  roundId: string | null;
+  date: string | null;
   courseName: string | null;
   courseRating: number | null;
   slopeRating: number | null;
@@ -77,6 +79,8 @@ export function whsFrom(dto: WhsBreakdownDto): WhsBreakdown {
   return {
     rows: dto.rows.map((row) => ({
       roundIndex: row.round_index,
+      roundId: row.round_id,
+      date: row.date,
       courseName: row.course_name,
       courseRating: row.course_rating,
       slopeRating: row.slope_rating,
