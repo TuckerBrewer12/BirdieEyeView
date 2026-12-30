@@ -1,4 +1,5 @@
 import { takeHeadStart } from "./takeHeadStart";
+import { checkConnectionsUntilAnswered } from "./connectionCheck";
 
 export function messageFrom(err: unknown, fallback: string): string {
   return err instanceof Error ? err.message : fallback;
@@ -32,11 +33,15 @@ export async function fetchWithUserFacingError(
   input: RequestInfo | URL,
   init?: RequestInit,
   fallback: string = USER_FACING_ERRORS.request,
+  safeToSendTwice: boolean = init?.method !== "POST",
 ): Promise<Response> {
+  const stopChecking = safeToSendTwice ? checkConnectionsUntilAnswered() : undefined;
   try {
     return await (takeHeadStart(String(input), init) ?? fetch(input, init));
   } catch {
     throw new Error(fallback);
+  } finally {
+    stopChecking?.();
   }
 }
 
