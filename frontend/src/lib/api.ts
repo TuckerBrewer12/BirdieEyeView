@@ -44,16 +44,19 @@ interface RequestOptions {
   method?: Method;
   body?: unknown;
   fallback?: string;
+  safeToSendTwice?: boolean;
 }
 
-async function send(path: string, { method = "GET", body, fallback }: RequestOptions = {}): Promise<Response> {
+async function send(path: string, {
+  method = "GET", body, fallback, safeToSendTwice,
+}: RequestOptions = {}): Promise<Response> {
   const hasBody = body !== undefined;
   const res = await fetchWithUserFacingError(apiUrl(`/api${path}`), {
     method,
     credentials: "include",
     headers: withAuthHeaders(hasBody ? { "Content-Type": "application/json" } : {}),
     ...(hasBody && { body: JSON.stringify(body) }),
-  }, fallback);
+  }, fallback, safeToSendTwice);
   if (!res.ok) {
     throw new HttpError(res.status, await getUserFacingError(res, fallback));
   }
@@ -90,7 +93,7 @@ async function postForm(
     headers: withAuthHeaders(),
     body: form,
     signal,
-  }, fallback);
+  }, fallback, true);
 }
 
 function isReportError(payload: unknown): payload is ScanReportErrorDto {
@@ -186,7 +189,9 @@ export const api = {
     putJSON<RoundDto>(`/rounds/${roundId}`, changes),
 
   linkCourse: (roundId: string, courseId: string) =>
-    postJSON<RoundSummaryDto>(`/rounds/${roundId}/link-course`, { course_id: courseId }),
+    requestJSON<RoundSummaryDto>(`/rounds/${roundId}/link-course`, {
+      method: "POST", body: { course_id: courseId }, safeToSendTwice: true,
+    }),
 
   deleteRound: async (roundId: string): Promise<void> => {
     await send(`/rounds/${roundId}`, { method: "DELETE", fallback: USER_FACING_ERRORS.deleteRound });
