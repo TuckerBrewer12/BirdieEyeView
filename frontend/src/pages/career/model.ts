@@ -1,5 +1,4 @@
-import { buildRadarData, shapeFrom, trendPointsFrom, type RadarEntry, type RoundTrendPoint } from "@/domain";
-import { playedScoreKinds, scoreCountsFromTotals, type ScoreKind } from "@/domain/score";
+import { buildRadarData, shapeFrom, trendPointsFrom, type RadarEntry, type RoundTrendPoint, type ScoreMix } from "@/domain";
 import type { AnalyticsFilters } from "@/domain/analyticsFilters";
 import type { AnalyticsDto, MilestoneAchievementDto, MilestoneEventDto, NotableAchievementsDto } from "@/types/api";
 
@@ -31,23 +30,22 @@ export interface CareerRecord {
   event: CareerEvent | null;
 }
 
-export type TotalKind = "rounds" | "gir" | "three-putts";
+export type TotalKind =
+  | "rounds"
+  | "birdies"
+  | "eagles"
+  | "pars"
+  | "bogeys"
+  | "doubles"
+  | "triples"
+  | "quads"
+  | "gir"
+  | "three-putts"
+  | "hole-in-ones";
 
 export interface CareerTotal {
   kind: TotalKind;
   value: number;
-}
-
-export interface ScoreMixRow {
-  kind: ScoreKind;
-  count: number;
-  share: number;
-}
-
-export interface CareerScoreMix {
-  window: CareerWindow;
-  holes: number;
-  rows: ScoreMixRow[];
 }
 
 export type Milestone = (
@@ -58,9 +56,7 @@ export type Milestone = (
 export interface CareerWindowFigures {
   handicapTrend: RoundTrendPoint[];
   records: CareerRecord[];
-  scoreMix: CareerScoreMix;
   totals: CareerTotal[];
-  holeInOnes: number;
   scoring: Milestone[];
   newRecords: number | null;
   putting: Milestone[];
@@ -71,6 +67,7 @@ export interface Career {
   roundCount: number;
   holesPlayed: number;
   handicapIndex: number | null;
+  scoreMix: ScoreMix;
   profile: RadarEntry[];
   windowDays: number;
   windows: Record<CareerWindow, CareerWindowFigures>;
@@ -113,40 +110,33 @@ function recordsFrom(a: Achievements, timeWindow: CareerWindow): CareerRecord[] 
   ];
 }
 
-function scoreMixRows(counts: Record<ScoreKind, number>): ScoreMixRow[] {
-  const played = playedScoreKinds(counts);
-  const holes = played.reduce((sum, row) => sum + row.count, 0);
-  return played.map((row) => ({ ...row, share: (row.count / holes) * 100 }));
-}
-
-function lifetimeScoreMix(a: Achievements): CareerScoreMix {
-  const t = a.career_totals.lifetime;
-  return {
-    window: "lifetime",
-    holes: t.total_holes_played,
-    rows: scoreMixRows(scoreCountsFromTotals(t)),
-  };
-}
-
 function totalsFrom(a: Achievements, timeWindow: CareerWindow): CareerTotal[] {
   if (timeWindow === "lifetime") {
     const t = a.career_totals.lifetime;
     return [
       { kind: "rounds", value: t.total_rounds_played },
+      { kind: "birdies", value: t.total_birdies },
+      { kind: "eagles", value: t.total_eagles },
+      { kind: "pars", value: t.total_pars },
+      { kind: "bogeys", value: t.total_bogeys },
+      { kind: "doubles", value: t.total_double_bogeys },
       { kind: "gir", value: t.total_gir },
       { kind: "three-putts", value: t.total_3_putts },
+      { kind: "hole-in-ones", value: t.total_hole_in_ones },
     ];
   }
   const t = a.career_totals.one_year;
   return [
     { kind: "rounds", value: t.rounds_played },
+    { kind: "birdies", value: t.birdies },
+    { kind: "eagles", value: t.eagles },
     { kind: "gir", value: t.gir },
     { kind: "three-putts", value: t.three_putts },
+    { kind: "doubles", value: t.double_bogeys },
+    { kind: "triples", value: t.triple_bogeys },
+    { kind: "quads", value: t.quad_bogeys_plus },
+    { kind: "hole-in-ones", value: t.hole_in_ones },
   ];
-}
-
-function holeInOnesFrom(a: Achievements, timeWindow: CareerWindow): number {
-  return timeWindow === "lifetime" ? a.career_totals.lifetime.total_hole_in_ones : a.career_totals.one_year.hole_in_ones;
 }
 
 type ThresholdRow = Achievements["round_milestones"]["lifetime"]["score_breaks"][number];
@@ -187,9 +177,7 @@ function windowFrom(a: Achievements, trend: RoundTrendPoint[], timeWindow: Caree
   return {
     handicapTrend: timeWindow === "lifetime" ? trend : trend.filter((point) => point.inWindow),
     records: recordsFrom(a, timeWindow),
-    scoreMix: lifetimeScoreMix(a),
     totals: totalsFrom(a, timeWindow),
-    holeInOnes: holeInOnesFrom(a, timeWindow),
     scoring: scoringMilestones(a, timeWindow),
     newRecords: timeWindow === "lifetime" ? null : a.round_milestones.one_year.new_personal_records_achieved_count,
     putting: thresholdMilestones(a.putting_milestones.lifetime.putt_breaks, "putt-break", timeWindow),
@@ -204,6 +192,7 @@ export function careerFrom(dto: AnalyticsDto): Career {
     roundCount: dto.kpis.total_rounds,
     holesPlayed: a.career_totals.lifetime.total_holes_played,
     handicapIndex: dto.kpis.handicap_index ?? null,
+    scoreMix: dto.score_mix,
     profile: buildRadarData(shapeFrom(dto.kpis, dto.scoring_by_par)).filter((entry) => entry.hasData),
     windowDays: a.window_days,
     windows: {
