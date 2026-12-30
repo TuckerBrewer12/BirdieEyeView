@@ -38,7 +38,7 @@ export function ProgressRing({ value, thick = false, label, className }: Progres
       {value != null && (
         <span
           aria-hidden
-          className="absolute inset-0 flex items-center justify-center text-body font-semibold text-foreground tabular-nums"
+          className="absolute inset-0 flex items-center justify-center text-body font-bold text-foreground tabular-nums md:text-body-lg"
         >
           {formatPercent(pct)}
         </span>
