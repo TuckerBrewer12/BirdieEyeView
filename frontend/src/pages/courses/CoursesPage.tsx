@@ -42,7 +42,7 @@ export function CoursesPage({ userId }: CoursesPageProps) {
             aria-label="Search courses"
             value={viewModel.search}
             onChange={viewModel.setSearch}
-            loading={viewModel.loading}
+            loading={viewModel.searching}
             className="basis-full md:w-75 md:flex-none md:basis-auto"
           />
         </div>

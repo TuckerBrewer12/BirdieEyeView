@@ -11,7 +11,10 @@ export class FakeCoursesRepository implements CoursesRepository {
   courses: CourseSummaryDto[];
   fullCourses: CourseDto[] = [];
   analytics: CourseAnalyticsDto | null = null;
+  unlistedCourses: CourseSummaryDto[] = [];
+  searchLimit = 20;
   error: Error | null = null;
+  searchError: Error | null = null;
   courseError: Error | null = null;
   analyticsError: Error | null = null;
 
@@ -27,13 +30,15 @@ export class FakeCoursesRepository implements CoursesRepository {
 
   async searchCourses(query: string): Promise<CourseSummary[]> {
     this.searchQueries.push(query);
-    if (this.error) throw this.error;
+    const searchError = this.searchError ?? this.error;
+    if (searchError) throw searchError;
     const needle = query.toLowerCase();
-    return this.courses
+    return [...this.courses, ...this.unlistedCourses]
       .filter((course) =>
         course.name?.toLowerCase().includes(needle)
         || course.location?.toLowerCase().includes(needle),
       )
+      .slice(0, this.searchLimit)
       .map(courseSummaryFrom);
   }
 
