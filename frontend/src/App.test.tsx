@@ -2,10 +2,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
+import type { LastVisit } from "./data/lastVisit";
 import { ThemeProvider } from "./context/ThemeProvider";
 import { FakeColorScheme } from "./testing/fakes/FakeColorScheme";
 import { SCANNED_COURSE_NAME, scannedCard } from "./testing/fixtures/scan";
 
+const noLastVisit: LastVisit = { session: null, sessionIs: () => undefined, pageCrashed: () => undefined };
 const TOKEN_KEY = "bev_access_token";
 const MAY_HAVE_SESSION_KEY = "bev_may_have_session";
 
@@ -40,7 +42,7 @@ function open(path: string) {
   return render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <ThemeProvider>
-        <App />
+        <App lastVisit={noLastVisit} />
       </ThemeProvider>
     </QueryClientProvider>,
   );
@@ -86,11 +88,38 @@ describe("while the session check is running", () => {
     expect(await screen.findByRole("heading", { level: 1 })).toBeInTheDocument();
   });
 
-  it.each(["/login", "/register", "/verify-email", "/rounds", "/scan"])("waits on %s", (path) => {
+  it.each(["/verify-email", "/rounds", "/scan"])("waits on %s", (path) => {
     open(path);
 
     expect(loading()).toBeInTheDocument();
     expect(window.location.pathname).toBe(path);
+  });
+
+  it.each([
+    ["/login", "Sign in"],
+    ["/register", "Create account"],
+    ["/forgot-password", "Reset password"],
+    ["/reset-password", "New password"],
+  ])("shows %s at once to a browser with no sign of a session", async (path, title) => {
+    open(path);
+
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+  });
+
+  it("waits on /login when the browser holds a token", () => {
+    localStorage.setItem(TOKEN_KEY, "tok-1");
+    open("/login");
+
+    expect(loading()).toBeInTheDocument();
+  });
+
+  it("keeps what is typed on /login when the check comes back signed out", async () => {
+    open("/login");
+    fireEvent.change(await screen.findByLabelText("Email"), { target: { value: "sam@example.com" } });
+
+    await act(async () => backend.answerSessionCheck(json(401, { detail: "Not authenticated" })));
+
+    expect(screen.getByLabelText("Email")).toHaveValue("sam@example.com");
   });
 
   it("keeps a landing scan going when the check comes back signed out", async () => {
