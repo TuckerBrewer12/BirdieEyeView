@@ -372,12 +372,15 @@ async def run_suite(
     if prefetch is None or extract is None:
         from api.request_models import ScanExtractRequest, ScanOcrRequest
         from api.routers.scan import extract_scan, prefetch_ocr
+        from services.card_reads import CardReads
 
         async def route_prefetch(upload: UploadFile) -> Any:
-            return await prefetch_ocr(ScanOcrRequest(file=upload))
+            return await prefetch_ocr(ScanOcrRequest(file=upload), card_reads=CardReads())
 
         async def route_extract(upload: UploadFile, *, db: Any, current_user: Any, **fields: Any) -> Any:
-            return await extract_scan(ScanExtractRequest(file=upload, **fields), db=db, current_user=current_user)
+            return await extract_scan(
+                ScanExtractRequest(file=upload, **fields), db=db, current_user=current_user, card_reads=CardReads()
+            )
 
         prefetch = prefetch or route_prefetch
         extract = extract or route_extract

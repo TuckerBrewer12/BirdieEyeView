@@ -14,7 +14,7 @@ from api.messages import (
     UNCLEAR_PLAYER_NAME, UNREADABLE_SCORE_ROWS, UPLOAD_NOT_PROCESSED, USER_CONTEXT_INVALID,
 )
 from api.course_access import load_linkable_course
-from api.dependencies import get_current_user, get_optional_current_user, get_db
+from api.dependencies import get_card_reads, get_current_user, get_optional_current_user, get_db
 from api.stats_answers import warm_stats_afterwards
 from api.error_responses import EXTRACTION_FAILED, ROUND_SAVE_FAILED, SCAN_FAILED
 from api.input_validation import ensure_uuid_str, sanitize_ocr_text, sanitize_user_text
@@ -23,9 +23,10 @@ from api.request_models import SaveRoundRequest, ScanExtractRequest, ScanOcrRequ
 from analytics.player_history import PlayerHistory
 from analytics.handicap import tee_course_handicap
 from api.scan_errors import ScanExtractionError
-from api.scan_uploads import check_upload_name, prepared_upload
+from api.scan_uploads import PreparedUpload, check_upload_name, prepared_upload
 from api.scan_schemas import OcrTextResponse, SaveScanResponse, ScanResponse
 from models import User
+from services.card_reads import CardReads
 from services.mistral_scorecard_parser import parse_mistral_scorecard_rows
 from services.scan_assembly import assemble_scan, scan_confidence
 from services.scan_ocr import LOG_SENSITIVE_OCR_DEBUG, MAX_OCR_TEXT_CHARS, OcrTextTooLong, read_scorecard
@@ -58,13 +59,19 @@ def _log_diagnostics(stage: str, diagnostics: List[str]) -> None:
     logger.info("Scan diagnostics (%s): %s", stage, " | ".join(diagnostics) or "none")
 
 
+async def _read_once(card_reads: CardReads, upload: PreparedUpload, diagnostics: List[str]) -> str:
+    return await card_reads.read(
+        upload.original_path, lambda notes: read_scorecard(upload.ocr_path, notes), diagnostics
+    )
+
+
 @router.post("/ocr", response_model=OcrTextResponse)
-async def prefetch_ocr(form: Annotated[ScanOcrRequest, File()]):
+async def prefetch_ocr(form: Annotated[ScanOcrRequest, File()], card_reads: CardReads = Depends(get_card_reads)):
     file = form.file
     try:
         async with prepared_upload(file, for_ocr=True) as upload:
             diagnostics: List[str] = []
-            markdown_text = await read_scorecard(upload.ocr_path, diagnostics)
+            markdown_text = await _read_once(card_reads, upload, diagnostics)
             _log_diagnostics("ocr", diagnostics)
     except OcrTextTooLong:
         raise HTTPException(422, OCR_TEXT_TOO_LONG) from None
@@ -77,6 +84,7 @@ async def extract_scan(
     form: Annotated[ScanExtractRequest, File()],
     db: DatabaseManager = Depends(get_db),
     current_user: Optional[User] = Depends(get_optional_current_user),
+    card_reads: CardReads = Depends(get_card_reads),
 ):
     file, user_context, course_id, ocr_text = form.file, form.user_context, form.course_id, form.ocr_text
     request_t0 = time.perf_counter()
@@ -111,6 +119,7 @@ async def extract_scan(
     elif course_id is not None:
         course_id = None
     if ocr_text is not None:
+        card_reads.forget(ocr_text)
         try:
             ocr_text = sanitize_ocr_text(ocr_text, max_length=MAX_OCR_TEXT_CHARS)
         except ValueError:
@@ -147,7 +156,7 @@ async def extract_scan(
                 markdown_text = ocr_text
                 logger.info("Scan using prefetched OCR text: chars=%d", len(markdown_text))
             else:
-                markdown_text = await read_scorecard(upload.ocr_path, diagnostics)
+                markdown_text = await _read_once(card_reads, upload, diagnostics)
                 logger.info(
                     "Scan OCR+merge complete: extract_ms=%.1f chars=%d",
                     (time.perf_counter() - t_extract_start) * 1000.0,
