@@ -79,7 +79,6 @@ export function ScanPage({ userId }: { userId: string }) {
           <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <PageTitle>{TITLE}</PageTitle>
             <ToggleGroup
-              look="boxed"
               fill
               aria-label="Entry method"
               className="md:w-fit"
