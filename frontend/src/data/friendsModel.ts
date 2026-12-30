@@ -7,7 +7,6 @@ export type FriendshipDirection = "received" | "sent";
 export interface Person {
   id: string;
   name: string | null;
-  email: string | null;
   handicapIndex: number | null;
   lastPlayed: string | null;
 }
@@ -28,8 +27,8 @@ export function friendshipFromDto(dto: FriendshipDto, userId: string): Friendshi
     direction: sent ? "sent" : "received",
     status: dto.status,
     other: sent
-      ? { id: dto.addressee_id, name: dto.addressee_name ?? null, email: dto.addressee_email ?? null, ...figures }
-      : { id: dto.requester_id, name: dto.requester_name ?? null, email: dto.requester_email ?? null, ...figures },
+      ? { id: dto.addressee_id, name: dto.addressee_name ?? null, ...figures }
+      : { id: dto.requester_id, name: dto.requester_name ?? null, ...figures },
     updatedAt: dto.updated_at || null,
   };
 }

@@ -1,36 +1,31 @@
 import type { FriendshipDto } from "../../types/api";
 import type { FakeGolfer } from "../fakes/InMemoryFriendships";
 
-const ME = { id: "user-1", name: "Test Golfer", email: "test@example.com" };
+const ME = { id: "user-1", name: "Test Golfer" };
 
 export const avery: FakeGolfer = {
   id: "user-avery",
   name: "Avery Lin",
-  email: "avery@example.com",
   friendCode: "GCAVERY001",
 };
 export const jordan: FakeGolfer = {
   id: "user-jordan",
   name: "Jordan Castellanos",
-  email: "jordan@example.com",
   friendCode: "GCJORDAN02",
 };
 const sam: FakeGolfer = {
   id: "user-sam",
   name: "Sam Okafor",
-  email: null,
   friendCode: "GCSAM00003",
 };
 const riley: FakeGolfer = {
   id: "user-riley",
   name: "Riley Brooks",
-  email: "riley@example.com",
   friendCode: "GCRILEY004",
 };
 const casey: FakeGolfer = {
   id: "user-casey",
   name: "Casey Marsh",
-  email: "casey@example.com",
   friendCode: "GCCASEY005",
 };
 
@@ -38,8 +33,8 @@ export const golfers: FakeGolfer[] = [avery, jordan, sam, riley, casey];
 
 function friendship(
   id: string,
-  requester: { id: string; name: string | null; email: string | null },
-  addressee: { id: string; name: string | null; email: string | null },
+  requester: { id: string; name: string | null },
+  addressee: { id: string; name: string | null },
   status: FriendshipDto["status"],
   updatedAt: string,
 ): FriendshipDto {
@@ -47,10 +42,8 @@ function friendship(
     id,
     requester_id: requester.id,
     requester_name: requester.name,
-    requester_email: requester.email,
     addressee_id: addressee.id,
     addressee_name: addressee.name,
-    addressee_email: addressee.email,
     status,
     created_at: updatedAt,
     updated_at: updatedAt,
@@ -63,10 +56,8 @@ export function friendshipsOf(golfer: { id: string; name: string | null; email: 
     ...row,
     requester_id: swap(row.requester_id),
     requester_name: row.requester_id === ME.id ? golfer.name : row.requester_name,
-    requester_email: row.requester_id === ME.id ? golfer.email : row.requester_email,
     addressee_id: swap(row.addressee_id),
     addressee_name: row.addressee_id === ME.id ? golfer.name : row.addressee_name,
-    addressee_email: row.addressee_id === ME.id ? golfer.email : row.addressee_email,
   }));
 }
 
