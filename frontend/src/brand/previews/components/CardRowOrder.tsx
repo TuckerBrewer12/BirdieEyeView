@@ -7,7 +7,7 @@ export default function CardRowOrderPreview() {
   const [two, setTwo] = useState<{ rows: CardRow[]; name: CardRow }>({ rows: ["score", "putts"], name: "score" });
   return (
     <div className="flex max-w-md flex-col gap-8">
-      <CardRowOrder rows={three.rows} nameRow={three.name} onChange={(rows, name) => setThree({ rows, name })} />
+      <CardRowOrder rows={three.rows} nameRow={three.name} golfer="Christopher Alexander" onChange={(rows, name) => setThree({ rows, name })} />
       <CardRowOrder rows={two.rows} nameRow={two.name} onChange={(rows, name) => setTwo({ rows, name })} />
     </div>
   );

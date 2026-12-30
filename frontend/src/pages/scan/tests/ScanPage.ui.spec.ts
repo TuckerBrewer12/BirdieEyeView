@@ -327,7 +327,7 @@ test("a card with putts and shots to green asks for its rows' order", async ({ s
   await scan.chooseScorecard();
   await scan.markOnCard("Putts");
   await scan.markOnCard("Shots to green");
-  await scan.seesRowOrder(["Score", "Putts", "Shots to Green"]);
+  await scan.seesRowOrder(["Score", "Putts", "Shots to green"]);
 });
 
 test("the scan is told the golfer's name, the scores to par, and the card's rows in order", async ({ scan }) => {
@@ -337,8 +337,8 @@ test("the scan is told the golfer's name, the scores to par, and the card's rows
   await scan.scoresWrittenToPar();
   await scan.markOnCard("Putts");
   await scan.markOnCard("Shots to green");
-  await scan.dragRow("Shots to Green", "Putts");
-  await scan.seesRowOrder(["Score", "Shots to Green", "Putts"]);
+  await scan.dragRow("Shots to green", "Putts");
+  await scan.seesRowOrder(["Score", "Shots to green", "Putts"]);
   await scan.dragNameTo("Putts");
   await scan.seesNameBeside("Putts");
   await scan.tapExtract();
@@ -348,14 +348,32 @@ test("the scan is told the golfer's name, the scores to par, and the card's rows
   );
 });
 
+test("a tapped row moves up with the arrow button", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.markOnCard("Putts");
+  await scan.markOnCard("Shots to green");
+  await scan.tapRow("Shots to green");
+  await scan.moveTappedRowUp();
+  await scan.seesRowOrder(["Score", "Shots to green", "Putts"]);
+});
+
+test("tapping an empty name box puts the name on that row", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.markOnCard("Putts");
+  await scan.tapNameBox("Putts");
+  await scan.seesNameBeside("Putts");
+});
+
 test("Name goes back beside the score when its row comes off the card, as the note says", async ({ scan }) => {
   await scan.open();
   await scan.chooseScorecard();
   await scan.markOnCard("Putts");
   await scan.markOnCard("Shots to green");
   await scan.dragRow("Putts", "Score");
-  await scan.dragNameTo("Shots to Green");
-  await scan.seesNameBeside("Shots to Green");
+  await scan.dragNameTo("Shots to green");
+  await scan.seesNameBeside("Shots to green");
   await scan.markOnCard("Shots to green");
   await scan.seesNameBeside("Score");
   await scan.tapExtract();
