@@ -42,6 +42,16 @@ SCHEMA_MODULES = {
     "api/user_schemas.py",
 }
 FIGURE_DIRS = ("analytics/", "models/")
+COLLECTED_LOG_LEVELS = {"info", "warning", "error", "exception", "critical"}
+TEXT_FUNCTIONS = {"str", "repr", "format", "list", "tuple", "sorted"}
+TEXT_METHODS = {
+    "format", "format_map", "join", "lower", "upper", "casefold", "title", "capitalize", "strip", "lstrip", "rstrip",
+    "removeprefix", "removesuffix", "replace", "split", "splitlines", "encode", "decode",
+}
+PRIVATE_LOG_NAME = re.compile(
+    r"(?:^|_)(?:filename|email|user_context|player_name|golfer_name|course_name|markdown|markdown_text|ocr_text|cells)$",
+    re.IGNORECASE,
+)
 SESSION_STATE_SQL = re.compile(
     r"(?:^|;)\s*(?:SET\s+(?:SESSION\s+)?(?:ROLE\b|AUTHORIZATION\b|TIME\s+ZONE\b|(?!LOCAL\b)[\w.]+\s*(?:=|TO\b))"
     r"|LISTEN\s|DECLARE\s+\w+[^;]*\bWITH\s+HOLD\b)"
@@ -323,6 +333,77 @@ def _or_zero_findings(tree: ast.AST, filename: str) -> Iterator[Finding]:
             )
 
 
+def _logged_values(expr: ast.expr) -> Iterator[ast.expr]:
+    if isinstance(expr, ast.Call):
+        func = expr.func
+        parts = [*expr.args, *(kw.value for kw in expr.keywords)]
+        if isinstance(func, ast.Attribute) and func.attr in TEXT_METHODS:
+            parts.append(func.value)
+        elif not (isinstance(func, ast.Name) and func.id in TEXT_FUNCTIONS):
+            return
+        for part in parts:
+            yield from _logged_values(part)
+        return
+    if isinstance(expr, (ast.Name, ast.Attribute)):
+        yield expr
+        return
+    for child in ast.iter_child_nodes(expr):
+        if isinstance(child, ast.expr):
+            yield from _logged_values(child)
+
+
+def _is_private(value: ast.expr, exc_names: set[str]) -> bool:
+    if isinstance(value, ast.Name):
+        return value.id in exc_names or PRIVATE_LOG_NAME.search(value.id) is not None
+    if not isinstance(value, ast.Attribute):
+        return False
+    if value.attr == "name":
+        return _root_name(value) != "path"
+    return PRIVATE_LOG_NAME.search(value.attr) is not None
+
+
+def _is_logger(expr: ast.expr) -> bool:
+    if isinstance(expr, ast.Call):
+        return _called_name(expr) == "getLogger"
+    return _root_name(expr) in {"logger", "logging"}
+
+
+class _PrivateLogVisitor(ast.NodeVisitor):
+    def __init__(self) -> None:
+        self.exc_names: list[str] = []
+        self.findings: list[Finding] = []
+
+    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        if node.name:
+            self.exc_names.append(node.name)
+        self.generic_visit(node)
+        if node.name:
+            self.exc_names.pop()
+
+    def visit_Call(self, node: ast.Call) -> None:
+        func = node.func
+        if (
+            isinstance(func, ast.Attribute)
+            and func.attr in COLLECTED_LOG_LEVELS
+            and _is_logger(func.value)
+        ):
+            logged = [*node.args, *(kw.value for kw in node.keywords if kw.arg != "exc_info")]
+            for value in (value for arg in logged for value in _logged_values(arg)):
+                if _is_private(value, set(self.exc_names)):
+                    self.findings.append((
+                        value.lineno,
+                        f"logging `{ast.unparse(value)}` can put a golfer's name, email or card in the logs. "
+                        "Log a count, an ID or the error type (type(exc).__name__) instead.",
+                    ))
+        self.generic_visit(node)
+
+
+def _private_log_findings(tree: ast.AST) -> Iterator[Finding]:
+    visitor = _PrivateLogVisitor()
+    visitor.visit(tree)
+    yield from visitor.findings
+
+
 def _session_state_findings(tree: ast.AST) -> Iterator[Finding]:
     for node in ast.walk(tree):
         is_sql = isinstance(node, ast.Constant) and isinstance(node.value, str)
@@ -372,6 +453,7 @@ def check_source(source: str, filename: str = "<string>") -> list[Finding]:
         + list(_route_model_findings(tree))
         + list(_schema_class_findings(tree, filename))
         + list(_or_zero_findings(tree, filename))
+        + list(_private_log_findings(tree))
         + list(_session_state_findings(tree))
         + list(_layer_findings(tree, filename))
     )
