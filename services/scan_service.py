@@ -2,6 +2,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
+from uuid import UUID
 
 from pydantic import ValidationError
 
@@ -57,6 +58,7 @@ class ReviewedScan:
     course_holes: List[ScannedHole] = field(default_factory=list)
     played_on: Optional[datetime] = None
     notes: Optional[str] = None
+    round_id: Optional[UUID] = None
 
 
 @dataclass
@@ -83,10 +85,14 @@ class ScanService:
         self._make_round(scan, plan.course, tee_box, hole_scores)
 
         async with self._db.transaction() as conn:
+            if scan.round_id is not None:
+                already_saved = await self._db.rounds.claim_round_id(scan.round_id, scan.user_id, connection=conn)
+                if already_saved is not None:
+                    return already_saved
             course = await self._write_course(plan, scan, conn)
             round_ = self._make_round(scan, course, tee_box, hole_scores)
             return await self._db.rounds.create_round(
-                round_, scan.user_id, course_id=str(course.id), connection=conn
+                round_, scan.user_id, course_id=str(course.id), round_id=scan.round_id, connection=conn
             )
 
     async def _plan_course(self, scan: ReviewedScan, scanned: Course) -> _CoursePlan:

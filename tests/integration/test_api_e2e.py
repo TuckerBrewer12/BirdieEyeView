@@ -610,6 +610,32 @@ def test_null_clears_round_fields_and_omitting_them_keeps_them(api):
     assert cleared["course"]["name"] == "Home Links"
 
 
+def test_a_scan_saved_again_under_its_key_is_one_round(api):
+    alice, bob = api.user("alice@example.com"), api.user("bob@example.com")
+    card = {
+        "course_name": "Muni Nine", "tee_box": "Blue", "date": "2026-10-01",
+        "all_tees": [{"color": "Blue", "slope_rating": 125, "course_rating": 71.2,
+                      "hole_yardages": {str(n): 400 for n in PARS}}],
+        "course_holes": [{"hole_number": n, "par": p, "handicap": n} for n, p in PARS.items()],
+        "hole_scores": [{"hole_number": n, "strokes": p + 1} for n, p in PARS.items()],
+    }
+
+    def save(golfer, **headers):
+        reply = api.client.post("/api/scan/save", headers=golfer["headers"] | headers, json=card)
+        assert reply.status_code == 200, reply.text
+        return reply.json()
+
+    first = save(alice, **{"Idempotency-Key": "card-1"})
+    assert save(alice, **{"Idempotency-Key": "card-1"}) == first
+    others = [
+        save(alice, **{"Idempotency-Key": "card-2"}), save(bob, **{"Idempotency-Key": "card-1"}),
+        save(alice), save(alice),
+    ]
+    assert len({first["id"], *(saved["id"] for saved in others)}) == 5
+    listed = api.client.get(f"/api/rounds/user/{alice['id']}", headers=alice["headers"]).json()
+    assert len(listed) == 4
+
+
 def test_a_round_edit_cannot_change_par_hole_handicap_or_weather(api):
     alice = api.user("alice@example.com")
     course = custom_course(api, alice)

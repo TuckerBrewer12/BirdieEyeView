@@ -45,13 +45,17 @@ interface RequestOptions {
   body?: unknown;
   fallback?: string;
   safeToSendTwice?: boolean;
+  idempotencyKey?: string;
 }
 
 async function send(path: string, {
-  method = "GET", body, fallback, safeToSendTwice,
+  method = "GET", body, fallback, safeToSendTwice, idempotencyKey,
 }: RequestOptions = {}): Promise<Response> {
   const hasBody = body !== undefined;
-  const headers = withAuthHeaders(hasBody ? { "Content-Type": "application/json" } : {});
+  const headers = withAuthHeaders({
+    ...(hasBody && { "Content-Type": "application/json" }),
+    ...(idempotencyKey && { "Idempotency-Key": idempotencyKey }),
+  });
   const res = await fetchWithUserFacingError(apiUrl(`/api${path}`), {
     method,
     credentials: apiCredentials(headers),
@@ -176,8 +180,10 @@ export const api = {
     return report;
   },
 
-  saveScan: (request: SaveScanRequestDto) =>
-    postJSON<SaveScanDto>("/scan/save", request, USER_FACING_ERRORS.saveRound),
+  saveScan: (request: SaveScanRequestDto, idempotencyKey: string) =>
+    requestJSON<SaveScanDto>("/scan/save", {
+      method: "POST", body: request, fallback: USER_FACING_ERRORS.saveRound, idempotencyKey, safeToSendTwice: true,
+    }),
 
   getDashboard: (userId: string) =>
     fetchJSON<DashboardDto>(`/stats/dashboard/${userId}`),

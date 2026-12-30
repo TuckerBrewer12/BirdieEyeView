@@ -9,6 +9,7 @@ import { useCourse } from "../courses/useCourse";
 import {
   reviewCourseFrom,
   reviewedRound,
+  saveKeyFor,
   saveRequestFrom,
   scannedTeeOptions,
   todayIso,
@@ -124,7 +125,7 @@ export function useScanReviewViewModel(
     if (!draft || saving) return;
     setLinkError(null);
     setSavedWithoutCourse(draft.course.status === "picking");
-    saveScan(saveRequestFrom(userId, draft))
+    saveScan({ request: saveRequestFrom(userId, draft), idempotencyKey: saveKeyFor(draft) })
       .then((roundId) => setSession({ ...newScanSession(), savedRoundId: roundId }))
       .catch(() => undefined);
   }, [draft, saving, saveScan, userId, setSession]);

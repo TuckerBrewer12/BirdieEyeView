@@ -2,7 +2,7 @@ import asyncpg
 from collections import defaultdict
 from datetime import date
 from typing import Dict, List, Optional, Sequence
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from pydantic import ValidationError
 
@@ -312,6 +312,10 @@ class RoundRepositoryDB:
             )
             return await self._assemble_rounds(conn, rows)
 
+    async def claim_round_id(self, round_id: UUID, user_id: str, *, connection) -> Optional[Round]:
+        await connection.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", str(round_id))
+        return await self.get_round(str(round_id), user_id=user_id, connection=connection)
+
     async def create_round(
         self,
         round_: Round,
@@ -320,6 +324,7 @@ class RoundRepositoryDB:
         course_id: Optional[str] = None,
         tee_id: Optional[str] = None,
         user_tee_id: Optional[str] = None,
+        round_id: Optional[UUID] = None,
         connection=None,
     ) -> Round:
         try:
@@ -368,12 +373,13 @@ class RoundRepositoryDB:
                 row_data = round_to_row(round_, UUID(user_id), resolved_course_id, resolved_tee_id)
                 round_row = await conn.fetchrow(
                     """INSERT INTO users.rounds
-                       (user_id, course_id, tee_id, user_tee_id, round_date, total_score,
+                       (id, user_id, course_id, tee_id, user_tee_id, round_date, total_score,
                         is_complete, holes_played, notes,
                         course_name_played, tee_box_played, intended_holes,
                         supplied_total_putts, supplied_total_gir)
-                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+                       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
                        RETURNING *""",
+                    round_id or uuid4(),
                     row_data["user_id"],
                     row_data["course_id"],
                     row_data["tee_id"],

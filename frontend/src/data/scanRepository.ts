@@ -12,7 +12,7 @@ export interface ExtractRequest {
 export interface ScanRepository {
   readText(photo: File): Promise<string | null>;
   extract(request: ExtractRequest): Promise<ScanDto>;
-  save(request: SaveScanRequestDto): Promise<string>;
+  save(request: SaveScanRequestDto, idempotencyKey: string): Promise<string>;
 }
 
 export const scanRepository: ScanRepository = {
@@ -28,8 +28,8 @@ export const scanRepository: ScanRepository = {
     return api.extractScan(fields, signal);
   },
 
-  async save(request) {
-    const saved = await api.saveScan(request);
+  async save(request, idempotencyKey) {
+    const saved = await api.saveScan(request, idempotencyKey);
     return saved.id;
   },
 };

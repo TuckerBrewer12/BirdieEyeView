@@ -6,7 +6,8 @@ import type { SaveScanRequestDto } from "@/types/api";
 export function useSaveScan(userId: string, repository: ScanRepository = scanRepository) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (request: SaveScanRequestDto) => repository.save(request),
+    mutationFn: ({ request, idempotencyKey }: { request: SaveScanRequestDto; idempotencyKey: string }) =>
+      repository.save(request, idempotencyKey),
     onSuccess: () => {
       void roundsChanged(queryClient, userId);
     },

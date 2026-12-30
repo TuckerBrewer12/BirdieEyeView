@@ -1,8 +1,10 @@
 import logging
 import time
+from dataclasses import replace
 from typing import Annotated, Dict, List, Optional
+from uuid import UUID, uuid5
 
-from fastapi import APIRouter, Depends, File, HTTPException
+from fastapi import APIRouter, Depends, File, Header, HTTPException
 
 logger = logging.getLogger(__name__)
 
@@ -259,6 +261,7 @@ async def save_round(
     req: SaveRoundRequest,
     db: DatabaseManager = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    idempotency_key: Annotated[Optional[str], Header(min_length=1, max_length=255)] = None,
 ):
     user_id = str(current_user.id)
     logger.info(
@@ -276,7 +279,10 @@ async def save_round(
         )
     try:
         service = ScanService(db)
-        saved = await service.save_reviewed_scan(req.to_reviewed_scan(user_id, course))
+        scan = req.to_reviewed_scan(user_id, course)
+        if idempotency_key is not None:
+            scan = replace(scan, round_id=uuid5(UUID(user_id), idempotency_key))
+        saved = await service.save_reviewed_scan(scan)
         return {"id": saved.id, "total_score": saved.calculate_total_score()}
     except ScanSaveRejected as exc:
         raise HTTPException(422, " ".join(exc.reasons)) from None
