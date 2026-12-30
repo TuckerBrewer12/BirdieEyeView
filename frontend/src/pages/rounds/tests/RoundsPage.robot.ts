@@ -42,6 +42,14 @@ export class RoundsRobot {
     return this;
   }
 
+  async openThenLoseConnection(rounds: StoredRound[], seed: Omit<FakeBackendSeed, "rounds">): Promise<this> {
+    const courses = this.page.waitForResponse(/\/api\/courses\?/);
+    await this.open(rounds, seed);
+    await courses;
+    await this.page.context().setOffline(true);
+    return this;
+  }
+
   async openFailing(rounds: StoredRound[]): Promise<this> {
     this.backend = await FakeSession.install(this.page, { rounds, roundsError: "Rounds are down." });
     await this.page.goto("/rounds");
