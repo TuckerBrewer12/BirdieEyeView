@@ -13,8 +13,6 @@ from models.hole_layout import BACK_NINE, FRONT_NINE
 from models.hole_score import HoleScore
 from models.round import Round
 
-MIN_CONSISTENCY_OBSERVATIONS = 3
-
 
 @dataclass
 class _HoleVisits:
@@ -40,31 +38,13 @@ def _scored_holes_any_par(rounds: Iterable[Round]):
             yield round_obj, score, el.hole_par(round_obj, score.hole_number)
 
 
-def score_variance_by_hole(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
-    rows: List[Dict[str, Any]] = []
+def score_std_dev_by_hole(rounds: Iterable[Round]) -> Dict[int, float]:
+    spread: Dict[int, float] = {}
     for hole in _by_hole(el.observed_holes(rounds)):
         strokes = hole.strokes
         mean_score = sum(strokes) / len(strokes)
-        variance = sum((score - mean_score) ** 2 for score in strokes) / len(strokes)
-        rows.append(
-            {
-                "hole_number": hole.number,
-                "par": hole.par,
-                "sample_size": len(strokes),
-                "average_score": mean_score,
-                "score_variance": variance,
-                "score_std_dev": math.sqrt(variance),
-            }
-        )
-
-    ranked = [row for row in rows if row["sample_size"] >= MIN_CONSISTENCY_OBSERVATIONS]
-    ranked.sort(key=lambda row: (-row["score_std_dev"], row["hole_number"]))
-    for rank, row in enumerate(ranked, start=1):
-        row["variance_rank"] = rank
-    unranked = [row for row in rows if row["sample_size"] < MIN_CONSISTENCY_OBSERVATIONS]
-    for row in unranked:
-        row["variance_rank"] = None
-    return ranked + unranked
+        spread[hole.number] = math.sqrt(sum((score - mean_score) ** 2 for score in strokes) / len(strokes))
+    return spread
 
 
 def average_score_relative_to_par_by_hole(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
@@ -144,7 +124,7 @@ def course_hole_stats(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
     rounds = list(rounds)
     to_par = {row["hole_number"]: row for row in average_score_relative_to_par_by_hole(rounds)}
     rank = {row["hole_number"]: row["difficulty_rank"] for row in _ranked_by_difficulty(list(to_par.values()))}
-    spread = {row["hole_number"]: row for row in score_variance_by_hole(rounds)}
+    spread = score_std_dev_by_hole(rounds)
     greens = {row["hole_number"]: row for row in gir_percentage_by_hole(rounds)}
     putts = {row["hole_number"]: row for row in average_putts_by_hole(rounds)}
     mix = {row["hole_number"]: row for row in score_type_distribution_by_hole(rounds)}
@@ -162,7 +142,7 @@ def course_hole_stats(rounds: Iterable[Round]) -> List[Dict[str, Any]]:
                 "average_score": row["average_score"],
                 "average_to_par": row["average_to_par"],
                 "difficulty_rank": rank[hole_number],
-                "score_std_dev": spread[hole_number]["score_std_dev"] if played >= 2 and hole_number in spread else None,
+                "score_std_dev": spread[hole_number] if played >= 2 else None,
                 "gir_percentage": greens[hole_number]["gir_percentage"] if hole_number in greens else None,
                 "average_putts": average_putts,
                 "putts_verdict": putts_verdict(average_putts),

@@ -67,7 +67,7 @@ def player_shape(rounds: List[Round]) -> Optional[Dict[str, Any]]:
     return {
         "gir_percentage": _rounded(greens.overall_gir_percentage(rounds)["gir_percentage"], 1),
         "scrambling_percentage": _rounded(greens.overall_scrambling(rounds)["percentage"], 1),
-        "putts_per_gir": _rounded(putting.overall_putts_per_gir(rounds)["putts_per_gir"], 2),
+        "putts_per_gir": _rounded(putting.overall_putts_per_gir(rounds), 2),
         **{f"par{par}_to_par": par_averages[par] for par in PARS},
     }
 

@@ -3,7 +3,7 @@ import math
 import pytest
 from pydantic import ValidationError
 
-from api.request_models import CourseHoleInput, HoleScoreInput, SaveRoundRequest, TeeInput
+from api.request_models import HoleScoreInput, SaveRoundRequest, TeeInput
 from models import HoleScore
 from services.scan_normalization import ScanValueError, normalize_decimal, normalize_whole_number
 

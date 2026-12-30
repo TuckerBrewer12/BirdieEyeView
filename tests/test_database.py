@@ -12,23 +12,6 @@ from database.exceptions import DatabaseFaultError
 from models import Course, Hole, HoleScore, Round
 
 
-def _round_row(round_id, *, course_id=None, course_name_played=None, tee_box_played=None, total_score=80):
-    return {
-        "id": round_id,
-        "user_id": uuid4(),
-        "course_id": course_id,
-        "tee_id": None,
-        "round_date": None,
-        "total_score": total_score,
-        "is_complete": True,
-        "holes_played": 18,
-        "notes": None,
-        "course_name_played": course_name_played,
-        "tee_box_played": tee_box_played,
-        "user_tee_id": None,
-    }
-
-
 def _hole_score_row(*, hole_number=1, strokes=5, par_played=4, handicap_played=7):
     return {
         "hole_number": hole_number,

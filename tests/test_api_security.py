@@ -1,5 +1,3 @@
-import pytest
-
 import api.security as security
 from tests.helpers import make_http_request
 

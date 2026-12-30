@@ -1,28 +1,16 @@
-from datetime import datetime, timezone
-from unittest.mock import AsyncMock, MagicMock
-from uuid import UUID, uuid4
+from uuid import uuid4
 
 import pytest
-from fastapi import HTTPException
 from pydantic import ValidationError
 
-from analytics import handicap as hcap
 from api.auth_schemas import (
-    ForgotPasswordRequest,
     LoginRequest,
     RegisterRequest,
-    ResendVerificationRequest,
 )
 from api.request_models import (
-    CreateCourseRequest,
-    CreateUserTeeRequest,
     HoleScoreInput,
     SaveRoundRequest,
     TeeInput,
-    UpdateCourseRequest,
-    UpdateRoundRequest,
-    UpdateUserTeeRequest,
-    normalize_hole_yardages,
 )
 
 

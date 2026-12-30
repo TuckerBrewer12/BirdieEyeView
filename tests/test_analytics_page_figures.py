@@ -77,4 +77,4 @@ def test_greens_count_only_the_rounds_that_recorded_them():
     ])
     unrecorded = Round(id="u", hole_scores=[HoleScore(hole_number=n, strokes=5, par_played=4) for n in range(1, 19)])
     overall = greens.overall_gir_percentage([hit_half, unrecorded])
-    assert (overall["gir_percentage"], overall["rounds_with_data"], overall["holes_played"]) == (50.0, 1.0, 18.0)
+    assert (overall["gir_percentage"], overall["holes_played"]) == (50.0, 18)

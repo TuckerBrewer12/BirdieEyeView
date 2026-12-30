@@ -1,4 +1,3 @@
-import asyncio
 from datetime import datetime, timedelta, timezone
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -9,7 +8,7 @@ from fastapi import HTTPException
 from api.routers import stats
 from models.hole_layout import FRONT_NINE
 from tests.analytics_builders import course, par_round, round_
-from tests.helpers import histories_of, make_mock_database, make_round_summary, make_user
+from tests.helpers import histories_of, make_mock_database, make_user
 
 
 def summary(score, *, complete=True, holes=18, putts=30, gir=9):

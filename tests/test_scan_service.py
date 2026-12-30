@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from pydantic import ValidationError
 
-from api.request_models import HoleScoreInput, SaveRoundRequest, TeeInput
+from api.request_models import HoleScoreInput, SaveRoundRequest
 from database.exceptions import DuplicateError
 from models import Course, Hole, Tee
 from services.golfcourse_api_service import CourseProviderNotFound, CourseProviderUnavailable, ProviderTee
