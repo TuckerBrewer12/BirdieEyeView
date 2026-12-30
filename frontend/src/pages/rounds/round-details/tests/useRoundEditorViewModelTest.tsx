@@ -15,6 +15,7 @@ import {
 } from "@/testing/fakes/FakeRoundsRepository";
 import { Round } from "@/domain";
 import type { RoundDto } from "@/types/api";
+import type { RoundsRepository } from "../../roundsRepository";
 import { useRoundEditorViewModel } from "../useRoundEditorViewModel";
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -58,6 +59,26 @@ describe("useRoundEditorViewModel", () => {
     act(() => result.current.cancel());
     expect(result.current.error).toBeNull();
     expect(result.current.editing).toBe(false);
+  });
+
+  it("cancelling stops a save that is still waiting for the server", async () => {
+    const signals: Array<AbortSignal | undefined> = [];
+    const waiting: Pick<RoundsRepository, "saveRound"> = {
+      saveRound: (_round, _edits, signal) => {
+        signals.push(signal);
+        return new Promise(() => {});
+      },
+    };
+    const repository = Object.assign(new FakeRoundsRepository({ detailRounds: [halfMoonBayRound] }), waiting);
+    const round = Round.detailFromDto(halfMoonBayRound);
+    const { result } = renderHook(() => useRoundEditorViewModel("user-1", round, repository), { wrapper });
+    act(() => result.current.start());
+    act(() => result.current.save());
+    await waitFor(() => expect(signals.map((signal) => signal?.aborted)).toEqual([false]));
+
+    act(() => result.current.cancel());
+
+    expect(signals.map((signal) => signal?.aborted)).toEqual([true]);
   });
 
   it("changing course on a linked round goes back to picking", () => {

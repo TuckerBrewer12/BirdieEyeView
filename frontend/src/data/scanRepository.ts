@@ -1,6 +1,14 @@
 import { api } from "@/lib/api";
-import { readThroughOutage } from "./readThroughOutage";
+import { throughOutage } from "./throughOutage";
+import { scanFailureOf } from "@/lib/scanReports";
 import type { SaveScanRequestDto, ScanDto } from "@/types/api";
+
+export const LONGEST_READ_OUTAGE_MS = 60_000;
+
+function lostOnTheWay(error: unknown): boolean {
+  const { category, http_status } = scanFailureOf(error);
+  return category === "network_error" || [502, 503, 504].includes(http_status ?? 0);
+}
 
 export interface ExtractRequest {
   photo: File;
@@ -26,7 +34,11 @@ export const scanRepository: ScanRepository = {
     if (courseId) fields.course_id = courseId;
     if (userContext.trim()) fields.user_context = userContext.trim();
     if (ocrText) fields.ocr_text = ocrText;
-    return readThroughOutage(() => api.extractScan(fields, signal), signal);
+    return throughOutage(() => api.extractScan(fields, signal), {
+      longestMs: LONGEST_READ_OUTAGE_MS,
+      signal,
+      isLost: lostOnTheWay,
+    });
   },
 
   async save(request, idempotencyKey) {

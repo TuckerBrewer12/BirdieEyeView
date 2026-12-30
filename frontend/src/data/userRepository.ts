@@ -1,4 +1,5 @@
 import { api } from "@/lib/api";
+import { LONGEST_SAVE_OUTAGE_MS, throughOutage } from "./throughOutage";
 import type { UserChangesDto, UserDto } from "@/types/api";
 
 export interface UserRepository {
@@ -8,5 +9,6 @@ export interface UserRepository {
 
 export const userRepository: UserRepository = {
   getUser: (userId) => api.getUser(userId),
-  updateUser: (userId, changes) => api.updateUser(userId, changes),
+  updateUser: (userId, changes) =>
+    throughOutage(() => api.updateUser(userId, changes), { longestMs: LONGEST_SAVE_OUTAGE_MS }),
 };

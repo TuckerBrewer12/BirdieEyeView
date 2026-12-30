@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useState } from "react";
+import { useCallback, useReducer, useRef, useState } from "react";
 import { useCourseSearch } from "@/data/useCourseSearch";
 import { messageFrom } from "@/lib/userFacingErrors";
 import type { CourseEdit, HoleEdits, RoundDetail } from "@/domain";
@@ -53,6 +53,8 @@ export function useRoundEditorViewModel(
   const { mutate: saveRound, isPending: saving, error: saveError, reset: resetSave } =
     useSaveRound(userId, repository);
 
+  const saveInProgress = useRef<AbortController>(null);
+
   const clearErrors = useCallback(() => {
     resetSave();
     setCourseLoadError(null);
@@ -66,6 +68,7 @@ export function useRoundEditorViewModel(
   }, [round, clearErrors, resetSearch]);
 
   const cancel = useCallback(() => {
+    saveInProgress.current?.abort();
     clearErrors();
     resetSearch();
     dispatch({ type: "stop" });
@@ -74,12 +77,14 @@ export function useRoundEditorViewModel(
   const save = useCallback((onSaved?: () => void) => {
     if (!round || !editor.editing) return;
     clearErrors();
-    const { holes, teeBox, course } = editor;
+    const edits = { holes: editor.holes, teeBox: editor.teeBox, course: editor.course };
+    const inProgress = new AbortController();
+    saveInProgress.current = inProgress;
     saveRound(
-      { round, edits: { holes, teeBox, course } },
+      { round, edits, signal: inProgress.signal },
       {
         onSuccess: () => {
-          dispatch({ type: "stop" });
+          dispatch({ type: "saved", edits });
           onSaved?.();
         },
       },
