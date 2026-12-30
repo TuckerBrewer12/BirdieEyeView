@@ -132,11 +132,12 @@ async def lifespan(app: FastAPI):
         await db.close()
 
 
-def _carries_valid_token(request: Request) -> bool:
+def _sign_in_id(request: Request) -> str | None:
     scheme, _, credentials = request.headers.get("authorization", "").partition(" ")
     bearer = credentials.strip() if scheme.lower() == "bearer" else ""
     cookie = request.cookies.get(get_access_token_cookie_name(), "")
-    return any(token and decode_access_token(token) is not None for token in (bearer, cookie))
+    payloads = (decode_access_token(token) for token in (bearer, cookie) if token)
+    return next((payload["jti"] for payload in payloads if payload), None)
 
 
 def _validation_message(errors) -> str:
@@ -206,6 +207,7 @@ def create_app() -> FastAPI:
     api_rate_limiter = SlidingWindowRateLimiter()
     api_rate_window_sec = env_int("API_RATE_LIMIT_WINDOW_SECONDS", 60)
     api_rate_max_requests = env_int("API_RATE_LIMIT_MAX_REQUESTS", 240)
+    api_rate_max_address_requests = env_int("API_RATE_LIMIT_MAX_ADDRESS_REQUESTS", 4800)
     api_rate_max_unauth_requests = env_int("API_RATE_LIMIT_MAX_UNAUTH_REQUESTS", 90)
     api_scan_window_sec = env_int("API_SCAN_LIMIT_WINDOW_SECONDS", 3600)
     api_scan_max_requests = env_int("API_SCAN_LIMIT_MAX_REQUESTS", 60)
@@ -250,13 +252,21 @@ def create_app() -> FastAPI:
             user_agent = "anonymous-report"
 
         if request.method != "OPTIONS" and path.startswith("/api") and path not in api_rate_exempt_paths:
-            has_auth = not is_report and _carries_valid_token(request)
+            sign_in_id = None if is_report else _sign_in_id(request)
+            has_auth = sign_in_id is not None
+            caller = f"sign-in:{sign_in_id}" if has_auth else ip
 
             allowed, retry_after = api_rate_limiter.check(
-                f"api:global:{ip}",
+                f"api:global:{caller}",
                 limit=api_rate_max_requests,
                 window_seconds=api_rate_window_sec,
             )
+            if allowed and has_auth:
+                allowed, retry_after = api_rate_limiter.check(
+                    f"api:address:{ip}",
+                    limit=api_rate_max_address_requests,
+                    window_seconds=api_rate_window_sec,
+                )
             if not allowed:
                 logging.getLogger(__name__).warning(
                     "API rate-limit hit: category=global ip=%s method=%s path=%s retry_after=%s",
@@ -324,7 +334,7 @@ def create_app() -> FastAPI:
 
             if request.method == "GET" and path.startswith(scrape_heavy_prefixes):
                 allowed, retry_after = api_rate_limiter.check(
-                    f"api:scrape:{ip}:{_scrape_group(path)}",
+                    f"api:scrape:{caller}:{_scrape_group(path)}",
                     limit=api_scrape_max_requests,
                     window_seconds=api_scrape_window_sec,
                 )

@@ -79,6 +79,8 @@ Rate limiting is enforced in three places:
 
 The middleware treats a request as signed in only when its bearer token or session cookie is a token this API signed (valid signature, expiry, issuer and audience). A junk `Authorization` header on its own gets the anonymous limits.
 
+Each sign-in has its own global and scrape-heavy limits, so golfers sharing one address, such as clubhouse Wi-Fi or a phone network, don't use up each other's. Two sign-ins of the same golfer count separately, and a stolen or signed-out token can't use up its owner's limit. `API_RATE_LIMIT_MAX_ADDRESS_REQUESTS` caps all signed-in requests from one address together. Signed-out, scan and bot limits stay per address.
+
 The per-IP limits are keyed by the client IP (`client_ip` in `api/dependencies.py`); the per-email signup and auth limits use an email fingerprint instead. Behind a proxy, set `TRUST_PROXY_HEADERS=true` and `TRUSTED_PROXY_CIDRS` to the address range the proxy connects from; the IP is then read from `X-Forwarded-For` right to left, skipping trusted proxies, so a client can't choose its own. On Railway, check both settings: if trust is off and the app sees Railway's proxy as every request's peer, all visitors share one set of limits.
 
 The limiters keep their counts in memory, per process. That's correct for the single uvicorn process the app runs as; running more processes or replicas would give each its own counts.
