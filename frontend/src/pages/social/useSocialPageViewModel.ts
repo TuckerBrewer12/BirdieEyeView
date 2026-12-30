@@ -1,15 +1,20 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { messageFrom } from "@/lib/userFacingErrors";
 import { acceptedFriends, awaitsAnswer, type Friendship } from "@/data/friendsModel";
 import { friendsRepository, type FriendsRepository } from "@/data/friendsRepository";
 import { useFriendships } from "@/data/useFriendships";
 import { useUser } from "@/data/useUser";
 import { userRepository, type UserRepository } from "@/data/userRepository";
+import { analyticsRepository, type AnalyticsRepository } from "@/pages/analytics/analyticsRepository";
+import { benchmarkComparisonQuery } from "@/pages/analytics/useBenchmarkComparison";
 import { useSendFriendRequest } from "./useSendFriendRequest";
 
 export type SocialRepository = FriendsRepository & Pick<UserRepository, "getUser">;
 
 const socialRepository: SocialRepository = { ...friendsRepository, getUser: userRepository.getUser };
+
+const MOST_FETCHED_AHEAD = 10;
 
 export interface SocialPageViewModel {
   loading: boolean;
@@ -17,6 +22,7 @@ export interface SocialPageViewModel {
   showEmpty: boolean;
   friends: Friendship[];
   openRequests: number;
+  fetchAhead: (friendId: string) => void;
 
   myCode: string | null;
 
@@ -32,6 +38,7 @@ export interface SocialPageViewModel {
 export function useSocialPageViewModel(
   userId: string,
   repository: SocialRepository = socialRepository,
+  comparisons: Pick<AnalyticsRepository, "getBenchmarkComparison"> = analyticsRepository,
 ): SocialPageViewModel {
   const { data = [], isLoading: loading, isError, error } = useFriendships(userId, repository);
   const { data: user } = useUser(userId, repository);
@@ -49,6 +56,18 @@ export function useSocialPageViewModel(
 
   const friends = useMemo(() => acceptedFriends(data), [data]);
   const loadError = isError ? messageFrom(error, "Could not load your friends.") : null;
+
+  const queryClient = useQueryClient();
+  const fetchedAhead = useRef(new Set<string>());
+  const fetchAhead = useCallback(
+    (friendId: string) => {
+      if (fetchedAhead.current.size >= MOST_FETCHED_AHEAD) return;
+      fetchedAhead.current.add(friendId);
+      const comparison = benchmarkComparisonQuery(userId, { against: "friend", friendId }, comparisons);
+      void queryClient.prefetchQuery({ ...comparison, staleTime: "static" });
+    },
+    [queryClient, userId, comparisons],
+  );
 
   const setFriendCode = useCallback(
     (code: string) => {
@@ -81,6 +100,7 @@ export function useSocialPageViewModel(
     showEmpty: !loading && loadError == null && friends.length === 0,
     friends,
     openRequests: data.filter(awaitsAnswer).length,
+    fetchAhead,
     myCode,
     friendCode,
     setFriendCode,

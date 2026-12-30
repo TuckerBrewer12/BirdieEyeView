@@ -60,6 +60,12 @@ export class SocialRobot {
     return this.seesError(message);
   }
 
+  async seesComparisonFetched(friendId: string): Promise<this> {
+    const fetched = () => performance.getEntriesByType("resource").map(({ name }) => new URL(name).searchParams.get("friend_id"));
+    await expect.poll(() => this.page.evaluate(fetched)).toContain(friendId);
+    return this;
+  }
+
   async doesNotSeeEmptyState(): Promise<this> {
     await expect(this.page.getByText("No friends yet.")).toHaveCount(0);
     return this;
