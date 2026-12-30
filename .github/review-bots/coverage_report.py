@@ -9,7 +9,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-HUNK = re.compile(r"^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
+from post_review import added_source, extract_balanced
+
 TEST_TITLE = re.compile(r"""^\s*(?:test|it)\(\s*(?:'([^'\\]*)'|"([^"\\]*)")""", re.M)
 MARKER = "<!-- frontend-coverage-bot -->"
 
@@ -47,28 +48,6 @@ def skip_as_non_executable(text: str) -> bool:
     if stripped.startswith(("import ", "export type ", "export interface ", "type ", "interface ")):
         return True
     return stripped.startswith("export {") and " from " in stripped
-
-
-def added_source(diff: str) -> dict[str, dict[int, str]]:
-    out: dict[str, dict[int, str]] = {}
-    path: str | None = None
-    lineno = 0
-
-    for raw in diff.splitlines():
-        if raw.startswith("+++ b/"):
-            path = raw[6:]
-            out.setdefault(path, {})
-        elif raw.startswith("@@"):
-            match = HUNK.match(raw)
-            if match:
-                lineno = int(match.group(1))
-        elif path and raw.startswith("+"):
-            out[path][lineno] = raw[1:]
-            lineno += 1
-        elif path and (raw.startswith(" ") or raw == ""):
-            lineno += 1
-
-    return out
 
 
 def repo_relative(path: str, repo: Path) -> str:
@@ -177,35 +156,6 @@ def inventory_markdown(src_root: Path) -> str:
     return "\n".join(parts).rstrip() + "\n"
 
 
-def extract_object(text: str) -> str:
-    start = text.find("{")
-    if start == -1:
-        return ""
-
-    depth = 0
-    in_string = False
-    escaped = False
-
-    for i, ch in enumerate(text[start:], start):
-        if in_string:
-            if escaped:
-                escaped = False
-            elif ch == "\\":
-                escaped = True
-            elif ch == '"':
-                in_string = False
-            continue
-        if ch == '"':
-            in_string = True
-        elif ch == "{":
-            depth += 1
-        elif ch == "}":
-            depth -= 1
-            if depth == 0:
-                return text[start : i + 1]
-    return ""
-
-
 def parse_layer(raw: object, key: str) -> dict:
     layer = raw.get(key) if isinstance(raw, dict) else None
     if not isinstance(layer, dict):
@@ -235,7 +185,7 @@ def parse_layer(raw: object, key: str) -> dict:
 
 
 def parse_ai(text: str) -> dict:
-    blob = extract_object(text)
+    blob = extract_balanced(text, "{", "}")
     if not blob:
         return {"screenshots": parse_layer({}, "screenshots"), "ui": parse_layer({}, "ui")}
     try:

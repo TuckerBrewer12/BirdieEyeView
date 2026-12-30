@@ -9,10 +9,6 @@ from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any
 
-_BOTS = Path(__file__).resolve().parent
-if str(_BOTS) not in sys.path:
-    sys.path.insert(0, str(_BOTS))
-
 import findings
 
 STATUS_FIXED = "fixed"
@@ -38,35 +34,6 @@ FINDING_IN_PR_RE = re.compile(
 
 FIXED_REPLY = "✅ This looks fixed on the latest commit."
 OPEN_REPLY = "❌ This hasn't been addressed yet."
-
-
-def load_json_list(path: Path | str) -> list[Any]:
-    text = Path(path).read_text().strip() if path else ""
-    if not text:
-        return []
-    try:
-        data = json.loads(text)
-        if isinstance(data, list):
-            return data
-        return [data]
-    except json.JSONDecodeError:
-        pass
-
-    decoder = json.JSONDecoder()
-    items: list[Any] = []
-    idx = 0
-    while idx < len(text):
-        while idx < len(text) and text[idx].isspace():
-            idx += 1
-        if idx >= len(text):
-            break
-        obj, end = decoder.raw_decode(text, idx)
-        if isinstance(obj, list):
-            items.extend(obj)
-        else:
-            items.append(obj)
-        idx = end
-    return items
 
 
 def _split_token(tok: str) -> set[str]:
@@ -216,7 +183,6 @@ def collect_previous(
     bot_name: str,
 ) -> list[dict[str, Any]]:
     previous: list[dict[str, Any]] = []
-    seen_comment_ids: set[int] = set()
 
     for comment in comments:
         if not isinstance(comment, dict):
@@ -242,8 +208,6 @@ def collect_previous(
             "last_sha": (last or {}).get("sha"),
         }
         previous.append(item)
-        if isinstance(cid, int):
-            seen_comment_ids.add(cid)
 
     for review in reviews:
         if not isinstance(review, dict):
@@ -429,11 +393,9 @@ def prompt_appendix(previous: list[dict[str, Any]]) -> str:
 
 
 def cmd_collect() -> int:
-    comments_path = os.environ.get("COMMENTS_JSON", "")
-    reviews_path = os.environ.get("REVIEWS_JSON", "")
+    comments = json.loads(Path(os.environ["COMMENTS_JSON"]).read_text())
+    reviews = json.loads(Path(os.environ["REVIEWS_JSON"]).read_text())
     bot_name = os.environ.get("BOT_NAME", "Review Bot")
-    comments = load_json_list(comments_path) if comments_path else []
-    reviews = load_json_list(reviews_path) if reviews_path else []
     previous = collect_previous(comments, reviews, bot_name)
     json.dump(previous, sys.stdout)
     print()
