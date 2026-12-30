@@ -11,6 +11,7 @@ const badGateway = (route: Route) => route.fulfill({ status: 502, json: {} });
 
 export class AppShellRobot {
   private readonly page: Page;
+  private readonly asked: string[] = [];
   backend: FakeBackend | null = null;
 
   constructor(page: Page) {
@@ -78,6 +79,30 @@ export class AppShellRobot {
 
   async doesNotSeeText(text: string): Promise<this> {
     await expect(this.page.locator("main").getByText(text)).toHaveCount(0);
+    return this;
+  }
+
+  async hasStoredSession(userId: string): Promise<this> {
+    await this.page.addInitScript((token) => localStorage.setItem("bev_access_token", token), sessionTokenFor(userId));
+    this.page.on("request", (request) => {
+      const { pathname, search } = new URL(request.url());
+      if (pathname.startsWith("/api/")) this.asked.push(pathname + search);
+    });
+    return this;
+  }
+
+  async seesRounds(): Promise<this> {
+    await expect(this.page.locator('[data-slot="round-preview"]').first()).toBeVisible();
+    return this;
+  }
+
+  askedFirst(...urls: string[]): this {
+    expect(this.asked.slice(0, urls.length)).toEqual(urls);
+    return this;
+  }
+
+  askedOnce(url: string): this {
+    expect(this.asked.filter((asked) => asked === url)).toHaveLength(1);
     return this;
   }
 

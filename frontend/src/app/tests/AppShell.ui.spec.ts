@@ -24,6 +24,14 @@ test("the last played courses are fetched while the golfer looks at the courses"
   await shell.seesFetched(`/api/courses/${storedRounds[0].course?.id}`);
 });
 
+test("a stored session is checked and the page's data asked for first, and only once", async ({ shell }) => {
+  await shell.hasStoredSession("user-1");
+  await shell.open("/rounds");
+  await shell.seesRounds();
+  shell.askedFirst("/api/auth/me", "/api/rounds/user/user-1?limit=100&offset=0");
+  shell.askedOnce("/api/rounds/user/user-1?limit=100&offset=0");
+});
+
 test("signing out from the side rail returns to the landing page", async ({ shell }) => {
   await shell.open("/rounds");
   await shell.signOut();

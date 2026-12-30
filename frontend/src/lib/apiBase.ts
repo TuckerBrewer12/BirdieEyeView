@@ -23,3 +23,7 @@ export function apiUrl(path: string): string {
   const normalizedPath = path.startsWith("/") ? path : `/${path}`;
   return apiBaseUrl ? `${apiBaseUrl}${normalizedPath}` : normalizedPath;
 }
+
+export function apiCredentials(headers: Headers): "omit" | "include" {
+  return apiBaseUrl && headers.has("Authorization") ? "omit" : "include";
+}
