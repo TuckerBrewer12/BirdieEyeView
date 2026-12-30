@@ -14,13 +14,6 @@ export class CourseDetailRobot {
     this.page = page;
   }
 
-  async dark(): Promise<this> {
-    await this.page.addInitScript(() => {
-      localStorage.setItem("theme", "dark");
-    });
-    return this;
-  }
-
   async switchToDark(): Promise<this> {
     await switchToDark(this.page);
     return this;
@@ -36,12 +29,6 @@ export class CourseDetailRobot {
     await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect(this.page.getByRole("button", { name: "Courses", exact: true })).toBeVisible();
     await expect(this.page.getByRole("heading", { name: course.name ?? "" })).toBeVisible();
-    return this;
-  }
-
-  async seesCourse(name: string): Promise<this> {
-    await expect(this.page.getByRole("button", { name: "Courses", exact: true })).toBeVisible();
-    await expect(this.page.getByRole("heading", { name })).toBeVisible();
     return this;
   }
 

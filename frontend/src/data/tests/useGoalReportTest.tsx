@@ -1,18 +1,13 @@
 import { renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
-import type { ReactNode } from "react";
 import { FakeAnalyticsRepository } from "@/testing/fakes/FakeAnalyticsRepository";
 import { labAnalytics, labGoalReport } from "@/testing/fixtures/lab";
+import { queryWrapper } from "@/testing/queryWrapper";
 import { useGoalReport } from "../useGoalReport";
 
 function setup(goal: number | null) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const repository = new FakeAnalyticsRepository({ analytics: labAnalytics, goalReport: labGoalReport });
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
-  const { result } = renderHook(() => useGoalReport("user-1", goal, repository), { wrapper });
+  const { result } = renderHook(() => useGoalReport("user-1", goal, repository), { wrapper: queryWrapper() });
   return { repository, result };
 }
 

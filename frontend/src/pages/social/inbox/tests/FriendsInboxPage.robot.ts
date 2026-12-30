@@ -17,13 +17,6 @@ export class FriendsInboxRobot {
     return this.page.locator("[data-slot=person-row]").filter({ hasText: name });
   }
 
-  async dark(): Promise<this> {
-    await this.page.addInitScript(() => {
-      localStorage.setItem("theme", "dark");
-    });
-    return this;
-  }
-
   async switchToDark(): Promise<this> {
     await switchToDark(this.page);
     return this;

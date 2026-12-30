@@ -1,21 +1,15 @@
 import { renderHook, waitFor, act } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect } from "vitest";
-import type { ReactNode } from "react";
 import { golfers, populatedFriendships } from "@/testing/fixtures/friendships";
 import { FakeFriendsRepository } from "@/testing/fakes/FakeFriendsRepository";
+import { queryWrapper } from "@/testing/queryWrapper";
 import { useFriendsInboxPageViewModel } from "../useFriendsInboxPageViewModel";
-
-function wrapper({ children }: { children: ReactNode }) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
-}
 
 function renderVm(
   repository = new FakeFriendsRepository({ friendships: populatedFriendships, golfers }),
 ) {
   const rendered = renderHook(() => useFriendsInboxPageViewModel("user-1", repository), {
-    wrapper,
+    wrapper: queryWrapper(),
   });
   return { ...rendered, repository };
 }

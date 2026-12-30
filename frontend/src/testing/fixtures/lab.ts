@@ -3,7 +3,6 @@ import type {
   BenchmarkComparisonDto,
   BenchmarkShapeDto,
   BenchmarkVerdictsDto,
-  GoalAttemptDto,
   GoalReportDto,
   ParTypeComparisonDto,
   UserDto,
@@ -32,14 +31,6 @@ const COURSES = ["Pebble Creek", "Half Moon Bay", "Muni", "Blue Rock"];
 const SCORES = [97, 93, 91, 95, 90, 89, 94, 92, 91, 96, 90, 92];
 const THREE_PUTTS = [3, 2, 2, 3, 1, 1, 2, 2, 1, 3, 2, 2];
 const PUTTS = [36, 35, 34, 37, 33, 32, 35, 34, 33, 36, 34, 35];
-
-const MET_BREAKING_90 = SCORES.map((_, i) => i === 5);
-export const MET_BREAKING_95 = [false, true, true, false, true, true, true, true, true, false, true, true];
-export const MET_NONE = SCORES.map(() => false);
-
-export function labAttempts(met: boolean[]): GoalAttemptDto[] {
-  return SCORES.map((score, i) => ({ round_id: `lab-${i + 1}`, score, met_goal: met[i] }));
-}
 
 const pct = (holes: number) => Math.round((holes / 18) * 1000) / 10;
 
@@ -146,11 +137,6 @@ export const averyLabAnalytics: AnalyticsDto = {
   ],
 };
 
-export const labAnalyticsByGolfer: Record<string, AnalyticsDto> = {
-  "user-1": labAnalytics,
-  [avery.id]: averyLabAnalytics,
-};
-
 export const labGoalReport: GoalReportDto = {
   nine_hole: null,
   scoring_goal: 89,
@@ -162,7 +148,7 @@ export const labGoalReport: GoalReportDto = {
   rounds_meeting_goal: 1,
   peak_gap: 0.7,
   peak_meets_goal: false,
-  attempts: labAttempts(MET_BREAKING_90),
+  attempts: SCORES.map((score, i) => ({ round_id: `lab-${i + 1}`, score, met_goal: i === 5 })),
   savers: [
     {
       type: "three_putt_bleed",
@@ -218,10 +204,9 @@ const averyShape: BenchmarkShapeDto = {
   par5_to_par: 0.3,
 };
 
-function parTypes(
-  shape: BenchmarkShapeDto | null,
-  judged: [number, ParTypeComparisonDto["verdict"]][],
-): ParTypeComparisonDto[] {
+type Verdict = ParTypeComparisonDto["verdict"];
+
+function parTypes(shape: BenchmarkShapeDto | null, judged: [number, Verdict][]): ParTypeComparisonDto[] {
   const mine = [0.92, 1.12, 0.85];
   return ([3, 4, 5] as const).map((par, i) => ({
     par,
@@ -231,8 +216,6 @@ function parTypes(
     verdict: shape ? judged[i][1] : null,
   }));
 }
-
-type Verdict = ParTypeComparisonDto["verdict"];
 
 function verdicts(rates: [Verdict, Verdict, Verdict], parRows: ParTypeComparisonDto[]): BenchmarkVerdictsDto {
   const [par3, par4, par5] = parRows.map((row) => row.verdict);
@@ -246,41 +229,34 @@ function verdicts(rates: [Verdict, Verdict, Verdict], parRows: ParTypeComparison
   };
 }
 
-const BREAKS_90_JUDGED: [number, ParTypeComparisonDto["verdict"]][] = [[0.32, "behind"], [0.1, "behind"], [-0.25, "ahead"]];
+function comparison(
+  target: Pick<BenchmarkComparisonDto, "against" | "handicap">,
+  benchmark: BenchmarkShapeDto | null,
+  rates: [Verdict, Verdict, Verdict],
+  judged: [number, Verdict][],
+): BenchmarkComparisonDto {
+  const par_types = parTypes(benchmark, judged);
+  return { ...target, benchmark, par_types, verdicts: verdicts(rates, par_types) };
+}
 
 export const labBenchmarks: Record<string, BenchmarkComparisonDto> = {
-  "handicap:15": {
-    against: "handicap",
-    handicap: 15,
-    benchmark: breaks90Shape,
-    par_types: parTypes(breaks90Shape, BREAKS_90_JUDGED),
-    verdicts: verdicts(["ahead", "ahead", "ahead"], parTypes(breaks90Shape, BREAKS_90_JUDGED)),
-  },
-  "handicap:5": {
-    against: "handicap",
-    handicap: 5,
-    benchmark: breaks80Shape,
-    par_types: parTypes(breaks80Shape, [[0.72, "behind"], [0.62, "behind"], [0.3, "behind"]]),
-    verdicts: verdicts(
-      ["behind", "behind", "behind"],
-      parTypes(breaks80Shape, [[0.72, "behind"], [0.62, "behind"], [0.3, "behind"]]),
-    ),
-  },
-  [`friend:${avery.id}`]: {
-    against: "friend",
-    handicap: null,
-    benchmark: averyShape,
-    par_types: parTypes(averyShape, [[0.57, "behind"], [0.57, "behind"], [0.55, "behind"]]),
-    verdicts: verdicts(
-      ["behind", "behind", "behind"],
-      parTypes(averyShape, [[0.57, "behind"], [0.57, "behind"], [0.55, "behind"]]),
-    ),
-  },
-  [`friend:${jordan.id}`]: {
-    against: "friend",
-    handicap: null,
-    benchmark: null,
-    par_types: parTypes(null, []),
-    verdicts: verdicts([null, null, null], parTypes(null, [])),
-  },
+  "handicap:15": comparison(
+    { against: "handicap", handicap: 15 },
+    breaks90Shape,
+    ["ahead", "ahead", "ahead"],
+    [[0.32, "behind"], [0.1, "behind"], [-0.25, "ahead"]],
+  ),
+  "handicap:5": comparison(
+    { against: "handicap", handicap: 5 },
+    breaks80Shape,
+    ["behind", "behind", "behind"],
+    [[0.72, "behind"], [0.62, "behind"], [0.3, "behind"]],
+  ),
+  [`friend:${avery.id}`]: comparison(
+    { against: "friend", handicap: null },
+    averyShape,
+    ["behind", "behind", "behind"],
+    [[0.57, "behind"], [0.57, "behind"], [0.55, "behind"]],
+  ),
+  [`friend:${jordan.id}`]: comparison({ against: "friend", handicap: null }, null, [null, null, null], []),
 };

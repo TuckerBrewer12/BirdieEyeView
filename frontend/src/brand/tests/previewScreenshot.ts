@@ -22,3 +22,11 @@ export function previewScreenshots(name: string, file: string) {
     });
   });
 }
+
+export async function captureFrameLightAndDark(page: Page, name: string, file: string) {
+  const kit = new BrandKitRobot(page);
+  await kit.openFrame(name);
+  await kit.captureFrame(`${file}.png`);
+  await kit.switchToDark();
+  await kit.captureFrame(`${file}-dark.png`);
+}

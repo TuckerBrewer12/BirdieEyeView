@@ -1,10 +1,10 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { describe, expect, it } from "vitest";
 import { FakeAnalyticsRepository, type FakeAnalyticsSeed } from "@/testing/fakes/FakeAnalyticsRepository";
 import { avery, jordan, populatedFriendships } from "@/testing/fixtures/friendships";
 import { labAnalytics, labBenchmarks, labGoalReport, labUser } from "@/testing/fixtures/lab";
+import { queryWrapper } from "@/testing/queryWrapper";
 import { PROFILE_FILTERS, profileAnalyticsFrom } from "../profileModel";
 import { useProfileViewModel } from "../useProfileViewModel";
 
@@ -22,18 +22,14 @@ function setup(
   configure?: (repository: FakeAnalyticsRepository) => void,
   initialFriendId: string | null = null,
 ) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   const repository = new FakeAnalyticsRepository(seed);
   configure?.(repository);
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
   const { result } = renderHook(
     () => {
       const [active, setActive] = useState(false);
       return { ...useProfileViewModel(labUser.id, active, repository, initialFriendId), open: () => setActive(true) };
     },
-    { wrapper },
+    { wrapper: queryWrapper() },
   );
   return { repository, result, open: () => act(() => result.current.open()) };
 }

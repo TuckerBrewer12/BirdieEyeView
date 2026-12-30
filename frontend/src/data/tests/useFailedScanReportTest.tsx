@@ -1,9 +1,8 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { ReactNode } from "react";
 import { describe, expect, it } from "vitest";
 import { useFailedScanReport } from "../useFailedScanReport";
 import { FakeScanReportRepository } from "@/testing/fakes/FakeScanReportRepository";
+import { queryWrapper } from "@/testing/queryWrapper";
 import { failedScanAttempt } from "@/lib/scanReports";
 import type { FailedScanAttempt } from "@/domain/scanReport";
 
@@ -11,12 +10,6 @@ function attempt() {
   return failedScanAttempt(new File(["image"], "private-name.png", { type: "image/png" }), {
     category: "unreadable_scores", stage: "parse", http_status: 422,
   });
-}
-
-function queryWrapper(client = new QueryClient()) {
-  return ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
 }
 
 describe("failed scan reporting", () => {
