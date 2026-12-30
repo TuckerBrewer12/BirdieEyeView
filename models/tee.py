@@ -2,8 +2,8 @@ from typing import Annotated, Any, Dict, Iterable, Optional, Tuple, TypeVar
 
 from pydantic import Field, PrivateAttr, field_validator, model_serializer, model_validator
 
-from .base import BaseGolfModel, checked_list
-from .hole_layout import FULL_ROUND, HoleCoverage, validate_coverage
+from .base import BaseGolfModel, checked_list, total_if_known
+from .hole_layout import BACK_NINE, FRONT_NINE, FULL_ROUND, HoleCoverage, validate_coverage
 
 CourseRating = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]
 SlopeRating = Annotated[float, Field(strict=True, ge=55, le=155, allow_inf_nan=False)]
@@ -102,15 +102,16 @@ class TeeData(BaseGolfModel):
     def get_hole_yardage(self, hole_number: int) -> Optional[int]:
         return self.hole_yardages.get(hole_number)
 
+    def _yards_over(self, hole_numbers: tuple[int, ...]) -> Optional[int]:
+        return total_if_known(self.hole_yardages.get(n) for n in hole_numbers)
+
     def get_total_yardage(self, hole_numbers=None) -> Optional[int]:
         requested = validate_coverage(hole_numbers) if hole_numbers is not None else None
         coverage = requested or self.yardage_holes
         if coverage is None and set(self.hole_yardages) == set(FULL_ROUND):
             coverage = FULL_ROUND
         if self.hole_yardages:
-            if coverage is None or not all(n in self.hole_yardages for n in coverage):
-                return None
-            return sum(self.hole_yardages[n] for n in coverage)
+            return self._yards_over(coverage) if coverage is not None else None
         if requested is not None and requested != self.yardage_holes:
             return None
         if self._total_source == self._yardage_fingerprint():
@@ -132,16 +133,11 @@ class Tee(TeeData):
 
     @property
     def back_nine_yardage(self) -> Optional[int]:
-        return self._nine_yardage(10)
+        return self._yards_over(BACK_NINE)
+
     @property
     def front_nine_yardage(self) -> Optional[int]:
-        return self._nine_yardage(1)
-
-    def _nine_yardage(self, first: int) -> Optional[int]:
-        yards = [self.hole_yardages.get(n) for n in range(first, first + 9)]
-        if any(y is None for y in yards):
-            return None
-        return sum(yards)
+        return self._yards_over(FRONT_NINE)
 
 
 MIN_MATCHING_HOLES = 6
