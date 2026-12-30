@@ -1,4 +1,4 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { close } from "@sentry/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -62,6 +62,19 @@ describe("AppErrorBoundary", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
     expect(tab.reloads).toBe(2);
+  });
+
+  it("says the page crashed, and only then", () => {
+    let crashes = 0;
+    const Broken = (): never => {
+      throw new Error("bad figures");
+    };
+    const page = (child: ReactNode) => <AppErrorBoundary onCrash={() => (crashes += 1)}>{child}</AppErrorBoundary>;
+    const { rerender } = render(page("fine"));
+    expect(crashes).toBe(0);
+
+    rerender(page(<Broken />));
+    expect(crashes).toBe(1);
   });
 
   it("reports the error to Sentry exactly once", async () => {

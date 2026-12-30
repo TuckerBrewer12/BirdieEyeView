@@ -158,7 +158,7 @@ function SignedOutRoutes({ signedOutByUser }: { signedOutByUser: boolean }) {
 
 export default function App({ lastVisit }: { lastVisit: LastVisit }) {
   return (
-    <AppErrorBoundary onCrash={lastVisit.pageCrashed}>
+    <AppErrorBoundary onCrash={() => lastVisit.pageCrashed()}>
       <BrowserRouter>
         <ScrollToTop />
         <RootRoutes lastVisit={lastVisit} />
