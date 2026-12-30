@@ -10,10 +10,11 @@ export interface ForgotPasswordArrival {
 export interface ForgotPasswordViewModel {
   email: string;
   setEmail: (email: string) => void;
-  notice: string | null;
   error: string | null;
   submitting: boolean;
   submit: () => void;
+  sentTo: string | null;
+  sendAgain: () => void;
 }
 
 export function useForgotPasswordViewModel(
@@ -21,17 +22,26 @@ export function useForgotPasswordViewModel(
   arrival: ForgotPasswordArrival = {},
 ): ForgotPasswordViewModel {
   const [email, setEmail] = useState(() => (arrival.email ?? "").trim());
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const request = useRequestReset(auth);
   const { mutate: requestReset } = request;
 
-  const submit = useCallback(() => requestReset(email.trim()), [email, requestReset]);
+  const send = useCallback(
+    (address: string) => requestReset(address, { onSuccess: () => setSentTo(address) }),
+    [requestReset],
+  );
+  const submit = useCallback(() => send(email.trim()), [email, send]);
+  const sendAgain = useCallback(() => {
+    if (sentTo != null) send(sentTo);
+  }, [sentTo, send]);
 
   return {
     email,
     setEmail,
-    notice: request.data ?? null,
     error: request.error ? messageFrom(request.error, "Could not send reset email.") : null,
     submitting: request.isPending,
     submit,
+    sentTo,
+    sendAgain,
   };
 }

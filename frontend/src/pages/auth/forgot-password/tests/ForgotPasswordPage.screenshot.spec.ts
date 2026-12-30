@@ -1,4 +1,3 @@
-import { AUTH_MESSAGES } from "../../../../testing/fakes/FakeAuth";
 import { test } from "./ForgotPasswordPage.robot";
 
 test("forgot password, light and dark", async ({ forgot }) => {
@@ -12,6 +11,6 @@ test("forgot password, light and dark", async ({ forgot }) => {
 test("link sent", async ({ forgot }) => {
   await forgot.open();
   await forgot.requestLink("sam@example.com");
-  await forgot.seesNotice(AUTH_MESSAGES.resetSent);
+  await forgot.seesLinkSentTo("sam@example.com");
   await forgot.capture("forgot-password-sent.png");
 });

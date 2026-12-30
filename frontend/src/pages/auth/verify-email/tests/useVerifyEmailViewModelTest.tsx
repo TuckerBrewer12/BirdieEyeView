@@ -30,14 +30,21 @@ describe("useVerifyEmailViewModel", () => {
   it("reports an expired link", async () => {
     const { result } = renderVm("old-token", new FakeAuth().fail("verifyEmail", AUTH_MESSAGES.badVerifyToken));
 
-    await waitFor(() => expect(result.current.status).toBe("failed"));
-    expect(result.current.serverMessage).toBe(AUTH_MESSAGES.badVerifyToken);
+    await waitFor(() => expect(result.current.status).toBe("expired"));
   });
 
-  it("sends nothing when the link had no token", () => {
+  it("reports a failure that isn't about the link with the reason", async () => {
+    const unreachable = "We couldn't complete this account request. Please try again.";
+    const { result } = renderVm("verify-token", new FakeAuth().fail("verifyEmail", unreachable));
+
+    await waitFor(() => expect(result.current.status).toBe("failed"));
+    expect(result.current.serverMessage).toBe(unreachable);
+  });
+
+  it("treats a link with no token as expired, and sends nothing", () => {
     const { auth, result } = renderVm("  ");
 
-    expect(result.current.status).toBe("missing");
+    expect(result.current.status).toBe("expired");
     expect(auth.verifiedTokens).toEqual([]);
   });
 });

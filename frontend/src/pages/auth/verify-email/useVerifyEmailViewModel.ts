@@ -1,8 +1,9 @@
 import { messageFrom } from "@/lib/userFacingErrors";
 import type { AuthActions } from "../authActions";
+import { isExpiredLink } from "../authModel";
 import { useVerifyEmail } from "../useVerifyEmail";
 
-export type VerifyEmailStatus = "missing" | "verifying" | "verified" | "failed";
+export type VerifyEmailStatus = "verifying" | "verified" | "expired" | "failed";
 
 export interface VerifyEmailViewModel {
   status: VerifyEmailStatus;
@@ -16,10 +17,11 @@ export function useVerifyEmailViewModel(
   const trimmedToken = token.trim();
   const verification = useVerifyEmail(auth, trimmedToken);
 
-  if (!trimmedToken) return { status: "missing", serverMessage: null };
+  if (!trimmedToken) return { status: "expired", serverMessage: null };
   if (verification.isSuccess) return { status: "verified", serverMessage: verification.data };
   if (verification.isError) {
-    return { status: "failed", serverMessage: messageFrom(verification.error, "Could not verify email.") };
+    const message = messageFrom(verification.error, "Could not verify email.");
+    return { status: isExpiredLink(message) ? "expired" : "failed", serverMessage: message };
   }
   return { status: "verifying", serverMessage: null };
 }
