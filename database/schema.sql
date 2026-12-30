@@ -297,15 +297,24 @@ CREATE INDEX IF NOT EXISTS idx_rounds_stable_history
 
 CREATE TABLE IF NOT EXISTS users.stats_versions (
     user_id UUID PRIMARY KEY REFERENCES users.users(id) ON DELETE CASCADE,
-    version BIGINT NOT NULL DEFAULT 1
+    version BIGINT NOT NULL DEFAULT 1,
+    changed_in XID8
 );
 
 CREATE OR REPLACE FUNCTION users.bump_stats_versions(user_ids UUID[])
 RETURNS VOID AS $$
-    INSERT INTO users.stats_versions AS v (user_id)
-    SELECT u.id FROM users.users u WHERE u.id = ANY(user_ids) ORDER BY u.id
-    ON CONFLICT (user_id) DO UPDATE SET version = v.version + 1;
-$$ LANGUAGE sql;
+BEGIN
+    INSERT INTO users.stats_versions AS v (user_id, changed_in)
+    SELECT u.id, pg_current_xact_id() FROM users.users u
+    WHERE u.id = ANY(user_ids)
+      AND NOT EXISTS (
+          SELECT 1 FROM users.stats_versions done
+          WHERE done.user_id = u.id AND done.changed_in = pg_current_xact_id()
+      )
+    ORDER BY u.id
+    ON CONFLICT (user_id) DO UPDATE SET version = v.version + 1, changed_in = EXCLUDED.changed_in;
+END;
+$$ LANGUAGE plpgsql;
 
 CREATE OR REPLACE FUNCTION users.bump_players_of_courses(course_ids UUID[])
 RETURNS VOID AS $$
