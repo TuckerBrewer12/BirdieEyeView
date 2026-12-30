@@ -11,6 +11,12 @@ export class HttpError extends Error {
   }
 }
 
+export class NoAnswerError extends Error {}
+
+export function isServerAway(err: unknown): boolean {
+  return err instanceof NoAnswerError || (err instanceof HttpError && [502, 503, 504].includes(err.status));
+}
+
 export function isMissingOrForbidden(err: unknown): boolean {
   return err instanceof HttpError && (err.status === 403 || err.status === 404);
 }
@@ -34,7 +40,7 @@ export async function fetchWithUserFacingError(
   try {
     return await fetch(input, init);
   } catch {
-    throw new Error(fallback);
+    throw new NoAnswerError(fallback);
   }
 }
 

@@ -7,6 +7,7 @@ import { MotionGlobalConfig } from 'framer-motion'
 import './index.css'
 import App from './App.tsx'
 import { ThemeProvider } from './context/ThemeProvider'
+import { recoverQueries } from './data/recoverQueries'
 import { loadMonitoring } from './platform/monitoringLoader'
 import { reportQueryErrors } from './platform/reportQueryErrors'
 import { isMissingOrForbidden } from './lib/userFacingErrors'
@@ -42,6 +43,7 @@ const queryClient = new QueryClient({
 
 MotionGlobalConfig.skipAnimations = navigator.webdriver
 reportQueryErrors(queryClient)
+recoverQueries(queryClient)
 
 void SplashScreen.hide()
 
