@@ -115,6 +115,7 @@ test.describe("a narrow desktop window", () => {
   test("score pills keep a gap in view and edit mode, light and dark", async ({ roundDetail }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop", "one narrow width is enough");
     await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+    await roundDetail.seesCourse("Half Moon Bay");
     await roundDetail.capture("round-detail-narrow.png");
     await roundDetail.tapEdit();
     await roundDetail.seesEditing();
