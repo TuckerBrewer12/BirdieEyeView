@@ -23,9 +23,8 @@ describe("reloadOnceForNewDeploy", () => {
       () => (settled = true),
       () => (settled = true),
     );
-    await Promise.resolve();
 
-    expect(tab.reloads).toBe(1);
+    await vi.waitFor(() => expect(tab.reloads).toBe(1));
     expect(settled).toBe(false);
   });
 
@@ -33,14 +32,15 @@ describe("reloadOnceForNewDeploy", () => {
     void reloadOnceForNewDeploy(gone);
 
     await expect(reloadOnceForNewDeploy(gone)).rejects.toBe(gone);
-    expect(tab.reloads).toBe(1);
+    await vi.waitFor(() => expect(tab.reloads).toBe(1));
   });
 
-  it("reloads again once the minute is up", () => {
+  it("reloads again once the minute is up", async () => {
     vi.useFakeTimers();
     void reloadOnceForNewDeploy(gone);
-    vi.advanceTimersByTime(COOLDOWN_MS + 1);
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS + 1);
     void reloadOnceForNewDeploy(gone);
+    await vi.advanceTimersByTimeAsync(0);
 
     expect(tab.reloads).toBe(2);
   });
@@ -57,6 +57,35 @@ describe("reloadOnceForNewDeploy", () => {
 
     await expect(reloadOnceForNewDeploy(gone)).rejects.toBe(gone);
     await expect(reloadOnceForNewDeploy(gone)).rejects.toBe(gone);
+    expect(tab.reloads).toBe(0);
+  });
+
+  it("waits for the site to answer before reloading, so nobody lands on a browser error page", async () => {
+    vi.useFakeTimers();
+    tab.siteIsUp = false;
+    void reloadOnceForNewDeploy(gone);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(tab.reloads).toBe(0);
+
+    tab.siteIsUp = true;
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(tab.reloads).toBe(1);
+
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS);
+    expect(tab.reloads).toBe(1);
+  });
+
+  it("never reloads another page the golfer has moved on to", async () => {
+    vi.useFakeTimers();
+    tab.siteIsUp = false;
+    const page = expect(reloadOnceForNewDeploy(gone)).rejects.toBe(gone);
+    await vi.advanceTimersByTimeAsync(1_000);
+
+    tab.location.pathname = "/scan";
+    tab.siteIsUp = true;
+    await vi.advanceTimersByTimeAsync(COOLDOWN_MS);
+
+    await page;
     expect(tab.reloads).toBe(0);
   });
 });
