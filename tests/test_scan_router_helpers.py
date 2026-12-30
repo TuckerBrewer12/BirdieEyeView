@@ -12,6 +12,7 @@ from api.main import app
 from api.request_models import SaveRoundRequest, ScanExtractRequest
 from api.routers import scan
 from models import User
+from services.card_reads import CardReads
 from services.mistral_scorecard_parser import ParsedScorecardRows, ParsedTeeRow
 
 
@@ -76,6 +77,7 @@ async def test_extract_scan_returns_the_typed_scan(monkeypatch):
         ScanExtractRequest(file=upload, ocr_text="| card |"),
         db=SimpleNamespace(),
         current_user=None,
+        card_reads=CardReads(),
     )
 
     assert isinstance(response, scan.ScanResponse)
