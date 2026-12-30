@@ -21,8 +21,7 @@ from api.monitoring import report_outage
 from api.request_models import CreateCourseRequest, UpdateCourseRequest
 from api.course_schemas import CourseResponse, CourseSummaryResponse
 from models import User
-from services import GolfCourseAPIService
-from services.golfcourse_api_service import CourseProviderUnavailable
+from services.golfcourse_api_service import CourseProviderUnavailable, GolfCourseAPIService
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
