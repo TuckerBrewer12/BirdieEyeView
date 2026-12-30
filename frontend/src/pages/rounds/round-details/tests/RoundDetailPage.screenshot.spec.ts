@@ -109,6 +109,21 @@ test("edit mode, light and dark", async ({ roundDetail }) => {
   await roundDetail.capture("round-detail-edit-dark.png");
 });
 
+test.describe("a narrow desktop window", () => {
+  test.use({ viewport: { width: 820, height: 1400 } });
+
+  test("score pills keep a gap in view and edit mode, light and dark", async ({ roundDetail }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "one narrow width is enough");
+    await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
+    await roundDetail.capture("round-detail-narrow.png");
+    await roundDetail.tapEdit();
+    await roundDetail.seesEditing();
+    await roundDetail.capture("round-detail-narrow-edit.png");
+    await roundDetail.switchToDark();
+    await roundDetail.capture("round-detail-narrow-edit-dark.png");
+  });
+});
+
 test("leaving mid-edit", async ({ roundDetail }) => {
   await roundDetail.open(halfMoonBayRound, { fullCourses: [halfMoonBayCourse] });
   await roundDetail.tapEdit();
