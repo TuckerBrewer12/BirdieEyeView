@@ -4,6 +4,7 @@ import type {
   HoleSummaryDto,
   NinesDto,
   RoundDto,
+  RoundHandicapEffectDto,
   RoundSummaryDto,
   ScannedRoundDto,
   ScoreCountsDto,
@@ -92,9 +93,15 @@ export interface Round extends RoundSummary {
 
 export type HoleEdits = Record<number, { strokes?: number | null; putts?: number | null; gir?: boolean | null }>;
 
+export interface HandicapAfterRound {
+  index: number;
+  change: number | null;
+}
+
 export interface RoundDetail extends Round {
   linkedCourse: CourseDto | null;
   playedName: string | null;
+  handicapAfter: HandicapAfterRound | null;
 }
 
 export type CourseEdit =
@@ -205,8 +212,17 @@ function fromDto(dto: RoundDto): Round {
   };
 }
 
-function detailFromDto(dto: RoundDto): RoundDetail {
-  return { ...fromDto(dto), linkedCourse: dto.course, playedName: dto.course_name_played };
+function handicapAfter({ index_after, index_change }: RoundHandicapEffectDto): HandicapAfterRound | null {
+  return index_after == null ? null : { index: index_after, change: index_change ?? null };
+}
+
+function detailFromDto(dto: RoundDto & RoundHandicapEffectDto): RoundDetail {
+  return {
+    ...fromDto(dto),
+    linkedCourse: dto.course,
+    playedName: dto.course_name_played,
+    handicapAfter: handicapAfter(dto),
+  };
 }
 
 function nineTotal(holes: HoleScore[]): number | null {
@@ -362,7 +378,11 @@ function fromScan(scan: ScannedRoundDto): Round {
   return previewEdits(unread, {}, course, scan.tee_box);
 }
 
-export const Round = { fromSummary, fromDto, detailFromDto, fromScan, previewEdits };
+function holePar(round: Round, course: CourseDto | null | undefined, hole: number): number | null {
+  return getHole(course, hole)?.par ?? round.holes.find((played) => played.hole === hole)?.par ?? null;
+}
+
+export const Round = { fromSummary, fromDto, detailFromDto, fromScan, previewEdits, holePar };
 
 export function roundLine(round: Pick<RoundSummary, "course" | "date" | "score">): string {
   const course = round.course?.name ? formatCourseName(round.course.name) : null;

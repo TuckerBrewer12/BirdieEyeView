@@ -62,6 +62,16 @@ function sumOf(yards: Record<string, number>): number {
   return Object.values(yards).reduce((sum, y) => sum + y, 0);
 }
 
+describe("Round.holePar", () => {
+  it("reads a hole's par from the course being edited, then from the round", () => {
+    const round = Round.fromDto(halfMoonBayRound);
+    const course = { ...halfMoonBayCourse, holes: halfMoonBayCourse.holes.map((hole) => ({ ...hole, par: 5 })) };
+    expect(Round.holePar(round, course, 3)).toBe(5);
+    expect(Round.holePar(round, null, 3)).toBe(3);
+    expect(Round.holePar(round, null, 19)).toBeNull();
+  });
+});
+
 describe("Round.previewEdits", () => {
   it("reads the round's flow as the server sent it", () => {
     const round = Round.fromDto(overParRound);

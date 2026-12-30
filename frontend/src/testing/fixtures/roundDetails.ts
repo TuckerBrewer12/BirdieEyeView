@@ -88,6 +88,41 @@ export const ratedPebbleBeachCourse: CourseDto = withCourseHandicaps(pebbleBeach
 
 export const ratedHalfMoonBayRound: RoundDto = roundResponse({ ...hmbRound, course: ratedHalfMoonBayCourse });
 
+// Screenshot rounds look like a real scanned round: tee yardages on every hole, and no fairway data,
+// because scans never fill fairways. Unit and UI tests keep the plain fixtures above.
+const BLUE_YARDS = [395, 410, 165, 520, 380, 400, 415, 175, 530, 405, 390, 170, 515, 385, 410, 395, 160, 480];
+const WHITE_YARDS = BLUE_YARDS.map((yards) => yards - 22);
+
+function byHole(yards: number[]): Record<number, number> {
+  return Object.fromEntries(yards.map((y, i) => [i + 1, y]));
+}
+
+function withHoleYardages(course: CourseDto): CourseDto {
+  return courseResponse({
+    ...course,
+    tees: course.tees.map((tee) => {
+      const yards = tee.color === "White" ? WHITE_YARDS : BLUE_YARDS;
+      return { ...tee, total_yardage: yards.reduce((a, b) => a + b, 0), hole_yardages: byHole(yards) };
+    }),
+  } as Parameters<typeof courseResponse>[0]);
+}
+
+const hmbRoundNoFairways = {
+  ...hmbRound,
+  hole_scores: hmbRound.hole_scores.map((hole) => ({ ...hole, fairway_hit: null })),
+};
+
+export const shotHalfMoonBayCourse: CourseDto = withHoleYardages(halfMoonBayCourse);
+
+export const shotRatedHalfMoonBayCourse: CourseDto = withHoleYardages(ratedHalfMoonBayCourse);
+
+export const shotHalfMoonBayRound: RoundDto = roundResponse({ ...hmbRoundNoFairways, course: shotHalfMoonBayCourse });
+
+export const shotRatedHalfMoonBayRound: RoundDto = roundResponse({
+  ...hmbRoundNoFairways,
+  course: shotRatedHalfMoonBayCourse,
+});
+
 type ComparisonFigureDto = RoundComparisonDto["windows"][number]["metrics"][number];
 
 function figure(

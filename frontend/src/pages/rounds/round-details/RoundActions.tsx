@@ -69,6 +69,12 @@ export function RoundActions({
         </div>
       ) : (
         <div className="flex items-center gap-2">
+          <Button variant="outline" size="icon-lg-label" aria-label="Edit" onClick={onEdit}>
+            <Pencil className="md:hidden" />
+            <span aria-hidden className="hidden md:inline">
+              Edit
+            </span>
+          </Button>
           <Button
             variant="outline"
             size="icon-lg-label"
@@ -79,12 +85,6 @@ export function RoundActions({
             <Share />
             <span aria-hidden className="hidden md:inline">
               Share
-            </span>
-          </Button>
-          <Button variant="outline" size="icon-lg-label" aria-label="Edit" onClick={onEdit}>
-            <Pencil className="md:hidden" />
-            <span aria-hidden className="hidden md:inline">
-              Edit
             </span>
           </Button>
           <DropdownMenu modal={false}>

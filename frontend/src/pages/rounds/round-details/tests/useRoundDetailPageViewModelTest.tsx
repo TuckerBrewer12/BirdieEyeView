@@ -43,11 +43,37 @@ describe("useRoundDetailPageViewModel", () => {
     expect(result.current.played?.course?.name).toBe("Half Moon Bay");
     expect(result.current.played?.score).toBe(78);
     expect(result.current.played?.toPar).toBe(6);
-    expect(result.current.dateLine).toMatch(/^\w{3}, \w{3} \d{1,2}, \d{4} · Blue tees · 72.4 \/ 130$/);
+    expect(result.current.dateLine).toMatch(/^\w{3}, \w{3} \d{1,2}, \d{4}$/);
     expect(result.current.deleteLine).toMatch(/^Half Moon Bay · \w{3} \d{1,2} · 78$/);
     expect(result.current.teeOptions.map((tee) => tee.name)).toContain("Blue");
     expect(result.current.canLink).toBe(false);
     expect(result.current.showFlow).toBe(true);
+  });
+
+  it("shows the handicap index after the round once the server sends it, and hides it while editing", async () => {
+    const { result } = renderVm("round-1", {
+      detailRounds: [halfMoonBayRound],
+      handicapEffects: { "round-1": { index_after: 12.4, index_change: -0.3 } },
+    });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.handicapAfter).toEqual({ index: 12.4, change: -0.3 });
+    act(() => result.current.enterEditMode());
+    expect(result.current.handicapAfter).toBeNull();
+  });
+
+  it("has no handicap card while the server sends no index for the round", async () => {
+    const { result } = renderVm("round-1", { detailRounds: [halfMoonBayRound] });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    expect(result.current.handicapAfter).toBeNull();
+  });
+
+  it("clears a hit green that a putts edit rules out", async () => {
+    const { result } = renderVm("round-1", { detailRounds: [halfMoonBayRound] });
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    act(() => result.current.enterEditMode());
+    expect(result.current.played?.holes.find((hole) => hole.hole === 6)?.gir).toBe(true);
+    act(() => result.current.editor.setScore(6, "putts", 1));
+    expect(result.current.played?.holes.find((hole) => hole.hole === 6)?.gir).toBe(false);
   });
 
   it("shows the course handicap and net score the server sent", async () => {

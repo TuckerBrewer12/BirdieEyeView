@@ -24,11 +24,12 @@ function edit(round: RoundDetail, ...actions: RoundEditAction[]): OpenRoundEdito
 }
 
 const hole1 = halfMoonBayRound.holes.find((hole) => hole.hole === 1)!;
+const hole10 = halfMoonBayRound.holes.find((hole) => hole.hole === 10)!;
 
 describe("roundEditor", () => {
   it("starts from the round's own scores, tee and course", () => {
     const editor = edit(halfMoonBayRound);
-    expect(editor.holes[1]).toEqual({ strokes: hole1.strokes, putts: hole1.putts });
+    expect(editor.holes[1]).toEqual({ strokes: hole1.strokes, putts: hole1.putts, gir: hole1.gir });
     expect(editor.teeBox).toBe(halfMoonBayRound.teeBox ?? "");
     expect(editor.course).toEqual({ status: "linked", course: halfMoonBayCourse });
   });
@@ -38,9 +39,60 @@ describe("roundEditor", () => {
   });
 
   it("changes one hole's strokes and keeps its putts", () => {
-    const editor = edit(halfMoonBayRound, { type: "setScore", hole: 1, field: "strokes", value: 3 });
-    expect(editor.holes[1]).toEqual({ strokes: 3, putts: hole1.putts });
+    const editor = edit(halfMoonBayRound, { type: "setScore", hole: 1, field: "strokes", value: 3, par: 4 });
+    expect(editor.holes[1]).toEqual({ strokes: 3, putts: hole1.putts, gir: hole1.gir });
     expect(editor.holes[2]).toEqual(edit(halfMoonBayRound).holes[2]);
+  });
+
+  it("clears a hit green once fewer putts rule it out", () => {
+    const start = edit(halfMoonBayRound, { type: "setScore", hole: 6, field: "putts", value: 2, par: 4 });
+    expect(start.holes[6].gir).toBe(true);
+    const editor = roundEditor(start, { type: "setScore", hole: 6, field: "putts", value: 1, par: 4 });
+    expect(editor.editing && editor.holes[6]).toEqual({ strokes: 4, putts: 1, gir: false });
+  });
+
+  it("clears a hit green once more strokes rule it out", () => {
+    const editor = edit(halfMoonBayRound, { type: "setScore", hole: 6, field: "strokes", value: 5, par: 4 });
+    expect(editor.holes[6].gir).toBe(false);
+  });
+
+  it("never ticks a green back once the numbers allow it again", () => {
+    const editor = edit(
+      halfMoonBayRound,
+      { type: "setScore", hole: 6, field: "strokes", value: 5, par: 4 },
+      { type: "setScore", hole: 6, field: "strokes", value: 4, par: 4 },
+    );
+    expect(editor.holes[6].gir).toBe(false);
+  });
+
+  it("leaves a missed or unrecorded green alone", () => {
+    const missed = edit(halfMoonBayRound, { type: "setScore", hole: 10, field: "strokes", value: 7, par: 4 });
+    expect(missed.holes[10].gir).toBe(false);
+    const unrecorded = edit(
+      halfMoonBayRound,
+      { type: "setGir", hole: 10, value: null, par: 4 },
+      { type: "setScore", hole: 10, field: "strokes", value: 7, par: 4 },
+    );
+    expect(unrecorded.holes[10].gir).toBeNull();
+  });
+
+  it("takes Missed but not Hit while the numbers rule a green out", () => {
+    const ruledOut = edit(halfMoonBayRound, { type: "setScore", hole: 6, field: "putts", value: 1, par: 4 });
+    expect(roundEditor(ruledOut, { type: "setGir", hole: 6, value: true, par: 4 })).toMatchObject({
+      holes: { 6: { gir: false } },
+    });
+    expect(roundEditor(ruledOut, { type: "setGir", hole: 6, value: null, par: 4 })).toMatchObject({
+      holes: { 6: { gir: null } },
+    });
+    const allowed = edit(halfMoonBayRound, { type: "setGir", hole: 6, value: false, par: 4 });
+    expect(roundEditor(allowed, { type: "setGir", hole: 6, value: true, par: 4 })).toMatchObject({
+      holes: { 6: { gir: true } },
+    });
+  });
+
+  it("keeps a hit green the numbers still allow", () => {
+    const editor = edit(halfMoonBayRound, { type: "setScore", hole: 6, field: "strokes", value: 3, par: 4 });
+    expect(editor.holes[6].gir).toBe(true);
   });
 
   it("ignores edits while closed", () => {
@@ -48,7 +100,7 @@ describe("roundEditor", () => {
   });
 
   it("stopping drops every edit", () => {
-    const editor = edit(halfMoonBayRound, { type: "setScore", hole: 1, field: "strokes", value: 3 });
+    const editor = edit(halfMoonBayRound, { type: "setScore", hole: 1, field: "strokes", value: 3, par: 4 });
     expect(roundEditor(editor, { type: "stop" })).toEqual({ editing: false });
   });
 
@@ -86,24 +138,24 @@ describe("editorChanged", () => {
   });
 
   it("is true once a hole's strokes, putts or green change", () => {
-    const strokes = { type: "setScore", hole: 1, field: "strokes", value: (hole1.strokes ?? 0) + 1 } as const;
-    const putts = { type: "setScore", hole: 1, field: "putts", value: (hole1.putts ?? 0) + 1 } as const;
-    const green = { type: "setGir", hole: 1, value: !hole1.gir } as const;
+    const strokes = { type: "setScore", hole: 1, field: "strokes", value: (hole1.strokes ?? 0) + 1, par: 4 } as const;
+    const putts = { type: "setScore", hole: 1, field: "putts", value: (hole1.putts ?? 0) + 1, par: 4 } as const;
+    const green = { type: "setGir", hole: 1, value: !hole1.gir, par: 4 } as const;
     expect(editorChanged(edit(halfMoonBayRound, strokes), halfMoonBayRound)).toBe(true);
     expect(editorChanged(edit(halfMoonBayRound, putts), halfMoonBayRound)).toBe(true);
     expect(editorChanged(edit(halfMoonBayRound, green), halfMoonBayRound)).toBe(true);
   });
 
   it("is true once a hole is cleared", () => {
-    const cleared = edit(halfMoonBayRound, { type: "setScore", hole: 1, field: "strokes", value: null });
+    const cleared = edit(halfMoonBayRound, { type: "setScore", hole: 1, field: "strokes", value: null, par: 4 });
     expect(editorChanged(cleared, halfMoonBayRound)).toBe(true);
   });
 
   it("is false again when a score is typed back to what was saved", () => {
     const editor = edit(
       halfMoonBayRound,
-      { type: "setScore", hole: 1, field: "strokes", value: (hole1.strokes ?? 0) + 1 },
-      { type: "setScore", hole: 1, field: "strokes", value: hole1.strokes },
+      { type: "setScore", hole: 10, field: "strokes", value: (hole10.strokes ?? 0) + 1, par: 4 },
+      { type: "setScore", hole: 10, field: "strokes", value: hole10.strokes, par: 4 },
     );
     expect(editorChanged(editor, halfMoonBayRound)).toBe(false);
   });

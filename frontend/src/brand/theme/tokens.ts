@@ -415,6 +415,10 @@ export const size = {
   "profile-worse": "100%",
   scorecard: "43.75rem",
   "scorecard-round": "54rem",
+  "scorecard-label": 150,
+  "scorecard-row": 38,
+  "scorecard-score-row": 50,
+  "pill-xl": 46,
 };
 
 export const lineWidth = {
@@ -479,7 +483,7 @@ export const gridColumns = {
   "round-summary": "1.1fr 1fr 1fr 1fr 1.6fr",
   "round-summary-phone": "1.3fr 1fr 1fr 1fr",
   "round-detail": "minmax(0, 1.35fr) minmax(0, 1fr)",
-  "versus-row": "minmax(0, 1fr) 2.75rem 2.75rem 3.25rem",
+  "versus-row": "minmax(0, 1fr) 3.75rem 3.75rem 4.25rem",
   "course-row": "minmax(0, 1fr) 10rem 13.75rem 1rem",
   "course-record": "minmax(0, 1fr) minmax(0, 1.4fr)",
   "analytics-pair": "minmax(0, 1fr) minmax(0, 1.6fr)",
@@ -675,7 +679,7 @@ export const chart = {
     width: size["hole-w"],
     height: size["hole-h"],
     circle: 9.5,
-    dot: 5,
+    dot: 6.5,
     stroke: 1.5,
     strokeThin: 1.25,
     corner: { par: 3, outer: 2.5, box: 2, inner: 1.5 },
