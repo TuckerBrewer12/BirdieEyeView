@@ -20,6 +20,7 @@ export class FakeSession {
       await route.fulfill({
         status: reply.status,
         contentType: "application/json",
+        headers: reply.headers,
         body: JSON.stringify(reply.body),
       });
     });

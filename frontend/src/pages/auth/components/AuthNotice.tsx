@@ -1,18 +1,21 @@
-import { Alert, AlertDescription } from "@/brand";
+import type { ReactElement } from "react";
+import { Alert, AlertAction, AlertDescription } from "@/brand";
 
 interface AuthNoticeProps {
   tone: "success" | "error";
   children: string | null;
   id?: string;
+  action?: ReactElement | null;
 }
 
-export function AuthNotice({ tone, children, id }: AuthNoticeProps) {
+export function AuthNotice({ tone, children, id, action }: AuthNoticeProps) {
   if (!children) return null;
   const success = tone === "success";
 
   return (
     <Alert tone={success ? "success" : "danger"}>
       <AlertDescription id={id}>{children}</AlertDescription>
+      {action != null && <AlertAction>{action}</AlertAction>}
     </Alert>
   );
 }

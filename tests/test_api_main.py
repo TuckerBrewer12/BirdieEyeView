@@ -1,6 +1,7 @@
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from fastapi import HTTPException
 from fastapi.routing import APIRoute
 from fastapi.testclient import TestClient
 
@@ -127,6 +128,24 @@ def test_large_responses_are_gzipped_with_cors_headers():
     assert preflight.status_code == 200
     assert preflight.headers["access-control-allow-origin"] == "http://localhost:5173"
     assert "content-encoding" not in preflight.headers
+
+
+def test_cross_origin_apps_can_read_how_long_to_wait():
+    app = api_main.create_app()
+
+    @app.get("/api/auth/test-limited")
+    async def limited():
+        raise HTTPException(429, "Too many login attempts. Please try again shortly.", headers={"Retry-After": "900"})
+
+    client = TestClient(app, base_url="http://localhost")
+    response = client.get(
+        "/api/auth/test-limited", headers={"user-agent": "browser", "origin": "http://localhost:5173"}
+    )
+
+    assert response.status_code == 429
+    assert response.headers["retry-after"] == "900"
+    exposed = {name.strip().lower() for name in response.headers["access-control-expose-headers"].split(",")}
+    assert "retry-after" in exposed
 
 
 def test_every_documented_reply_has_a_schema_and_only_status_probes_are_hidden():

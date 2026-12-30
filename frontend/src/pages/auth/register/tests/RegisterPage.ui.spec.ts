@@ -23,6 +23,27 @@ test("an email already in use stays here and says so", async ({ register }) => {
   await register.isAt("/register");
 });
 
+test("an email already in use offers Reset password with the email carried over", async ({ register }) => {
+  await register.open();
+  await register.fillIn({ email: "test@example.com" });
+  await register.submit();
+  await register.seesError(AUTH_MESSAGES.emailTaken);
+
+  const forgot = await register.resetPassword();
+  await forgot.seesEmail("test@example.com");
+});
+
+test("an email already in use offers Sign in instead with the email carried over", async ({ register }) => {
+  await register.open();
+  await register.fillIn({ email: "test@example.com" });
+  await register.submit();
+  await register.seesError(AUTH_MESSAGES.emailTaken);
+
+  const login = await register.signInInstead();
+  await login.seesHeading("Sign in");
+  await login.seesEmail("test@example.com");
+});
+
 test("a short password is caught before anything is sent", async ({ register }) => {
   await register.open();
   await register.fillIn({ password: "short" });

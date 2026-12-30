@@ -86,6 +86,11 @@ export class AuthScreenRobot {
     return this;
   }
 
+  async doesNotSeeError(text: string): Promise<this> {
+    await expect(this.page.getByRole("alert").filter({ hasText: text })).toHaveCount(0);
+    return this;
+  }
+
   async seesFieldError(text: string): Promise<this> {
     await expect(this.page.locator("[data-slot=field-error]").filter({ hasText: text })).toBeVisible();
     return this;

@@ -24,7 +24,7 @@ export class FakeAuth implements AuthActions {
   readonly resets: { token: string; password: string }[] = [];
   sessionChecks = 0;
 
-  readonly errors: Partial<Record<Call, string>> = {};
+  readonly errors: Partial<Record<Call, string | Error>> = {};
   session: SessionCheck | null = null;
   private held = new Set<Call>();
   private waiting: (() => void)[] = [];
@@ -39,8 +39,8 @@ export class FakeAuth implements AuthActions {
     for (const resume of this.waiting.splice(0)) resume();
   }
 
-  fail(call: Call, message: string): this {
-    this.errors[call] = message;
+  fail(call: Call, error: string | Error): this {
+    this.errors[call] = error;
     return this;
   }
 
@@ -49,7 +49,7 @@ export class FakeAuth implements AuthActions {
       await new Promise<void>((resume) => this.waiting.push(resume));
     }
     const error = this.errors[call];
-    if (error) throw new Error(error);
+    if (error !== undefined) throw typeof error === "string" ? new Error(error) : error;
     return value;
   }
 

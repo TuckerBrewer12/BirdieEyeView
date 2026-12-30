@@ -32,3 +32,13 @@ test("unverified account offered a resend", async ({ login }) => {
   await login.seesError("Email not verified");
   await login.capture("login-unverified.png");
 });
+
+test("too many attempts", async ({ login }) => {
+  await login.open({
+    authErrors: { login: "Too many login attempts. Please try again shortly." },
+    authRetryAfterSeconds: 900,
+  });
+  await login.signIn("test@example.com", "nope");
+  await login.seesError("Too many sign in attempts. Try again in 15 minutes.");
+  await login.capture("login-locked.png");
+});

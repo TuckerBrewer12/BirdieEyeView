@@ -1,7 +1,7 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { messageFrom } from "@/lib/userFacingErrors";
 import type { AuthActions } from "../authActions";
-import { isUnverifiedSignIn } from "../authModel";
+import { isUnverifiedSignIn, signInWaitFor, tooManySignInsMessage } from "../authModel";
 import { useLogin } from "../useLogin";
 import { useResendVerification } from "../useResendVerification";
 
@@ -21,6 +21,7 @@ export interface LoginViewModel {
   credentialsRefused: boolean;
 
   submitting: boolean;
+  locked: boolean;
   submit: (onSignedIn: () => void) => void;
 
   canResendVerification: boolean;
@@ -36,20 +37,30 @@ export function useLoginViewModel(
   const [password, setPassword] = useState("");
   const [missingEmail, setMissingEmail] = useState(false);
   const [editedSinceSubmit, setEditedSinceSubmit] = useState(false);
+  const [resentSinceSignIn, setResentSinceSignIn] = useState(false);
   const login = useLogin(auth);
   const resend = useResendVerification(auth);
 
-  const { mutate: signIn } = login;
+  const { mutate: signIn, reset: resetLogin } = login;
   const { mutate: sendLink, reset: resetResend } = resend;
+  const waitSeconds = signInWaitFor(login.error);
+
+  useEffect(() => {
+    if (waitSeconds == null) return;
+    const unlock = setTimeout(resetLogin, waitSeconds * 1000);
+    return () => clearTimeout(unlock);
+  }, [waitSeconds, resetLogin]);
 
   const submit = useCallback(
     (onSignedIn: () => void) => {
+      if (waitSeconds != null) return;
       setMissingEmail(false);
       setEditedSinceSubmit(false);
+      setResentSinceSignIn(false);
       resetResend();
       signIn({ email: email.trim(), password }, { onSuccess: onSignedIn });
     },
-    [email, password, signIn, resetResend],
+    [waitSeconds, email, password, signIn, resetResend],
   );
 
   const resendVerification = useCallback(() => {
@@ -59,10 +70,15 @@ export function useLoginViewModel(
       return;
     }
     setMissingEmail(false);
-    sendLink(address);
+    sendLink(address, { onSuccess: () => setResentSinceSignIn(true) });
   }, [email, sendLink]);
 
-  const loginError = login.error ? messageFrom(login.error, "Login failed") : null;
+  const loginError =
+    waitSeconds != null
+      ? tooManySignInsMessage(waitSeconds)
+      : login.error
+        ? messageFrom(login.error, "Login failed")
+        : null;
   const resendError = resend.error
     ? messageFrom(resend.error, "Could not resend verification email.")
     : null;
@@ -82,9 +98,11 @@ export function useLoginViewModel(
     notice: resend.data ?? (login.isIdle ? (arrival.flash ?? null) : null),
     error: missingEmail
       ? "Enter your email first to resend verification."
-      : (resendError ?? loginError),
-    credentialsRefused: loginError != null && !isUnverifiedSignIn(loginError) && !editedSinceSubmit,
+      : (resendError ?? (resentSinceSignIn ? null : loginError)),
+    credentialsRefused:
+      loginError != null && waitSeconds == null && !isUnverifiedSignIn(loginError) && !editedSinceSubmit,
     submitting: login.isPending,
+    locked: waitSeconds != null,
     submit,
     canResendVerification: isUnverifiedSignIn(loginError),
     resending: resend.isPending,

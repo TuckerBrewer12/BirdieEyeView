@@ -1,5 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { carryEmail, hasErrors, isUnverifiedSignIn, newPasswordErrors } from "../authModel";
+import {
+  AuthRequestError,
+  carryEmail,
+  hasErrors,
+  isEmailTaken,
+  isUnverifiedSignIn,
+  newPasswordErrors,
+  retryAfterSeconds,
+  signInWaitFor,
+  tooManySignInsMessage,
+} from "../authModel";
 
 describe("newPasswordErrors", () => {
   it("passes a long enough password typed the same twice", () => {
@@ -41,5 +51,42 @@ describe("carryEmail", () => {
 
   it("drops an email that was cleared", () => {
     expect(carryEmail({ email: "old@example.com" }, "  ")).toEqual({});
+  });
+});
+
+describe("retryAfterSeconds", () => {
+  it("reads the whole seconds the server sends, and nothing else", () => {
+    expect(retryAfterSeconds("900")).toBe(900);
+    expect(retryAfterSeconds(" 60 ")).toBe(60);
+    expect(retryAfterSeconds("soon")).toBeNull();
+    expect(retryAfterSeconds("-5")).toBeNull();
+    expect(retryAfterSeconds(null)).toBeNull();
+  });
+});
+
+describe("signInWaitFor", () => {
+  it("is the wait on a too-many-attempts reply that names one", () => {
+    expect(signInWaitFor(new AuthRequestError("Too many", 429, 900))).toBe(900);
+    expect(signInWaitFor(new AuthRequestError("Too many", 429))).toBeNull();
+    expect(signInWaitFor(new AuthRequestError("Too many", 429, 0))).toBeNull();
+    expect(signInWaitFor(new AuthRequestError("Invalid email or password", 401))).toBeNull();
+    expect(signInWaitFor(new Error("Too many"))).toBeNull();
+  });
+});
+
+describe("tooManySignInsMessage", () => {
+  it("rounds the wait up to whole minutes", () => {
+    expect(tooManySignInsMessage(900)).toBe("Too many sign in attempts. Try again in 15 minutes.");
+    expect(tooManySignInsMessage(61)).toBe("Too many sign in attempts. Try again in 2 minutes.");
+    expect(tooManySignInsMessage(5)).toBe("Too many sign in attempts. Try again in 1 minute.");
+  });
+});
+
+describe("isEmailTaken", () => {
+  it("is true only for the server's conflict reply", () => {
+    expect(isEmailTaken(new AuthRequestError("An account with this email already exists", 409))).toBe(true);
+    expect(isEmailTaken(new AuthRequestError("Too many account creation attempts.", 429))).toBe(false);
+    expect(isEmailTaken(new Error("An account with this email already exists"))).toBe(false);
+    expect(isEmailTaken(null)).toBe(false);
   });
 });
