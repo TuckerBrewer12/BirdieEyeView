@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { handicapAfterFigure } from "../roundDetailModel";
+import { Round } from "@/domain/round";
+import { storedRounds } from "@/testing/fixtures/rounds";
+import { roundResponse } from "@/testing/fakes/roundResponses";
+import { handicapAfterFigure, summaryFigures } from "../roundDetailModel";
+
+function netLabel(courseHandicap: number | null): string | undefined {
+  const round = Round.detailFromDto(roundResponse(storedRounds[0]!));
+  return summaryFigures({ ...round, courseHandicap })[0]?.label;
+}
 
 describe("handicapAfterFigure", () => {
   it("reads a lowered index as a good move down", () => {
@@ -23,5 +31,14 @@ describe("handicapAfterFigure", () => {
   it("shows no move when the round left the index where it was", () => {
     expect(handicapAfterFigure({ index: 12.7, change: 0 })).toMatchObject({ index: "12.7", direction: null, amount: "" });
     expect(handicapAfterFigure({ index: 12.7, change: null })).toMatchObject({ direction: null });
+  });
+});
+
+describe("summaryFigures", () => {
+  it("writes a plus handicap with a plus sign", () => {
+    expect(netLabel(-2)).toBe("Net · hcp +2");
+    expect(netLabel(12)).toBe("Net · hcp 12");
+    expect(netLabel(0)).toBe("Net · hcp 0");
+    expect(netLabel(null)).toBe("Net");
   });
 });

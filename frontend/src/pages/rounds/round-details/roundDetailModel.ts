@@ -1,6 +1,7 @@
 import type { RoundComparisonDto } from "@/types/api";
 import { formatOneDecimal, formatSigned, formatTwoDecimals } from "@/domain/format";
 import { formatHandicapIndex, moveOf, type HandicapAfterRound, type Round } from "@/domain";
+import { formatCourseHandicap } from "@/domain/handicap";
 
 export type ComparisonWindow = RoundComparisonDto["windows"][number]["window"];
 type ComparisonMetric = RoundComparisonDto["windows"][number]["metrics"][number]["metric"];
@@ -96,7 +97,7 @@ export interface SummaryFigure {
 export function summaryFigures(round: Round): SummaryFigure[] {
   return [
     {
-      label: round.courseHandicap != null ? `Net · hcp ${round.courseHandicap}` : "Net",
+      label: round.courseHandicap != null ? `Net · hcp ${formatCourseHandicap(round.courseHandicap)}` : "Net",
       value: round.netScore?.toString() ?? "—",
     },
     { label: "Putts", value: round.putts?.toString() ?? "—" },
