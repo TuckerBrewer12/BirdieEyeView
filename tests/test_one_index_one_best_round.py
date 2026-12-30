@@ -124,7 +124,7 @@ async def test_the_dashboards_breakdown_and_change_add_up_to_the_index_shown(gol
 @pytest.mark.asyncio
 async def test_each_breakdown_row_names_its_round_and_when_it_was_played(golfer):
     user, rounds, db = golfer
-    dashboard = await stats_router.get_dashboard(user=user, db=db, histories=histories_of(db))
+    dashboard = await stats_router.get_dashboard(user=user, histories=histories_of(db))
     played_on = {r.id: r.date for r in rounds}
     rows = dashboard.whs.rows
     assert rows
