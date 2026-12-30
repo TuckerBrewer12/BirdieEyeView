@@ -145,15 +145,6 @@ describe("careerFrom", () => {
     expect(career.windows.one_year.next).toEqual({ scoring: null, putting: null, gir: null });
   });
 
-  it("finds the highest handicap index in the trend each window shows", () => {
-    const later = careerFrom(sampleAnalyticsAYearOn);
-    expect(career.windows.lifetime.peakIndex).toBe(10);
-    const yearPeak = Math.max(
-      ...later.windows.one_year.handicapTrend.flatMap((point) => (point.handicapIndex != null ? [point.handicapIndex] : [])),
-    );
-    expect(later.windows.one_year.peakIndex).toBe(yearPeak);
-  });
-
   it("narrows the handicap trend to the rounds the server marks as in the last year", () => {
     const later = careerFrom(sampleAnalyticsAYearOn);
     expect(career.windows.one_year.handicapTrend).toHaveLength(24);

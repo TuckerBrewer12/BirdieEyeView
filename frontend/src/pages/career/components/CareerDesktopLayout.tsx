@@ -30,7 +30,6 @@ export function CareerDesktopLayout({ vm, career, figures, onOpenRound }: Career
           className="lg:col-span-2"
           trend={figures.handicapTrend}
           handicapIndex={career.handicapIndex}
-          peakIndex={figures.peakIndex}
           empty={noRoundsInWindow(career.windowDays)}
         />
         <PlayerProfileCard profile={career.profile} />

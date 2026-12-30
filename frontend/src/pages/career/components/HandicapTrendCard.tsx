@@ -9,12 +9,11 @@ import {
 } from "@/brand";
 import { formatHandicapIndex, type RoundTrendPoint } from "@/domain";
 import { pluralize } from "@/domain/format";
-import { HANDICAP_LABEL, fromPeak } from "../present";
+import { HANDICAP_LABEL } from "../present";
 
 interface HandicapTrendCardProps {
   trend: RoundTrendPoint[];
   handicapIndex: number | null;
-  peakIndex: number | null;
   empty: string;
   compact?: boolean;
   className?: string;
@@ -23,12 +22,10 @@ interface HandicapTrendCardProps {
 export function HandicapTrendCard({
   trend,
   handicapIndex,
-  peakIndex,
   empty,
   compact = false,
   className,
 }: HandicapTrendCardProps) {
-  const drop = fromPeak(handicapIndex, peakIndex);
   return (
     <Card data-slot="handicap-trend-card" className={className}>
       <CardHeader>
@@ -39,9 +36,6 @@ export function HandicapTrendCard({
             label={HANDICAP_LABEL}
             value={formatHandicapIndex(handicapIndex)}
             size={compact ? "card" : "hero"}
-            direction={drop ? "down" : null}
-            tone="good"
-            delta={drop}
           />
           <StatNote className="shrink-0">{pluralize(trend.length, "round")}</StatNote>
         </div>

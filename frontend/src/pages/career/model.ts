@@ -55,7 +55,6 @@ export type Milestone = (
 
 export interface CareerWindowFigures {
   handicapTrend: RoundTrendPoint[];
-  peakIndex: number | null;
   records: CareerRecord[];
   totals: CareerTotal[];
   scoring: Milestone[];
@@ -175,11 +174,6 @@ function thresholdMilestones(rows: ThresholdRow[], kind: "putt-break" | "gir-bre
   }));
 }
 
-function peakOf(trend: RoundTrendPoint[]): number | null {
-  const known = trend.flatMap((point) => (point.handicapIndex != null ? [point.handicapIndex] : []));
-  return known.length > 0 ? Math.max(...known) : null;
-}
-
 function nextFor(milestones: Milestone[], timeWindow: CareerWindow): Milestone | null {
   return timeWindow === "lifetime" ? (milestones.find((milestone) => !milestone.achieved) ?? null) : null;
 }
@@ -191,7 +185,6 @@ function windowFrom(a: Achievements, trend: RoundTrendPoint[], timeWindow: Caree
   const handicapTrend = timeWindow === "lifetime" ? trend : trend.filter((point) => point.inWindow);
   return {
     handicapTrend,
-    peakIndex: peakOf(handicapTrend),
     records: recordsFrom(a, timeWindow),
     totals: totalsFrom(a, timeWindow),
     scoring,

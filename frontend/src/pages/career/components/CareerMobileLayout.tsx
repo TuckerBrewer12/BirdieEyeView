@@ -20,7 +20,6 @@ export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerL
       <HandicapTrendCard
         trend={figures.handicapTrend}
         handicapIndex={career.handicapIndex}
-        peakIndex={figures.peakIndex}
         empty={noRoundsInWindow(career.windowDays)}
         compact
       />

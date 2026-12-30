@@ -68,9 +68,9 @@ test("the first milestone not yet reached is tagged Next, over a lifetime only",
   await career.seesNextMilestone(null);
 });
 
-test("the handicap card leads with the index and how far it has come down from its peak", async ({ career }) => {
+test("the handicap card leads with the index", async ({ career }) => {
   await career.open();
-  await career.seesHandicapFromPeak("2.9 from peak");
+  await career.seesHandicapIndex("7.1");
 });
 
 test("the handicap trend follows the window: every round, then only the last year's", async ({ career }) => {

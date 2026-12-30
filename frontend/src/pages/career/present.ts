@@ -1,6 +1,5 @@
 import type { RadarAxis } from "@/brand";
 import { formatDay, pluralNoun, type RadarEntry } from "@/domain";
-import { formatOneDecimal } from "@/domain/format";
 import type { ScoreKind } from "@/domain/score";
 import {
   type CareerEvent,
@@ -84,11 +83,6 @@ export function milestoneLabel(milestone: Milestone): string {
 
 export function milestoneKey(milestone: Milestone): string {
   return "threshold" in milestone ? `${milestone.kind}-${milestone.threshold}` : milestone.kind;
-}
-
-export function fromPeak(handicapIndex: number | null, peakIndex: number | null): string | null {
-  if (handicapIndex == null || peakIndex == null || peakIndex - handicapIndex < 0.05) return null;
-  return `${formatOneDecimal(peakIndex - handicapIndex)} from peak`;
 }
 
 export const HANDICAP_LABEL = "Handicap index";

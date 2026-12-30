@@ -186,10 +186,8 @@ export class CareerRobot {
     return this;
   }
 
-  async seesHandicapFromPeak(text: string): Promise<this> {
-    await expect(this.page.locator("[data-slot=handicap-trend-card]:visible [data-slot=stat-delta]")).toHaveText(
-      text,
-    );
+  async seesHandicapIndex(index: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=handicap-trend-card]:visible [data-slot=stat-value]")).toHaveText(index);
     return this;
   }
 
