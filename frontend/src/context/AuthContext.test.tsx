@@ -198,6 +198,17 @@ describe("AuthProvider", () => {
       expect(result.current.userId).toBe("u-1");
     });
 
+    it("stops waiting as soon as the player signs in", async () => {
+      server.me = new TypeError("Failed to fetch");
+      const { result } = await start();
+      expect(result.current.loading).toBe(true);
+
+      server.answer("/login", json(200, { ...PLAYER, access_token: "tok-2" }));
+      await act(() => result.current.login("tucker@example.com", "password"));
+
+      expect(result.current).toMatchObject({ loading: false, userId: "u-1" });
+    });
+
     it("stops asking once the session turns out to have ended", async () => {
       server.me = new TypeError("Failed to fetch");
       const { result } = await start();
