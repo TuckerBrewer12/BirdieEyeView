@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "task": "cleanup-frontend",
+  "date": "2026-12-30",
+  "branch": null,
+  "pr": null,
+  "title": "No new PR: the same three frontend cleanups wait for review",
+  "summary": "#1037 conflicted with the new first-round card on main; the conflict is resolved and the dashboard looks exactly like main. #1071 and #1090 still merge cleanly. All three are open, which is this routine's limit, so nothing new was opened.",
+  "reviewFirst": [
+    "#1071: test-only",
+    "#1090: deletions only; build Android and iOS once before the next native release",
+    "#1037: one dashboard layout for phone and desktop"
+  ],
+  "stillOpen": [
+    "#1037, #1071 and #1090 need a review and merge"
+  ],
+  "next": "Pick a new cleanup once one of the three merges.",
+  "session": "https://claude.ai/code/session_01EXYct9M12Up3YWjtBasG3K",
+  "startedAt": "2026-12-30T09:14:00Z",
+  "finishedAt": "2026-12-30T09:24:00Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "Merged main 34c5abf into #1037 and resolved the FirstRoundCard conflict"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "skipped",
+      "detail": "Skipped: 3 PRs open"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "skipped",
+      "detail": "Skipped"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "skipped",
+      "detail": "None opened"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "ok",
+      "detail": "All checks pass on #1037 at 90677f3a"
+    }
+  ],
+  "checks": [
+    {
+      "name": "Dashboard screenshots against main (#1037)",
+      "status": "ok",
+      "detail": "16 tests, 0 pixels different"
+    },
+    {
+      "name": "All three PRs merged together on main 34c5abf",
+      "status": "ok",
+      "detail": "1,269 unit tests, lint and types pass"
+    },
+    {
+      "name": "Net code lines (#1037)",
+      "status": "ok",
+      "detail": "-66"
+    }
+  ],
+  "screenshots": []
+}
