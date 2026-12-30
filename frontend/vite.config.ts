@@ -18,10 +18,20 @@ function sentrySourceMaps(): Plugin[] {
   return sentryVitePlugin({
     org: 'birdieeyeview',
     project: 'birdieeyeview-frontend',
-    release: { inject: 'html', deploy: sentryEnvironment ? { env: sentryEnvironment } : false },
+    release: { inject: false, deploy: sentryEnvironment ? { env: sentryEnvironment } : false },
     sourcemaps: { delete: true },
     errorHandler: (error) => console.warn(`Sentry source map upload skipped: ${error.message}`),
   })
+}
+
+function putReleaseInThePage(): Plugin {
+  return {
+    name: 'put-release-in-the-page',
+    apply: 'build',
+    transformIndexHtml: () => [
+      { tag: 'script', children: `window.SENTRY_RELEASE=${JSON.stringify({ id: sentryRelease })}`, injectTo: 'head' },
+    ],
+  }
 }
 
 function isBrowserTestBuild({ command, mode }: ConfigEnv): boolean {
@@ -129,6 +139,7 @@ export default defineConfig({
           }),
         ]
       : []),
+    ...(sentryRelease ? [putReleaseInThePage()] : []),
     appShellWorker(),
     ...(uploadSourceMaps ? sentrySourceMaps() : []),
   ],
