@@ -131,6 +131,21 @@ test("Profile is ready before it is opened", async ({ analytics }) => {
   await analytics.seesStanding();
 });
 
+test("opening the round count menu fetches its choices", async ({ analytics }) => {
+  await analytics.open();
+  await analytics.openRoundsMenu();
+  await analytics.askedFor({ limit: 10, courseId: "all" });
+});
+
+test("every handicap is ready to compare with once the menu is open", async ({ analytics }) => {
+  await analytics.open();
+  await analytics.openTab("Profile");
+  await analytics.loseConnectionOnceReady(() => analytics.openCompareMenu(), /handicap=25/);
+  await analytics.pickOpenOption("Scratch");
+  await analytics.seesComparedWith("Scratch");
+  await analytics.seesStanding();
+});
+
 test("Profile shows where to find the strokes and the peak game", async ({ analytics }) => {
   await analytics.open();
   await analytics.openTab("Profile");
@@ -178,6 +193,12 @@ test("a goal that doesn't save says why", async ({ analytics }) => {
 
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test("opening the round count sheet fetches its choices", async ({ analytics }) => {
+    await analytics.open();
+    await analytics.openRoundsMenu();
+    await analytics.askedFor({ limit: 10, courseId: "all" });
+  });
 
   test("picking a course from the sheet loads that course", async ({ analytics }) => {
     await analytics.open();

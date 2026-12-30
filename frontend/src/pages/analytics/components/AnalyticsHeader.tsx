@@ -32,6 +32,7 @@ export function AnalyticsHeader({ vm, roundCount }: AnalyticsHeaderProps) {
           value={limit.value}
           options={LIMIT_OPTIONS}
           onChange={(value) => vm.setLimit(Number(value))}
+          onOpen={() => vm.fetchLimitsAhead(LIMIT_OPTIONS.map(({ value }) => Number(value)))}
           fill
           className="md:flex-none"
         />

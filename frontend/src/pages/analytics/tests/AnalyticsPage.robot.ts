@@ -63,6 +63,22 @@ export class AnalyticsRobot {
     return this;
   }
 
+  async loseConnectionOnceReady(open: () => Promise<this>, last: RegExp): Promise<this> {
+    const ready = this.page.waitForResponse(last);
+    await open();
+    await ready;
+    await this.page.context().setOffline(true);
+    return this;
+  }
+
+  async pickOpenOption(label: string): Promise<this> {
+    await this.page
+      .getByRole("menuitemradio", { name: label, exact: true })
+      .or(this.page.locator("[data-slot=sheet-option]").getByText(label, { exact: true }))
+      .click();
+    return this;
+  }
+
   async openLab(): Promise<this> {
     await this.install({}, "/the-lab");
     return this;
@@ -152,11 +168,7 @@ export class AnalyticsRobot {
 
   async pickCourse(name: string): Promise<this> {
     await this.openCourseMenu();
-    await this.page
-      .getByRole("menuitemradio", { name, exact: true })
-      .or(this.page.locator("[data-slot=sheet-option]").getByText(name, { exact: true }))
-      .click();
-    return this;
+    return this.pickOpenOption(name);
   }
 
   async pickApproachPar(par: 3 | 4 | 5): Promise<this> {
@@ -181,11 +193,7 @@ export class AnalyticsRobot {
 
   async pickRoundCount(label: string): Promise<this> {
     await this.openRoundsMenu();
-    await this.page
-      .getByRole("menuitemradio", { name: label, exact: true })
-      .or(this.page.locator("[data-slot=sheet-option]").getByText(label, { exact: true }))
-      .click();
-    return this;
+    return this.pickOpenOption(label);
   }
 
   async pickScoreReading(label: "Gross" | "Net"): Promise<this> {
@@ -236,11 +244,7 @@ export class AnalyticsRobot {
 
   async pickGoal(label: string): Promise<this> {
     await this.openGoalMenu();
-    await this.page
-      .getByRole("menuitemradio", { name: label, exact: true })
-      .or(this.page.locator("[data-slot=sheet-option]").getByText(label, { exact: true }))
-      .click();
-    return this;
+    return this.pickOpenOption(label);
   }
 
   async seesGoalSaved(goal: number): Promise<this> {
@@ -278,11 +282,7 @@ export class AnalyticsRobot {
 
   async compareWith(label: string): Promise<this> {
     await this.openCompareMenu();
-    await this.page
-      .getByRole("menuitemradio", { name: label, exact: true })
-      .or(this.page.locator("[data-slot=sheet-option]").getByText(label, { exact: true }))
-      .click();
-    return this;
+    return this.pickOpenOption(label);
   }
 
   async seesComparedWith(name: string): Promise<this> {
