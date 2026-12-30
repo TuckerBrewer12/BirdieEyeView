@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { sampleCareer } from "@/testing/fixtures/career";
 import {
+  MILESTONE_GROUP_LABEL,
   eventDetail,
   milestoneKey,
   milestoneLabel,
@@ -27,6 +28,10 @@ describe("career present", () => {
     expect(milestoneLabel({ kind: "under-par", ...off })).toBe("Round under par");
     expect(milestoneLabel({ kind: "first-eagle", ...off })).toBe("First eagle");
     expect(milestoneLabel({ kind: "hole-in-one", ...off })).toBe("Hole-in-One");
+  });
+
+  it("names the milestone tabs", () => {
+    expect(MILESTONE_GROUP_LABEL).toEqual({ scoring: "Score", putting: "Putting", gir: "GIR" });
   });
 
   it("keys a threshold milestone by its threshold", () => {

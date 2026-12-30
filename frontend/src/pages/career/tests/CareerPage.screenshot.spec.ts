@@ -44,3 +44,16 @@ test.describe("phone milestones", { tag: "@phone" }, () => {
     });
   }
 });
+
+test.describe("desktop milestones", { tag: "@desktop" }, () => {
+  for (const { tab, milestone, file } of PHONE_TABS) {
+    test(`${tab} milestones beside the records, light and dark`, async ({ career }) => {
+      await career.open();
+      await career.tapMilestoneTab(tab);
+      await career.seesMilestone("Milestones", milestone, true);
+      await career.capture(`career-milestones-${file}.png`);
+      await career.switchToDark();
+      await career.capture(`career-milestones-${file}-dark.png`);
+    });
+  }
+});

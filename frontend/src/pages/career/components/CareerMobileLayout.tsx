@@ -1,25 +1,15 @@
-import { PageTitle, ToggleGroup, ToggleGroupItem } from "@/brand";
-import { MILESTONE_GROUPS } from "../model";
-import {
-  MILESTONE_GROUP_LABEL,
-  NO_NEW_RECORDS,
-  newRecordsNote,
-  noRoundsInWindow,
-  totalsTitle,
-} from "../present";
+import { PageTitle } from "@/brand";
+import { noRoundsInWindow, totalsTitle } from "../present";
 import type { CareerLayoutProps } from "./CareerDesktopLayout";
+import { CareerMilestones } from "./CareerMilestones";
 import { CareerWindowPicker } from "./CareerWindowPicker";
 import { HandicapTrendCard } from "./HandicapTrendCard";
-import { MilestonesCard } from "./MilestonesCard";
 import { PlayerProfileCard } from "./PlayerProfileCard";
 import { RecordsCard } from "./RecordsCard";
 import { ScoreMixCard } from "./ScoreMixCard";
 import { TotalsCard } from "./TotalsCard";
 
 export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerLayoutProps) {
-  const group = vm.milestoneGroup;
-  const scoring = group === "scoring";
-
   return (
     <div className="flex flex-col gap-4 pt-2 pb-6">
       <div className="flex flex-col gap-3">
@@ -37,30 +27,7 @@ export function CareerMobileLayout({ vm, career, figures, onOpenRound }: CareerL
       <ScoreMixCard mix={career.scoreMix} holesPlayed={career.holesPlayed} />
       <PlayerProfileCard profile={career.profile} compact />
       <RecordsCard records={figures.records} onOpenRound={onOpenRound} />
-      <MilestonesCard
-        title="Milestones"
-        milestones={figures[group]}
-        note={scoring && figures.newRecords != null ? newRecordsNote(figures.newRecords, career.windowDays) : null}
-        empty={scoring ? NO_NEW_RECORDS : undefined}
-        onOpenRound={onOpenRound}
-        controls={
-          <ToggleGroup
-            data-slot="milestone-tabs"
-            aria-label="Milestones"
-            value={[group]}
-            onValueChange={(values) => {
-              const next = MILESTONE_GROUPS.find((option) => option === values[0]);
-              if (next) vm.setMilestoneGroup(next);
-            }}
-          >
-            {MILESTONE_GROUPS.map((option) => (
-              <ToggleGroupItem key={option} value={option}>
-                {MILESTONE_GROUP_LABEL[option]}
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
-        }
-      />
+      <CareerMilestones vm={vm} career={career} figures={figures} onOpenRound={onOpenRound} />
     </div>
   );
 }

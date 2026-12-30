@@ -59,15 +59,9 @@ export const TOTAL_SCORE_KIND: Partial<Record<TotalKind, ScoreKind>> = {
 };
 
 export const MILESTONE_GROUP_LABEL: Record<MilestoneGroup, string> = {
-  scoring: "Career",
+  scoring: "Score",
   putting: "Putting",
   gir: "GIR",
-};
-
-export const MILESTONE_GROUP_TITLE: Record<MilestoneGroup, string> = {
-  scoring: "Career milestones",
-  putting: "Putting milestones",
-  gir: "GIR milestones",
 };
 
 export function milestoneLabel(milestone: Milestone): string {
@@ -90,6 +84,14 @@ export function milestoneLabel(milestone: Milestone): string {
 export function milestoneKey(milestone: Milestone): string {
   return "threshold" in milestone ? `${milestone.kind}-${milestone.threshold}` : milestone.kind;
 }
+
+export const HANDICAP_LABEL = "Handicap index";
+
+export const NEXT_TAG = "Next";
+
+export const ACHIEVED = "Achieved";
+
+export const MILESTONES_TITLE = "Milestones";
 
 export function eventDetail(event: CareerEvent | null): string | null {
   if (!event) return null;
