@@ -1,5 +1,6 @@
 import { test } from "./CoursesPage.robot";
 import { populatedCourses } from "../../../testing/fixtures/courses";
+import { TEST_USER } from "../../../testing/fakes/FakeBackend";
 import { halfMoonBayCourse } from "../../../testing/fixtures/roundDetails";
 import { recordRounds, storedRounds } from "../../../testing/fixtures/rounds";
 
@@ -25,6 +26,11 @@ test("tapping a course opens its page and back returns to the list", async ({ co
   await courses.seesDetail("Half Moon Bay");
   await courses.goBack();
   await courses.seesCourse("Blue Rock");
+});
+
+test("a course and its record are fetched while its row is on screen, before it is opened", async ({ courses }) => {
+  await courses.open(populatedCourses, { fullCourses: [halfMoonBayCourse] });
+  await courses.seesFetched("/api/courses/course-hmb", `/api/stats/course-analytics/${TEST_USER.user_id}/course-hmb`);
 });
 
 test("picking a sort reorders the list", async ({ courses }) => {

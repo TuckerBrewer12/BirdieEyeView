@@ -15,6 +15,14 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
+function keptData() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return { client, wrapper };
+}
+
 function renderVm(
   repository: FakeCoursesRepository,
   rounds: FakeRoundsRepository = new FakeRoundsRepository({ rounds: storedRounds }),
@@ -26,7 +34,54 @@ function names(courses: { name: string | null }[]) {
   return courses.map((course) => course.name);
 }
 
+class ReadCourses extends FakeCoursesRepository {
+  readonly read: string[] = [];
+
+  override async getCourse(courseId: string) {
+    this.read.push(`course ${courseId}`);
+    return super.getCourse(courseId);
+  }
+
+  override async getCourseAnalytics(userId: string, courseId: string) {
+    this.read.push(`record ${courseId}`);
+    return super.getCourseAnalytics(userId, courseId);
+  }
+}
+
 describe("useCoursesPageViewModel", () => {
+  it("does not fetch a course ahead again after a change marks it out of date", async () => {
+    const [one, two] = ["course-1", "course-2"];
+    const repository = new ReadCourses([one, two].map((id) => ({ ...populatedCourses[0], id })));
+    const rounds = new FakeRoundsRepository({ rounds: storedRounds });
+    const { client, wrapper } = keptData();
+    const visit = () => renderHook(() => useCoursesPageViewModel("user-1", repository, rounds), { wrapper });
+    const first = visit();
+    act(() => first.result.current.fetchAhead(one));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    first.unmount();
+    await client.invalidateQueries();
+
+    const second = visit();
+    act(() => [one, two].forEach((id) => second.result.current.fetchAhead(id)));
+
+    await waitFor(() =>
+      expect(repository.read).toEqual([one, two].flatMap((id) => [`course ${id}`, `record ${id}`])),
+    );
+  });
+
+  it("fetches each course and the golfer's record there ahead once, for at most 15 courses", async () => {
+    const ids = Array.from({ length: 17 }, (_, i) => `course-${i}`);
+    const repository = new ReadCourses(ids.map((id) => ({ ...populatedCourses[0], id })));
+    const { result } = renderVm(repository);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+
+    act(() => [ids[0], ...ids].forEach((id) => result.current.fetchAhead(id)));
+
+    await waitFor(() =>
+      expect(repository.read).toEqual(ids.slice(0, 15).flatMap((id) => [`course ${id}`, `record ${id}`])),
+    );
+  });
+
   it("debounces search before calling searchCourses", async () => {
     const repository = new FakeCoursesRepository(populatedCourses);
     const { result } = renderVm(repository);

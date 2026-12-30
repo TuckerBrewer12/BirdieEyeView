@@ -66,6 +66,12 @@ export class CoursesRobot {
     return this;
   }
 
+  async seesFetched(...paths: string[]): Promise<this> {
+    const fetched = () => performance.getEntriesByType("resource").map(({ name }) => new URL(name).pathname);
+    await expect.poll(() => this.page.evaluate(fetched)).toEqual(expect.arrayContaining(paths));
+    return this;
+  }
+
   async seesCourse(name: string): Promise<this> {
     await expect(this.page.getByText(name).first()).toBeVisible();
     return this;
