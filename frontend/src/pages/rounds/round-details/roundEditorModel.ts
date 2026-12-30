@@ -105,3 +105,15 @@ export function editorChanged(editor: RoundEditor, round: RoundDetail | undefine
   if (editor.teeBox !== (round.teeBox ?? "")) return true;
   return !sameCourse(editor.course, courseEditFromRound(round));
 }
+
+export function toggled<T>(current: T | null | undefined, picked: T): T | null {
+  return current === picked ? null : picked;
+}
+
+export function neighbourHole(holes: readonly number[], current: number | null, step: 1 | -1): number | null {
+  if (current == null) return null;
+  const ordered = [...holes].sort((a, b) => a - b);
+  const at = ordered.indexOf(current);
+  if (at === -1) return null;
+  return ordered[at + step] ?? null;
+}

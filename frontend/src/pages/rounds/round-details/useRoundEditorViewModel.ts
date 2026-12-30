@@ -1,4 +1,4 @@
-import { useCallback, useReducer, useState } from "react";
+import { useCallback, useMemo, useReducer, useState } from "react";
 import { useCourseSearch } from "@/data/useCourseSearch";
 import { messageFrom } from "@/lib/userFacingErrors";
 import { Round, type CourseEdit, type HoleEdits, type RoundDetail } from "@/domain";
@@ -6,10 +6,17 @@ import type { CourseSummary } from "@/domain/course";
 import type { CourseDto } from "@/types/api";
 import { roundsRepository, type RoundsRepository } from "../roundsRepository";
 import { useSaveRound } from "../useSaveRound";
-import { closedEditor, editorChanged, roundEditor } from "./roundEditorModel";
+import { closedEditor, editorChanged, neighbourHole, roundEditor, toggled } from "./roundEditorModel";
 
 const NO_EDITS: HoleEdits = {};
 const PICKING: CourseEdit = { status: "picking" };
+
+interface HolePickerState {
+  open: boolean;
+  hole: number | null;
+}
+
+const PICKER_CLOSED: HolePickerState = { open: false, hole: null };
 
 export interface RoundEditorViewModel {
   editing: boolean;
@@ -32,6 +39,18 @@ export interface RoundEditorViewModel {
   save: (onSaved?: () => void) => void;
   setScore: (hole: number, field: "strokes" | "putts", value: number | null) => void;
   setGir: (hole: number, value: boolean | null) => void;
+  pickerOpen: boolean;
+  pickedHole: number | null;
+  previousHole: number | null;
+  nextHole: number | null;
+  openHole: (hole: number) => void;
+  closeHole: () => void;
+  stepHole: (step: 1 | -1) => void;
+  pickStrokes: (strokes: number) => void;
+  typeStrokes: (strokes: number | null) => void;
+  pickPutts: (putts: number) => void;
+  typePutts: (putts: number | null) => void;
+  setPickedGir: (gir: boolean | null) => void;
   setTeeBox: (teeBox: string) => void;
   searchCourses: (query: string) => void;
   pickCourse: (course: CourseSummary) => Promise<void>;
@@ -48,6 +67,7 @@ export function useRoundEditorViewModel(
 ): RoundEditorViewModel {
   const [editor, dispatch] = useReducer(roundEditor, closedEditor);
   const [courseLoadError, setCourseLoadError] = useState<string | null>(null);
+  const [picker, setPicker] = useState<HolePickerState>(PICKER_CLOSED);
   const search = useCourseSearch(userId, repository);
   const { reset: resetSearch } = search;
   const { mutate: saveRound, isPending: saving, error: saveError, reset: resetSave } =
@@ -62,12 +82,14 @@ export function useRoundEditorViewModel(
     if (!round) return;
     clearErrors();
     resetSearch();
+    setPicker(PICKER_CLOSED);
     dispatch({ type: "start", round });
   }, [round, clearErrors, resetSearch]);
 
   const cancel = useCallback(() => {
     clearErrors();
     resetSearch();
+    setPicker(PICKER_CLOSED);
     dispatch({ type: "stop" });
   }, [clearErrors, resetSearch]);
 
@@ -79,6 +101,7 @@ export function useRoundEditorViewModel(
       { round, edits: { holes, teeBox, course } },
       {
         onSuccess: () => {
+          setPicker(PICKER_CLOSED);
           dispatch({ type: "stop" });
           onSaved?.();
         },
@@ -101,6 +124,12 @@ export function useRoundEditorViewModel(
     editor.editing && editor.course.status === "linked" ? editor.course.course : round?.linkedCourse ?? null;
   const playedName = round?.playedName ?? null;
   const parOf = (hole: number) => (round ? Round.holePar(round, activeCourse, hole) : null);
+  const holeNumbers = useMemo(() => round?.holes.map((hole) => hole.hole) ?? [], [round]);
+  const picked = picker.hole;
+  const pickedEdit = editor.editing && picked != null ? editor.holes[picked] : undefined;
+  const setPicked = (field: "strokes" | "putts", value: number | null) => {
+    if (picked != null) dispatch({ type: "setScore", hole: picked, field, value, par: parOf(picked) });
+  };
 
   return {
     editing: editor.editing,
@@ -124,6 +153,23 @@ export function useRoundEditorViewModel(
     save,
     setScore: (hole, field, value) => dispatch({ type: "setScore", hole, field, value, par: parOf(hole) }),
     setGir: (hole, value) => dispatch({ type: "setGir", hole, value, par: parOf(hole) }),
+    pickerOpen: editor.editing && picker.open,
+    pickedHole: picked,
+    previousHole: neighbourHole(holeNumbers, picked, -1),
+    nextHole: neighbourHole(holeNumbers, picked, 1),
+    openHole: (hole) => setPicker({ open: true, hole }),
+    closeHole: () => setPicker((current) => ({ ...current, open: false })),
+    stepHole: (step) => {
+      const next = neighbourHole(holeNumbers, picked, step);
+      if (next != null) setPicker({ open: true, hole: next });
+    },
+    pickStrokes: (strokes) => setPicked("strokes", toggled(pickedEdit?.strokes, strokes)),
+    typeStrokes: (strokes) => setPicked("strokes", strokes),
+    pickPutts: (putts) => setPicked("putts", toggled(pickedEdit?.putts, putts)),
+    typePutts: (putts) => setPicked("putts", putts),
+    setPickedGir: (gir) => {
+      if (picked != null) dispatch({ type: "setGir", hole: picked, value: gir, par: parOf(picked) });
+    },
     setTeeBox: (teeBox) => dispatch({ type: "setTeeBox", teeBox }),
     searchCourses: search.setQuery,
     pickCourse,

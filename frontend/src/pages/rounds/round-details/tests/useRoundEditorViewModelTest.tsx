@@ -157,6 +157,60 @@ describe("useRoundEditorViewModel", () => {
     expect(result.current.dirty).toBe(false);
   });
 
+  it("opens a hole, steps through the holes in order and stops at the ends", () => {
+    const { result } = renderEditor(halfMoonBayRound);
+    act(() => result.current.start());
+    act(() => result.current.openHole(1));
+    expect(result.current).toMatchObject({ pickerOpen: true, pickedHole: 1, previousHole: null, nextHole: 2 });
+    act(() => result.current.stepHole(-1));
+    expect(result.current.pickedHole).toBe(1);
+    act(() => result.current.stepHole(1));
+    expect(result.current).toMatchObject({ pickedHole: 2, previousHole: 1, nextHole: 3 });
+    act(() => result.current.openHole(18));
+    expect(result.current).toMatchObject({ previousHole: 17, nextHole: null });
+  });
+
+  it("clears a score or putts picked again, and sets a typed one", () => {
+    const { result } = renderEditor(halfMoonBayRound);
+    act(() => result.current.start());
+    act(() => result.current.openHole(5));
+    act(() => result.current.pickStrokes(7));
+    expect(result.current.scores[5]?.strokes).toBe(7);
+    act(() => result.current.pickStrokes(7));
+    expect(result.current.scores[5]?.strokes).toBeNull();
+    act(() => result.current.typeStrokes(12));
+    expect(result.current.scores[5]?.strokes).toBe(12);
+    act(() => result.current.pickPutts(3));
+    act(() => result.current.pickPutts(3));
+    expect(result.current.scores[5]?.putts).toBeNull();
+    act(() => result.current.typePutts(5));
+    expect(result.current.scores[5]?.putts).toBe(5);
+  });
+
+  it("follows the GIR rule from the picker, and keeps picked changes in the draft once it closes", () => {
+    const { result } = renderEditor(halfMoonBayRound);
+    act(() => result.current.start());
+    act(() => result.current.openHole(6));
+    act(() => result.current.pickPutts(1));
+    expect(result.current.scores[6]?.gir).toBe(false);
+    act(() => result.current.setPickedGir(null));
+    expect(result.current.scores[6]?.gir).toBeNull();
+    act(() => result.current.closeHole());
+    expect(result.current.pickerOpen).toBe(false);
+    expect(result.current.scores[6]?.putts).toBe(1);
+    expect(result.current.dirty).toBe(true);
+  });
+
+  it("closes the picker when the edit is cancelled", () => {
+    const { result } = renderEditor(halfMoonBayRound);
+    act(() => result.current.start());
+    act(() => result.current.openHole(3));
+    act(() => result.current.cancel());
+    expect(result.current.pickerOpen).toBe(false);
+    act(() => result.current.start());
+    expect(result.current.pickedHole).toBeNull();
+  });
+
   it("runs the save's follow-up once the round is saved and editing has closed", async () => {
     const { result } = renderEditor(halfMoonBayRound);
     let followUps = 0;

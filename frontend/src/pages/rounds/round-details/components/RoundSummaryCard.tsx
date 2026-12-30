@@ -3,11 +3,14 @@ import { Card, ScoreMixBar, Stat, StatLabel, StatUnit, StatValue, ToParPill } fr
 import type { Round } from "@/domain";
 import { summaryFigures } from "../roundDetailModel";
 
-export function RoundSummaryCard({ round }: { round: Round }) {
+export function RoundSummaryCard({ round, className }: { round: Round; className?: string }) {
   return (
     <Card
       data-slot="round-summary"
-      className="grid grid-cols-round-summary-phone items-end gap-x-0 gap-y-3 px-4 py-3.5 md:grid-cols-round-summary md:items-stretch md:gap-0 md:p-0"
+      className={cn(
+        "grid grid-cols-round-summary-phone items-end gap-x-0 gap-y-3 px-4 py-3.5 md:grid-cols-round-summary md:items-stretch md:gap-0 md:p-0",
+        className,
+      )}
     >
       <Stat className="md:px-5 md:py-4">
         <StatLabel className="hidden text-body-sm md:block">Score</StatLabel>

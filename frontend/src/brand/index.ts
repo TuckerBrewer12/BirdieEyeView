@@ -72,6 +72,7 @@ export {
   InputGroupInput,
 } from "./components/InputGroup";
 export { PageHeader } from "./components/PageHeader";
+export { HolePicker } from "./components/HolePicker";
 export { Avatar } from "./components/Avatar";
 export { CountBadge } from "./components/CountBadge";
 export { StatusTag } from "./components/StatusTag";
@@ -105,7 +106,7 @@ export { ScorecardCard } from "./components/ScorecardCard";
 export { ScorecardGrid } from "./components/ScorecardGrid";
 export type { ScorecardRow } from "./components/ScorecardGrid";
 export { ScorecardTable } from "./components/ScorecardTable";
-export type { ScorecardEdits } from "./components/ScorecardTable";
+export type { ScorecardEdits, ScorecardPick } from "./components/ScorecardTable";
 export { Toggle } from "./components/Toggle";
 export { ToggleGroup, ToggleGroupItem } from "./components/ToggleGroup";
 export { RoundPreview } from "./components/RoundPreview";
