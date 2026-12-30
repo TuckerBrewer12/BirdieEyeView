@@ -89,11 +89,11 @@ export const unratedDashboard: DashboardDto = {
   ...populatedDashboard,
   whs: {
     rows: [
-      { round_index: 5, course_name: "Muni", course_rating: null, slope_rating: null, score: 80, differential: 8, used: false },
-      { round_index: 4, course_name: "Half Moon Bay", course_rating: null, slope_rating: null, score: 78, differential: 6, used: false },
-      { round_index: 3, course_name: "Half Moon Bay", course_rating: null, slope_rating: null, score: 72, differential: 0, used: false },
-      { round_index: 2, course_name: "Blue Rock", course_rating: null, slope_rating: null, score: 69, differential: -3, used: true },
-      { round_index: 1, course_name: "Scanned Scorecard", course_rating: null, slope_rating: null, score: 85, differential: 13, used: false },
+      { round_index: 5, round_id: "round-5", date: "2026-06-28T18:00:00.000Z", course_name: "Muni", course_rating: null, slope_rating: null, score: 80, differential: 8, used: false },
+      { round_index: 4, round_id: "round-1", date: "2026-06-15T18:00:00.000Z", course_name: "Half Moon Bay", course_rating: null, slope_rating: null, score: 78, differential: 6, used: false },
+      { round_index: 3, round_id: "round-2", date: "2026-05-02T18:00:00.000Z", course_name: "Half Moon Bay", course_rating: null, slope_rating: null, score: 72, differential: 0, used: false },
+      { round_index: 2, round_id: "round-3", date: "2026-04-18T18:00:00.000Z", course_name: "Blue Rock", course_rating: null, slope_rating: null, score: 69, differential: -3, used: true },
+      { round_index: 1, round_id: "round-4", date: "2026-03-09T18:00:00.000Z", course_name: "Scanned Scorecard", course_rating: null, slope_rating: null, score: 85, differential: 13, used: false },
     ],
     window_size: 5,
     count_used: 1,
