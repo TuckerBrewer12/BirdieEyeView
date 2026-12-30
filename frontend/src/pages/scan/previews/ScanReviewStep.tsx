@@ -17,6 +17,8 @@ const review: ScanReviewViewModel = {
   linkedName: undefined,
   customName: undefined,
   nameToKeep: draft.course.name,
+  courseMissing: true,
+  courseInvalid: false,
   pickCourse: noop,
   nameCourse: noop,
   changeCourse: noop,

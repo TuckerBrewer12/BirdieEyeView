@@ -10,7 +10,7 @@ import { captureOptions, readyForCapture } from "../../../testing/fullPageCaptur
 
 const FROZEN_NOW = "2026-06-02T18:00:00.000Z";
 
-type WindowLabel = "Lifetime" | "Last 365 Days";
+type WindowLabel = "Lifetime" | "Last 365 days";
 type MilestoneTab = "Career" | "Putting" | "GIR";
 
 export class CareerRobot {

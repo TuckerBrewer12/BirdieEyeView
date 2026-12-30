@@ -37,6 +37,26 @@ test("signing out, then going back, stays on the landing page", async ({ shell, 
   await shell.seesSignedOut();
 });
 
+test("going offline shows the amber offline bar, and coming back online clears it", async ({ shell }) => {
+  await shell.open("/rounds");
+  await shell.doesNotSeeOfflineBar();
+  await shell.goesOffline();
+  await shell.seesOfflineBar();
+  await shell.tapNav("Courses");
+  await shell.isAt("/courses");
+  await shell.seesOfflineBar();
+  await shell.comesBackOnline();
+  await shell.doesNotSeeOfflineBar();
+});
+
+test("the landing page shows no offline bar after signing out", async ({ shell }) => {
+  await shell.open("/rounds");
+  await shell.signOut();
+  await shell.seesSignedOut();
+  await shell.goesOffline();
+  await shell.doesNotSeeOfflineBar();
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
 
@@ -76,6 +96,15 @@ test.describe("on a phone", () => {
     await shell.tapMenuItem("Social, 1 new");
     await shell.isAt("/social");
     await shell.seesMoreLit();
+  });
+
+  test("the offline bar sits above the page header and leaves with the connection", async ({ shell }) => {
+    await shell.open("/rounds");
+    await shell.goesOffline();
+    await shell.seesOfflineBar();
+    await shell.seesPageHeaderBelowOfflineBar();
+    await shell.comesBackOnline();
+    await shell.doesNotSeeOfflineBar();
   });
 
   test("signing out through More and Settings returns to the landing page", async ({ shell }) => {

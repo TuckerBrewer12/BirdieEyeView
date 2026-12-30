@@ -133,6 +133,7 @@ const light = {
   border: sage[200],
   borderStrong: sage[300],
   input: sage[450],
+  fieldFill: alias("card"),
   ring: alias("primary"),
   primary: fairway[700],
   primaryHover: fairway[800],
@@ -237,6 +238,8 @@ export const modes = {
     border: charcoal[800],
     borderStrong: charcoal[700],
     input: sage[500],
+    // Mixed with border-strong, not input, so the dark field fill stays as dark as before input got lighter.
+    fieldFill: mix("card", "border-strong", 35),
     primary: fairway[400],
     primaryHover: fairway[300],
     primaryForeground: fairway[950],
@@ -353,6 +356,7 @@ export const space = {
   "action-bar": 73,
   "page-end-action-bar": "calc(var(--brand-space-page-end-phone) + var(--brand-space-action-bar))",
   "page-end-pinned": "calc(var(--brand-space-action-bar) + 3rem)",
+  "offline-bar": 34,
 };
 
 export const radiusBase = "0.5rem";
@@ -458,6 +462,8 @@ export const shadow = {
   sm: "0 1px 3px 0 var(--shadow), 0 1px 2px -1px var(--shadow)",
   md: "0 4px 6px -1px var(--shadow), 0 2px 4px -2px var(--shadow)",
   lg: "0 10px 15px -3px var(--shadow), 0 4px 6px -4px var(--shadow)",
+  "surface-near": "0 1px 2px var(--surface-shadow-near)",
+  autofill: "inset 0 0 0 100vmax var(--field-fill)",
 };
 
 export const gridColumns = {
@@ -466,13 +472,15 @@ export const gridColumns = {
   "scan-manual": "minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr)",
   "handicap-breakdown": "1fr auto auto auto",
   "last-round": "minmax(0, 1fr) 23.75rem",
-  "round-row": "3.25rem minmax(0, 1fr) minmax(0, 1.3fr) 2.5rem 2.5rem",
+  "round-row": "3.25rem minmax(0, 1fr) minmax(0, 1.3fr) 2.5rem 3rem",
+  "preview-phone": "minmax(0, 1fr) auto",
+  "round-list": "3.25rem minmax(0, 1fr) auto 1rem",
   "dashboard-cards": "repeat(3, minmax(0, 1fr)) 1.15fr",
   "round-summary": "1.1fr 1fr 1fr 1fr 1.6fr",
   "round-summary-phone": "1.3fr 1fr 1fr 1fr",
   "round-detail": "minmax(0, 1.35fr) minmax(0, 1fr)",
   "versus-row": "minmax(0, 1fr) 2.75rem 2.75rem 3.25rem",
-  "course-row": "minmax(0, 1fr) 9.375rem 10.625rem 1rem",
+  "course-row": "minmax(0, 1fr) 10rem 13.75rem 1rem",
   "course-record": "minmax(0, 1fr) minmax(0, 1.4fr)",
   "analytics-pair": "minmax(0, 1fr) minmax(0, 1.6fr)",
   "analytics-putting": "minmax(0, 1.4fr) minmax(0, 1fr)",

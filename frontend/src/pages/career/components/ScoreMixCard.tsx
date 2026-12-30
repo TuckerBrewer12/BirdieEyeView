@@ -12,7 +12,7 @@ export function ScoreMixCard({ mix, holesPlayed, className }: ScoreMixCardProps)
   return (
     <Card data-slot="score-mix-card" className={className}>
       <CardHeader>
-        <CardTitle>Career Score Mix</CardTitle>
+        <CardTitle>Career score mix</CardTitle>
         <CardAction className="self-center text-sm text-muted-foreground">{pluralize(holesPlayed, "hole")}</CardAction>
       </CardHeader>
       <CardContent>

@@ -1,3 +1,3 @@
 import { previewScreenshots } from "../../previewScreenshot";
 
-previewScreenshots("IconBadge", "icon-badge");
+previewScreenshots("OfflineBar", "offline-bar");

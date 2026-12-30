@@ -223,6 +223,26 @@ export class RoundsRobot {
     return this;
   }
 
+  async tapBadge(courseName: string, label: string): Promise<this> {
+    await this.page
+      .locator('[data-slot="round-preview"]')
+      .filter({ hasText: courseName })
+      .getByRole("button", { name: label, exact: true })
+      .click();
+    return this;
+  }
+
+  async seesNoBadges(): Promise<this> {
+    await expect(this.page.locator('[data-slot="round-preview"]').first()).toBeVisible();
+    await expect(this.page.locator("[data-slot=record-badges]")).toHaveCount(0);
+    return this;
+  }
+
+  async seesBadgeNote(note: string): Promise<this> {
+    await expect(this.page.locator("[data-slot=record-badge-detail]")).toContainText(note);
+    return this;
+  }
+
   async seesFirstRound(courseName: string): Promise<this> {
     await expect(this.page.locator('[data-slot="round-preview"]').first()).toContainText(courseName);
     return this;

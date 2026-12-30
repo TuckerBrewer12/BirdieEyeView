@@ -14,18 +14,18 @@ import {
 describe("career present", () => {
   it("names the windows, with the server's span for the last year", () => {
     expect(windowLabel("lifetime", 365)).toBe("Lifetime");
-    expect(windowLabel("one_year", 365)).toBe("Last 365 Days");
-    expect(totalsTitle("lifetime")).toBe("Career Totals");
-    expect(totalsTitle("one_year")).toBe("Year Totals");
+    expect(windowLabel("one_year", 365)).toBe("Last 365 days");
+    expect(totalsTitle("lifetime")).toBe("Career totals");
+    expect(totalsTitle("one_year")).toBe("Year totals");
   });
 
   it("words each kind of milestone", () => {
     const off = { achieved: false, roundId: null };
     expect(milestoneLabel({ kind: "score-break", threshold: 80, ...off })).toBe("Break 80");
-    expect(milestoneLabel({ kind: "putt-break", threshold: 30, ...off })).toBe("Break 30 Putts");
+    expect(milestoneLabel({ kind: "putt-break", threshold: 30, ...off })).toBe("Break 30 putts");
     expect(milestoneLabel({ kind: "gir-break", threshold: 9, ...off })).toBe("9/18 GIR");
-    expect(milestoneLabel({ kind: "under-par", ...off })).toBe("Round Under Par");
-    expect(milestoneLabel({ kind: "first-eagle", ...off })).toBe("First Eagle");
+    expect(milestoneLabel({ kind: "under-par", ...off })).toBe("Round under par");
+    expect(milestoneLabel({ kind: "first-eagle", ...off })).toBe("First eagle");
     expect(milestoneLabel({ kind: "hole-in-one", ...off })).toBe("Hole-in-One");
   });
 

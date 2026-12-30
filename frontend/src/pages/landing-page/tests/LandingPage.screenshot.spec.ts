@@ -22,3 +22,12 @@ test("a scanned card, with the way to keep it", async ({ landing }) => {
   await landing.seesScannedCard();
   await landing.capture("landing-scanned.png");
 });
+
+test("a failed scan, with the way to report it", async ({ landing }) => {
+  await landing.open({ scanFails: true, reportStorage: true });
+  await landing.chooseScorecard();
+  await landing.tapScan();
+  await landing.seesScanFailed();
+  await landing.seesReportOffered();
+  await landing.capture("landing-scan-failed.png");
+});
