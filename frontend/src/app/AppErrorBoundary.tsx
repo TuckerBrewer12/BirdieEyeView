@@ -2,7 +2,10 @@ import { Component, type ReactNode } from "react";
 import { whenMonitoring } from "@/platform/monitoringLoader";
 import { CrashedPage } from "./CrashedPage";
 
-export class AppErrorBoundary extends Component<{ children: ReactNode }, { crashed: boolean }> {
+export class AppErrorBoundary extends Component<
+  { children: ReactNode; onCrash?: () => void },
+  { crashed: boolean }
+> {
   override state = { crashed: false };
 
   static getDerivedStateFromError() {
@@ -10,6 +13,7 @@ export class AppErrorBoundary extends Component<{ children: ReactNode }, { crash
   }
 
   override componentDidCatch(error: unknown) {
+    this.props.onCrash?.();
     whenMonitoring((loaded) => loaded.reportCrash(error));
   }
 

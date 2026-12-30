@@ -68,6 +68,12 @@ from `src/testing/fonts/`, so they need no network. Both Playwright
 jobs upload `playwright-report/` and `test-results/` on failure, which is where
 the trace and the actual/diff images land.
 
+## Last visit
+
+`src/data/lastVisit.ts` keeps the session, dashboard, rounds and goal on the
+device. `LAST_VISIT_OFF=true` on the frontend service, then a redeploy, stops
+that and deletes what each device kept. A code revert would leave it there.
+
 ## Before pushing
 
 ```bash

@@ -8,6 +8,7 @@ import {
   parseJsonResponse,
   USER_FACING_ERRORS,
 } from "@/lib/userFacingErrors";
+import type { LastVisit } from "@/data/lastVisit";
 import type { AuthUserDto, MessageDto } from "@/types/api";
 import { AuthContext, type AuthState } from "./auth";
 
@@ -54,10 +55,11 @@ async function callAuthForMessage(path: string, body: object): Promise<string> {
   return data.message;
 }
 
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [state, setState] = useState<AuthState>(EMPTY_AUTH_STATE);
-  const latestStateRef = useRef<AuthState>(EMPTY_AUTH_STATE);
-  const [loading, setLoading] = useState(true);
+export function AuthProvider({ children, lastVisit }: { children: React.ReactNode; lastVisit: LastVisit }) {
+  const [state, setState] = useState<AuthState>(lastVisit.session ?? EMPTY_AUTH_STATE);
+  const latestStateRef = useRef<AuthState>(state);
+  const signInsAndOuts = useRef(0);
+  const [loading, setLoading] = useState(lastVisit.session === null);
   const [signedOutByUser, setSignedOutByUser] = useState(false);
 
   useEffect(() => {
@@ -65,12 +67,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [state]);
 
   const updateState = useCallback((next: AuthState) => {
+    lastVisit.sessionIs(next);
     setState((prev) => (sameAuthState(prev, next) ? prev : next));
-  }, []);
+  }, [lastVisit]);
 
   const refreshSession = useCallback(async (): Promise<AuthState | null> => {
+    const asked = signInsAndOuts.current;
     try {
       const data = await api.getAuthSession();
+      if (asked !== signInsAndOuts.current) return latestStateRef.current.userId ? latestStateRef.current : null;
       if (!data) {
         setSessionToken(null);
         updateState(EMPTY_AUTH_STATE);
@@ -107,9 +112,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const login = async (email: string, password: string) => {
     const data = await callAuth<AuthUserDto>("/login", { email, password });
+    signInsAndOuts.current++;
     setSessionToken(data.access_token ?? null);
     setSignedOutByUser(false);
-    setState(authStateFrom(data));
+    updateState(authStateFrom(data));
   };
 
   const register = (name: string, email: string, password: string) =>
@@ -134,9 +140,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await callAuth<MessageDto>("/logout", {});
     } finally {
+      signInsAndOuts.current++;
       setSessionToken(null);
       setSignedOutByUser(true);
-      setState(EMPTY_AUTH_STATE);
+      updateState(EMPTY_AUTH_STATE);
     }
   };
 
