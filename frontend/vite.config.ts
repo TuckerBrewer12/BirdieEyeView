@@ -1,5 +1,4 @@
 import { readFile } from 'node:fs/promises'
-import { apiUrl, configureApiBaseUrl } from './src/lib/apiBase'
 import { defineConfig } from 'vitest/config'
 import { transformWithEsbuild, type ConfigEnv, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
@@ -38,18 +37,6 @@ function putReleaseInThePage(): Plugin {
 
 function isBrowserTestBuild({ command, mode }: ConfigEnv): boolean {
   return command === 'build' && mode === 'development'
-}
-
-function connectToApiEarly(): Plugin {
-  return {
-    name: 'connect-to-api-early',
-    configResolved: ({ env }) => configureApiBaseUrl(env.VITE_API_BASE_URL),
-    transformIndexHtml() {
-      const api = apiUrl('/')
-      if (api === '/') return []
-      return [{ tag: 'link', attrs: { rel: 'preconnect', href: api }, injectTo: 'head-prepend' }]
-    },
-  }
 }
 
 function askApiWhileCodeDownloads(): Plugin {
