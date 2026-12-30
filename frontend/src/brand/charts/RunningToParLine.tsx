@@ -64,7 +64,7 @@ export function RunningToParLine({ holes, compact = false, className }: RunningT
               x={W}
               y={y(end.toPar) - R.closeLift}
               textAnchor="end"
-              fontSize={tokens.type["body-lg"].size}
+              fontSize={tokens.type["body-sm"].size}
               fontWeight={600}
               fill={tokens.color.foreground}
             >
