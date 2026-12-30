@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, it, expect } from "vitest";
 import type { ReactNode } from "react";
 import { golfers, populatedFriendships } from "@/testing/fixtures/friendships";
-import { labAnalytics } from "@/testing/fixtures/lab";
+import { labAnalytics, labBenchmarks } from "@/testing/fixtures/lab";
 import { FakeAnalyticsRepository } from "@/testing/fakes/FakeAnalyticsRepository";
 import { FakeFriendsRepository } from "@/testing/fakes/FakeFriendsRepository";
 import { useSocialPageViewModel } from "../useSocialPageViewModel";
@@ -11,6 +11,14 @@ import { useSocialPageViewModel } from "../useSocialPageViewModel";
 function wrapper({ children }: { children: ReactNode }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+}
+
+function keptData() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return { client, wrapper };
 }
 
 function renderVm(repository = new FakeFriendsRepository({ friendships: populatedFriendships, golfers })) {
@@ -39,6 +47,26 @@ describe("useSocialPageViewModel", () => {
     act(() => [ids[0], ...ids].forEach((id) => result.current.fetchAhead(id)));
 
     await waitFor(() => expect(comparisons.benchmarkRequests).toEqual(ids.slice(0, 10).map((id) => `friend:${id}`)));
+  });
+
+  it("does not fetch a comparison ahead again after a change marks it out of date", async () => {
+    const comparisons = new FakeAnalyticsRepository({
+      analytics: labAnalytics,
+      benchmarks: { "friend:friend-1": Object.values(labBenchmarks)[0] },
+    });
+    const friends = new FakeFriendsRepository({ friendships: populatedFriendships, golfers });
+    const { client, wrapper } = keptData();
+    const visit = () => renderHook(() => useSocialPageViewModel("user-1", friends, comparisons), { wrapper });
+    const first = visit();
+    act(() => first.result.current.fetchAhead("friend-1"));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    first.unmount();
+    await client.invalidateQueries();
+
+    const second = visit();
+    act(() => ["friend-1", "friend-2"].forEach((id) => second.result.current.fetchAhead(id)));
+
+    await waitFor(() => expect(comparisons.benchmarkRequests).toEqual(["friend:friend-1", "friend:friend-2"]));
   });
 
   it("counts the requests waiting for the golfer's answer, not the ones they sent", async () => {
