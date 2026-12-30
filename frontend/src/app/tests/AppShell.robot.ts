@@ -3,11 +3,13 @@ import { test as base, expect } from "../../testing/playwright";
 import { FakeSession } from "../../testing/fakes/FakeSession";
 import { FakeBackend, type FakeBackendSeed } from "../../testing/fakes/FakeBackend";
 import { storedRounds } from "../../testing/fixtures/rounds";
+import { sessionTokenFor } from "../../testing/sessionTokens";
 import { switchToDark } from "../../testing/theme";
 import { captureOptions, readyForCapture } from "../../testing/fullPageCapture";
 
 export class AppShellRobot {
   private readonly page: Page;
+  private readonly asked: string[] = [];
   backend: FakeBackend | null = null;
 
   constructor(page: Page) {
@@ -44,6 +46,30 @@ export class AppShellRobot {
     await this.page.goto(path);
     await this.page.evaluate(() => document.fonts.ready.then(() => undefined));
     await expect(this.nav()).toBeVisible();
+    return this;
+  }
+
+  async hasStoredSession(userId: string): Promise<this> {
+    await this.page.addInitScript((token) => localStorage.setItem("bev_access_token", token), sessionTokenFor(userId));
+    this.page.on("request", (request) => {
+      const { pathname, search } = new URL(request.url());
+      if (pathname.startsWith("/api/")) this.asked.push(pathname + search);
+    });
+    return this;
+  }
+
+  async seesRounds(): Promise<this> {
+    await expect(this.page.locator('[data-slot="round-preview"]').first()).toBeVisible();
+    return this;
+  }
+
+  askedFirst(...urls: string[]): this {
+    expect(this.asked.slice(0, urls.length)).toEqual(urls);
+    return this;
+  }
+
+  askedOnce(url: string): this {
+    expect(this.asked.filter((asked) => asked === url)).toHaveLength(1);
     return this;
   }
 

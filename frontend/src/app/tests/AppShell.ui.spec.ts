@@ -12,6 +12,14 @@ test("the side rail moves between pages and marks the current one", async ({ she
   await shell.seesCurrent("Rounds");
 });
 
+test("a stored session is checked and the page's data asked for first, and only once", async ({ shell }) => {
+  await shell.hasStoredSession("user-1");
+  await shell.open("/rounds");
+  await shell.seesRounds();
+  shell.askedFirst("/api/auth/me", "/api/rounds/user/user-1?limit=100&offset=0");
+  shell.askedOnce("/api/rounds/user/user-1?limit=100&offset=0");
+});
+
 test("signing out from the side rail returns to the landing page", async ({ shell }) => {
   await shell.open("/rounds");
   await shell.signOut();
