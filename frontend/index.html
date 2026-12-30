@@ -3,6 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <script>
+      // If the app's code or styles fail to download, nothing below can run to fix it; reload once they download again.
+      (function () {
+        var KEY = "app-files-reload";
+        var waiting = false;
+        function reloadWhenBack(url, wait) {
+          setTimeout(function () {
+            fetch(url, { cache: "reload" }).then(function (answer) {
+              if (answer.status >= 500) throw new Error();
+              sessionStorage.setItem(KEY, String(Date.now()));
+              location.reload();
+            }).catch(function () { reloadWhenBack(url, Math.min(wait * 1.5, 10000)); });
+          }, wait);
+        }
+        window.addEventListener("error", function (event) {
+          var file = event.target;
+          var url = file && (file.tagName === "SCRIPT" ? file.src : file.rel === "stylesheet" && file.href);
+          if (waiting || document.readyState === "complete" || !url || url.indexOf(location.origin + "/assets/") !== 0) return;
+          waiting = true;
+          var justReloaded = true;
+          try { justReloaded = Date.now() - Number(sessionStorage.getItem(KEY)) < 10000; } catch (e) { return; }
+          reloadWhenBack(url, justReloaded ? 10000 : 1000);
+        }, true);
+      })();
+    </script>
+    <script>
       // The signed-out home page's largest paint is this photo; fetch it alongside the app code, not after it.
       (function () {
         try {
