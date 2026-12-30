@@ -97,24 +97,28 @@ function ScoreCell({
 }) {
   if (!edits) {
     return (
-      <span className={cn("inline-flex align-middle", check && cn("rounded-md", CHECK_RING))}>
-        <HoleShape hole={hole} square size="scorecard" />
-      </span>
+      <div className="px-0.5">
+        <span className={cn("inline-flex max-w-full align-middle", check && cn("rounded-md", CHECK_RING))}>
+          <HoleShape hole={hole} square size="scorecard" />
+        </span>
+      </div>
     );
   }
   return (
-    <div className={cn("mx-auto w-7 rounded-lg md:w-hole-w", hole.kind && scoreFillClass(hole.kind))}>
-      <CountInput
-        label={check ? `Hole ${hole.hole} strokes, to check` : `Hole ${hole.hole} strokes`}
-        value={hole.strokes}
-        onChange={(strokes) => edits.onStrokesChange(hole.hole, strokes)}
-        className={cn(
-          "h-7 w-7 bg-transparent md:h-hole-w md:w-hole-w md:text-body-lg dark:bg-transparent",
-          hole.kind ? cn("border-transparent", scoreOnFillClass(hole.kind)) : "border-dashed",
-          check && CHECK_RING,
-          check && !hole.kind && "border-status-warning",
-        )}
-      />
+    <div className="px-0.5">
+      <div className={cn("mx-auto w-full max-w-7 rounded-lg md:max-w-hole-w", hole.kind && scoreFillClass(hole.kind))}>
+        <CountInput
+          label={check ? `Hole ${hole.hole} strokes, to check` : `Hole ${hole.hole} strokes`}
+          value={hole.strokes}
+          onChange={(strokes) => edits.onStrokesChange(hole.hole, strokes)}
+          className={cn(
+            "h-7 w-full bg-transparent md:h-hole-w md:text-body-lg dark:bg-transparent",
+            hole.kind ? cn("border-transparent", scoreOnFillClass(hole.kind)) : "border-dashed",
+            check && CHECK_RING,
+            check && !hole.kind && "border-status-warning",
+          )}
+        />
+      </div>
     </div>
   );
 }
@@ -186,12 +190,14 @@ function ScorecardTable({ round, teeBox, edits, toCheck, nine, className }: Scor
       labelClassName: "text-foreground",
       cell: (hole) =>
         edits ? (
-          <CountInput
-            label={`Hole ${hole.hole} putts`}
-            value={hole.putts}
-            onChange={(putts) => edits.onPuttsChange(hole.hole, putts)}
-            className="h-6 w-6 text-xs font-normal md:h-7 md:w-7 md:text-body"
-          />
+          <div className="px-0.5">
+            <CountInput
+              label={`Hole ${hole.hole} putts`}
+              value={hole.putts}
+              onChange={(putts) => edits.onPuttsChange(hole.hole, putts)}
+              className="h-6 w-full max-w-6 text-xs font-normal md:h-7 md:max-w-7 md:text-body"
+            />
+          </div>
         ) : (
           <span className={cn(hole.threePutt && "font-bold text-destructive")}>{hole.putts ?? "·"}</span>
         ),
