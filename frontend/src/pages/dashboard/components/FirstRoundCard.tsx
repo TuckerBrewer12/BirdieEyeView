@@ -5,19 +5,14 @@ import { Button, Card, CardDescription, CardHeader, CardTitle, EmptyIcon } from 
 import { cn } from "@/brand/cn";
 import { FIRST_ROUND } from "../present";
 
-interface FirstRoundCardProps {
-  compact?: boolean;
-  className?: string;
-}
-
-export function FirstRoundCard({ compact = false, className }: FirstRoundCardProps) {
+export function FirstRoundCard({ compact = false }: { compact?: boolean }) {
   const titleId = useId();
   return (
     <Card
       data-slot="first-round-card"
       render={<section aria-labelledby={titleId} />}
       corner={compact ? "lead-phone" : "lead"}
-      className={cn("gap-2.5", compact ? "px-5 py-6" : "w-full max-w-115 p-5", className)}
+      className={cn("gap-2.5", compact ? "px-5 py-6" : "w-full max-w-115 p-5")}
     >
       <EmptyIcon className="self-start">
         <ScanLine />
