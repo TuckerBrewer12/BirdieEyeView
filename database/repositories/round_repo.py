@@ -301,6 +301,17 @@ class RoundRepositoryDB:
             by_user[str(row["user_id"])].append(round_)
         return by_user
 
+    async def get_latest_rounds_for_user(self, user_id: str, *, limit: int) -> List[Round]:
+        async with self._pool.acquire() as conn:
+            rows = await conn.fetch(
+                """SELECT * FROM users.rounds
+                   WHERE user_id = $1
+                   ORDER BY round_date DESC NULLS FIRST, created_at DESC NULLS LAST, id DESC
+                   LIMIT $2""",
+                UUID(user_id), limit,
+            )
+            return await self._assemble_rounds(conn, rows)
+
     async def create_round(
         self,
         round_: Round,

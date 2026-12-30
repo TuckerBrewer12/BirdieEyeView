@@ -55,6 +55,7 @@ def _database(user: User, rounds: list[Round]):
         rounds=SimpleNamespace(
             get_round_summaries_for_user=get_round_summaries_for_user,
             get_rounds_for_user=get_rounds_for_user,
+            get_latest_rounds_for_user=get_rounds_for_user,
             get_round=get_round,
             get_round_owner_id=get_round_owner_id,
         ),

@@ -97,7 +97,7 @@ async def test_the_round_endpoint_and_analytics_net_a_round_off_the_same_index()
     newest_first = list(reversed(season))
     db = make_mock_database()
     db.users.get_user = AsyncMock(return_value=user)
-    db.rounds.get_rounds_for_user = AsyncMock(return_value=newest_first)
+    db.rounds.get_rounds_for_user = db.rounds.get_latest_rounds_for_user = AsyncMock(return_value=newest_first)
     db.rounds.get_round_owner_id = AsyncMock(return_value=str(user_id))
 
     index = player_handicap_index(user, season)
@@ -121,7 +121,7 @@ async def test_a_course_sends_the_signed_in_golfers_course_handicap_per_tee():
     course = _course()
     db = make_mock_database()
     db.courses.get_course = AsyncMock(return_value=course)
-    db.rounds.get_rounds_for_user = AsyncMock(return_value=[])
+    db.rounds.get_latest_rounds_for_user = AsyncMock(return_value=[])
 
     signed_in = await courses.get_course(UUID(course.id), db, user, histories_of(db))
     assert [t.color for t in signed_in.tees] == ["Blue", "Red", "White"]
@@ -147,7 +147,7 @@ async def test_a_course_and_the_golfers_index_are_read_together():
 
     db = make_mock_database()
     db.courses.get_course = lambda *_args, **_kwargs: read("course", course)
-    db.rounds.get_rounds_for_user = lambda *_args, **_kwargs: read("index", [])
+    db.rounds.get_latest_rounds_for_user = lambda *_args, **_kwargs: read("index", [])
 
     await asyncio.wait_for(courses.get_course(UUID(course.id), db, user, histories_of(db)), timeout=2)
 

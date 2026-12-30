@@ -10,6 +10,7 @@ from analytics.player_history import PlayerHistory, RoundSource
 from models import User
 
 ROUNDS_KEPT = 2_000
+INDEXES_KEPT = 10_000
 
 
 class VersionedRoundSource(RoundSource, FigureSource, Protocol):
@@ -41,6 +42,7 @@ class HistoryCache:
         self._rounds_kept = rounds
         self._round_count = 0
         self._kept: "OrderedDict[str, Tuple[Key, PlayerHistory]]" = OrderedDict()
+        self._indexes: "OrderedDict[str, Tuple[Key, Optional[float]]]" = OrderedDict()
         self._loading: Dict[str, asyncio.Lock] = {}
 
     @property
@@ -72,6 +74,23 @@ class HistoryCache:
         if not lock.locked():
             self._loading.pop(user_id, None)
         return kept
+
+    async def handicap_index(self, user: User) -> Optional[float]:
+        user_id, key = str(user.id), await self._key(user)
+        history = self._kept_history(user_id, key)
+        if history is not None:
+            return history.handicap_index
+        kept = self._indexes.get(user_id)
+        if kept is None or kept[0] != key:
+            kept = (key, await PlayerHistory.load_handicap_index(self.source, user))
+            self._indexes[user_id] = kept
+        self._indexes.move_to_end(user_id)
+        while len(self._indexes) > INDEXES_KEPT:
+            self._indexes.popitem(last=False)
+        return kept[1]
+
+    async def _key(self, user: User) -> Key:
+        return (await self.source.get_stats_version(str(user.id)), self._today(), _stat_fields(user))
 
     def _kept_history(self, user_id: str, key: Key) -> Optional[PlayerHistory]:
         kept = self._kept.get(user_id)

@@ -1,3 +1,4 @@
+import random
 from datetime import date, datetime, timedelta, timezone
 from uuid import uuid4
 
@@ -26,6 +27,11 @@ class _Rounds:
     async def get_rounds_for_user(self, user_id, *, limit):
         self.requests.append((user_id, limit))
         return self.newest_first
+
+    async def get_latest_rounds_for_user(self, user_id, *, limit):
+        self.requests.append((user_id, limit))
+        undated_first = sorted(self.newest_first, key=lambda r: r.date is not None)
+        return undated_first[:limit]
 
 
 def _ids(rounds):
@@ -152,3 +158,42 @@ def test_achievements_are_worked_out_once_a_day():
 
     assert history.achievements(today) is history.achievements(today)
     assert history.achievements(today + timedelta(days=400)) != history.achievements(today)
+
+
+def _any_round(rng, name, day):
+    if rng.random() < 0.2:
+        return par_round(holes=range(1, 10), over=rng.randint(0, 9), course_obj=course(9), round_id=name,
+                         date=START + timedelta(days=day))
+    if rng.random() < 0.1:
+        return par_round(holes=range(1, 6), course_obj=course(18), round_id=name, date=START + timedelta(days=day))
+    return _round(name, None if rng.random() < 0.05 else day, over=rng.randint(0, 40))
+
+
+@pytest.mark.asyncio
+async def test_the_index_from_the_latest_rounds_is_the_index_from_every_round():
+    rng = random.Random(7)
+    read_early = 0
+    for _ in range(300):
+        count = rng.choice([0, 2, 19, 39, 40, 41, 60, 220])
+        every = [_any_round(rng, f"r{i}", i // 2) for i in range(count)]
+        dated = [r for r in reversed(every) if r.date is not None]
+        source = _Rounds(dated + [r for r in reversed(every) if r.date is None])
+        set_on = START + timedelta(days=rng.randint(0, 120)) if rng.random() < 0.5 else None
+        user = make_user(uuid4(), handicap=rng.choice([None, 4.0, 15.0, 30.0]), last_handicap_update=set_on)
+
+        index = await PlayerHistory.load_handicap_index(source, user)
+
+        assert index == PlayerHistory(user, source.newest_first).handicap_index
+        read_early += count > 40 and source.requests[-1] == (user.id, 40)
+    assert read_early > 30
+
+
+@pytest.mark.asyncio
+async def test_too_few_counting_rounds_among_the_latest_reads_further_back():
+    nines = [par_round(holes=range(1, 10), course_obj=course(9), round_id=f"n{i}", date=START + timedelta(days=500 + i))
+             for i in range(200)]
+    source = _Rounds(list(reversed(nines)) + [_round(f"r{i}", i) for i in reversed(range(30))])
+    user = make_user(uuid4())
+
+    assert await PlayerHistory.load_handicap_index(source, user) == 10.0
+    assert [limit for _, limit in source.requests] == [40, 160, None]

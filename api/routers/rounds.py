@@ -57,13 +57,13 @@ async def get_round(
     histories: HistoryCache = Depends(get_histories),
 ):
     await _check_round_ownership(round_id, current_user, db)
-    round_, history = await asyncio.gather(
+    round_, index = await asyncio.gather(
         db.rounds.get_round(str(round_id)),
-        histories.load(current_user),
+        histories.handicap_index(current_user),
     )
     if not round_:
         raise HTTPException(404, ROUND_NOT_FOUND)
-    return round_detail(round_, history.handicap_index)
+    return round_detail(round_, index)
 
 
 @router.put("/{round_id}", response_model=RoundResponse, dependencies=[Depends(warm_stats_afterwards)])
@@ -85,7 +85,7 @@ async def update_round(
         )
         if not updated:
             raise HTTPException(404, ROUND_NOT_FOUND)
-        return round_detail(updated, (await histories.load(current_user)).handicap_index)
+        return round_detail(updated, await histories.handicap_index(current_user))
     except HTTPException:
         raise
     except NotFoundError:
