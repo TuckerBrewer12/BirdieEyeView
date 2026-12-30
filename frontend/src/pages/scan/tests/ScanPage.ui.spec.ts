@@ -313,6 +313,43 @@ test("a scan still running when the golfer leaves is there when they come back",
   await scan.seesReview(SCANNED_COURSE_NAME);
 });
 
+test("a card being checked survives a reload with its typed scores, and saves without another read", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.keepCardName(SCANNED_COURSE_NAME);
+  await scan.typeStrokes(1, 9);
+  await scan.reload();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.tapSave();
+  await scan.seesSaved();
+  await scan.seesSavedStrokes(1, 9);
+  await scan.seesCardReadOnce();
+  await scan.reload();
+  await scan.seesUpload();
+});
+
+test("scores typed by hand survive a reload", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseManualEntry();
+  await scan.startEntering();
+  await scan.typeStrokes(1, 7);
+  await scan.reload();
+  await scan.seesStrokes(1, 7);
+});
+
+test("a card given up with Start over stays gone after a reload", async ({ scan }) => {
+  await scan.open();
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.tapStartOver();
+  await scan.seesUpload();
+  await scan.reload();
+  await scan.seesUpload();
+});
+
 test("starting over from the review goes back to an empty upload", async ({ scan }) => {
   await scan.open();
   await scan.chooseScorecard();

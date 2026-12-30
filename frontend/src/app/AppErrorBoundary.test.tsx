@@ -5,6 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FakeBrowserTab } from "@/testing/fakes/FakeBrowserTab";
 import { lazyWithPreload } from "@/lib/lazyWithPreload";
 import { loadMonitoring } from "@/platform/monitoringLoader";
+import { configureTabStorage } from "@/data/tabStorage";
+import { keepReview } from "@/pages/scan/keptReview";
+import { reviewFromScan } from "@/pages/scan/scanModel";
+import { scannedCard } from "@/testing/fixtures/scan";
 import { AppErrorBoundary } from "./AppErrorBoundary";
 
 const MESSAGE = "Failed to fetch dynamically imported module: /assets/login-old.js";
@@ -62,6 +66,27 @@ describe("AppErrorBoundary", () => {
 
     expect(screen.getByRole("alert")).toHaveTextContent("Something went wrong");
     expect(tab.reloads).toBe(2);
+  });
+
+  it("lets go of a card being checked when the page crashes, so a reload can't crash on it again", async () => {
+    const stored = new Map<string, string>();
+    configureTabStorage({
+      getItem: (key) => stored.get(key) ?? null,
+      setItem: (key, value) => void stored.set(key, value),
+      removeItem: (key) => void stored.delete(key),
+    });
+    keepReview("user-1", reviewFromScan(scannedCard, "2026-10-15"));
+    const Broken = (): never => {
+      throw new Error(MESSAGE);
+    };
+    render(
+      <AppErrorBoundary>
+        <Broken />
+      </AppErrorBoundary>,
+    );
+    await screen.findByRole("button", { name: "Reload" });
+    expect(stored.size).toBe(0);
+    configureTabStorage(null);
   });
 
   it("reports the error to Sentry exactly once", async () => {
