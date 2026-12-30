@@ -16,6 +16,14 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
+function keptData() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return { client, wrapper };
+}
+
 function renderVm(seed: FakeRoundsRepositorySeed = { rounds: storedRounds }) {
   const repository = new FakeRoundsRepository(seed);
   return renderHook(() => useRoundsPageViewModel("user-1", repository), { wrapper });
@@ -41,6 +49,24 @@ describe("useRoundsPageViewModel", () => {
     act(() => ids.forEach((id) => result.current.fetchAhead(id)));
 
     await waitFor(() => expect(repository.readIds).toEqual(ids.slice(0, 30)));
+  });
+
+  it("does not fetch a round ahead again after a change marks it out of date", async () => {
+    const repository = new ReadRounds({ rounds: nRounds(2) });
+    const { client, wrapper } = keptData();
+    const visit = () => renderHook(() => useRoundsPageViewModel("user-1", repository), { wrapper });
+    const first = visit();
+    await waitFor(() => expect(first.result.current.loading).toBe(false));
+    const [one, two] = first.result.current.rounds.map((round) => round.id);
+    act(() => first.result.current.fetchAhead(one));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    first.unmount();
+    await client.invalidateQueries();
+
+    const second = visit();
+    act(() => [one, two].forEach((id) => second.result.current.fetchAhead(id)));
+
+    await waitFor(() => expect(repository.readIds).toEqual([one, two]));
   });
 
   it("a failed load says so, and Retry loads the rounds", async () => {
