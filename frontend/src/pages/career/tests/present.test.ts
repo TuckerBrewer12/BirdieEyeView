@@ -4,15 +4,11 @@ import {
   MILESTONE_GROUP_LABEL,
   eventDetail,
   fromPeak,
-  holesLabel,
   milestoneKey,
   milestoneLabel,
   newRecordsNote,
   profileAxes,
   recordValue,
-  scoreMixAriaLabel,
-  scoreMixFigures,
-  scoreMixNote,
   totalsTitle,
   windowLabel,
 } from "../present";
@@ -23,21 +19,6 @@ describe("career present", () => {
     expect(windowLabel("one_year", 365)).toBe("Last 365 days");
     expect(totalsTitle("lifetime")).toBe("Career totals");
     expect(totalsTitle("one_year")).toBe("Year totals");
-  });
-
-  it("words each score in the mix with its count and share", () => {
-    const mix = sampleCareer.windows.lifetime.scoreMix;
-    const figures = scoreMixFigures(mix);
-    expect(figures[0]).toMatchObject({ kind: "birdie", label: "Birdies", count: "23", share: "5%" });
-    expect(figures.map((figure) => figure.label)).toEqual(["Birdies", "Pars", "Bogeys", "Doubles", "Triples"]);
-    expect(scoreMixAriaLabel(figures.slice(0, 2))).toBe("Score mix: 23 birdies, 5%; 183 pars, 42%");
-    expect(holesLabel(432)).toBe("432 holes");
-  });
-
-  it("says the score mix is lifetime only when the picker shows another window", () => {
-    const mix = sampleCareer.windows.lifetime.scoreMix;
-    expect(scoreMixNote(mix, "lifetime")).toBeNull();
-    expect(scoreMixNote(mix, "one_year")).toBe("Score mix is lifetime, across 432 holes");
   });
 
   it("words each kind of milestone", () => {

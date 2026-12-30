@@ -147,20 +147,8 @@ export class CareerRobot {
     return this;
   }
 
-  async seesShare(label: string, share: string): Promise<this> {
-    const tile = this.totals().locator("[data-slot=stat]").filter({ hasText: label });
-    await expect(tile.locator("[data-slot=stat-share]")).toHaveText(share);
-    return this;
-  }
-
-  async seesHolesBesideTitle(text: string): Promise<this> {
-    await expect(this.totals().locator("[data-slot=totals-holes]")).toHaveText(text);
-    return this;
-  }
-
-  async seesScoreMixNote(note: string | null): Promise<this> {
-    const shown = this.totals().locator("[data-slot=score-mix-note]");
-    await (note == null ? expect(shown).toHaveCount(0) : expect(shown).toHaveText(note));
+  async seesNoTotal(label: string): Promise<this> {
+    await expect(this.totals().locator("[data-slot=stat-label]").getByText(label, { exact: true })).toHaveCount(0);
     return this;
   }
 

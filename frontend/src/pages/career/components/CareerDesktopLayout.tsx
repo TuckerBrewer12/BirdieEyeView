@@ -1,12 +1,13 @@
 import { PageTitle } from "@/brand";
 import type { Career, CareerWindowFigures } from "../model";
-import { noRoundsInWindow, scoreMixNote, totalsTitle } from "../present";
+import { noRoundsInWindow, totalsTitle } from "../present";
 import type { CareerPageViewModel } from "../useCareerPageViewModel";
 import { CareerMilestones } from "./CareerMilestones";
 import { CareerWindowPicker } from "./CareerWindowPicker";
 import { HandicapTrendCard } from "./HandicapTrendCard";
 import { PlayerProfileCard } from "./PlayerProfileCard";
 import { RecordsCard } from "./RecordsCard";
+import { ScoreMixCard } from "./ScoreMixCard";
 import { TotalsCard } from "./TotalsCard";
 
 export interface CareerLayoutProps {
@@ -32,14 +33,11 @@ export function CareerDesktopLayout({ vm, career, figures, onOpenRound }: Career
           peakIndex={figures.peakIndex}
           empty={noRoundsInWindow(career.windowDays)}
         />
-        <TotalsCard
-          title={totalsTitle(vm.timeWindow)}
-          mix={figures.scoreMix}
-          note={scoreMixNote(figures.scoreMix, vm.timeWindow)}
-          totals={figures.totals}
-          holeInOnes={figures.holeInOnes}
-        />
         <PlayerProfileCard profile={career.profile} />
+        <div className="flex flex-col gap-5">
+          <ScoreMixCard mix={career.scoreMix} holesPlayed={career.holesPlayed} />
+          <TotalsCard className="flex-1" title={totalsTitle(vm.timeWindow)} totals={figures.totals} />
+        </div>
         <RecordsCard records={figures.records} onOpenRound={onOpenRound} />
         <CareerMilestones vm={vm} career={career} figures={figures} onOpenRound={onOpenRound} />
       </div>
