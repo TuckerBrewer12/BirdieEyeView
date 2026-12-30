@@ -2,13 +2,7 @@ import { useDashboardPageViewModel } from "./useDashboardPageViewModel";
 import { DashboardMobileLayout } from "./components/DashboardMobileLayout";
 import { DashboardDesktopLayout } from "./components/DashboardDesktopLayout";
 import { HandicapBreakdownSheet } from "./components/HandicapBreakdownSheet";
-import {
-  Alert,
-  AlertAction,
-  AlertDescription,
-  Button,
-  LoadingState,
-} from "@/brand";
+import { Alert, AlertDescription, AlertRetry, LoadingState, PageTitle } from "@/brand";
 
 interface DashboardPageProps {
   userId: string;
@@ -23,16 +17,15 @@ export function DashboardPage({ userId }: DashboardPageProps) {
 
   if (!vm.loaded) {
     return (
-      <Alert tone="danger">
-        <AlertDescription>
-          {vm.error?.message ?? "Dashboard data failed to load."}
-        </AlertDescription>
-        <AlertAction>
-          <Button variant="outline" size="sm" onClick={() => void vm.refetch()}>
-            Retry
-          </Button>
-        </AlertAction>
-      </Alert>
+      <div className="flex flex-col gap-3.5 md:gap-4">
+        <PageTitle>Dashboard</PageTitle>
+        <Alert tone="danger">
+          <AlertDescription>
+            {vm.error?.message ?? "Dashboard data failed to load."}
+          </AlertDescription>
+          <AlertRetry onClick={() => void vm.refetch()} />
+        </Alert>
+      </div>
     );
   }
 

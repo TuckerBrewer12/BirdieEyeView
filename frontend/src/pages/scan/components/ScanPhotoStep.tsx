@@ -1,9 +1,7 @@
-import type { ReactNode } from "react";
-import { ArrowRight, Camera, CircleAlert } from "lucide-react";
+import { ArrowRight, Camera } from "lucide-react";
 import {
   ActionBar,
   Alert,
-  AlertAction,
   AlertDescription,
   Button,
   Card,
@@ -33,7 +31,6 @@ type PhotoStep = Pick<
   | "presetCourse"
   | "pickPresetCourse"
   | "clearPresetCourse"
-  | "setMode"
 >;
 
 interface ScanPhotoStepProps {
@@ -45,38 +42,21 @@ const ACCEPT = "image/*,application/pdf";
 const ANOTHER_PHOTO = "Try another photo";
 
 const READ_CARD = "Read card";
-const READ_AGAIN = "Read card again";
+const READ_AGAIN = "Read this photo again";
 
-function ScanFailed({ step, action }: { step: PhotoStep; action: ReactNode }) {
+function ScanFailed({ step }: { step: PhotoStep }) {
   if (!step.error) return null;
   const { title, detail } = scanFailure(step.error);
   const { report } = step;
   return (
-    <Alert tone="danger" data-slot="scan-failed" className="px-4 py-3.5 text-body-lg">
-      <CircleAlert className="size-5" />
-      <AlertDescription>
-        <strong className="block font-semibold md:inline">{title}</strong> {detail}{" "}
-        <Button
-          variant="link"
-          className="font-semibold text-current underline"
-          onClick={() => step.setMode("manual")}
-        >
-          Type the scores in instead
-        </Button>
-        {report.available && (
-          <>
-            {" "}
-            <ScanReport
-              status={report.status}
-              error={report.error}
-              onSend={report.submit}
-              className="text-body-lg"
-            />
-          </>
-        )}
-      </AlertDescription>
-      <AlertAction>{action}</AlertAction>
-    </Alert>
+    <div className="flex flex-col gap-2">
+      <Alert tone="warning" role="alert" data-slot="scan-failed" className="px-4 py-3 text-body-lg" iconClassName="size-5">
+        <AlertDescription>
+          <strong className="block font-semibold md:inline">{title}</strong> {detail}
+        </AlertDescription>
+      </Alert>
+      {report.available && <ScanReport status={report.status} error={report.error} onSend={report.submit} />}
+    </div>
   );
 }
 
@@ -104,16 +84,9 @@ export function ScanPhotoStepWide({ step, previewUrl }: ScanPhotoStepProps) {
     );
   }
 
-  const anotherPhoto = (variant: "outline" | "secondary") => (
-    <FileButton variant={variant} accept={ACCEPT} onFile={step.pickPhoto}>
-      {ANOTHER_PHOTO}
-      <ArrowRight data-icon="inline-end" />
-    </FileButton>
-  );
-
   return (
     <>
-      <ScanFailed step={step} action={anotherPhoto("outline")} />
+      <ScanFailed step={step} />
       <Card data-slot="scan-upload">
         <CardContent className="grid grid-cols-scan-photo gap-6">
           <div data-slot="scan-photo" className="flex flex-col gap-3">
@@ -127,13 +100,29 @@ export function ScanPhotoStepWide({ step, previewUrl }: ScanPhotoStepProps) {
             <span className="min-w-0 truncate text-body-sm text-muted-foreground">
               {photo.name} · {formatFileSize(photo.size)}
             </span>
-            {!step.error && anotherPhoto("secondary")}
+            {!step.error && (
+              <FileButton variant="secondary" accept={ACCEPT} onFile={step.pickPhoto}>
+                {ANOTHER_PHOTO}
+                <ArrowRight data-icon="inline-end" />
+              </FileButton>
+            )}
           </div>
           <div className="flex flex-col gap-5">
             <ScanCardForm form={step} />
-            <Button size="lg" onClick={step.extract}>
-              {step.error ? READ_AGAIN : READ_CARD}
-            </Button>
+            {step.error ? (
+              <div className="grid grid-cols-2 gap-2.5">
+                <FileButton size="lg" accept={ACCEPT} onFile={step.pickPhoto}>
+                  {ANOTHER_PHOTO}
+                </FileButton>
+                <Button size="lg" variant="outline" onClick={step.extract}>
+                  {READ_AGAIN}
+                </Button>
+              </div>
+            ) : (
+              <Button size="lg" onClick={step.extract}>
+                {READ_CARD}
+              </Button>
+            )}
           </div>
         </CardContent>
       </Card>
@@ -150,20 +139,7 @@ export function ScanPhotoStepPhone({
 
   return (
     <>
-      <ScanFailed
-        step={step}
-        action={
-          <PhotoSourceSheet
-            title="Retake scorecard photo"
-            trigger={<Button variant="link" className="font-semibold text-current underline" />}
-            onFile={step.pickPhoto}
-            pickNative={pickNative}
-            accept={ACCEPT}
-          >
-            {ANOTHER_PHOTO}
-          </PhotoSourceSheet>
-        }
-      />
+      <ScanFailed step={step} />
       {photo && (
         <Card size="sm" data-slot="scan-photo">
           <CardContent className="flex items-center gap-3">
@@ -194,24 +170,41 @@ export function ScanPhotoStepPhone({
           <ScanCardForm form={step} />
         </CardContent>
       </Card>
-      <ActionBar>
-        {photo ? (
-          <Button size="lg" className="flex-1" onClick={step.extract}>
-            {step.error ? READ_AGAIN : READ_CARD}
-          </Button>
-        ) : (
+      {photo && step.error ? (
+        <div className="flex flex-col gap-2">
           <PhotoSourceSheet
-            title="Add scorecard photo"
-            trigger={<Button size="lg" className="flex-1" />}
+            title="Retake scorecard photo"
+            trigger={<Button size="lg" />}
             onFile={step.pickPhoto}
             pickNative={pickNative}
             accept={ACCEPT}
           >
-            <Camera data-icon="inline-start" />
-            Add scorecard photo
+            {ANOTHER_PHOTO}
           </PhotoSourceSheet>
-        )}
-      </ActionBar>
+          <Button size="lg" variant="outline" onClick={step.extract}>
+            {READ_AGAIN}
+          </Button>
+        </div>
+      ) : (
+        <ActionBar>
+          {photo ? (
+            <Button size="lg" className="flex-1" onClick={step.extract}>
+              {READ_CARD}
+            </Button>
+          ) : (
+            <PhotoSourceSheet
+              title="Add scorecard photo"
+              trigger={<Button size="lg" className="flex-1" />}
+              onFile={step.pickPhoto}
+              pickNative={pickNative}
+              accept={ACCEPT}
+            >
+              <Camera data-icon="inline-start" />
+              Add scorecard photo
+            </PhotoSourceSheet>
+          )}
+        </ActionBar>
+      )}
     </>
   );
 }

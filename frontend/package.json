@@ -23,6 +23,7 @@
     "check:tokens": "node scripts/gen-tokens.mjs --check",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "serve:browser-tests": "NODE_ENV=development vite build --mode development --minify false --outDir dist-browser-tests && vite preview --outDir dist-browser-tests --host 127.0.0.1 --port 5174 --strictPort",
     "test:screenshots": "playwright test --project=desktop --project=mobile",
     "test:screenshots:update": "playwright test --project=desktop --project=mobile --update-snapshots=changed",
     "test:ui": "playwright test --project=ui",

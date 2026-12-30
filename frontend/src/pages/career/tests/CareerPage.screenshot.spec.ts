@@ -10,8 +10,8 @@ test("populated career, light and dark", async ({ career }) => {
 
 test("the last year's records", async ({ career }) => {
   await career.openLater();
-  await career.pickWindow("Last 365 Days");
-  await career.seesTotalsTitle("Year Totals");
+  await career.pickWindow("Last 365 days");
+  await career.seesTotalsTitle("Year totals");
   await career.capture("career-last-year.png");
 });
 
@@ -28,7 +28,7 @@ test("load failed", async ({ career }) => {
 });
 
 const PHONE_TABS = [
-  { tab: "Putting", milestone: "Break 30 Putts", file: "putting" },
+  { tab: "Putting", milestone: "Break 30 putts", file: "putting" },
   { tab: "GIR", milestone: "9/18 GIR", file: "gir" },
 ] as const;
 

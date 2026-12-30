@@ -32,6 +32,7 @@ import { readScanFailure, ScanFailedError } from "@/lib/scanReports";
 import {
   fetchWithUserFacingError,
   getUserFacingError,
+  HttpError,
   messageFrom,
   parseJsonResponse,
   USER_FACING_ERRORS,
@@ -54,7 +55,7 @@ async function send(path: string, { method = "GET", body, fallback }: RequestOpt
     ...(hasBody && { body: JSON.stringify(body) }),
   }, fallback);
   if (!res.ok) {
-    throw new Error(await getUserFacingError(res, fallback));
+    throw new HttpError(res.status, await getUserFacingError(res, fallback));
   }
   return res;
 }

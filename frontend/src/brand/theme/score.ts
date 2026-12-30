@@ -98,6 +98,10 @@ export function toParFill(toPar: number | null): string {
   return color.score[toParKind(toPar)].base;
 }
 
+export function toParTextFill(toPar: number | null): string {
+  return color.score[toParKind(toPar)].text;
+}
+
 export const VERDICT_TEXT = { good: "text-primary", bad: "text-score-bogey", neutral: "" } as const;
 
 export function verdictTextClass(verdict: "good" | "bad" | "neutral" | null | undefined): string {
@@ -121,6 +125,13 @@ export function toParDisplay(toPar: number | null, empty = "—"): string {
 export function toParTextClass(toPar: number | null): string {
   if (toPar == null || toPar === 0) return "text-muted-foreground";
   return toPar < 0 ? "text-score-birdie" : "text-score-bogey";
+}
+
+export function toParPillClass(toPar: number | null): string | null {
+  if (toPar == null) return null;
+  if (toPar < 0) return "bg-score-birdie-base text-score-birdie-on-base";
+  if (toPar > 0) return "bg-score-bogey-base text-score-bogey-on-base";
+  return "bg-score-par-base text-score-par-on-base";
 }
 
 export function toParStatTextClass(toPar: number): string {

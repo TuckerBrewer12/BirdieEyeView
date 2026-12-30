@@ -25,6 +25,8 @@ interface CourseLinkSearchProps {
   clearLabel?: string;
   inputId?: string;
   surface?: "card" | "plain";
+  invalid?: boolean;
+  describedBy?: string;
 }
 
 export function CourseLinkSearch({
@@ -46,6 +48,8 @@ export function CourseLinkSearch({
   clearLabel = "Change",
   inputId,
   surface = "card",
+  invalid = false,
+  describedBy,
 }: CourseLinkSearchProps) {
   const plain = surface === "plain";
   const listId = useId();
@@ -123,6 +127,8 @@ export function CourseLinkSearch({
             aria-expanded={results.length > 0}
             aria-controls={listId}
             aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
+            aria-invalid={invalid || undefined}
+            aria-describedby={describedBy}
             placeholder="Search courses…"
             value={query}
             onChange={(q) => {

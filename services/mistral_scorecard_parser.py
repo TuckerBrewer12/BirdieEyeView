@@ -522,7 +522,7 @@ def _extract_2d_from_raw_lines(
                 parsed.par_row = _col_map_to_18_list(
                     extract_values_by_col_map(cells, col_map, parse_fn=lambda c: parse_int_cell(c, max_abs=10))
                 )
-                diag.append(f"par row taken from line {raw_idx} by its values ({evidence}); label {cells[:first_data_col]!r}")
+                diag.append(f"par row taken from line {raw_idx} by its values ({evidence})")
                 break
 
     for label, cells, _ in classified:
@@ -607,7 +607,7 @@ def _extract_2d_from_raw_lines(
                 diag.append(f"row at line {raw_idx} matches the name but has only {found} hole values")
             if anchor_cells is None:
                 diag.append(
-                    f"no row labeled {player_name!r} with hole values ({name_rows} label match(es)) "
+                    f"no row labeled with the golfer's name has hole values ({name_rows} label match(es)) "
                     f"among {len(classified)} table rows"
                 )
 
@@ -634,8 +634,8 @@ def _extract_2d_from_raw_lines(
         return None, -1
 
     logger.info(
-        "2D extract: anchor at classified_idx=%s raw_line=%s cells=%s",
-        anchor_classified_idx, anchor_raw_line_idx, anchor_cells,
+        "2D extract: anchor at classified_idx=%s raw_line=%s cells=%d",
+        anchor_classified_idx, anchor_raw_line_idx, len(anchor_cells),
     )
 
     if row_hints.get("score_to_par"):
@@ -734,7 +734,7 @@ def _extract_2d_from_raw_lines(
                     if not found_putts:
                         parsed.putts_row = vals
                         found_putts = True
-                        logger.info("2D extract: putts found via scan cells=%s", cells)
+                        logger.info("2D extract: putts found via scan cells=%d", len(cells))
                         continue
                     if _looks_like_shots_row(vals):
                         parsed.raw_shots_to_green_row = vals

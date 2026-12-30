@@ -1,6 +1,7 @@
 import { useState, useMemo, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { roundLine, type RoundSummary } from "@/domain";
+import { roundRecords, type RecordMark } from "@/domain/records";
 import { formatCourseName } from "@/domain/course";
 import { messageFrom } from "@/lib/userFacingErrors";
 import { roundsRepository, type RoundsRepository } from "./roundsRepository";
@@ -21,6 +22,8 @@ import {
 } from "./roundsModel";
 
 export type { Option, Scope, SortKey };
+
+const NO_RECORDS: readonly RecordMark[] = [];
 
 export interface LinkingRound {
   id: string;
@@ -59,6 +62,7 @@ export interface RoundsPageViewModel extends RoundsUiState {
   closeLink: () => void;
   isLinkOpen: (roundId: string) => boolean;
   toggleLink: (roundId: string) => void;
+  recordsFor: (roundId: string) => readonly RecordMark[];
 }
 
 function linkingRound(round: RoundSummary): LinkingRound {
@@ -86,6 +90,8 @@ export function useRoundsPageViewModel(
   const [linkingRoundId, setLinkingRoundId] = useState<string | null>(null);
 
   const courses = useMemo(() => courseOptions(rounds), [rounds]);
+  const records = useMemo(() => roundRecords(rounds), [rounds]);
+  const recordsFor = useCallback((roundId: string) => records.get(roundId) ?? NO_RECORDS, [records]);
 
   const closeLink = useCallback(() => setLinkingRoundId(null), []);
   const isLinkOpen = useCallback((roundId: string) => linkingRoundId === roundId, [linkingRoundId]);
@@ -147,5 +153,6 @@ export function useRoundsPageViewModel(
     closeLink,
     isLinkOpen,
     toggleLink,
+    recordsFor,
   };
 }

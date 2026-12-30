@@ -66,6 +66,19 @@ test("the scanned card under review", async ({ scan }) => {
   await scan.capture("scan-review.png");
 });
 
+test("saving with no course, light and dark", async ({ scan }) => {
+  const message = "Link a course or type the course name to save this round.";
+  await scan.open({ saveError: message });
+  await scan.chooseScorecard();
+  await scan.tapExtract();
+  await scan.seesReview(SCANNED_COURSE_NAME);
+  await scan.tapSave();
+  await scan.seesSaveFailed(message);
+  await scan.capture("scan-review-no-course.png");
+  await scan.switchToDark();
+  await scan.capture("scan-review-no-course-dark.png");
+});
+
 test("a card with scores the scan wasn't sure of, light and dark", async ({ scan }) => {
   await scan.open({ scan: unsureCard });
   await scan.chooseScorecard();

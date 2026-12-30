@@ -66,7 +66,7 @@ describe("Round.previewEdits", () => {
   it("reads the round's flow as the server sent it", () => {
     const round = Round.fromDto(overParRound);
     expect(round.holes.slice(0, 7).map((hole) => hole.runningToPar)).toEqual([1, 1, 1, 2, 3, 3, 4]);
-    expect(round.worstStretch).toEqual({ firstHole: 4, lastHole: 7, toPar: 3 });
+    expect(round.worstStretch).toEqual({ firstHole: 14, lastHole: 17, toPar: 5 });
   });
 
   it("clears the server's flow once an edit moves a hole's score", () => {

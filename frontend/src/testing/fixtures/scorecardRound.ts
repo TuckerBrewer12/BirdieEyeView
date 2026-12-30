@@ -2,7 +2,7 @@ import type { RoundDto } from "../../types/api";
 import { roundResponse } from "../fakes/roundResponses";
 
 const PAR = [4, 4, 3, 5, 4, 4, 3, 4, 5, 4, 4, 3, 5, 4, 4, 3, 4, 5];
-const STROKES = [5, 4, 3, 6, 5, 4, 4, 4, 5, 4, 5, 3, 6, 4, 4, 4, 4, 4];
+const STROKES = [5, 4, 3, 3, 3, 4, 5, 4, 9, 4, 3, 3, 6, 4, 4, 6, 4, 4];
 const PUTTS = [2, 2, 2, 2, 1, 2, 2, 2, 1, 2, 2, 1, 2, 2, 2, 2, 2, 1];
 const GREENS = [false, true, true, false, false, true, false, true, false, true, false, false, false, true, true, false, true, true];
 const FAIRWAYS = [true, false, null, true, false, true, null, false, true, true, false, null, true, false, true, null, false, true];

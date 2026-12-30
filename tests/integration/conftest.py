@@ -1,3 +1,4 @@
+import asyncio
 import os
 import re
 from pathlib import Path
@@ -34,6 +35,29 @@ def _get_test_database_url() -> str:
             pytrace=False,
         )
     return database_url
+
+
+async def _create_database(server_url: str, name: str) -> None:
+    connection = await asyncpg.connect(server_url)
+    try:
+        await connection.execute(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)')
+        await connection.execute(f'CREATE DATABASE "{name}"')
+    finally:
+        await connection.close()
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _own_database_per_worker():
+    worker = os.environ.get("PYTEST_XDIST_WORKER")
+    if not worker:
+        yield
+        return
+    server_url = _get_test_database_url()
+    name = f"test_{worker}"
+    asyncio.run(_create_database(server_url, name))
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setenv("TEST_DATABASE_URL", urlparse(server_url)._replace(path=f"/{name}").geturl())
+        yield
 
 
 @pytest_asyncio.fixture

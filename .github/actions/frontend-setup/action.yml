@@ -1,0 +1,49 @@
+name: Frontend setup
+description: Restores node_modules, or skips that when asked to and the frontend didn't change.
+
+inputs:
+  only-if-changed:
+    description: "'true' skips the setup when the change can't affect the frontend"
+    default: "false"
+
+outputs:
+  changed:
+    description: "'true' when the setup ran"
+    value: ${{ steps.decide.outputs.run }}
+
+runs:
+  using: composite
+  steps:
+    - uses: dorny/paths-filter@v3
+      if: inputs.only-if-changed == 'true'
+      id: filter
+      with:
+        filters: |
+          frontend:
+            - 'frontend/**'
+            - '.github/actions/frontend-setup/**'
+            - '.github/workflows/tests.yml'
+            - 'scripts/ci/bundle_budget.py'
+
+    - id: decide
+      shell: bash
+      env:
+        RUN: ${{ inputs.only-if-changed != 'true' || steps.filter.outputs.frontend == 'true' }}
+      run: echo "run=$RUN" >> "$GITHUB_OUTPUT"
+
+    - uses: actions/setup-node@v4
+      if: steps.decide.outputs.run == 'true'
+      with:
+        node-version: "20"
+
+    - uses: actions/cache@v4
+      if: steps.decide.outputs.run == 'true'
+      id: modules
+      with:
+        path: frontend/node_modules
+        key: frontend-node_modules-${{ runner.os }}-node20-${{ hashFiles('frontend/package-lock.json') }}
+
+    - if: steps.decide.outputs.run == 'true' && steps.modules.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: frontend
+      run: npm ci --ignore-scripts --no-audit --no-fund

@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { AppShell, BottomNav, SideNav, type RenderLink } from "@/brand";
+import { AppShell, BottomNav, OfflineBar, SideNav, type RenderLink } from "@/brand";
 import { useAuth } from "@/context/auth";
 import { useOpenRequestCount } from "@/data/useOpenRequestCount";
 import { initialsOf, navigationFor } from "./navigation";
+import { useOnline } from "./useOnline";
 import { useSignOut } from "./useSignOut";
 
 const routerLink: RenderLink = (href) => <Link to={href} />;
@@ -13,6 +14,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   const auth = useAuth();
   const signOut = useSignOut(auth);
   const { data: openRequests = 0 } = useOpenRequestCount(auth.userId ?? "");
+  const online = useOnline();
   const nav = navigationFor(pathname, openRequests);
   const user = {
     name: auth.name ?? "Golfer",
@@ -25,6 +27,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   return (
     <AppShell
+      banner={online ? null : <OfflineBar>You’re offline. Saves wait until you’re back online.</OfflineBar>}
       sideNav={
         <SideNav
           items={nav.side}

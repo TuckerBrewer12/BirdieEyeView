@@ -18,11 +18,12 @@ interface BottomNavProps {
 }
 
 const tabClass =
-  "group flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-meta font-medium text-muted-foreground transition-colors data-active:font-bold data-active:text-foreground data-panel-open:font-bold data-panel-open:text-foreground [&_svg]:size-5 [&_svg]:stroke-icon";
+  "group flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 text-body-sm font-medium text-foreground transition-colors data-active:font-bold data-panel-open:font-bold [&_svg]:stroke-icon [&_svg:not([class*='size-'])]:size-5";
 
-const iconClass = "flex size-7 items-center justify-center rounded-full transition-colors";
-const plainIconClass = "group-data-active:text-primary group-data-panel-open:text-primary";
-const featuredIconClass = "-mt-3.5 size-11 bg-primary text-primary-foreground";
+const iconClass = "flex items-center justify-center rounded-full transition-colors";
+const plainIconClass =
+  "size-segment group-data-active:bg-foreground group-data-active:text-card group-data-panel-open:bg-foreground group-data-panel-open:text-card";
+const featuredIconClass = "-mt-nav-lift size-15 bg-primary text-primary-foreground";
 
 function BottomNav({
   tabs,
@@ -45,7 +46,7 @@ function BottomNav({
           {tabs.map((item) => (
             <NavLink key={item.href} item={item} renderLink={renderLink} className={tabClass}>
               <span className={cn(iconClass, item.href === featuredHref ? featuredIconClass : plainIconClass)}>
-                <item.icon aria-hidden />
+                <item.icon aria-hidden className={item.href === featuredHref ? "size-nav-featured-icon" : undefined} />
               </span>
               <span>{item.label}</span>
             </NavLink>

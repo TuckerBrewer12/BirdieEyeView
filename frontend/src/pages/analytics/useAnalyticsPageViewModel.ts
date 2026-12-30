@@ -30,6 +30,8 @@ export interface AnalyticsPageViewModel {
   retry: () => void;
   analytics: Analytics | null;
   showEmpty: boolean;
+  offerScan: boolean;
+  emptyAtCourse: boolean;
 
   filters: AnalyticsFilters;
   setLimit: (limit: number) => void;
@@ -75,7 +77,7 @@ export function useAnalyticsPageViewModel(
   const [trendLines, setTrendLines] = useState<TrendLine[]>(DEFAULT_TREND_LINES);
   const [pickedPar, setApproachPar] = useState<ApproachPar | null>(null);
 
-  const { data, isPending, isError, error, refetch } = useAnalytics(userId, filters, analyticsFrom, repository);
+  const { data, isPending, isPlaceholderData, isError, error, refetch } = useAnalytics(userId, filters, analyticsFrom, repository);
   const { data: playedCourses = [] } = usePlayedCourses(userId, repository);
   const { data: user } = useUser(userId, repository);
   const [profileOpened, setProfileOpened] = useState(initialTab === "profile");
@@ -83,17 +85,24 @@ export function useAnalyticsPageViewModel(
 
   const analytics = data ?? null;
   const loadError = isError ? messageFrom(error, "Could not load your analytics.") : null;
+  const showEmpty = analytics != null && loadError == null && analytics.roundCount === 0;
+  const filtered = isFiltered(filters);
+  const [settledFiltered, setSettledFiltered] = useState(filtered);
+  if (data && !isPlaceholderData && settledFiltered !== filtered) setSettledFiltered(filtered);
+  const emptyAtCourse = isPlaceholderData ? settledFiltered : filtered;
 
   return {
     loading: isPending,
     loadError,
     retry: () => void refetch(),
     analytics,
-    showEmpty: analytics != null && loadError == null && analytics.roundCount === 0,
+    showEmpty,
+    offerScan: showEmpty && !filtered && !emptyAtCourse,
+    emptyAtCourse,
     filters,
     setLimit: (limit) => setFilters((current) => ({ ...current, limit })),
     setCourse: (courseId) => setFilters((current) => ({ ...current, courseId })),
-    filtered: isFiltered(filters),
+    filtered,
     playedCourses,
     hasHomeCourse: !!user?.home_course_id,
     tab,

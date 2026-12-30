@@ -88,17 +88,18 @@ async def lifespan(app: FastAPI):
             app.state.db_manager = DatabaseManager(db.pool)
             app.state.db_connect_error = None
             return True
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:
             app.state.db_manager = None
             app.state.db_connect_error = str(exc)
             logging.getLogger(__name__).log(
                 log_level,
                 "Database initialization failed; API running in degraded mode: %s",
                 exc,
+                exc_info=log_level >= logging.ERROR,
             )
             return False
 
-    await _connect_db(log_level=logging.WARNING)
+    await _connect_db(log_level=logging.ERROR)
 
     retry_task = None
     if app.state.db_manager is None:

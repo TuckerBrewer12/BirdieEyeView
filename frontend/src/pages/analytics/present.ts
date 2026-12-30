@@ -62,8 +62,10 @@ export function roundCountLabel(count: number): string {
   return pluralize(count, "round");
 }
 
-export function emptyMessage(filtered: boolean): string {
-  return filtered ? "No rounds at this course yet." : "Play some rounds to see your analytics.";
+export const EMPTY_COPY = { title: "No rounds yet", scan: "Scan a scorecard" } as const;
+
+export function emptyMessage(courseOnly: boolean): string {
+  return courseOnly ? "No rounds at this course yet." : "Play some rounds to see your analytics.";
 }
 
 export interface HeadlineTile {
@@ -195,8 +197,27 @@ export function difficultyColumns(holes: readonly HoleDifficulty[]): Column[] {
   }));
 }
 
+const THREE_PUTT_ROUND_STEP = 6;
+
+function threePuttRoundLabel(index: number): string | undefined {
+  if (index === 0) return "Round 1";
+  return (index + 1) % THREE_PUTT_ROUND_STEP === 0 ? String(index + 1) : undefined;
+}
+
 export function threePuttColumns(rounds: readonly ThreePuttRound[]): Column[] {
-  return rounds.map((round, i) => ({ key: String(i), value: round.count, marked: round.costly }));
+  return rounds.map((round, i) => ({
+    key: String(i),
+    value: round.count,
+    marked: round.costly,
+    label: threePuttRoundLabel(i),
+  }));
+}
+
+export function threePuttTicks(rounds: readonly ThreePuttRound[]): number[] {
+  const most = Math.max(1, ...rounds.map((round) => Math.ceil(round.count)));
+  const step = most > 5 ? 2 : 1;
+  const top = Math.ceil(most / step) * step;
+  return Array.from({ length: top / step + 1 }, (_, i) => i * step);
 }
 
 export const GIR_SPLIT_LABEL: Record<GirSplit["bucket"], string> = {
@@ -267,10 +288,6 @@ export function bucketCards(buckets: readonly YardageBucket[], par: number): Buc
 }
 
 export const APPROACH_EMPTY = "Play rounds on courses with yardages to see how you score from each distance.";
-
-export function threePuttAverage(perRound: number | null): string {
-  return formatOneDecimal(perRound);
-}
 
 export function puttingFigures(analytics: Analytics): (Omit<HeadlineTile, "metric" | "trend"> & { key: string })[] {
   const tiles = headlineTiles(analytics.headline);

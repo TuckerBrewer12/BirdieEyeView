@@ -165,9 +165,9 @@ describe("useScanReviewViewModel", () => {
 
   it("forgets a failed save once the golfer links a course", async () => {
     const { result, rounds } = renderReview();
-    rounds.store.saveError = "Select or enter the course for this round.";
+    rounds.store.saveError = "Link a course or type the course name to save this round.";
     act(() => result.current.save());
-    await waitFor(() => expect(result.current.error).toBe("Select or enter the course for this round."));
+    await waitFor(() => expect(result.current.error).toBe("Link a course or type the course name to save this round."));
 
     act(() => result.current.pickCourse(pebbleBeachSummary));
 
@@ -176,13 +176,28 @@ describe("useScanReviewViewModel", () => {
 
   it("forgets a failed save once the golfer types a course name", async () => {
     const { result, rounds } = renderReview();
-    rounds.store.saveError = "Select or enter the course for this round.";
+    rounds.store.saveError = "Link a course or type the course name to save this round.";
     act(() => result.current.save());
-    await waitFor(() => expect(result.current.error).toBe("Select or enter the course for this round."));
+    await waitFor(() => expect(result.current.error).toBe("Link a course or type the course name to save this round."));
 
     act(() => result.current.nameCourse("Muni Nine"));
 
     await waitFor(() => expect(result.current.error).toBeNull());
+  });
+
+  it("marks the course field once a save goes out with no course, until one is named", async () => {
+    const { result, rounds } = renderReview();
+    rounds.store.saveError = "Link a course or type the course name to save this round.";
+    expect(result.current.courseMissing).toBe(true);
+    expect(result.current.courseInvalid).toBe(false);
+
+    act(() => result.current.save());
+    await waitFor(() => expect(result.current.courseInvalid).toBe(true));
+
+    act(() => result.current.nameCourse("Muni Nine"));
+
+    expect(result.current.courseMissing).toBe(false);
+    expect(result.current.courseInvalid).toBe(false);
   });
 
   it("keeps a save in flight going when a course is linked meanwhile", async () => {

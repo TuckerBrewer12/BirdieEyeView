@@ -28,20 +28,21 @@ rerun on the bot's commit. Add a `BOT_PUSH_TOKEN` secret (a fine-grained token
 with contents write on this repo) and the bot pushes with it instead, which
 reruns CI.
 
-A bot runs again on a push only when that push changes what the bot looks
-at. A workflow's `paths` filter matches the whole PR, so once a PR touches
-`frontend/src/pages` every push would start every bot. `gate.py` stops that.
-On a push it finds the bot's last successful run on the branch and compares
-the PR's diff under the bot's paths at that commit with the diff at the new
-head. If they match, the job skips the model and passes. This covers a
-backend-only commit, a merge from `main` that leaves the bot's files alone,
-and a rebase. A failed or cancelled run doesn't count, so a quick second push
-can't hide the first one. Opening, reopening or marking the PR ready always
-runs the bots.
+The bots run when a PR is opened, reopened or marked ready for review, and
+not on later pushes. Pushing a fix, merging `main` into a branch, rebasing, or
+merging a PR lower in a stack (which retargets and updates the PRs above it)
+does not start them again. The static checks (tests, lint, screenshots, API
+contract, PR size, secret scan) still run on every push.
 
-A later commit does not re-open the same finding. The bot that left the
-comment rechecks it: ✅ if the latest commit fixed it, ❌ if it is still
-there. New issues introduced by that commit are still reported.
+To run the bots again on a PR's latest commit, convert the PR to draft and
+mark it ready for review. The Brand Kit and No Comments bots can also be run
+from the Actions tab with **Run workflow** and a PR number. Re-running an old
+run from the Actions tab reviews the commit that run started on, not the
+latest one.
+
+When the bots run again, they don't re-open the same finding. The bot that
+left the comment rechecks it: ✅ if the latest commit fixed it, ❌ if it is still
+there. New issues since the last run are still reported.
 
 When the fix is a local line edit (swap a token class, a hex, a size), the
 comment includes a GitHub **commit suggestion**. Accept it on the comment to
@@ -82,7 +83,6 @@ nothing.
 | File | What it is |
 | --- | --- |
 | `brand-kit.md`, `mvvm.md`, `ui-test-checker.md`, `backend-rules.md`, `code-review.md` | Review prompts. The Backend Rules Bot reviews `api/`, `services/`, `models/`, `analytics/` and `database/` against the rulebook at the end of its prompt |
-| `gate.py` | Skip a push that leaves the bot's part of the PR unchanged since its last successful run |
 | `run-bot.sh` | Shared reviewer: diff → model → GitHub review. The model gets `BOT_AGENT_TIMEOUT` (default `10m`, under the Code Review Bot's 15-minute job limit); past it the bot comments that it didn't finish and fails the check |
 | `cursor-run.sh` | Cursor CLI invocation shared by the review, coverage, and fix runners |
 | `previous.py` | Match earlier comments, ✅/❌ recheck, skip duplicate fix PRs |

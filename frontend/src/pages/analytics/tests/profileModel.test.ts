@@ -29,6 +29,7 @@ describe("goalStandingFrom", () => {
       gap: null,
       progressPct: null,
       onTrack: false,
+      reached: false,
       lowestScore: null,
       attempts: [],
       savers: [],
@@ -38,6 +39,11 @@ describe("goalStandingFrom", () => {
   it("shows the analytics' lowest round as Best until the report has its own", () => {
     expect(goalStandingFrom(79, null, 86)?.lowestScore).toBe(86);
     expect(goalStandingFrom(89, labGoalReport, 70)?.lowestScore).toBe(labGoalReport.lowest_score);
+  });
+
+  it("is reached once a round in the window has met the goal", () => {
+    expect(goalStandingFrom(89, labGoalReport)?.reached).toBe(true);
+    expect(goalStandingFrom(89, { ...labGoalReport, rounds_meeting_goal: 0 })?.reached).toBe(false);
   });
 
   it("keeps the last twelve scores and the three biggest savings", () => {
@@ -111,12 +117,13 @@ describe("profilePresent", () => {
   });
 
   it("words the goal's figures and the strokes to find", () => {
-    const goal = goalStandingFrom(89, labGoalReport)!;
+    const goal = goalStandingFrom(89, { ...labGoalReport, rounds_meeting_goal: 0 })!;
     expect(goalFigures(goal)).toEqual([
       { label: "Average", value: "91.7", tone: "neutral" },
       { label: "Best", value: "89", tone: "good" },
       { label: "To go", value: "2.7", tone: "bad" },
     ]);
+    expect(goalFigures({ ...goal, reached: true })[2]).toEqual({ label: "Average to goal", value: "2.7", tone: "neutral" });
     expect(goalFigures({ ...goal, gap: -1.2, onTrack: true })[2]).toEqual({ label: "Under by", value: "1.2", tone: "good" });
     expect(saversHeading(goal)).toBe("Where to find 2.7 strokes");
     expect(saversHeading({ ...goal, gap: 0, onTrack: true })).toBeNull();

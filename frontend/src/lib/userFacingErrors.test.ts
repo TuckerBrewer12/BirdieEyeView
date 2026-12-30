@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   fetchWithUserFacingError,
   getUserFacingError,
+  HttpError,
+  isMissingOrForbidden,
   messageFrom,
   parseJsonResponse,
   USER_FACING_ERRORS,
@@ -15,6 +17,15 @@ describe("messageFrom", () => {
   it("keeps an Error message and falls back otherwise", () => {
     expect(messageFrom(new Error("Course not found."), "Missing.")).toBe("Course not found.");
     expect(messageFrom("nope", "Missing.")).toBe("Missing.");
+  });
+});
+
+describe("isMissingOrForbidden", () => {
+  it("is true only for a 403 or 404 reply", () => {
+    expect(isMissingOrForbidden(new HttpError(404, "Round not found"))).toBe(true);
+    expect(isMissingOrForbidden(new HttpError(403, "Forbidden"))).toBe(true);
+    expect(isMissingOrForbidden(new HttpError(500, "Server error"))).toBe(false);
+    expect(isMissingOrForbidden(new Error("Round not found"))).toBe(false);
   });
 });
 

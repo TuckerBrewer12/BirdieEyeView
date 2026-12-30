@@ -2,8 +2,8 @@ import { useLeaveGuard } from "@/app/useLeaveGuard";
 import {
   ActionBar,
   Alert,
-  AlertAction,
   AlertDescription,
+  AlertRetry,
   Button,
   ConfirmDialog,
   LoadingState,
@@ -44,11 +44,7 @@ export function SettingsPage({ userId }: { userId: string }) {
         {viewModel.loadError ? (
           <Alert tone="danger">
             <AlertDescription>{viewModel.loadError}</AlertDescription>
-            <AlertAction>
-              <Button variant="outline" size="sm" onClick={viewModel.retry}>
-                Try again
-              </Button>
-            </AlertAction>
+            <AlertRetry onClick={viewModel.retry}>Try again</AlertRetry>
           </Alert>
         ) : (
           <>
