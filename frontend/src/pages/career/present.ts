@@ -1,10 +1,8 @@
 import type { RadarAxis } from "@/brand";
 import { formatDay, pluralNoun, type RadarEntry } from "@/domain";
-import { formatCount, formatPercent, pluralize } from "@/domain/format";
-import { scoreKindManyLabel, type ScoreKind } from "@/domain/score";
+import type { ScoreKind } from "@/domain/score";
 import {
   type CareerEvent,
-  type CareerScoreMix,
   type CareerWindow,
   type Milestone,
   type MilestoneGroup,
@@ -19,40 +17,6 @@ export function windowLabel(timeWindow: CareerWindow, windowDays: number): strin
 export function totalsTitle(timeWindow: CareerWindow): string {
   return timeWindow === "lifetime" ? "Career totals" : "Year totals";
 }
-
-export interface ScoreMixFigure {
-  kind: ScoreKind;
-  value: number;
-  label: string;
-  count: string;
-  share: string;
-}
-
-export function scoreMixFigures(mix: CareerScoreMix): ScoreMixFigure[] {
-  return mix.rows.map((row) => ({
-    kind: row.kind,
-    value: row.share,
-    label: scoreKindManyLabel(row.kind),
-    count: formatCount(row.count),
-    share: formatPercent(row.share),
-  }));
-}
-
-export function scoreMixAriaLabel(figures: ScoreMixFigure[]): string {
-  return `Score mix: ${figures.map((figure) => `${figure.count} ${figure.label.toLowerCase()}, ${figure.share}`).join("; ")}`;
-}
-
-export function holesLabel(holes: number): string {
-  return pluralize(holes, "hole");
-}
-
-export function scoreMixNote(mix: CareerScoreMix, timeWindow: CareerWindow): string | null {
-  return mix.window === timeWindow ? null : `Score mix is lifetime, across ${holesLabel(mix.holes)}`;
-}
-
-export const NO_HOLES_SCORED = "No holes scored yet";
-
-export const HOLE_IN_ONES = "Hole-in-ones";
 
 export const RECORDS_TITLE = "Round records";
 
@@ -71,8 +35,27 @@ export const RECORD_LABEL: Record<RecordKind, string> = {
 
 export const TOTAL_LABEL: Record<TotalKind, string> = {
   rounds: "Rounds",
+  birdies: "Birdies",
+  eagles: "Eagles",
+  pars: "Pars",
+  bogeys: "Bogeys",
+  doubles: "Doubles",
+  triples: "Triples",
+  quads: "Quad+",
   gir: "GIR",
   "three-putts": "3-putts",
+  "hole-in-ones": "Hole-in-ones",
+};
+
+export const TOTAL_SCORE_KIND: Partial<Record<TotalKind, ScoreKind>> = {
+  eagles: "eagle",
+  birdies: "birdie",
+  pars: "par",
+  bogeys: "bogey",
+  doubles: "double",
+  triples: "triple",
+  quads: "quad",
+  "hole-in-ones": "eagle",
 };
 
 export const MILESTONE_GROUP_LABEL: Record<MilestoneGroup, string> = {
