@@ -71,9 +71,9 @@ export function useCoursesPageViewModel(
     (courseId: string) => {
       if (fetchedAhead.current.size >= MOST_FETCHED_AHEAD) return;
       fetchedAhead.current.add(courseId);
-      const untilChanged = { staleTime: Infinity };
-      void queryClient.prefetchQuery({ ...courseQuery(courseId, repository), ...untilChanged });
-      void queryClient.prefetchQuery({ ...courseAnalyticsQuery(userId, courseId, repository), ...untilChanged });
+      const once = { staleTime: "static" } as const;
+      void queryClient.prefetchQuery({ ...courseQuery(courseId, repository), ...once });
+      void queryClient.prefetchQuery({ ...courseAnalyticsQuery(userId, courseId, repository), ...once });
     },
     [queryClient, userId, repository],
   );
