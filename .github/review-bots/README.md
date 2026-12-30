@@ -86,7 +86,7 @@ nothing.
 | `run-bot.sh` | Shared reviewer: diff → model → GitHub review. The model gets `BOT_AGENT_TIMEOUT` (default `10m`, under the Code Review Bot's 15-minute job limit); past it the bot comments that it didn't finish and fails the check |
 | `cursor-run.sh` | Cursor CLI invocation shared by the review, coverage, and fix runners |
 | `previous.py` | Match earlier comments, ✅/❌ recheck, skip duplicate fix PRs |
-| `post_review.py` | JSON findings → review payload + fixable list |
+| `post_review.py` | JSON findings → review payload + replies to earlier findings |
 | `fix.md` + `run-fix.sh` | Apply one finding and open a PR |
 | `links.py` | Discuss-in-Conductor (Grok) URLs |
 | `frontend-coverage.md` + `run-coverage.sh` | Coverage reporter: Vitest % + UI test % + AI screen counts → sticky comment |

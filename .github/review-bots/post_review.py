@@ -283,15 +283,14 @@ def main() -> int:
     if len(sys.argv) < 5:
         print(
             "usage: post_review.py <findings.json> <diff.patch> <commit_sha> "
-            "<out.json> [fixable.json] [previous.json] [replies.json]",
+            "<out.json> [previous.json] [replies.json]",
             file=sys.stderr,
         )
         return 2
 
     findings_path, diff_path, commit_sha, out_path = sys.argv[1:5]
-    fixable_path = sys.argv[5] if len(sys.argv) > 5 else ""
-    previous_path = sys.argv[6] if len(sys.argv) > 6 else ""
-    replies_path = sys.argv[7] if len(sys.argv) > 7 else ""
+    previous_path = sys.argv[5] if len(sys.argv) > 5 else ""
+    replies_path = sys.argv[6] if len(sys.argv) > 6 else ""
 
     raw = Path(findings_path).read_text().strip()
     try:
@@ -317,13 +316,11 @@ def main() -> int:
 
     inline: list[dict] = []
     orphans: list[str] = []
-    ctx = _context()
 
     for item in staged:
-        decorated, fid = decorate(
+        decorated, _ = decorate(
             item["path"], item["line"], item["body"], item.get("suggestion")
         )
-        item["id"] = fid
         if item["inline"]:
             comment = {
                 "path": item["path"],
@@ -355,27 +352,12 @@ def main() -> int:
     }
     Path(out_path).write_text(json.dumps(payload))
 
-    fixable = [
-        findings.fix_payload(
-            fid=item["id"],
-            path=item["path"],
-            line=item["line"],
-            body=item["body"],
-            bot_name=ctx["bot_name"],
-            pr_number=ctx["pr_number"],
-        )
-        for item in staged
-        if not item.get("suggestion")
-    ]
-    if fixable_path:
-        Path(fixable_path).write_text(json.dumps(fixable))
-
     replies = previous_mod.build_replies(earlier, statuses, commit_sha)
     if replies_path:
         Path(replies_path).write_text(json.dumps(replies))
 
     print(
-        f"{len(inline)} inline, {len(orphans)} in summary, {len(fixable)} fix PRs, "
+        f"{len(inline)} inline, {len(orphans)} in summary, "
         f"{sum(1 for item in staged if item.get('suggestion'))} suggestions, "
         f"{len(earlier)} rechecked, {len(replies)} replies."
     )

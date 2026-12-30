@@ -29,9 +29,6 @@ jobs:
       pull-requests: write
     env:
       BOT_PATHSPEC: "frontend/src/pages frontend/src/testing frontend/playwright.config.ts frontend/vite.config.ts analytics :(glob)api/*_responses.py"
-    outputs:
-      has_fixes: ${{ steps.review.outputs.has_fixes }}
-      findings: ${{ steps.review.outputs.findings }}
 
     if: >-
       github.event.pull_request.draft == false &&
@@ -50,7 +47,6 @@ jobs:
           echo "$HOME/.cursor/bin" >> "$GITHUB_PATH"
 
       - name: Review
-        id: review
         env:
           BOT_NAME: "🧪 UI Test Checker"
           BOT_PROMPT: .github/review-bots/ui-test-checker.md

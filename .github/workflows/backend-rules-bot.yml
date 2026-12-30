@@ -28,9 +28,6 @@ jobs:
       pull-requests: write
     env:
       BOT_PATHSPEC: "api services models analytics database"
-    outputs:
-      has_fixes: ${{ steps.review.outputs.has_fixes }}
-      findings: ${{ steps.review.outputs.findings }}
 
     if: >-
       github.event.pull_request.draft == false &&
@@ -49,7 +46,6 @@ jobs:
           echo "$HOME/.cursor/bin" >> "$GITHUB_PATH"
 
       - name: Review
-        id: review
         env:
           BOT_NAME: "🏌️ Backend Rules Bot"
           BOT_PROMPT: .github/review-bots/backend-rules.md

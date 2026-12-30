@@ -27,9 +27,6 @@ jobs:
       pull-requests: write
     env:
       BOT_PATHSPEC: "frontend/src/pages frontend/src/domain frontend/src/data frontend/src/brand"
-    outputs:
-      has_fixes: ${{ steps.review.outputs.has_fixes }}
-      findings: ${{ steps.review.outputs.findings }}
 
     if: >-
       github.event.pull_request.draft == false &&
@@ -48,7 +45,6 @@ jobs:
           echo "$HOME/.cursor/bin" >> "$GITHUB_PATH"
 
       - name: Review
-        id: review
         env:
           BOT_NAME: "🧩 MVVM Bot"
           BOT_PROMPT: .github/review-bots/mvvm.md

@@ -96,7 +96,7 @@ def test_added_lines_from_new_file():
     assert lines["frontend/src/brand/components/Badge.tsx"] == {1, 2, 3, 4}
 
 
-def test_post_review_writes_fixable_payload_for_every_finding(tmp_path, bot_env, monkeypatch):
+def test_post_review_comments_on_every_finding(tmp_path, bot_env, monkeypatch):
     findings_path = tmp_path / "findings.json"
     findings_path.write_text(
         json.dumps(
@@ -117,7 +117,6 @@ def test_post_review_writes_fixable_payload_for_every_finding(tmp_path, bot_env,
     diff_path = tmp_path / "diff.patch"
     diff_path.write_text(DIFF)
     out_path = tmp_path / "review.json"
-    fixable_path = tmp_path / "fixable.json"
 
     monkeypatch.setattr(
         post_review.sys,
@@ -128,7 +127,6 @@ def test_post_review_writes_fixable_payload_for_every_finding(tmp_path, bot_env,
             str(diff_path),
             "abc123def",
             str(out_path),
-            str(fixable_path),
         ],
     )
     assert post_review.main() == 0
@@ -139,10 +137,6 @@ def test_post_review_writes_fixable_payload_for_every_finding(tmp_path, bot_env,
     assert "Discuss in Conductor" in review["comments"][0]["body"]
     assert "recipe" not in review["comments"][0]["body"]
 
-    fixable = json.loads(fixable_path.read_text())
-    assert len(fixable) == 2
-    assert fixable[0]["branch"].startswith("bot-fix/pr-42/")
-    assert "recipe" not in fixable[0]
     assert "fix PR" in review["body"]
 
 
@@ -424,7 +418,6 @@ def test_post_review_does_not_reopen_previous_issue(tmp_path, bot_env, monkeypat
     diff_path = tmp_path / "diff.patch"
     diff_path.write_text(DIFF)
     out_path = tmp_path / "review.json"
-    fixable_path = tmp_path / "fixable.json"
     replies_path = tmp_path / "replies.json"
 
     monkeypatch.setattr(
@@ -436,7 +429,6 @@ def test_post_review_does_not_reopen_previous_issue(tmp_path, bot_env, monkeypat
             str(diff_path),
             "abc123def",
             str(out_path),
-            str(fixable_path),
             str(previous_path),
             str(replies_path),
         ],
@@ -448,10 +440,6 @@ def test_post_review_does_not_reopen_previous_issue(tmp_path, bot_env, monkeypat
     assert "screenshot" in review["comments"][0]["body"]
     assert "new finding" in review["body"]
     assert "still open" in review["body"]
-
-    fixable = json.loads(fixable_path.read_text())
-    assert len(fixable) == 1
-    assert "screenshot" in fixable[0]["body"]
 
     replies = json.loads(replies_path.read_text())
     assert len(replies) == 1
@@ -528,7 +516,6 @@ def test_post_review_embeds_commit_suggestion(tmp_path, bot_env, monkeypatch):
     diff_path = tmp_path / "diff.patch"
     diff_path.write_text(DIFF)
     out_path = tmp_path / "review.json"
-    fixable_path = tmp_path / "fixable.json"
 
     monkeypatch.setattr(
         post_review.sys,
@@ -539,7 +526,6 @@ def test_post_review_embeds_commit_suggestion(tmp_path, bot_env, monkeypatch):
             str(diff_path),
             "abc123def",
             str(out_path),
-            str(fixable_path),
         ],
     )
     assert post_review.main() == 0
@@ -551,9 +537,6 @@ def test_post_review_embeds_commit_suggestion(tmp_path, bot_env, monkeypatch):
     assert "text-primary" in suggested["body"]
     assert "start_line" not in suggested
 
-    fixable = json.loads(fixable_path.read_text())
-    assert len(fixable) == 1
-    assert "screenshot" in fixable[0]["body"]
     assert "commit suggestion" in review["body"]
     assert "1 has no suggestion" in review["body"]
 
