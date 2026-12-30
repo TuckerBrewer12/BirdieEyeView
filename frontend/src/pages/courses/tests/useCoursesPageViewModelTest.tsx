@@ -165,4 +165,12 @@ describe("useCoursesPageViewModel", () => {
     expect(names(result.current.visibleCourses)).toEqual(["Blue Rock"]);
     expect(result.current.searching).toBe(false);
   });
+
+  it("gives no Most played badge before ten rounds", async () => {
+    const rounds = new FakeRoundsRepository({ rounds: storedRounds });
+    const { result } = renderVm(new FakeCoursesRepository(populatedCourses), rounds);
+    await waitFor(() => expect(result.current.loading).toBe(false));
+    await act(async () => {});
+    expect(result.current.recordsFor("course-hmb")).toEqual([]);
+  });
 });
