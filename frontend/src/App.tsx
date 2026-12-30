@@ -87,7 +87,7 @@ function UserScanSession({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const openScan = useCallback(() => void navigate("/scan", { replace: true }), [navigate]);
   return (
-    <ScanSessionProvider signedIn={userId != null} openScan={openScan}>
+    <ScanSessionProvider userId={userId} openScan={openScan}>
       {children}
     </ScanSessionProvider>
   );

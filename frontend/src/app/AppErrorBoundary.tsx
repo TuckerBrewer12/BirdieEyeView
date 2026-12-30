@@ -1,5 +1,6 @@
 import { Component, type ReactNode } from "react";
 import { whenMonitoring } from "@/platform/monitoringLoader";
+import { forgetKeptReview } from "@/pages/scan/keptReview";
 import { CrashedPage } from "./CrashedPage";
 
 export class AppErrorBoundary extends Component<
@@ -14,6 +15,7 @@ export class AppErrorBoundary extends Component<
 
   override componentDidCatch(error: unknown) {
     this.props.onCrash?.();
+    forgetKeptReview();
     whenMonitoring((loaded) => loaded.reportCrash(error));
   }
 

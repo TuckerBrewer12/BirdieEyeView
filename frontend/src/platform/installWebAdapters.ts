@@ -1,5 +1,6 @@
 import { configurePreferenceStorage } from "@/data/devicePreferences";
 import { configurePhotoUpload } from "@/data/photoUpload";
+import { configureTabStorage } from "@/data/tabStorage";
 import { configureApiBaseUrl } from "@/lib/apiBase";
 import { configureSessionStorage } from "@/lib/sessionToken";
 import { compressImageForUpload } from "./compressImage";
@@ -15,7 +16,17 @@ function browserLocalStorage() {
   }
 }
 
+function browserTabStorage() {
+  if (typeof window === "undefined") return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+}
+
 configureSessionStorage(browserLocalStorage());
 configurePreferenceStorage(browserLocalStorage());
+configureTabStorage(browserTabStorage());
 
 configurePhotoUpload(compressImageForUpload);

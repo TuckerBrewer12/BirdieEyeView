@@ -72,10 +72,12 @@ function json(status: number, body: unknown): Response {
 
 const noLastVisit: LastVisit = { session: null, sessionIs: () => undefined, pageCrashed: () => undefined };
 
+const inAuth = (lastVisit: LastVisit) => ({ children }: { children: ReactNode }) => (
+  <AuthProvider lastVisit={lastVisit}>{children}</AuthProvider>
+);
+
 async function renderAuth(lastVisit = noLastVisit) {
-  const wrapper = ({ children }: { children: ReactNode }) => (
-    <AuthProvider lastVisit={lastVisit}>{children}</AuthProvider>
-  );
+  const wrapper = inAuth(lastVisit);
   const renders = { count: 0 };
   const view = renderHook(
     () => {
@@ -237,7 +239,7 @@ describe("AuthProvider", () => {
     });
     vi.stubGlobal("fetch", async (input: RequestInfo | URL) =>
       String(input).endsWith("/me") ? check : json(200, { ...PLAYER, access_token: "tok-2" }));
-    const { result } = renderHook(() => useAuth(), { wrapper: AuthProvider });
+    const { result } = renderHook(() => useAuth(), { wrapper: inAuth(noLastVisit) });
 
     await act(() => result.current.login("tucker@example.com", "password"));
     await act(async () => answerCheck(json(401, { detail: "Not authenticated" })));

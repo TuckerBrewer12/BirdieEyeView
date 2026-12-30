@@ -503,6 +503,11 @@ export class ScanRobot {
     return this;
   }
 
+  async seesStrokes(hole: number, strokes: number): Promise<this> {
+    await expect(this.strokesCell(hole)).toHaveValue(String(strokes));
+    return this;
+  }
+
   async typePutts(hole: number, putts: number): Promise<this> {
     await this.page.getByRole("textbox", { name: `Hole ${hole} putts`, exact: true }).fill(String(putts));
     return this;
@@ -587,6 +592,16 @@ export class ScanRobot {
   async leaveTo(label: string): Promise<this> {
     await this.page.getByRole("link", { name: label, exact: true }).click();
     await expect(this.title()).toHaveCount(0);
+    return this;
+  }
+
+  async reload(): Promise<this> {
+    await this.page.reload();
+    return this;
+  }
+
+  async seesCardReadOnce(): Promise<this> {
+    expect(this.backend?.scanRequests).toHaveLength(1);
     return this;
   }
 

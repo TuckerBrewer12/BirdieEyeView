@@ -1,21 +1,23 @@
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { newScanSession, ScanSessionContext, type ScanSession } from "./scanSession";
+import { useKeepReview } from "./useKeepReview";
 import { useResumePendingScan } from "./useResumePendingScan";
 
 const stayPut = () => undefined;
 
 export function ScanSessionProvider({
   children,
-  signedIn = false,
+  userId = null,
   openScan = stayPut,
 }: {
   children: ReactNode;
-  signedIn?: boolean;
+  userId?: string | null;
   openScan?: () => void;
 }) {
   const [session, setSession] = useState<ScanSession>(() => newScanSession());
   const readingRef = useRef<AbortController | null>(null);
-  useResumePendingScan(signedIn, session.review, setSession, openScan);
+  useResumePendingScan(userId != null, session.review, setSession, openScan);
+  useKeepReview(userId, session.review, setSession);
   const store = useMemo(() => ({ session, setSession, readingRef }), [session]);
   return <ScanSessionContext.Provider value={store}>{children}</ScanSessionContext.Provider>;
 }
