@@ -1,0 +1,55 @@
+{
+  "version": 1,
+  "task": "cleanup-full-stack",
+  "date": "2026-12-31",
+  "branch": null,
+  "pr": null,
+  "title": "No new PR: three full stack cleanup PRs are waiting for review",
+  "summary": "Opened nothing new because #1039, #1080 and #1092 are still open, which is the limit. Main and all three branches are unchanged since the Dec 30 run, all required checks pass and there are no open comments.",
+  "reviewFirst": [],
+  "stillOpen": [],
+  "next": "Review #1039, #1080 and #1092. Once one merges, the next idea is the duplicated reading code in scripts/ci/check_env_example.py, about 30 lines.",
+  "session": "https://claude.ai/code/session_01EXYct9cUCQXZBWtCXgKJTA",
+  "startedAt": "2026-12-31T10:47:00Z",
+  "finishedAt": "2026-12-31T10:49:53Z",
+  "stages": [
+    {
+      "id": "followup",
+      "label": "Follow up on earlier PRs",
+      "status": "ok",
+      "detail": "#1039, #1080 and #1092 have no open comments and GitHub reports each as cleanly mergeable"
+    },
+    {
+      "id": "context",
+      "label": "Pick and recon",
+      "status": "skipped",
+      "detail": "Three PRs open, so no new work"
+    },
+    {
+      "id": "build",
+      "label": "Build",
+      "status": "skipped",
+      "detail": "No new work"
+    },
+    {
+      "id": "pr",
+      "label": "Open PR",
+      "status": "skipped",
+      "detail": "No new work"
+    },
+    {
+      "id": "fix",
+      "label": "CI and bots",
+      "status": "skipped",
+      "detail": "Nothing to fix"
+    }
+  ],
+  "checks": [
+    {
+      "name": "All three merged onto main 34c5abf",
+      "status": "ok",
+      "detail": "Tested on Dec 30 and not rerun today, because main and the three branches have not changed since"
+    }
+  ],
+  "screenshots": []
+}
