@@ -1,9 +1,15 @@
 import asyncio
-from unittest.mock import AsyncMock
+import socket
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 
-from database.connection import DatabasePool
+from database.connection import DatabasePool, detect_dropped_connection
+
+
+def _connection_over(sock):
+    return SimpleNamespace(_transport=SimpleNamespace(get_extra_info={"socket": sock}.get))
 
 
 @pytest.mark.asyncio
@@ -37,3 +43,36 @@ async def test_failed_initialization_can_retry(monkeypatch):
     await database.initialize()
     assert database.pool is pool
     await database.close()
+
+
+@pytest.mark.asyncio
+async def test_keepalive_skips_options_the_platform_lacks(monkeypatch):
+    for option in ("TCP_KEEPIDLE", "TCP_USER_TIMEOUT"):
+        monkeypatch.delattr(socket, option, raising=False)
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
+        await detect_dropped_connection(_connection_over(sock))
+        assert sock.getsockopt(socket.SOL_SOCKET, socket.SO_KEEPALIVE)
+        assert sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_KEEPINTVL) == 10
+
+
+@pytest.mark.asyncio
+async def test_keepalive_leaves_unix_sockets_alone(caplog):
+    sock = Mock(family=socket.AF_UNIX)
+    await detect_dropped_connection(_connection_over(sock))
+    sock.setsockopt.assert_not_called()
+    assert not caplog.records
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "connection",
+    [
+        SimpleNamespace(),
+        _connection_over(None),
+        _connection_over(Mock(family=socket.AF_INET, setsockopt=Mock(side_effect=OSError("refused")))),
+    ],
+    ids=["no transport", "no socket", "option refused"],
+)
+async def test_missing_keepalive_is_logged_not_raised(connection, caplog):
+    await detect_dropped_connection(connection)
+    assert "TCP keepalive" in caplog.text
