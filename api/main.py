@@ -194,6 +194,7 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
         expose_headers=["X-Request-ID"],
+        max_age=7200,
     )
 
     traffic_monitor = SecurityTrafficMonitor(

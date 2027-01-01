@@ -129,6 +129,30 @@ def test_large_responses_are_gzipped_with_cors_headers():
     assert "content-encoding" not in preflight.headers
 
 
+def test_preflights_are_cached_for_two_hours_only_for_allowed_origins(monkeypatch):
+    client = make_client(monkeypatch, CORS_ALLOW_ORIGINS="https://app.example")
+
+    def preflight(origin):
+        return client.options(
+            "/api/users/me",
+            headers={
+                "user-agent": "browser",
+                "origin": origin,
+                "access-control-request-method": "GET",
+                "access-control-request-headers": "authorization",
+            },
+        )
+
+    allowed = preflight("https://app.example")
+    assert allowed.status_code == 200
+    assert allowed.headers["access-control-allow-origin"] == "https://app.example"
+    assert allowed.headers["access-control-max-age"] == "7200"
+
+    disallowed = preflight("https://evil.example")
+    assert disallowed.status_code == 400
+    assert "access-control-allow-origin" not in disallowed.headers
+
+
 def test_every_documented_reply_has_a_schema_and_only_status_probes_are_hidden():
     hidden = sorted(r.path for r in api_main.app.routes if isinstance(r, APIRoute) and not r.include_in_schema)
     assert hidden == ["/", "/api/health", "/health"]
